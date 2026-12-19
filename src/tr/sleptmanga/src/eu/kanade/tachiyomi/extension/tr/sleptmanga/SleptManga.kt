@@ -24,7 +24,6 @@ import org.jsoup.select.Elements
 
 @Source
 abstract class SleptManga : KeiSource() {
-
     // ============================== Popular ==============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/browse?sort=popular&page=$page")

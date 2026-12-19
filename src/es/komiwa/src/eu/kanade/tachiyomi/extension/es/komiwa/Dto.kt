@@ -60,6 +60,12 @@ class MangaDto(
     fun toSMangaDetails() = toSManga().apply {
         author = authors?.joinToString { it.name }?.ifEmpty { null }
         genres = listOfNotNull(type?.name, demography?.name).plus(this@MangaDto.genres.orEmpty().map { it.name })
+        originalLanguage = when (type?.name?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDto.status?.slug) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -68,11 +74,11 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg)
-            .info(year?.toString())
             .description(synopsis)
-            .altTitles(this@MangaDto.altTitles.orEmpty(), "Títulos alternativos")
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Año", year?.toString()))
+        rating = SManga.Rating.of(ratingAvg, max = 10)
+        altTitles = this@MangaDto.altTitles.orEmpty()
     }
 }
 

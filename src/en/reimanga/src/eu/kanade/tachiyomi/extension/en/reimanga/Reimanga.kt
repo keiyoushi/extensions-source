@@ -52,7 +52,6 @@ import kotlin.time.Instant
 abstract class Reimanga :
     KeiSource(),
     ConfigurableSource {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addCookie("showAdultContent" to "true")
         protocols(listOf(Protocol.HTTP_1_1))

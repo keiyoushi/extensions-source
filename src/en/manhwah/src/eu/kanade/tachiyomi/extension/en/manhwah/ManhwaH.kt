@@ -29,7 +29,6 @@ import java.io.IOException
 abstract class ManhwaH :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override val supportsFilterFetching = true

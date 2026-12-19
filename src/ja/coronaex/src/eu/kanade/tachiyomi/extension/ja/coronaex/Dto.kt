@@ -47,11 +47,8 @@ class TitleDetails(
             if (!copyright.isNullOrBlank()) {
                 append("\n\n$copyright")
             }
-
-            if (!altTitle.isNullOrBlank()) {
-                append("\n\nAlternative Title: ", altTitle)
-            }
         }
+        altTitles = listOfNotNull(altTitle)
 
         genres = this@TitleDetails.genres?.map { it.name }.orEmpty()
         thumbnailUrl = coverImageUrl

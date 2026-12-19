@@ -33,7 +33,6 @@ import java.io.IOException
 abstract class KuroMangas :
     KeiSource(),
     ConfigurableSource {
-
     private val apiUrl get() = "$baseUrl/api"
 
     private val cdnUrl = "https://cdn.kuromangas.com"

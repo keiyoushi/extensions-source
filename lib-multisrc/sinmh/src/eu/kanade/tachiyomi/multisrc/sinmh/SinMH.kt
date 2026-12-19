@@ -34,7 +34,6 @@ import java.util.Locale
  *      https://github.com/kanasimi/work_crawler/blob/master/document/README.cmn-Hant-TW.md
  */
 abstract class SinMH : KeiSource() {
-
     protected open val mobileUrl: String
         get() = baseUrl.replaceFirst("www.", "m.")
 

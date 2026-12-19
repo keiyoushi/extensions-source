@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class XManga : KeiSource() {
-
     // ============================== Popular ===============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("views")))

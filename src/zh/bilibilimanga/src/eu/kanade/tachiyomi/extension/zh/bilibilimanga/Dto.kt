@@ -92,9 +92,9 @@ class ComicDto(
             .info(renewalTime.takeIf { isFinish != 1 })
             .description(introduction)
             .description(classicLines)
-            .altTitles(comicAlias, "别名")
             .links(seriesInfo.comics.filter { it.comicId != id }.map { it.title to "$baseUrl/detail/mc${it.comicId}" }, "系列作品")
             .build()
+        altTitles = comicAlias
     }
 }
 

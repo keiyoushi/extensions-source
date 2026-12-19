@@ -14,7 +14,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Erofus : EroMuse() {
-
     override val albumSelector = "a.a-click"
     override val topLevelPathSegment = "comics"
 

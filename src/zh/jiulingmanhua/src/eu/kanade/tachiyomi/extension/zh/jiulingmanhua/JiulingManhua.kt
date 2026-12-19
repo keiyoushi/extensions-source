@@ -16,7 +16,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class JiulingManhua : SinMH() {
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host && url.host != mobileUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.takeIf { it.firstOrNull() == "manhua" }?.getOrNull(1)?.ifEmpty { null } ?: return null
@@ -32,6 +31,12 @@ abstract class JiulingManhua : SinMH() {
         genres = listOfNotNull(document.info("类别")?.text(), document.info("地区")?.text())
             .plus(document.info("主题")?.select("a")?.map { it.text().removePrefix("#") }.orEmpty())
             .filter { it.isNotEmpty() }
+        originalLanguage = when (document.info("地区")?.text()) {
+            "日本", "日漫" -> "ja"
+            "韩国", "韩漫" -> "ko"
+            "国漫", "国产", "大陆", "内地", "中国", "港台" -> "zh"
+            else -> null
+        }
         status = when (document.info("状态")?.text()) {
             "连载中" -> SManga.Status.ONGOING
             "已完结" -> SManga.Status.COMPLETED
@@ -44,8 +49,8 @@ abstract class JiulingManhua : SinMH() {
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("p.txtDesc")?.text()?.removePrefix("简介："))
-            .altTitles(altTitles, "别名")
             .build()
+        this.altTitles = altTitles
     }
 
     override fun chapterListSelector() = "ul.Drama li > a"

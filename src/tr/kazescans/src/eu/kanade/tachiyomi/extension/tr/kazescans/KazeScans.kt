@@ -11,7 +11,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class KazeScans : ZeistManga() {
-
     override val mangaDetailsSelector = ".series-container"
     override val mangaDetailsSelectorThumbnail = ".series-cover img"
     override val mangaDetailsSelectorDescription = ".series-summary p"

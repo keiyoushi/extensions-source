@@ -21,7 +21,6 @@ import java.time.ZonedDateTime
 // The site runs the same CMS with its NetTruyen layout, whose markup differs from the theme's
 @Source
 abstract class MangaKoma : Liliana() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=views", Fetch.DOCUMENT).asJsoup())
 
     override fun popularMangaSelector() = "div.items div.item"

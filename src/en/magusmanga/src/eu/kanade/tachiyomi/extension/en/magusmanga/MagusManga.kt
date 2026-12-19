@@ -27,7 +27,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class MagusManga :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

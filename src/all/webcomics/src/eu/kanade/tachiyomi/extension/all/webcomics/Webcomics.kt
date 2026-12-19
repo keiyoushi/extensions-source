@@ -37,7 +37,6 @@ import okhttp3.Response
 
 @Source
 abstract class Webcomics : KeiSource() {
-
     private val apiUrl get() = "https://official-website-api.${baseUrl.toHttpUrl().host}/api/web/v4/book"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { !it.host.endsWith(IMAGE_DOMAIN) }

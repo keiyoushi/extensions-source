@@ -42,7 +42,6 @@ import kotlin.time.Instant
 abstract class Baozinho :
     KeiSource(),
     ConfigurableSource {
-
     private val apiUrl = "https://api.baozinho.com"
 
     private val preferences by getPreferencesLazy()

@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class ZonatmoTo : KeiSource() {
-
     private val baseHost get() = baseUrl.toHttpUrl().host
 
     private val apiUrl get() = "https://$baseHost/wp-api/api".toHttpUrl()

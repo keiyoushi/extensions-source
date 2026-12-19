@@ -17,7 +17,6 @@ import java.util.Locale
 
 @Source
 abstract class Randowiz : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(

@@ -33,7 +33,6 @@ class ReaderPage(val chapterUrl: String)
 
 // Pages come encrypted for our P-256 key, like in the site's reader worker, and cut into shuffled strips
 class ReaderInterceptor : Interceptor {
-
     private val readerKey by lazy { ReaderKey() }
 
     private var freshPages: FreshPages? = null

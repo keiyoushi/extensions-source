@@ -48,15 +48,16 @@ private fun String.escapeMarkdownBackticks() = replace(MARKDOWN_BACKTICK) { "\\$
  *
  * ```
  * description = MarkdownDescription.Builder()
- *     .rating(score, votes = votes)
  *     .info(year, type)
  *     .separator()
  *     .description(document.selectFirst(".synopsis")) // or plain text
- *     .field("Publisher", publisher)
- *     .altTitles(altTitles)
- *     .links(listOf("AniList" to anilistUrl, "MyAnimeList" to malUrl))
  *     .build()
  * ```
+ *
+ * A rating, view counts, alternative titles, links to other sites and labelled facts go on their `SManga` members
+ * (`rating`, `stats`, `altTitles`, `externalLinks`, `extraInfo`), which `KeiSource` writes into the description for
+ * apps without tachiyomix 1.7. [Builder.rating], [Builder.field], [Builder.altTitles] and [Builder.links] are for
+ * what has no member.
  *
  * Site text is escaped, except in [Builder.markdown]; spaces, parentheses and backticks in link URLs are percent-encoded.
  * [Builder.build] returns null when nothing was added.
@@ -113,7 +114,7 @@ object MarkdownDescription {
         )
 
         /** Adds [values], separated by commas, after a bold [label]. */
-        fun field(label: String, values: Collection<String>) = field(label, values.filterNot { it.isBlank() }.joinToString { it.trim() })
+        fun field(label: String, values: Collection<String>) = field(label, values.joinValues())
 
         /** Adds [titles] as a list, without blanks and repeats. */
         fun altTitles(titles: Collection<String>, label: String = "Alternative Names") = add(
@@ -150,6 +151,9 @@ private fun markdownList(label: String, items: List<String>): String? {
     if (lines.isEmpty()) return null
     return lines.joinToString("\n", prefix = "**${label.escapeMarkdown()}:**\n") { "- $it" }
 }
+
+// Several values of one field, as the builder and SManga.ExtraInfo show them
+internal fun Collection<String>.joinValues(): String = filterNot { it.isBlank() }.joinToString { it.trim() }
 
 /** Formats [rating], out of [max], as five stars with half stars. */
 fun ratingStars(rating: Double, max: Int = 10): String {

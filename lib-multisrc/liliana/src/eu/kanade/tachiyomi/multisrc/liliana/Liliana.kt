@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class Liliana : KeiSource() {
-
     protected open val usesPostSearch: Boolean = false
 
     override val supportsLatest = true

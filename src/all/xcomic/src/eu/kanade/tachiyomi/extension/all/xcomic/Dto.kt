@@ -167,14 +167,14 @@ class TitleNodeData(
     @SerialName("tracking_sites") val trackingSites: TitleTrackingSites? = null,
 )
 
-fun TitleTrackingSites?.toMarkdownLinks(): List<String> = buildList {
-    this@toMarkdownLinks?.anilist?.let { add("[AniList](https://anilist.co/manga/$it)") }
-    this@toMarkdownLinks?.myanimelist?.let { add("[MyAnimeList](https://myanimelist.net/manga/$it)") }
-    this@toMarkdownLinks?.mangaupdates?.let { add("[MangaUpdates](https://www.mangaupdates.com/series/$it)") }
-    this@toMarkdownLinks?.kitsu?.let { add("[Kitsu](https://kitsu.app/manga/$it)") }
-    this@toMarkdownLinks?.animeplanet?.let { add("[Anime-Planet](https://www.anime-planet.com/manga/$it)") }
-    this@toMarkdownLinks?.shikimori?.let { add("[Shikimori](https://shikimori.io/mangas/$it)") }
-    this@toMarkdownLinks?.mangabaka?.let { add("[MangaBaka](https://mangabaka.org/$it)") }
+fun TitleTrackingSites?.toExternalLinks(): List<SManga.ExternalLink> = buildList {
+    this@toExternalLinks?.anilist?.let { add(SManga.ExternalLink("AniList", "https://anilist.co/manga/$it")) }
+    this@toExternalLinks?.myanimelist?.let { add(SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it")) }
+    this@toExternalLinks?.mangaupdates?.let { add(SManga.ExternalLink("MangaUpdates", "https://www.mangaupdates.com/series/$it")) }
+    this@toExternalLinks?.kitsu?.let { add(SManga.ExternalLink("Kitsu", "https://kitsu.app/manga/$it")) }
+    this@toExternalLinks?.animeplanet?.let { add(SManga.ExternalLink("Anime-Planet", "https://www.anime-planet.com/manga/$it")) }
+    this@toExternalLinks?.shikimori?.let { add(SManga.ExternalLink("Shikimori", "https://shikimori.io/mangas/$it")) }
+    this@toExternalLinks?.mangabaka?.let { add(SManga.ExternalLink("MangaBaka", "https://mangabaka.org/$it")) }
 }
 
 // ================== Comic node (source / upload identity) =================
@@ -270,76 +270,78 @@ class ComicNode(
                     translated.takeIf { it.isNotEmpty() }?.let { values ->
                         add("**Translated**: ${values.joinToString { languageName(it) }}")
                     }
-                    originalPubFrom?.let { from ->
-                        add("**Publication**: $from - ${originalPubTill ?: "Ongoing"}")
-                    } ?: work?.year?.takeIf { it > 0 }?.let { add("**Released**: $it") }
-                    originalPubZone?.takeIf { it.isNotEmpty() }?.let { add("**Region**: $it") }
-                    readDirection?.let { direction ->
-                        val label = when (direction) {
-                            "ttb" -> "⬇️ Top To Bottom"
-                            "rtl" -> "⬅️ Right To Left"
-                            "ltr" -> "➡️ Left To Right"
-                            else -> direction
-                        }
-                        add("**Read Direction**: $label")
-                    }
-                    work?.chapLastPublicAt?.takeIf { it > 0 }?.let {
-                        val date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                        add("**Updated**: $date")
-                    }
                 }
                 if (metadata.isNotEmpty()) add(metadata.joinToString("\n"))
-
-                val stats = buildList {
-                    (work?.voteVal ?: work?.voteAvg ?: scoreVal)?.takeIf { it > 0 }?.let { add("**Score**: %.1f".format(it)) }
-                    work?.voteUsers?.takeIf { it > 0 }?.let { add("**Votes**: $it") }
-                    (work?.totalFollows ?: follows)?.takeIf { it > 0 }?.let { add("**Follows**: $it") }
-                    (work?.totalReviews ?: reviews)?.takeIf { it > 0 }?.let { add("**Reviews**: $it") }
-                    (work?.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.let { add("**Comments**: $it") }
-                    (work?.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.let { add("**Chapters**: $it") }
-                }
-                if (stats.isNotEmpty()) add("**Statistics**\n${stats.joinToString(" · ")}")
 
                 (work?.description?.takeIf { it.isNotBlank() } ?: summary?.text?.takeIf { it.isNotBlank() })?.let {
                     add("**Description**\n${Parser.unescapeEntities(it, false).toMarkdownUrls()}")
                 }
 
-                val links = (work?.trackingSites.toMarkdownLinks() + comicTrackingLinks()).distinct()
-                if (links.isNotEmpty()) add("**External Links**:\n${links.joinToString("\n") { "- $it" }}")
-
-                val extras = buildList {
-                    uploaders?.takeIf { it.isNotEmpty() }?.let { add("**Uploaders**: ${it.joinToString()}") }
-                    tags?.takeIf { it.isNotEmpty() }?.let { add("**Tags**: ${it.joinToString()}") }
-                }
-                addAll(extras)
-
-                val alternatives = buildList {
-                    work?.nativeTitle?.let(::add)
-                    work?.romanizedTitle?.let(::add)
-                    addAll(work?.altTitles.orEmpty().filterNotNull())
-                    addAll(altNames.orEmpty())
-                }.map { Parser.unescapeEntities(it.trim(), false) }
-                    .filter { it.isNotEmpty() && it != displayTitle }
-                    .distinct()
-                if (alternatives.isNotEmpty()) {
-                    add("**Alternative Titles**:\n${alternatives.joinToString("\n") { "- $it" }}")
-                }
-
-                extraInfo?.text?.takeIf { it.isNotBlank() }?.let {
+                this@ComicNode.extraInfo?.text?.takeIf { it.isNotBlank() }?.let {
                     add("**Extra Info**:\n${Parser.unescapeEntities(it, false).toMarkdownUrls()}")
                 }
             }
             description = descriptionParts.joinToString("\n\n")
+            altTitles = buildList {
+                work?.nativeTitle?.let(::add)
+                work?.romanizedTitle?.let(::add)
+                addAll(work?.altTitles.orEmpty().filterNotNull())
+                addAll(altNames.orEmpty())
+            }.map { it.trim().unescapeHtml() }
+                .filter { it != displayTitle }
+            rating = SManga.Rating.of(
+                (work?.voteVal ?: work?.voteAvg ?: scoreVal)?.takeIf { it > 0 },
+                10,
+                work?.voteUsers?.takeIf { it > 0 },
+            )
+            stats = SManga.Stats(followers = (work?.totalFollows ?: follows)?.takeIf { it > 0 }?.toLong())
+            externalLinks = work?.trackingSites.toExternalLinks() + comicTrackingLinks()
+            work?.trackingSites?.let { sites ->
+                trackers = SManga.Trackers(
+                    aniList = sites.anilist?.toString(),
+                    kitsu = sites.kitsu?.toString(),
+                    mangaBaka = sites.mangabaka?.toString(),
+                    myAnimeList = sites.myanimelist?.toString(),
+                )
+            }
+            this.extraInfo = listOf(
+                SManga.ExtraInfo(
+                    "Publication",
+                    originalPubFrom?.let { "$it - ${originalPubTill ?: "Ongoing"}" },
+                ),
+                SManga.ExtraInfo("Released", work?.year?.takeIf { it > 0 && originalPubFrom == null }?.toString()),
+                SManga.ExtraInfo("Region", originalPubZone),
+                SManga.ExtraInfo(
+                    "Read Direction",
+                    readDirection?.let { direction ->
+                        when (direction) {
+                            "ttb" -> "⬇️ Top To Bottom"
+                            "rtl" -> "⬅️ Right To Left"
+                            "ltr" -> "➡️ Left To Right"
+                            else -> direction
+                        }
+                    },
+                ),
+                SManga.ExtraInfo(
+                    "Updated",
+                    work?.chapLastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() },
+                ),
+                SManga.ExtraInfo("Reviews", (work?.totalReviews ?: reviews)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Comments", (work?.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Chapters", (work?.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Uploaders", uploaders.orEmpty()),
+                SManga.ExtraInfo("Tags", tags.orEmpty()),
+            )
             initialized = work?.status != null || originalStatus != null || uploadStatus != null
         }
     }
 
-    private fun comicTrackingLinks(): List<String> = buildList {
-        trackingSites?.mangaUpdates?.let { add("[MangaUpdates](https://www.mangaupdates.com/series/$it)") }
-        trackingSites?.myAnimeList?.let { add("[MyAnimeList](https://myanimelist.net/manga/$it)") }
-        trackingSites?.animePlanet?.let { add("[Anime-Planet](https://www.anime-planet.com/manga/$it)") }
-        trackingSites?.aniList?.let { add("[AniList](https://anilist.co/manga/$it)") }
-        trackingSites?.kitsu?.let { add("[Kitsu](https://kitsu.app/manga/$it)") }
+    private fun comicTrackingLinks(): List<SManga.ExternalLink> = buildList {
+        trackingSites?.mangaUpdates?.let { add(SManga.ExternalLink("MangaUpdates", "https://www.mangaupdates.com/series/$it")) }
+        trackingSites?.myAnimeList?.let { add(SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it")) }
+        trackingSites?.animePlanet?.let { add(SManga.ExternalLink("Anime-Planet", "https://www.anime-planet.com/manga/$it")) }
+        trackingSites?.aniList?.let { add(SManga.ExternalLink("AniList", "https://anilist.co/manga/$it")) }
+        trackingSites?.kitsu?.let { add(SManga.ExternalLink("Kitsu", "https://kitsu.app/manga/$it")) }
     }
 }
 

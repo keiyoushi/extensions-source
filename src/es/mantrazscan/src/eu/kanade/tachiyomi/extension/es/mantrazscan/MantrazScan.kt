@@ -22,7 +22,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class MantrazScan : KeiSource() {
-
     override fun Headers.Builder.configureHeaders() = apply {
         add(
             "Accept",

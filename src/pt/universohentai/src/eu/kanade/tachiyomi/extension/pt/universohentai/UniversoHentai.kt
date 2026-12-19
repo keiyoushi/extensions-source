@@ -12,7 +12,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class UniversoHentai : Gattsu() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(1, 2.seconds)
 
     override fun latestUpdatesSelector() = "div.meio div.videos div.video a[href^=$baseUrl]:not(:has(span.selo-hd))"

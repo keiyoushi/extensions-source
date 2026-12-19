@@ -20,7 +20,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class LOLUniverse : KeiSource() {
-
     private val siteLang: String
         get() = baseUrl.substringAfter("leagueoflegends.com/").substringBefore("/comic/")
 

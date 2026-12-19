@@ -25,7 +25,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class ViTruyen : KeiSource() {
-
     private val apiUrl get() = "https://api.${baseUrl.toHttpUrl().host}/api/next"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(authInterceptor())

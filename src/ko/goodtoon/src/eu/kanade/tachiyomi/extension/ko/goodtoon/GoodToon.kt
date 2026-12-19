@@ -31,7 +31,6 @@ import java.util.Locale
 
 @Source
 abstract class GoodToon : MadaraNoAjax() {
-
     // Card grid has no post IDs; series are addressed by their /manga/<slug>/ path.
     override val supportsPostId = false
 

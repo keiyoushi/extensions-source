@@ -10,7 +10,6 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.ByteArrayOutputStream
 
 class ScrambledImageInterceptor : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
         val mime = response.headers["Content-Type"]

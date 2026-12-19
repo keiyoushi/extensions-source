@@ -39,7 +39,7 @@ class SeriesDto(
         statusString.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING
         statusString.contains("complete", ignoreCase = true) -> SManga.Status.COMPLETED
         statusString.contains("hiatus", ignoreCase = true) -> SManga.Status.ON_HIATUS
-        statusString.contains("dropped", ignoreCase = true) -> SManga.Status.CANCELLED
+        statusString.contains("dropped", ignoreCase = true) -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 }

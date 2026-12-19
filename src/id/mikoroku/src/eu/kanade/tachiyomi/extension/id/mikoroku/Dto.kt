@@ -62,23 +62,31 @@ class MangaDto(
         artist = this@MangaDto.artist?.takeIf { it.isNotEmpty() }
         genres = (listOfNotNull(type?.toTypeName()) + demographic.orEmpty() + this@MangaDto.genres.orEmpty() + tags.orEmpty() + femaleTags.orEmpty() + maleTags.orEmpty())
             .distinctBy { it.lowercase() }
+        originalLanguage = when (type) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(this@MangaDto.rating?.takeIf { it > 0 }, max = 10)
+        altTitles = altTitle.orEmpty().split(';')
+        extraInfo = listOf(
+            SManga.ExtraInfo("Serialization", serialization),
+            SManga.ExtraInfo("Circle", circle),
+            SManga.ExtraInfo("Group", group),
+            SManga.ExtraInfo("Series", series),
+            SManga.ExtraInfo("Characters", characters.orEmpty()),
+        )
         description = MarkdownDescription.Builder()
-            .rating(this@MangaDto.rating?.takeIf { it > 0 })
             .info(type?.toTypeName(), publication)
             .description(desc?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("Serialization", serialization)
-            .field("Circle", circle)
-            .field("Group", group)
-            .field("Series", series)
-            .field("Characters", characters.orEmpty())
-            .altTitles(altTitle.orEmpty().split(';'))
             .build()
         initialized = true
     }

@@ -5,7 +5,6 @@ import okhttp3.Response
 import java.io.IOException
 
 internal class ChapterInterceptor : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val regex = when (request.url.fragment) {

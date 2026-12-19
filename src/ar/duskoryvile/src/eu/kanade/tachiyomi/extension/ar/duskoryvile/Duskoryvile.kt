@@ -32,7 +32,6 @@ import java.util.Locale
 abstract class Duskoryvile :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     private val preferences by getPreferencesLazy()

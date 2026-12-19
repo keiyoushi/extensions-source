@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonElement
 
 @Source
 abstract class EpsilonScan : Pam() {
-
     override val popularFilters = FilterList(SortFilter("Trier par", sortValues, Filter.Sort.Selection(3, false)))
     override val latestFilters = FilterList(SortFilter("Trier par", sortValues, Filter.Sort.Selection(2, false)))
 

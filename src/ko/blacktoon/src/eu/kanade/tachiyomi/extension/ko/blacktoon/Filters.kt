@@ -34,7 +34,6 @@ abstract class SelectFilter(
     name,
     options.map { it.second }.toTypedArray(),
 ) {
-
     val selected get() = options[state].first
 }
 

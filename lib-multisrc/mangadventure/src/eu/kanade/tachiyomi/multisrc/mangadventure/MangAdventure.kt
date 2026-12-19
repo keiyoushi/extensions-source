@@ -20,7 +20,6 @@ import okhttp3.Response
 
 /** MangAdventure base source. */
 abstract class MangAdventure : KeiSource() {
-
     /** The site's manga categories. */
     protected open val categories = DEFAULT_CATEGORIES
 
@@ -117,14 +116,8 @@ abstract class MangAdventure : KeiSource() {
         url = series.slug
         title = series.title
         thumbnailUrl = series.cover
-        description = buildString {
-            series.description?.let(::append)
-            series.aliases.let {
-                if (!it.isNullOrEmpty()) {
-                    it.joinTo(this, "\n", "\n\nAlternative titles:\n")
-                }
-            }
-        }
+        description = series.description
+        altTitles = series.aliases.orEmpty()
         author = series.authors?.joinToString()
         artist = series.artists?.joinToString()
         genres = series.categories.orEmpty()

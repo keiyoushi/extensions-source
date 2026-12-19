@@ -26,7 +26,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class MangaVault : KeiSource() {
-
     override val supportsFilterFetching = true
 
     // The site's only ranking is the home page's trending series of the week
@@ -94,8 +93,8 @@ abstract class MangaVault : KeiSource() {
         genres = tags.filterNot { it in STATUSES }
         description = MarkdownDescription.Builder()
             .description(selectFirst("main details > p"))
-            .altTitles(byline?.nextElementSibling()?.text()?.split(" · ").orEmpty())
             .build()
+        altTitles = byline?.nextElementSibling()?.text()?.split(" · ").orEmpty()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

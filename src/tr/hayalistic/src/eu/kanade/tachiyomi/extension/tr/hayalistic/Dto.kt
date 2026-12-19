@@ -57,12 +57,14 @@ class SeriesDto(
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
+        altTitles = alternativeTitles,
+        rating = SManga.Rating.of(rating?.average, max = 10, votes = rating?.count),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Çevirmen", teamAssignments.filter { it.role == "TRANSLATOR" }.map { it.user.displayName }),
+            SManga.ExtraInfo("Editör", teamAssignments.filter { it.role == "EDITOR" }.map { it.user.displayName }),
+        ),
         description = MarkdownDescription.Builder()
-            .rating(rating?.average, votes = rating?.count)
             .description(Jsoup.parseBodyFragment(description, baseUrl).body(), keepNewlines = true)
-            .field("Çevirmen", teamAssignments.filter { it.role == "TRANSLATOR" }.map { it.user.displayName })
-            .field("Editör", teamAssignments.filter { it.role == "EDITOR" }.map { it.user.displayName })
-            .altTitles(alternativeTitles, "Alternatif İsimler")
             .build(),
         genres = listOf(type.replaceFirstChar { it.uppercase() }) + genres.map { it.name } + tags.map { it.name },
     )

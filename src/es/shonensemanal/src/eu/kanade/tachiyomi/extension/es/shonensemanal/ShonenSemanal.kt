@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ShonenSemanal : KeiSource() {
-
     private val redirectClient by lazy { client.newBuilder().followRedirects(false).build() }
 
     private val siteHost get() = baseUrl.toHttpUrl().host

@@ -36,7 +36,6 @@ import java.util.Locale
 abstract class MangaCrab :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val apiUrl get() = "$baseUrl/api/mv"

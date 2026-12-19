@@ -29,7 +29,6 @@ import java.util.Locale
 abstract class DocTruyen3Q :
     WPComics(),
     ConfigurableSource {
-
     override val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ROOT)
 
     override val dateZone: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")

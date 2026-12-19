@@ -93,7 +93,6 @@ class AuthorFilter(name: String) : Filter.Text(name)
 private class HasAvailableChaptersFilter(name: String) :
     Filter.CheckBox(name),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, dexLang: String) {
         if (state) {
             url.addQueryParameter("hasAvailableChapters", "true")
@@ -109,7 +108,6 @@ private class Option(name: String, val values: List<String>, state: Boolean = fa
 private class CheckBoxGroup(name: String, private val param: String, options: List<Option>) :
     Filter.Group<Option>(name, options),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, dexLang: String) {
         state.filter { it.state }
             .flatMap { it.values }
@@ -120,7 +118,6 @@ private class CheckBoxGroup(name: String, private val param: String, options: Li
 private class SortFilter(name: String, private val options: List<Pair<String, String>>) :
     Filter.Sort(name, options.map { it.first }.toTypedArray(), Selection(5, false)),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, dexLang: String) {
         val selection = state ?: return
         url.addQueryParameter("order[${options[selection.index].second}]", if (selection.ascending) "asc" else "desc")
@@ -130,7 +127,6 @@ private class SortFilter(name: String, private val options: List<Pair<String, St
 private class CreatedWithinFilter(name: String, private val options: List<Pair<String, Int>>) :
     Filter.Select<String>(name, options.map { it.first }.toTypedArray()),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, dexLang: String) {
         val days = options[state].second.takeIf { it > 0 } ?: return
         val since = LocalDateTime.now(ZoneOffset.UTC)
@@ -141,7 +137,6 @@ private class CreatedWithinFilter(name: String, private val options: List<Pair<S
 }
 
 private class TagMode(name: String, private val param: String, intl: Intl, state: Int) : Filter.Select<String>(name, arrayOf(intl["mode_and"], intl["mode_or"]), state) {
-
     fun addQueryParameter(url: HttpUrl.Builder) {
         url.addQueryParameter(param, if (state == 0) "AND" else "OR")
     }
@@ -150,7 +145,6 @@ private class TagMode(name: String, private val param: String, intl: Intl, state
 private class TagModes(name: String, modes: List<TagMode>) :
     Filter.Group<TagMode>(name, modes),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, dexLang: String) {
         state.forEach { it.addQueryParameter(url) }
     }
@@ -161,7 +155,6 @@ class Tag(val id: String, name: String) : Filter.TriState(name)
 private class TagList(name: String, tags: List<Tag>) :
     Filter.Group<Tag>(name, tags),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, dexLang: String) {
         state.forEach { tag ->
             if (tag.isIncluded()) {

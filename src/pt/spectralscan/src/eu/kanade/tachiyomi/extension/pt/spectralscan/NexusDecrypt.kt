@@ -8,7 +8,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 
 object NexusDecrypt {
-
     private const val CRYPTO_SECRET = "OrionNexus2025CryptoKey!Secure"
     private const val NUM_KEYS = 5
 

@@ -11,7 +11,6 @@ import keiyoushi.utils.toJsonElement
 
 @Source
 abstract class KumoPoi : Aesir() {
-
     override val apiUrl = "https://api.kumopoi.com/api/v1"
 
     override val cdnUrl = "https://kumo.gorae.my.id"

@@ -74,21 +74,22 @@ class MangaDto(
         title = this@MangaDto.title.trim()
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        description = buildString {
-            synopsis?.let { append(it.trim()) }
-            if (!alternativeTitles.isNullOrEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                alternativeTitles.forEach { append("- ", it.trim(), "\n") }
-            }
-        }.trim().ifEmpty { null }
+        description = synopsis?.trim()?.ifEmpty { null }
+        altTitles = alternativeTitles.orEmpty()
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.orEmpty().map { it.name })
             .distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = coverImage?.let { baseUrl.resolve(it)?.toString() }

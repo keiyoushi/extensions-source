@@ -60,7 +60,6 @@ import kotlin.time.Duration.Companion.milliseconds
 abstract class InitManga :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val intl = Intl(
@@ -87,6 +86,8 @@ abstract class InitManga :
     protected open val allGenresLabel = "Tümü"
 
     protected open val altTitleLabel = "Alternatif Başlık"
+
+    override val altTitlesHeading get() = altTitleLabel
 
     protected open val siteZone: ZoneId = ZoneId.of("Europe/Istanbul")
 
@@ -177,8 +178,8 @@ abstract class InitManga :
             status = parseStatus(this),
             description = MarkdownDescription.Builder()
                 .description(selectFirst("div#manga-description"))
-                .altTitles(selectFirst("span#comic-othername")?.text()?.split("; ", ", ", " | ", " / ").orEmpty(), altTitleLabel)
                 .build(),
+            altTitles = selectFirst("span#comic-othername")?.text()?.split("; ", ", ", " | ", " / ").orEmpty(),
             genres = select("div#genre-tags a:not(.uk-disabled)").map { it.text() },
         ).apply { memo = buildJsonObject { put(POST_ID_MEMO, postId) } }
     }
@@ -213,7 +214,7 @@ abstract class InitManga :
             "ongoing", "caught_up" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "season_end", "source_hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

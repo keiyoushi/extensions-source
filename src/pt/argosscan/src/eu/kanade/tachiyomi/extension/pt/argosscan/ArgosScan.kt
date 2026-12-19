@@ -18,7 +18,6 @@ import java.io.IOException
 
 @Source
 abstract class ArgosScan : KeiSource() {
-
     private val apiUrl = "https://api.argoscomics.online"
 
     override val supportsLatest = false

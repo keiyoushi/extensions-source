@@ -22,7 +22,6 @@ import org.jsoup.Jsoup
 
 @Source
 abstract class Nortverse : KeiSource() {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)

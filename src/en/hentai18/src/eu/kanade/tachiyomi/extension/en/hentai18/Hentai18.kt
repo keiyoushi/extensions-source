@@ -28,7 +28,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Hentai18 : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listUrl("top-hentai", page))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listUrl("new-manga-hentai", page))
@@ -103,10 +102,10 @@ abstract class Hentai18 : KeiSource() {
             ?.split(" / ", " | ")
             .orEmpty()
         description = MarkdownDescription.Builder()
-            .rating(info.selectFirst("[data-rate-avg]")?.text()?.toFloatOrNull(), max = 5, votes = info.selectFirst("[data-rate-count]")?.textOrNull()?.replace(",", "")?.toIntOrNull())
             .description(info.selectFirst(".hx-synopsis-text"))
-            .altTitles(altTitles)
             .build()
+        rating = SManga.Rating.of(info.selectFirst("[data-rate-avg]")?.text()?.toFloatOrNull(), max = 5, votes = info.selectFirst("[data-rate-count]")?.textOrNull()?.replace(",", "")?.toIntOrNull())
+        this.altTitles = altTitles
     }
 
     private fun listUrl(path: String, page: Int, sort: String? = null): HttpUrl = baseUrl.toHttpUrl().newBuilder()

@@ -57,13 +57,13 @@ class MangaResponseItem(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@MangaResponseItem.title.titleNm
         author = authors?.joinToString { it.authorNm }
-        description = buildString {
-            detail.titleExplanationLong?.let { append(Jsoup.parseBodyFragment(it).text()) }
-            detail.magazineNm?.let { append("\n\nMagazine: $it") }
-            detail.labelNm?.let { append("\n\nLabel: $it") }
-            detail.publisherNm?.let { append("\n\nPublisher: $it") }
-            if (detail.adultLevel == 1) append("\n\nRating: 18+")
-        }
+        description = detail.titleExplanationLong?.let { Jsoup.parseBodyFragment(it).text() }
+        if (detail.adultLevel == 1) contentRating = SManga.ContentRating.Adults
+        extraInfo = listOf(
+            SManga.ExtraInfo("Magazine", detail.magazineNm),
+            SManga.ExtraInfo("Label", detail.labelNm),
+            SManga.ExtraInfo("Publisher", detail.publisherNm),
+        )
         genres = floor?.genres?.map { it.genreNm }.orEmpty()
         thumbnailUrl = baseUrl + (detail.rsThumbnailLL ?: detail.rsThumbnailL ?: detail.rsThumbnailM ?: detail.rsThumbnailS)
     }

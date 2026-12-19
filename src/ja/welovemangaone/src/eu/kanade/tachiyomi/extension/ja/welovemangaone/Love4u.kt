@@ -15,7 +15,6 @@ import java.util.Calendar
 
 @Source
 abstract class Love4u : FMReader() {
-
     override fun latestUpdatesUrl(page: Int) = "$baseUrl/manga-list.html?page=$page&sort=last_update"
 
     override suspend fun fetchChapterList(manga: SManga, mangaPage: Document): List<SChapter> {

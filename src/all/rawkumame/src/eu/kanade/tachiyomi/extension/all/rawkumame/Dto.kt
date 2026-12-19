@@ -40,6 +40,12 @@ class SeriesDto(
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
         genres = (this@SeriesDto.genres + listOfNotNull(type?.replaceFirstChar { it.uppercase() }))
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -47,14 +53,8 @@ class SeriesDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            synopsis?.let { append(it) }
-            if (this@SeriesDto.altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                append(this@SeriesDto.altTitles.joinToString("\n") { "• $it" })
-            }
-        }
+        description = synopsis
+        altTitles = this@SeriesDto.altTitles
     }
 
     fun toSChapters(lang: String) = chapters.filter { lang in it.langs }.map { it.toSChapter(slug) }

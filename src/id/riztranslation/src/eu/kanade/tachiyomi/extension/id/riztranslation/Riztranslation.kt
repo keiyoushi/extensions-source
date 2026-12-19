@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Riztranslation : KeiSource() {
-
     private val apiUrl = "https://uefnaojxivvxeamljskn.supabase.co/rest/v1"
 
     private val apiHeaders: Headers

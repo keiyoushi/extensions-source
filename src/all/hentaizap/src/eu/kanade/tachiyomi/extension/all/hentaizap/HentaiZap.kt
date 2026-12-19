@@ -10,7 +10,6 @@ import kotlin.collections.set
 
 @Source
 abstract class HentaiZap : GalleryAdults() {
-
     override val mangaLang = when (lang) {
         "en" -> LANGUAGE_ENGLISH
         "ja" -> LANGUAGE_JAPANESE

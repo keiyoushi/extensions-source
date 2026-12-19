@@ -14,14 +14,11 @@ class SourceCategorySelector(
     name: String,
     categories: List<SourceCategory>,
 ) : Filter.Select<SourceCategory>(name, categories.toTypedArray()) {
-
     val selectedCategory: SourceCategory?
         get() = if (state > 0) values[state] else null
 
     companion object {
-
         private object CategoryPresets {
-
             val TOP = listOf(
                 SourceCategory("Top 3 days", "/top3/"),
                 SourceCategory("Top 7 days", "/top7/"),

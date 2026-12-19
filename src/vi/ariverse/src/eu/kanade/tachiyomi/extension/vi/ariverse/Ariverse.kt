@@ -35,7 +35,6 @@ import okhttp3.OkHttpClient
 abstract class Ariverse :
     KeiSource(),
     ConfigurableSource {
-
     private val apiUrl get() = baseUrl.replace("https://", "https://be.") + "/api/v1"
 
     private val imageUrl get() = baseUrl.replace("https://", "https://img.")

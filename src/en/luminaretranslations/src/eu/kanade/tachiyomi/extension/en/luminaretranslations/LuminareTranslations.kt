@@ -28,7 +28,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class LuminareTranslations : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR)))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
@@ -98,10 +97,10 @@ abstract class LuminareTranslations : KeiSource() {
                 else -> SManga.Status.UNKNOWN
             },
             description = MarkdownDescription.Builder()
-                .rating(info.selectFirst("#rate-avg")?.text()?.toDoubleOrNull(), max = 5, votes = info.selectFirst("#rate-count")?.text()?.trim('(', ')')?.toIntOrNull())
                 .description(info.selectFirst("#synopsis .text"))
-                .altTitles(info.select(".aka div span").map { it.text() })
                 .build(),
+            altTitles = info.select(".aka div span").map { it.text() },
+            rating = SManga.Rating.of(info.selectFirst("#rate-avg")?.text()?.toDoubleOrNull(), max = 5, votes = info.selectFirst("#rate-count")?.text()?.trim('(', ')')?.toIntOrNull()),
         )
     }
 

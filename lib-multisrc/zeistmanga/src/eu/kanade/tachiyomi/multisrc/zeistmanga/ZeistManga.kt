@@ -27,7 +27,6 @@ import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 
 abstract class ZeistManga : KeiSource() {
-
     protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     open fun apiUrl(feed: String = ""): HttpUrl.Builder {
@@ -275,6 +274,15 @@ abstract class ZeistManga : KeiSource() {
             }.trim()
             genres = profileManga.select(mangaDetailsSelectorGenres)
                 .map { it.text() }
+            // The type filter's labels
+            originalLanguage = genres.firstNotNullOfOrNull {
+                when (it.lowercase()) {
+                    "manga" -> "ja"
+                    "manhwa" -> "ko"
+                    "manhua" -> "zh"
+                    else -> null
+                }
+            }
             author = profileManga.selectFirst(mangaDetailsSelectorAuthor)?.text()
             artist = profileManga.selectFirst(mangaDetailsSelectorArtist)?.text()
             status = parseStatus(profileManga.selectFirst(mangaDetailsSelectorStatus)?.text() ?: "")
@@ -512,10 +520,13 @@ abstract class ZeistManga : KeiSource() {
 
     protected open val statusCancelledList = listOf(
         "cancelled",
+        "cancelado",
+    )
+
+    protected open val statusDroppedList = listOf(
         "dropped",
         "dropado",
         "abandonado",
-        "cancelado",
     )
 
     // Utils
@@ -531,6 +542,7 @@ abstract class ZeistManga : KeiSource() {
         in statusCompletedList -> SManga.Status.COMPLETED
         in statusHiatusList -> SManga.Status.ON_HIATUS
         in statusCancelledList -> SManga.Status.CANCELLED
+        in statusDroppedList -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

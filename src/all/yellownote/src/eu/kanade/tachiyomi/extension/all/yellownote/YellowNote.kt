@@ -35,7 +35,6 @@ import java.time.format.DateTimeFormatter
 abstract class YellowNote :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     // img.xchina.io blocks requests that do not look like browser image loads

@@ -7,7 +7,6 @@ import java.time.ZoneOffset
 
 @Source
 abstract class MangaDrama : InitManga() {
-
     override val mangaUrlDirectory = "manga"
 
     override val popularUrlSlug = "manga-ranking"

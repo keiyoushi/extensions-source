@@ -33,7 +33,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Manga168 : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
     }
@@ -127,7 +126,8 @@ abstract class Manga168 : KeiSource() {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS
-                "dropped", "cancelled" -> SManga.Status.CANCELLED
+                "cancelled" -> SManga.Status.CANCELLED
+                "dropped" -> SManga.Status.DROPPED
                 else -> SManga.Status.UNKNOWN
             }
         }

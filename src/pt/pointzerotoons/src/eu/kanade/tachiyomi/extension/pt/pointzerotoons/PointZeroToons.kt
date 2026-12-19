@@ -22,7 +22,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class PointZeroToons : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
@@ -99,11 +98,18 @@ abstract class PointZeroToons : KeiSource() {
             description = document.selectFirst(".inkra-series-synopsis")?.textOrNull()
             author = detail("Autor")
             genres = listOfNotNull(detail("Tipo")?.replaceFirstChar { it.uppercase() })
+            originalLanguage = when (detail("Tipo")?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
             status = when (detail("Status")?.lowercase()) {
                 "ongoing", "on-going" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS
-                "dropped", "canceled" -> SManga.Status.CANCELLED
+                "canceled" -> SManga.Status.CANCELLED
+                "dropped" -> SManga.Status.DROPPED
                 else -> SManga.Status.UNKNOWN
             }
         }

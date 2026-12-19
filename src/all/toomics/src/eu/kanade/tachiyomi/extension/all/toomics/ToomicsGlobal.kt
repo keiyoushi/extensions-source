@@ -29,7 +29,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class ToomicsGlobal : KeiSource() {
-
     private val siteLang: String
         get() = when (lang) {
             "zh-Hans" -> "sc"

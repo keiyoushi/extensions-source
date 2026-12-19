@@ -36,14 +36,20 @@ class WorkDto(
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
         description = MarkdownDescription.Builder()
             .description(this@WorkDto.description)
-            .altTitles(listOfNotNull(alternativeTitle), "Título alternativo")
-            .field("Scan", scan?.name)
             .build()
+        altTitles = listOfNotNull(alternativeTitle)
+        extraInfo = listOf(SManga.ExtraInfo("Scan", scan?.name))
         genres = buildList {
             type?.let(::add)
             demographic?.takeIf { it != "NONE" }?.let(::add)
             workGenres.mapNotNullTo(this) { it.genres?.name }
         }.map(::humanize).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@WorkDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

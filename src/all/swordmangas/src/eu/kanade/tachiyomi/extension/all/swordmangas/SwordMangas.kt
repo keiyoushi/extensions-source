@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class SwordMangas : KeiSource() {
-
     // The site serves every series and chapter in both languages, under /esp and /en
     private val english get() = lang == "en"
 

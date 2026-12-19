@@ -77,8 +77,6 @@ class Manga(
         val app = runCatching { Injekt.get<Application>().packageName }.getOrNull()
         val groupTags = listOf("eu.kanade.tachiyomi.sy", "app.komikku")
             .any { app?.startsWith(it) == true }
-        val markdownDescription = listOf("app.mihon", "eu.kanade.tachiyomi.sy", "app.komikku")
-            .any { app?.startsWith(it) == true }
 
         return SManga.create().apply {
             url = id
@@ -87,62 +85,18 @@ class Manga(
                 ?.joinToString(transform = String::trim)
             author = authors?.split("•")
                 ?.joinToString(transform = String::trim)
-            description = buildString {
-                this@Manga.description?.also { append(it.trim(), "\n\n") }
-
-                startYear?.also { start ->
-                    append("Year: ", start)
-                    endYear?.also { end ->
-                        append(" - ", end)
-                    }
-                    append("\n\n")
-                }
-
-                buildList {
-                    this@Manga.altTitles?.split("•")
-                        ?.mapTo(this, String::trim)
-                    nativeTitles?.split("、")
-                        ?.mapTo(this, String::trim)
-                }.also {
-                    if (it.isNotEmpty()) {
-                        append("Alternative Name(s):\n")
-                        it.forEach { name ->
-                            append("- ", name, "\n")
-                        }
-                        append("\n")
-                    }
-                }
-
-                if (markdownDescription) {
-                    buildList {
-                        officialRaw?.also { add("Official Raw" to it) }
-                        officialEnglish?.also { add("Official English" to it) }
-                        links.al?.also {
-                            val url = "https://anilist.co/manga/$it"
-                            add("Anilist" to url)
-                        }
-                        links.mal?.also {
-                            val url = "https://myanimelist.net/manga/$it"
-                            add("MyAnimeList" to url)
-                        }
-                        links.mu?.also {
-                            val url = "https://www.mangaupdates.com/series/$it"
-                            add("MangaUpdates" to url)
-                        }
-                        links.md?.also {
-                            val url = "https://mangadex.org/title/$it"
-                            add("MangaDex" to url)
-                        }
-                    }.also {
-                        if (it.isNotEmpty()) {
-                            append("Links:\n")
-                            it.forEach { (name, link) ->
-                                append("- [$name]($link)\n")
-                            }
-                        }
-                    }
-                }
-            }.trim()
+            description = this@Manga.description?.trim()
+            extraInfo = listOf(SManga.ExtraInfo("Year", startYear?.let { start -> listOfNotNull(start, endYear).joinToString(" - ") }))
+            altTitles = this@Manga.altTitles?.split("•").orEmpty() + nativeTitles?.split("、").orEmpty()
+            externalLinks = listOfNotNull(
+                officialRaw?.let { SManga.ExternalLink("Official Raw", it) },
+                officialEnglish?.let { SManga.ExternalLink("Official English", it) },
+                links.al?.let { SManga.ExternalLink("Anilist", "https://anilist.co/manga/$it") },
+                links.mal?.let { SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it") },
+                links.mu?.let { SManga.ExternalLink("MangaUpdates", "https://www.mangaupdates.com/series/$it") },
+                links.md?.let { SManga.ExternalLink("MangaDex", "https://mangadex.org/title/$it") },
+            )
+            trackers = SManga.Trackers(aniList = links.al?.toString(), myAnimeList = links.mal?.toString())
             genres = buildList {
                 type?.also {
                     if (groupTags) {
@@ -166,6 +120,12 @@ class Manga(
                             tag.name
                         }
                     }
+            }
+            originalLanguage = when (type?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
             }
             status = when (this@Manga.status) {
                 "Ongoing" -> SManga.Status.ONGOING

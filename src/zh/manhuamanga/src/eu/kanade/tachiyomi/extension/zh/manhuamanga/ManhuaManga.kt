@@ -24,7 +24,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class ManhuaManga : MCCMSWeb() {
-
     override val config = MCCMSConfig(lazyLoadImageAttr = "data-src")
 
     // The cover server answers 567 without the site as Referer
@@ -82,8 +81,8 @@ abstract class ManhuaManga : MCCMSWeb() {
             "完结", "已完结" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(stats.firstNotNullOfOrNull { it.substringAfter("评分：", "").toFloatOrNull() }, max = 10)
         description = MarkdownDescription.Builder()
-            .rating(stats.firstNotNullOfOrNull { it.substringAfter("评分：", "").toFloatOrNull() })
             .description(document.selectFirst(".comic-description p")?.text())
             .build()
     }

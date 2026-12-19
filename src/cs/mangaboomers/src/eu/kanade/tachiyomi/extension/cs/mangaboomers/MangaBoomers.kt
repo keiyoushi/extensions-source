@@ -25,7 +25,6 @@ import okhttp3.RequestBody
 
 @Source
 abstract class MangaBoomers : KeiSource() {
-
     override val supportsFilterFetching = true
 
     private val baseHttpUrl get() = baseUrl.toHttpUrl()

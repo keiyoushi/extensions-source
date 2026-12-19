@@ -31,7 +31,6 @@ import kotlin.time.Clock
 
 @Source
 abstract class ReadToon : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val query = StatsQuery("views", START_DATE, Clock.System.now().toString(), "desc", page, PAGE_SIZE, CONTENT_TYPE)
         return trpcGet<ContentListDto>("contentStats.getStats", TrpcInput(query, DATE_META).toJsonString()).toMangasPage()

@@ -25,7 +25,6 @@ import java.util.Locale
 
 @Source
 abstract class AquellosQueTraducen : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsFilterFetching = true

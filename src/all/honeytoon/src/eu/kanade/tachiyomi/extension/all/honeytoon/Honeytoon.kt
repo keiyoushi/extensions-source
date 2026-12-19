@@ -41,7 +41,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Honeytoon :
     KeiSource(),
     ConfigurableSource {
-
     private val siteLangPath: String get() = if (lang == "pt-BR") "pt" else lang
 
     private val langPath: String get() = if (lang == "en") "" else "/$siteLangPath"

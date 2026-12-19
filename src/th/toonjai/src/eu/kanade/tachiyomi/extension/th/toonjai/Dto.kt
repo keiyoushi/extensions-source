@@ -40,8 +40,8 @@ class ContentDto(
             "COMPLETED" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(if (ratingTotal > 0) ratingValue / ratingTotal else null, max = 5, votes = ratingTotal)
         description = MarkdownDescription.Builder()
-            .rating(if (ratingTotal > 0) ratingValue / ratingTotal else null, max = 5, votes = ratingTotal)
             .description(this@ContentDto.description?.let { Jsoup.parseBodyFragment(it).body() })
             .build()
     }

@@ -21,7 +21,6 @@ import java.time.ZonedDateTime
 
 @Source
 abstract class Eggporncomics : KeiSource() {
-
     // Popular
 
     // couldn't find a page with popular comics, defaulting to the popular "anime-comics" category

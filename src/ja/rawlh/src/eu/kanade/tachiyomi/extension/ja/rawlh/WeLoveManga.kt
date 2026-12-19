@@ -11,7 +11,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class WeLoveManga : FMReader() {
-
     override val chapterUrlSelector = ""
 
     override fun pageListParse(document: Document): List<Page> = base64PageListParse(document)

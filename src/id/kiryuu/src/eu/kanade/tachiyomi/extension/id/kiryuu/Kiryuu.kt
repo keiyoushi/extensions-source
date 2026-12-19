@@ -7,7 +7,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class Kiryuu : NatsuId() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
     override fun chapterListUrl(mangaId: String) = super.chapterListUrl(mangaId).newBuilder()

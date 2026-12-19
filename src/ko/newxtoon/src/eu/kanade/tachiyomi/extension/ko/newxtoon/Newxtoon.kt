@@ -21,7 +21,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Newxtoon : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getComicList(page, "popular")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getComicList(page, "latest")

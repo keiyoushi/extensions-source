@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaBlackCat : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("manga")

@@ -28,7 +28,6 @@ class SearchPayload(
 )
 
 class StringifiedListSerializer<T>(elementSerializer: KSerializer<T>) : JsonTransformingSerializer<List<T>>(ListSerializer(elementSerializer)) {
-
     override fun transformSerialize(element: JsonElement) = JsonPrimitive(element.toJsonString())
 }
 

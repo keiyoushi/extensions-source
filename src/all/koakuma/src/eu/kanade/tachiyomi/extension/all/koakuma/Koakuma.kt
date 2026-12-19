@@ -27,6 +27,8 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -181,25 +183,11 @@ abstract class Koakuma :
         val rating = selectFirst("#gallery-box [data-rating-summary]")
 
         val description = MarkdownDescription.Builder()
-            .rating(
-                rating?.ownText()?.substringBefore(' ')?.toDoubleOrNull(),
-                max = 5,
-                votes = rating?.selectFirst("span")?.text()?.substringBefore(' ')?.filter(Char::isDigit)?.toIntOrNull(),
-            )
             .info(
                 category,
                 head.selectFirst("div:has(> span:containsOwn(Partition)) > span:last-child")?.text(),
                 head.selectFirst("div[title$=pages]")?.text(),
             )
-            .field("Published", head.selectFirst("time[datetime]")?.attr("datetime")?.substringBefore('T'))
-            .field("Uploaded by", selectFirst("#gallery-box dt:containsOwn(Uploader) + dd")?.text())
-            .field("Favorites", selectFirst("#gallery-box dd[data-stat=favorites]")?.attr("title"))
-            .apply {
-                tags.filterKeys { it !in GENRE_SUFFIXES }.forEach { (namespace, names) ->
-                    field(namespace.replaceFirstChar(Char::uppercase), names)
-                }
-            }
-            .altTitles(listOfNotNull(selectFirst("#gallery-title + div[lang] span")?.text()))
             .build()
 
         val title = selectFirst("#gallery-title")!!.text()
@@ -211,6 +199,19 @@ abstract class Koakuma :
             artist = tags["artist"]?.joinToString(),
             status = SManga.Status.COMPLETED,
             description = description,
+            rating = SManga.Rating.of(
+                rating?.ownText()?.substringBefore(' ')?.toDoubleOrNull(),
+                max = 5,
+                votes = rating?.selectFirst("span")?.text()?.substringBefore(' ')?.filter(Char::isDigit)?.toIntOrNull(),
+            ),
+            altTitles = listOfNotNull(selectFirst("#gallery-title + div[lang] span")?.text()),
+            language = tags["language"].orEmpty().mapNotNull { languageTag(it) }.toMangaLanguage(),
+            stats = SManga.Stats(likes = selectFirst("#gallery-box dd[data-stat=favorites]")?.attr("title")?.filter(Char::isDigit)?.toLongOrNull()),
+            extraInfo = tags.filterKeys { it !in GENRE_SUFFIXES }.map { (namespace, names) -> SManga.ExtraInfo(namespace.replaceFirstChar(Char::uppercase), names) } +
+                listOf(
+                    SManga.ExtraInfo("Published", head.selectFirst("time[datetime]")?.attr("datetime")?.substringBefore('T')),
+                    SManga.ExtraInfo("Uploaded by", selectFirst("#gallery-box dt:containsOwn(Uploader) + dd")?.text()),
+                ),
             genres = listOfNotNull(category) + GENRE_SUFFIXES.flatMap { (namespace, suffix) ->
                 tags[namespace].orEmpty().map { it + suffix }
             },

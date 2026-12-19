@@ -37,7 +37,6 @@ abstract class Mangadusleri : KeiSource() {
         if (response.request.url.toString().contains("register.php") ||
             response.request.url.toString().contains("login")
         ) {
-
             response.close()
 
             throw IOException("Bu içeriği görüntülemek için lütfen WebView'ı (küre simgesini) açın ve giriş yapın!")

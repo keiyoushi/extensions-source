@@ -44,7 +44,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Zaimanhua :
     KeiSource(),
     ConfigurableSource {
-
     private val mobileBaseUrl = "https://m.zaimanhua.com"
     private val apiUrl = "https://v4api.zaimanhua.com/app/v1"
     private val accountApiUrl = "https://account-api.zaimanhua.com/v1"

@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Xiaoaitoon : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=views".toHttpUrl())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=latest".toHttpUrl())
@@ -97,9 +96,9 @@ abstract class Xiaoaitoon : KeiSource() {
             "Tamamlandı" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = document.selectFirst(".series-alt")?.text()?.split(",")?.map { it.trim() }.orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series-summary .summary-text"))
-            .altTitles(document.selectFirst(".series-alt")?.text()?.split(",")?.map { it.trim() }.orEmpty())
             .build()
     }
 

@@ -30,7 +30,6 @@ import java.text.Normalizer
 
 @Source
 abstract class NexusMangas : KeiSource() {
-
     private val apiUrl = "https://$API_HOST/rest/v1"
 
     private val functionsUrl = "https://$API_HOST/functions/v1"

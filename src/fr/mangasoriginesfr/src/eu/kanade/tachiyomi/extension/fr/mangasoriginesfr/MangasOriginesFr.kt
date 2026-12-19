@@ -23,7 +23,6 @@ import java.util.Locale
 
 @Source
 abstract class MangasOriginesFr : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getCatalogue().getPage(page, "populaire")
 
     override suspend fun getLatestMangaList(page: Int) = getCatalogue().getPage(page, "recents")

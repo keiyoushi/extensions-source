@@ -22,7 +22,6 @@ import java.text.Normalizer
 
 @Source
 abstract class LocoRabiaZine : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getGallery(GalleryFilter().path)

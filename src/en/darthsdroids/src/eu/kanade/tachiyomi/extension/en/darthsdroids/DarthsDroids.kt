@@ -27,7 +27,6 @@ import kotlin.time.Duration.Companion.seconds
 // Shall problems arise, we’ll reduce the rate limit.
 @Source
 abstract class DarthsDroids : KeiSource() {
-
     private val baseUrlHost get() = baseUrl.toHttpUrl().host
 
     override val supportsLatest = false

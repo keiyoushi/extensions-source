@@ -15,7 +15,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @Source
 abstract class Supermega : KeiSource() {
-
     override val supportsLatest = false
     private fun createManga(): SManga = SManga.create().apply {
         setUrlWithoutDomain("/")

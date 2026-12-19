@@ -50,15 +50,9 @@ class DetailsResponse(
         title = name
         thumbnailUrl = imageUrl
         author = authors?.joinToString { it.name }
-        description = buildString {
-            this@DetailsResponse.description?.let { append(it) }
-            if (pub != null) {
-                append("\n\nPublisher: ${pub.name}")
-            }
-            if (eroticType == 4) {
-                append("\n\n18+")
-            }
-        }
+        description = this@DetailsResponse.description
+        if (eroticType == 4) contentRating = SManga.ContentRating.Adults
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", pub?.name))
         genres = buildList {
             categories?.mapTo(this) { it.name }
             metaList?.mapTo(this) { it.label }

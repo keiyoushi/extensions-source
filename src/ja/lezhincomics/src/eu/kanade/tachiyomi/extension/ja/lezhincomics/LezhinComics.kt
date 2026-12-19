@@ -44,7 +44,6 @@ import kotlin.time.TimeSource
 abstract class LezhinComics :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val baseHost get() = baseUrl.toHttpUrl().host

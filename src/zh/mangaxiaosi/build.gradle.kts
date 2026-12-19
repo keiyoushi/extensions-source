@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Manga Xiao Si"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.NSFW
 
     source {

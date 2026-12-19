@@ -19,7 +19,6 @@ import okhttp3.Response
 
 @Source
 abstract class StoneScape : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
 
     // ============================== Popular ==============================

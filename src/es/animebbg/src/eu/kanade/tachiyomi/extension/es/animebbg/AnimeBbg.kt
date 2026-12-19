@@ -26,7 +26,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class AnimeBbg : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // The catalogue's own order: recently updated first
@@ -135,10 +134,10 @@ abstract class AnimeBbg : KeiSource() {
         val rating = select(".abbgStats-item").firstOrNull { it.selectFirst(".abbgStats-lbl")?.text() == "Valoración" }
             ?.selectFirst(".abbgStats-num")?.text()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }
         description = MarkdownDescription.Builder()
-            .rating(rating, max = 5)
             .description(selectFirst(".abbgFicha-synopsis .bbWrapper"))
-            .altTitles(select(".abbgFicha-heroSub span").map { it.text() })
             .build()
+        this.rating = SManga.Rating.of(rating, max = 5)
+        altTitles = select(".abbgFicha-heroSub span").map { it.text() }
         thumbnailUrl = selectFirst(".abbgFicha-cover img")?.absUrl("src")
     }
 

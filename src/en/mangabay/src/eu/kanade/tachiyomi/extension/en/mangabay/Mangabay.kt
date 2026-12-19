@@ -17,7 +17,6 @@ import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.md5
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.ratingStars
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
@@ -30,7 +29,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Mangabay : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(DleGuardResolver.interceptor(baseUrl))
         addInterceptor { chain ->
@@ -177,30 +175,15 @@ abstract class Mangabay : KeiSource() {
         title = document.selectFirst("article.page header.page__header h1")!!.text()
         thumbnailUrl = document.selectFirst("div.page__poster img")?.absUrl("src")
 
-        val altTitles = document.selectFirst("header.page__header > .page__alt")
+        altTitles = document.selectFirst("header.page__header > .page__alt")
             ?.text()
             ?.split(Regex("""\s*[;,/·]\s*"""))
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
             .orEmpty()
-        val pageText = document.selectFirst("div.page__desc-text")?.text()
-        val score = document.selectFirst(".page__score-display .page__score-val")?.text()
+        description = document.selectFirst("div.page__desc-text")?.text()
         val votes = document.selectFirst(".page__score-display [data-vote-num-id]")?.text()?.toIntOrNull()
-        description = buildString {
-            val rating = score?.toDoubleOrNull()
-            if (rating != null && votes != null && votes > 0) {
-                append("${ratingStars(rating, max = 5)} $score · $votes ratings")
-            }
-            if (pageText != null) {
-                if (isNotEmpty()) append("\n\n")
-                append(pageText)
-            }
-            if (altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:")
-                altTitles.forEach { append("\n- ").append(it) }
-            }
-        }.ifEmpty { null }
+        rating = votes?.takeIf { it > 0 }?.let {
+            SManga.Rating.of(document.selectFirst(".page__score-display .page__score-val")?.text()?.toDoubleOrNull(), max = 5, votes = it)
+        }
 
         author = document.infoValue("Author")
         artist = document.infoValue("Artist")
@@ -216,6 +199,12 @@ abstract class Mangabay : KeiSource() {
         val tagGenres = document.select(".page__list > div:has(> dt:containsOwn(Genres)) > dd > a")
             .map { it.text().replaceFirstChar(Char::uppercaseChar) }
         genres = (listOfNotNull(type) + tagGenres)
+        originalLanguage = when (document.infoValue("Language")?.lowercase()) {
+            "japanese" -> "ja"
+            "korean" -> "ko"
+            "chinese" -> "zh"
+            else -> null
+        }
 
         status = when (document.infoValue("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

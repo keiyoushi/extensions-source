@@ -24,7 +24,6 @@ private const val PAGE_LIMIT = 24
 
 @Source
 abstract class Doujiva : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api/v1"
 
     // Stay well under the observed 100 req/min API budget.
@@ -137,6 +136,7 @@ abstract class Doujiva : KeiSource() {
             title = this@toSMangaOrNull.title
             thumbnailUrl = coverUrl?.takeIf { it.isNotBlank() }
             description = buildDescription()
+            language = this@toSMangaOrNull.language?.takeIf { it.isNotBlank() }
             genres = tags
                 .filter { it.category == "TAG" || it.category == "PARODY" }
                 .map { it.name.trim() }

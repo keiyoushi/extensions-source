@@ -29,7 +29,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Topmanga : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api/app/v1"
 
     private val preferences by getPreferencesLazy()

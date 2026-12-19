@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ComicLand : KeiSource() {
-
     private val apiUrl = "https://api.comicland.org/api"
 
     // ============================== Popular ==============================

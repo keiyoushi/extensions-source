@@ -24,7 +24,6 @@ import java.util.Locale
 
 @Source
 abstract class Kairatoon : KeiSource() {
-
     private val apiUrl get() = baseUrl.toHttpUrl().resolve("/api/")!!
 
     override suspend fun getPopularMangaList(page: Int) = getWebtoons(page, "popular")

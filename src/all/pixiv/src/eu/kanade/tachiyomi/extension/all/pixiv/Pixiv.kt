@@ -26,7 +26,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class Pixiv :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private fun apiUrl(href: String): HttpUrl.Builder = baseUrl.toHttpUrl().newBuilder(href)!!

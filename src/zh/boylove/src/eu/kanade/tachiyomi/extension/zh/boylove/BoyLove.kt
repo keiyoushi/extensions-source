@@ -25,7 +25,6 @@ import org.jsoup.select.Evaluator
 // 支持站点，不要添加屏蔽广告选项，何况广告本来就不多
 @Source
 abstract class BoyLove : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(UnscramblerInterceptor())
         .rateLimit(2)
 

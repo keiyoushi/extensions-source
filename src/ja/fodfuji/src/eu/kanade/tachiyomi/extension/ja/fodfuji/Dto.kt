@@ -80,12 +80,8 @@ class BookDetail(
         title = bookName
         thumbnailUrl = thumbnail
         author = authors?.joinToString { it.name }
-        description = buildString {
-            bookReviewLong?.let { append(Jsoup.parseBodyFragment(it).text()) }
-            if (publishers != null) {
-                append("\n\nPublisher: ${publishers.joinToString { it.name }}")
-            }
-        }
+        description = bookReviewLong?.let { Jsoup.parseBodyFragment(it).text() }
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publishers.orEmpty().map { it.name }))
         genres = buildList {
             this@BookDetail.genres?.mapTo(this) { it.name }
             subGenres?.mapTo(this) { it.name }

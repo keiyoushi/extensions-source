@@ -21,6 +21,7 @@ import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -29,7 +30,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 @Source
 abstract class QtoonUnoriginal : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     // The site page each listing page starts from: see getListing
@@ -119,8 +119,15 @@ abstract class QtoonUnoriginal : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn-clamp"))
-            .altTitles(document.selectFirst("#alt-titles")?.textNodes().orEmpty().map { it.text().trim() }.filter { it.isNotEmpty() })
             .build()
+        altTitles = document.selectFirst("#alt-titles")?.textNodes().orEmpty().map { it.text() }
+        // The series' path starts with its type
+        originalLanguage = when (document.selectFirst("link[rel=canonical]")?.absUrl("href")?.toHttpUrlOrNull()?.pathSegments?.firstOrNull()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
     }
 
     private fun parseChapters(document: Document) = document.select("#episode-list > li[data-ep-num]").mapNotNull { row ->

@@ -21,7 +21,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MinusCreators : KeiSource() {
-
     // The server answers 500 to bursts of about 20 requests, pages and API alike
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 10, period = 1.seconds) { it.host == siteUrl.host }
 

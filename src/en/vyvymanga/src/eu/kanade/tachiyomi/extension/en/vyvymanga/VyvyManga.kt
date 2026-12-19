@@ -119,10 +119,10 @@ abstract class VyvyManga : KeiSource() {
             artist = document.select(".pre-title:contains(Artist) ~ a").eachText().joinToString().ifEmpty { null }
             author = document.select(".pre-title:contains(Author) ~ a").eachText().joinToString().ifEmpty { null }
             description = MarkdownDescription.Builder()
-                .rating(rating?.groupValues?.get(1)?.toDoubleOrNull(), votes = rating?.groupValues?.get(2)?.replace(",", "")?.toIntOrNull())
                 .description(document.selectFirst(".summary > .content")?.wholeText())
-                .altTitles(document.selectFirst("h1.title + p:not(.text-info)")?.text()?.split(',', ';').orEmpty().filter { it.trim() != title })
                 .build()
+            this.rating = SManga.Rating.of(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 10, votes = rating?.groupValues?.get(2)?.replace(",", "")?.toIntOrNull())
+            altTitles = document.selectFirst("h1.title + p:not(.text-info)")?.text()?.split(',', ';').orEmpty().filter { it.trim() != title }
             genres = document.select(".pre-title:contains(Genres) ~ a").eachText()
             status = when (document.selectFirst(".pre-title:contains(Status) ~ span:not(.space)")?.text()) {
                 "Ongoing" -> SManga.Status.ONGOING

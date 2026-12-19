@@ -15,7 +15,6 @@ import okhttp3.OkHttpClient
  * This client is an adaptation of the following python repository: https://github.com/ssut/py-googletrans.
  */
 class GoogleTranslator(private val client: OkHttpClient, private val headers: () -> Headers) : TranslatorEngine {
-
     override suspend fun translate(from: String, to: String, text: String): String = try {
         fetchTranslatedText(from, to, text)
     } catch (_: Exception) {

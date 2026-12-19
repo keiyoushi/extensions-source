@@ -19,7 +19,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class MangaTube : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         connectTimeout(1.minutes)
         readTimeout(1.minutes)

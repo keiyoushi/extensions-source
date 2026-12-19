@@ -24,7 +24,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 abstract class OnePieceFans :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     private val internalLang: String get() = lang

@@ -7,7 +7,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class DarkRoomFansub : ZeistManga() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
     override val supportsLatest = false

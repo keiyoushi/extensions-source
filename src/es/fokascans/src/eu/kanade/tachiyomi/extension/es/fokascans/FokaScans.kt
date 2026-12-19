@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class FokaScans : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = MangasPage(getLibrary().map { it.toSManga() }, false)

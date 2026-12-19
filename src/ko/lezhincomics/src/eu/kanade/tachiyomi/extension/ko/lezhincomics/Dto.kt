@@ -6,7 +6,6 @@ import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.util.Locale
 import kotlin.time.Duration.Companion.hours
 
 @Serializable
@@ -43,8 +42,6 @@ private fun parseStatus(state: String?) = when (state) {
     else -> SManga.Status.UNKNOWN
 }
 
-private fun Long.grouped() = String.format(Locale.ROOT, "%,d", this)
-
 @Serializable
 class ArtistDto(
     val name: String,
@@ -79,17 +76,16 @@ class ComicPageDto(
         artist = content.artists.painters()
         genres = content.properties.tags
         status = parseStatus(content.state)
+        extraInfo = listOf(
+            SManga.ExtraInfo("공지", content.display.notice),
+            SManga.ExtraInfo("출판사", content.artists.filter { it.role == "publisher" }.map { it.name }),
+            SManga.ExtraInfo("저작권", content.metadata.copyright),
+        )
         description = MarkdownDescription.Builder()
-            .info(
-                content.display.schedule,
-                content.properties.viewCount?.let { "조회 ${it.grouped()}" },
-                content.properties.subscriptions?.let { "구독 ${it.grouped()}" },
-            )
+            .info(content.display.schedule)
             .description(content.display.synopsis)
-            .field("공지", content.display.notice)
-            .field("출판사", content.artists.filter { it.role == "publisher" }.map { it.name })
-            .field("저작권", content.metadata.copyright)
             .build()
+        stats = SManga.Stats(views = content.properties.viewCount, followers = content.properties.subscriptions)
     }
 }
 

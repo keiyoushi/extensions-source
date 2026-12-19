@@ -47,12 +47,13 @@ class SeriesDto(
             metadata.status == "ENDED" && metadata.totalBookCount != null && booksCount < metadata.totalBookCount -> SManga.Status.PUBLISHING_FINISHED
             metadata.status == "ENDED" -> SManga.Status.COMPLETED
             metadata.status == "ONGOING" -> SManga.Status.ONGOING
-            metadata.status == "ABANDONED" -> SManga.Status.CANCELLED
+            metadata.status == "ABANDONED" -> SManga.Status.DROPPED
             metadata.status == "HIATUS" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
         genres = (metadata.genres + metadata.tags + booksMetadata.tags).sorted().distinct()
         description = metadata.summary.ifBlank { booksMetadata.summary }
+        language = metadata.language.ifBlank { null }
         booksMetadata.authors.groupBy({ it.role }, { it.name }).let { map ->
             author = map["writer"]?.distinct()?.joinToString()
             artist = map["penciller"]?.distinct()?.joinToString()

@@ -24,7 +24,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class HentaiYaoi : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
@@ -96,10 +95,12 @@ abstract class HentaiYaoi : KeiSource() {
         genres = (document.postItem("Categorias") + document.postItem("Tags"))
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".post-texto > p"))
-            .field("Paródia", document.postItem("Paródia"))
-            .field("Cor", document.postItem("Cor"))
-            .field("Tradutor", document.postItem("Tradutor"))
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Paródia", document.postItem("Paródia")),
+            SManga.ExtraInfo("Cor", document.postItem("Cor")),
+            SManga.ExtraInfo("Tradutor", document.postItem("Tradutor")),
+        )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

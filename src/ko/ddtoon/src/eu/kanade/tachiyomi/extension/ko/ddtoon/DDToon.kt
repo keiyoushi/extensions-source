@@ -24,7 +24,6 @@ import java.util.Locale
 
 @Source
 abstract class DDToon : KeiSource() {
-
     // Old domains redirect to the current one
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
         client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() },

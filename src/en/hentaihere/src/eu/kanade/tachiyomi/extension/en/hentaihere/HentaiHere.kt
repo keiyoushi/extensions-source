@@ -23,7 +23,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class HentaiHere : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/browse/newest/page-$page", Fetch.DOCUMENT).asJsoup())

@@ -33,7 +33,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Newtoki : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getWorkList(page, ListingFilter.listings[0], "views", FilterList())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getWorkList(page, ListingFilter.listings[0], "new", FilterList())

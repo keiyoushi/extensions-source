@@ -39,7 +39,6 @@ import java.io.IOException
 abstract class NoyAcg :
     KeiSource(),
     ConfigurableSource {
-
     private val pref by getPreferencesLazy()
     private val imgBaseUrl get() = baseUrl.replace("api", "img")
     private val loginLock = Any()

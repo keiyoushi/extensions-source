@@ -16,14 +16,8 @@ class MangaDetailsDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        description = buildString {
-            this@MangaDetailsDto.description?.let { append(it) }
-            alternateName?.takeIf { it.isNotBlank() }?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Nama Alternatif: ")
-                append(it)
-            }
-        }
+        description = this@MangaDetailsDto.description
+        altTitles = listOfNotNull(alternateName)
         thumbnailUrl = image
         author = this@MangaDetailsDto.author?.name
         genres = this@MangaDetailsDto.genre.orEmpty()

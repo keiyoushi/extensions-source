@@ -26,7 +26,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Airibox : KeiSource() {
-
     // LiteSpeed answers pages asked for less than about two seconds apart with a bot check (403); images are not limited
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 1, period = 2.seconds) {
         it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/wp-content/")

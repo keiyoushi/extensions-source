@@ -23,7 +23,6 @@ private val dateFormat = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ENGLISH)
 
 @Source
 abstract class Manhwa18 : KeiSource() {
-
     // ============================== Popular ==============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/tim-kiem?sort=top&page=$page".toHttpUrl())

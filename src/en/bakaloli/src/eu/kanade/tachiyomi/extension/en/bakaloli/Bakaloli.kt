@@ -17,7 +17,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Bakaloli : KeiSource() {
-
     // The whole site is one folder tree (an h5ai index): every series is a folder of the root
     override suspend fun getPopularMangaList(page: Int) = MangasPage(series().map { it.toSManga(baseUrl) }, false)
 

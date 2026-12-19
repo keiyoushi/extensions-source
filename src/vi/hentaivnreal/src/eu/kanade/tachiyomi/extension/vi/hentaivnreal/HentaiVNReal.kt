@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class HentaiVNReal : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
     // ============================== Popular ===============================
@@ -159,13 +158,8 @@ abstract class HentaiVNReal : KeiSource() {
             ?.nextElementSibling()
             ?.wholeText()
             ?.trim()
-        description = buildString {
-            otherNames?.takeIf { it.isNotBlank() }?.let { append("Tên khác: ", it) }
-            synopsis?.takeIf { it.isNotBlank() }?.let {
-                if (isNotEmpty()) append("\n")
-                append(it)
-            }
-        }.ifEmpty { null }
+        description = synopsis
+        altTitles = listOfNotNull(otherNames)
 
         genres = info.select("p:has(.info:contains(Thể Loại)) a.tag")
             .map { it.text() }

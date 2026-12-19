@@ -23,10 +23,12 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -39,6 +41,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import org.jsoup.parser.Parser
+import java.util.Locale
 
 @Source
 abstract class XCOMIC :
@@ -458,7 +461,18 @@ abstract class XCOMIC :
         return comic.toSManga(baseUrl, ::cleanTitleIfNeeded, title, uploaders).apply {
             url = manga.url
             memo = buildJsonObject {}
+            originalLanguage = title.originalLanguage?.let(::languageTag)
+            if (lang == "all") {
+                language = editions.sources.mapNotNull { edition -> edition.translatedLanguage?.let(::languageTag) }.toMangaLanguage()
+            }
         }
+    }
+
+    // The site's language codes ("pt_br", "zh_hk", "_t" for other) as BCP 47 tags
+    private fun languageTag(code: String): String? = when (code) {
+        "", "_t" -> null
+        "zh_hk" -> "zh-Hant"
+        else -> Locale.forLanguageTag(code.replace('_', '-')).toLanguageTag()
     }
 
     private class ChapterEdition(

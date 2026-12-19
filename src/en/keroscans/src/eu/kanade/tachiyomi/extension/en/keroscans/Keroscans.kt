@@ -17,6 +17,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
@@ -35,7 +36,6 @@ import kotlin.time.Instant
 abstract class Keroscans :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getApiMangasPage(page, "popular")
@@ -122,27 +122,33 @@ abstract class Keroscans :
             document.select("ul[aria-label=\"Genres\"] li").forEach { add(it.text().trim()) }
             document.select("ul[aria-label=\"Tags\"] li").forEach { add(it.text().substringAfter('#').trim()) }
         }.distinct()
+        originalLanguage = when (details["Type"]?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder().apply {
             info(
-                // Currently, no manga has ratings, so the format is unknown. Use .rating() when format is known.
-                details["Rating"]?.takeIf { it != "Not rated yet" },
-                details["Released"],
                 details["Type"],
                 details["Format"],
                 details["Language"],
             )
             description(document.selectFirst(".ks-sp__summary")?.wholeText()?.trim())
-            altTitles(
-                detailsElement
-                    ?.select("h2:contains(Also known as) + ul li")
-                    ?.map { it.text().trim() }
-                    ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
-                    ?.distinct()
-                    ?: emptyList(),
-            )
-            details["Chapters"]?.let { field("Chapters", it) }
-            details["Views"]?.let { field("Views", it) }
         }.build()
+        stats = SManga.Stats(views = details["Views"]?.parseCount())
+        altTitles = detailsElement
+            ?.select("h2:contains(Also known as) + ul li")
+            ?.map { it.text().trim() }
+            ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            ?.distinct()
+            ?: emptyList()
+        extraInfo = listOf(
+            // Currently, no manga has ratings, so the format is unknown. Use rating when format is known.
+            SManga.ExtraInfo("Rating", details["Rating"]?.takeIf { it != "Not rated yet" }),
+            SManga.ExtraInfo("Released", details["Released"]),
+            SManga.ExtraInfo("Chapters", details["Chapters"]),
+        )
     }
 
     override suspend fun getMangaUpdate(

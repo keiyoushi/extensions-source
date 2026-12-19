@@ -68,22 +68,18 @@ class MangaDetailsDto(
     private val authors: List<Value> = emptyList(),
     val isUpcoming: Boolean? = null,
 ) {
-
     fun toSManga() = SManga.create().apply {
         this.title = this@MangaDetailsDto.title
         this.thumbnailUrl = this@MangaDetailsDto.thumbnail
         this.status = when (this@MangaDetailsDto.status.lowercase()) {
-            "active", "up_to_date", "coming_soon" -> SManga.Status.ONGOING
+            "active", "up_to_date" -> SManga.Status.ONGOING
+            "coming_soon" -> SManga.Status.UPCOMING
             "hiatus" -> SManga.Status.ON_HIATUS
             "finished" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        this.description = buildString {
-            append(this@MangaDetailsDto.description)
-            if (this@MangaDetailsDto.altTitles.isNotEmpty()) {
-                appendLine("\n\nTitulos alternativos: ${this@MangaDetailsDto.altTitles.joinToString()}")
-            }
-        }
+        this.description = this@MangaDetailsDto.description
+        this.altTitles = this@MangaDetailsDto.altTitles
 
         genres = genders.map { it.name }
         authors.joinToString { it.name }.takeIf(String::isNotBlank)?.let { author = it }

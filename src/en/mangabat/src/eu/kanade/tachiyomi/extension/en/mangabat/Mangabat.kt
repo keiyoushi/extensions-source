@@ -6,7 +6,6 @@ import keiyoushi.source.model.SManga
 
 @Source
 abstract class Mangabat : MangaBox() {
-
     override val mirrorLegacyMap = mapOf(
         "https://www.mangabats.com" to true,
     )

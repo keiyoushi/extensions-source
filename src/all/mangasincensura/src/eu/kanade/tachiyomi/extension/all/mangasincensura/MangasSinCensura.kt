@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MangasSinCensura : KeiSource() {
-
     private val siteUrl get() = baseUrl.toHttpUrl()
 
     // The site lists its whole catalogue at once, with no dates

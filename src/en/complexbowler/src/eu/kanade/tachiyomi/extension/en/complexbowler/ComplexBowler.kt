@@ -21,7 +21,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class ComplexBowler : KeiSource() {
-
     // The home page is the site's only list: the group's few projects
     override val supportsLatest = false
 
@@ -83,8 +82,8 @@ abstract class ComplexBowler : KeiSource() {
                     title = project.title
                     description = MarkdownDescription.Builder()
                         .apply { section.select("> p").forEach { description(it) } }
-                        .altTitles(listOf(section.selectFirst("h2")!!.text()).filter { it != project.title })
                         .build()
+                    altTitles = listOf(section.selectFirst("h2")!!.text()).filter { it != project.title }
                     thumbnailUrl = project.thumbnailUrl
                     status = project.status
                     updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE

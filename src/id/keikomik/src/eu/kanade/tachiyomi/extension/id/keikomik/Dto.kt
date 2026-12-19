@@ -57,17 +57,23 @@ class SeriesDto(
         thumbnailUrl = image
         author = this@SeriesDto.author?.takeUnless { it.isBlank() }
         genres = (this@SeriesDto.genre + themes + demographic).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(rate, max = 10)
+        altTitles = name2?.split(",").orEmpty()
         description = MarkdownDescription.Builder()
-            .rating(rate)
             .info(type, rilis)
             .description(this@SeriesDto.description)
-            .altTitles(name2?.split(",").orEmpty())
             .build()
     }
 }

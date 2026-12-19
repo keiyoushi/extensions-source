@@ -33,7 +33,6 @@ import kotlin.time.TimeSource
 
 @Source
 abstract class Aurora : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3, 1.seconds)
         .addCookie("mnx_adulto" to "1")
 

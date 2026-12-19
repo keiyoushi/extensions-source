@@ -16,7 +16,6 @@ import okhttp3.Response
 
 @Source
 abstract class Hiperdex : Hiper() {
-
     override fun Headers.Builder.configureHeaders(): Headers.Builder = this
         .set("x-cfg-auth", "yceqt7qgu004")
 
@@ -109,8 +108,7 @@ abstract class Hiperdex : Hiper() {
     override fun parseMangaDetails(response: Response): SManga = super.parseMangaDetails(response).apply {
         val cleanedTitle = title.cleanTitleIfNeeded()
         if (cleanedTitle != title.trim()) {
-            description = listOfNotNull(title, description)
-                .joinToString("\n\n")
+            altTitles = listOf(title) + altTitles
             title = cleanedTitle
         }
     }

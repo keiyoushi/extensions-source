@@ -59,12 +59,18 @@ class SeriesDetailsDto(
         artist = artist,
         status = statusOf(status),
         genres = (listOf(type.lowercase().replaceFirstChar(Char::titlecase)) + genres.map { it.name }).distinct(),
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         description = MarkdownDescription.Builder()
-            .rating(stats.averageRating, max = 5, votes = stats.reviewCount)
-            .field("Released", releaseDate)
             .description(description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles(alternativeTitles?.lines().orEmpty())
             .build(),
+        altTitles = alternativeTitles?.lines().orEmpty(),
+        rating = SManga.Rating.of(stats.averageRating, max = 5, votes = stats.reviewCount),
+        extraInfo = listOf(SManga.ExtraInfo("Released", releaseDate)),
     )
 }
 
@@ -120,9 +126,11 @@ class ImageDto(
 )
 
 private fun statusOf(status: String) = when (status) {
-    "ONGOING", "MASS_RELEASED", "COMING_SOON" -> SManga.Status.ONGOING
+    "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
+    "COMING_SOON" -> SManga.Status.UPCOMING
     "COMPLETED" -> SManga.Status.COMPLETED
     "HIATUS" -> SManga.Status.ON_HIATUS
-    "CANCELLED", "DROPPED" -> SManga.Status.CANCELLED
+    "CANCELLED" -> SManga.Status.CANCELLED
+    "DROPPED" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }

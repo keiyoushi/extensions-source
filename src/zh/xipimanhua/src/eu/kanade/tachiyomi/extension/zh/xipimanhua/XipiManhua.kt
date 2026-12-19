@@ -33,6 +33,7 @@ import kotlin.time.Clock
 abstract class XipiManhua :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "別名"
 
     private val preferences by getPreferencesLazy()
 

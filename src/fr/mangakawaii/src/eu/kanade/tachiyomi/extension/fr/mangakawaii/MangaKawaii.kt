@@ -21,7 +21,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaKawaii : KeiSource() {
-
     // ============================== Popular ==============================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/mangas".toHttpUrl().newBuilder()
@@ -129,17 +128,7 @@ abstract class MangaKawaii : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
 
-        val altNames = info.getOrNull(1)?.text().orEmpty()
-        if (altNames.isNotEmpty()) {
-            description = buildString {
-                if (!description.isNullOrBlank()) {
-                    append(description)
-                    append("\n\n")
-                }
-                append("Alternative Names: ")
-                append(altNames)
-            }
-        }
+        altTitles = listOfNotNull(info.getOrNull(1)?.text())
     }
 
     private suspend fun parseChapters(document: Document): List<SChapter> {

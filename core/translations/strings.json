@@ -3,59 +3,111 @@
     "mirrorTitle": "Preferred Mirror",
     "customUrlTitle": "Custom Base URL",
     "customUrlDialogMessage": "Leave blank to use the default URL.",
-    "filterFetchHint": "Tap 'Reset' to load filters"
+    "filterFetchHint": "Tap 'Reset' to load filters",
+    "altTitlesHeading": "Alternative Names",
+    "linksHeading": "Links"
   },
   "ar": {
     "mirrorTitle": "الخادم البديل المفضل",
     "customUrlTitle": "عنوان أساسي مخصص",
     "customUrlDialogMessage": "اترك الحقل فارغًا لاستخدام العنوان الافتراضي",
-    "filterFetchHint": "اضغط على 'إعادة تعيين' لتحميل الفلاتر"
+    "filterFetchHint": "اضغط على 'إعادة تعيين' لتحميل الفلاتر",
+    "altTitlesHeading": "أسماء أخرى",
+    "linksHeading": "روابط"
+  },
+  "cs": {
+    "altTitlesHeading": "Alternativní názvy",
+    "linksHeading": "Odkazy"
   },
   "de": {
-    "filterFetchHint": "Tippe auf „Zurücksetzen“, um die Filter zu laden"
+    "filterFetchHint": "Tippe auf „Zurücksetzen“, um die Filter zu laden",
+    "altTitlesHeading": "Alternative Titel",
+    "linksHeading": "Links"
   },
   "es": {
     "mirrorTitle": "Dominio preferido",
     "customUrlTitle": "URL base personalizada",
     "customUrlDialogMessage": "Dejar en blanco para usar la predeterminada",
-    "filterFetchHint": "Pulse 'Restablecer' para cargar los filtros"
+    "filterFetchHint": "Pulse 'Restablecer' para cargar los filtros",
+    "altTitlesHeading": "Nombres alternativos",
+    "linksHeading": "Enlaces"
+  },
+  "fr": {
+    "altTitlesHeading": "Titres alternatifs",
+    "linksHeading": "Liens"
+  },
+  "id": {
+    "altTitlesHeading": "Judul Alternatif",
+    "linksHeading": "Tautan"
+  },
+  "it": {
+    "altTitlesHeading": "Titoli alternativi",
+    "linksHeading": "Link"
   },
   "ja": {
-    "filterFetchHint": "「リセット」をタップしてフィルターを読み込む"
+    "filterFetchHint": "「リセット」をタップしてフィルターを読み込む",
+    "altTitlesHeading": "別名",
+    "linksHeading": "リンク"
+  },
+  "ko": {
+    "altTitlesHeading": "다른 제목",
+    "linksHeading": "링크"
   },
   "pt-BR": {
     "mirrorTitle": "Domínio preferido",
     "customUrlTitle": "URL base personalizada",
     "customUrlDialogMessage": "Deixe em branco para usar a URL padrão",
-    "filterFetchHint": "Toque em 'Redefinir' para carregar os filtros"
+    "filterFetchHint": "Toque em 'Redefinir' para carregar os filtros",
+    "altTitlesHeading": "Títulos alternativos",
+    "linksHeading": "Links"
   },
   "ru": {
     "mirrorTitle": "Домен",
     "customUrlTitle": "Домен",
     "customUrlDialogMessage": "Оставьте пустым, чтобы использовать домен по умолчанию",
-    "filterFetchHint": "Нажмите «Сбросить», чтобы загрузить фильтры"
+    "filterFetchHint": "Нажмите «Сбросить», чтобы загрузить фильтры",
+    "altTitlesHeading": "Альтернативные названия",
+    "linksHeading": "Ссылки"
+  },
+  "th": {
+    "altTitlesHeading": "ชื่ออื่น",
+    "linksHeading": "ลิงก์"
+  },
+  "tr": {
+    "altTitlesHeading": "Alternatif isimler",
+    "linksHeading": "Bağlantılar"
   },
   "uk": {
-    "filterFetchHint": "Натисніть «Скинути», щоб завантажити фільтри"
+    "filterFetchHint": "Натисніть «Скинути», щоб завантажити фільтри",
+    "altTitlesHeading": "Альтернативні назви",
+    "linksHeading": "Посилання"
   },
   "vi": {
     "mirrorTitle": "Chọn tên miền",
     "customUrlTitle": "Tên miền tự chọn",
-    "customUrlDialogMessage": "Bỏ trống để sử dụng giá trị mặc định"
+    "customUrlDialogMessage": "Bỏ trống để sử dụng giá trị mặc định",
+    "altTitlesHeading": "Tên khác",
+    "linksHeading": "Liên kết"
   },
   "zh": {
     "mirrorTitle": "镜像站点",
     "customUrlTitle": "自定义基础 URL",
-    "customUrlDialogMessage": "留空则使用默认 URL"
+    "customUrlDialogMessage": "留空则使用默认 URL",
+    "altTitlesHeading": "别名",
+    "linksHeading": "链接"
   },
   "zh-Hans": {
     "mirrorTitle": "镜像站点",
     "customUrlTitle": "自定义基础 URL",
-    "customUrlDialogMessage": "留空则使用默认 URL"
+    "customUrlDialogMessage": "留空则使用默认 URL",
+    "altTitlesHeading": "别名",
+    "linksHeading": "链接"
   },
   "zh-Hant": {
     "mirrorTitle": "鏡像站點",
     "customUrlTitle": "自訂基本 URL",
-    "customUrlDialogMessage": "留空則使用預設 URL"
+    "customUrlDialogMessage": "留空則使用預設 URL",
+    "altTitlesHeading": "別名",
+    "linksHeading": "連結"
   }
 }

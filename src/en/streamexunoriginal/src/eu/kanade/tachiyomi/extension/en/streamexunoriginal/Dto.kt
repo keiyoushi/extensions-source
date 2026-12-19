@@ -43,9 +43,9 @@ class MediaDto(
         genres = this@MediaDto.genres
         description = MarkdownDescription.Builder()
             .description(this@MediaDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("Format", format?.replace('_', ' ')?.lowercase()?.replaceFirstChar(Char::uppercase))
-            .altTitles(this@MediaDto.title.others)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Format", format?.replace('_', ' ')?.lowercase()?.replaceFirstChar(Char::uppercase)))
+        altTitles = this@MediaDto.title.others
         status = when (this@MediaDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED

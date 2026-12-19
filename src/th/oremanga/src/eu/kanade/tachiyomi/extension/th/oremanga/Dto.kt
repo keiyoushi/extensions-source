@@ -47,14 +47,20 @@ class SeriesDto(
         title = titleTh
         thumbnailUrl = cover
         genres = (this@SeriesDto.genres.map { it.name } + type.replaceFirstChar(Char::uppercase)).distinct()
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(titleEn, titleOriginal).filter { it != titleTh }
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(listOfNotNull(titleEn, titleOriginal).filter { it != titleTh }, "ชื่ออื่น")
             .build()
     }
 }

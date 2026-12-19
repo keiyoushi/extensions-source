@@ -29,7 +29,6 @@ import okhttp3.OkHttpClient
 abstract class SchaleScans :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     override val supportsRelatedMangas = true

@@ -10,7 +10,6 @@ import kotlin.time.Duration.Companion.seconds
 const val SESSION_COOKIE = "__Secure-infinityscans.data"
 
 class WebviewInterceptor(private val baseUrl: String) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val userAgent = request.header("User-Agent")

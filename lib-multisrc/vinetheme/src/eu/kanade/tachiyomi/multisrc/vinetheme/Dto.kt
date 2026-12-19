@@ -198,20 +198,32 @@ class MangaDto(
             addAll(this@MangaDto.genres.map { it.displayName })
             addAll(tags.map { it.displayName })
         }.distinct()
+        originalLanguage = when (origin) {
+            "JAPANESE" -> "ja"
+            "KOREAN" -> "ko"
+            "CHINESE" -> "zh"
+            else -> when (type) {
+                "MANGA" -> "ja"
+                "MANHWA" -> "ko"
+                "MANHUA" -> "zh"
+                else -> null
+            }
+        }
+        altTitles = (listOfNotNull(originalTitle) + aliases).filterNot { it.trim().equals(title, ignoreCase = true) }
+        rating = SManga.Rating.of(this@MangaDto.rating.takeIf { it > 0 }, max = 10, votes = ratingCount)
         description = MarkdownDescription.Builder()
-            // Scored out of 10, shown by the site as five stars
-            .rating(this@MangaDto.rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)
             .info(
                 "Featured".takeIf { isHot },
                 "Mature".takeIf { isMature },
                 salePercent?.takeIf { it > 0 }?.let { "Sale: $it%" },
             )
-            .field("Type", type.toLabel())
-            .field("Origin", origin.toLabel())
             .separator()
             .description(this@MangaDto.description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles((listOfNotNull(originalTitle) + aliases).filterNot { it.trim().equals(title, ignoreCase = true) })
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Type", type.toLabel()),
+            SManga.ExtraInfo("Origin", origin.toLabel()),
+        )
     }
 }
 
@@ -313,10 +325,10 @@ private fun String.toSMangaStatus(): SManga.Status = when (this) {
     "ONGOING" -> SManga.Status.ONGOING
     "COMPLETED" -> SManga.Status.COMPLETED
     "HIATUS" -> SManga.Status.ON_HIATUS
-    "DROPPED" -> SManga.Status.CANCELLED
+    "DROPPED" -> SManga.Status.DROPPED
     "CANCELLED" -> SManga.Status.CANCELLED
     "DISCONTINUED" -> SManga.Status.CANCELLED
-    "UPCOMING" -> SManga.Status.ONGOING
+    "UPCOMING" -> SManga.Status.UPCOMING
     else -> SManga.Status.UNKNOWN
 }
 

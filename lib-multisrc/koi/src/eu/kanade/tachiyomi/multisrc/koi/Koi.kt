@@ -35,7 +35,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 abstract class Koi : KeiSource() {
-
     protected open val mangaPath = "truyen-tranh"
 
     protected open val popularPath = "nhieu-xem-nhat"
@@ -184,17 +183,14 @@ abstract class Koi : KeiSource() {
             .map { it.text() }
         status = parseStatus(document.selectFirst("span.comic-stt")?.text())
         // Only long synopses get the "Xem Thêm" wrapper, short ones sit bare next to the follow button
-        description = parseDescription(
-            document.selectFirst(".intro-container"),
-            listOfNotNull(document.selectFirst("strong:contains(Tên khác) + span")?.text()?.takeUnless(::isPlaceholder)),
-        )
+        description = parseDescription(document.selectFirst(".intro-container"))
+        altTitles = listOfNotNull(document.selectFirst("strong:contains(Tên khác) + span")?.text()?.takeUnless(::isPlaceholder))
     }
 
-    protected fun parseDescription(synopsis: Element?, altTitles: List<String> = emptyList()): String? {
+    protected fun parseDescription(synopsis: Element?): String? {
         synopsis?.select(".follow-container, .hide-long-text-shadow")?.remove()
         return MarkdownDescription.Builder()
             .description(synopsis?.takeUnless { isPlaceholder(it.text()) })
-            .altTitles(altTitles)
             .build()
             // Some uploaders paste Markdown: drop its heading marks, bold marks and closing rule
             ?.replace(pastedMarkdownRegex, "")

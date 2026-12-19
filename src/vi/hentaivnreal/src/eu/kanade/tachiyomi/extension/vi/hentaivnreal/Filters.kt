@@ -29,7 +29,6 @@ class Genre(name: String, val slug: String) : Filter.TriState(name) {
 class GenreFilter(genres: List<Genre>) : Filter.Group<Genre>("Thể loại", genres)
 
 open class UriPartFilter(displayName: String, private val pairs: Array<Pair<String, String>>, state: Int = 0) : Filter.Select<String>(displayName, pairs.map { it.first }.toTypedArray(), state) {
-
     fun toUriPart(): String = pairs[state].second
 }
 

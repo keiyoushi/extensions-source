@@ -34,6 +34,12 @@ class MangaDto(
         artist = artists?.joinToString()
         author = authors?.joinToString()
         genres = ((this@MangaDto.genres ?: emptyList()) + listOfNotNull(type, this@MangaDto.contentRating))
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "hiatus" -> SManga.Status.ON_HIATUS

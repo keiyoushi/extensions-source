@@ -35,6 +35,12 @@ class MangaDto(
         title = this@MangaDto.title
         thumbnailUrl = cover
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.map(GenreDto::name))
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -42,13 +48,8 @@ class MangaDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            synopsis?.takeIf(String::isNotBlank)?.let(::appendLine)
-            alternativeTitles?.filter(String::isNotBlank)?.takeIf(List<String>::isNotEmpty)?.let {
-                appendLine()
-                append("Títulos alternativos: ", it.joinToString())
-            }
-        }.trim()
+        description = synopsis
+        altTitles = alternativeTitles.orEmpty()
     }
 }
 

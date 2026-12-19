@@ -75,7 +75,6 @@ import kotlin.time.Instant
 abstract class NamiComi :
     KeiSource(),
     ConfigurableSource {
-
     private val domain get() = baseUrl.toHttpUrl().host
     private val apiUrl get() = "https://api.$domain"
     private val cdnUrl get() = "https://uploads.$domain"
@@ -178,6 +177,8 @@ abstract class NamiComi :
                     ?.replaceFirstChar { it.uppercase(extLocale) }
                     ?.also { add(it) }
             }
+
+            originalLanguage = attr.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() }
 
             attributes.title.let { titleMap ->
                 title = titleMap[extLang] ?: titleMap["en"] ?: titleMap.values.first()

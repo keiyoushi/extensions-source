@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class YureiScan : KeiSource() {
-
     // The series page lists every series at once
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/manga_list.php", Fetch.DOCUMENT).asJsoup()
@@ -106,23 +105,30 @@ abstract class YureiScan : KeiSource() {
         author = info["Auteur"]
         artist = info["Artiste"]
         genres = select(".genres-list .genre-tag").map { it.text() }
+        originalLanguage = when (info["Type"]?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (info["Statut"]?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED
-            "abandonné" -> SManga.Status.CANCELLED
+            "abandonné" -> SManga.Status.DROPPED
             "en pause" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
         if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
-            .rating(
-                selectFirst(".rating-avg-number")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = selectFirst(".rating-avg-count")?.text()?.substringBefore(" ")?.toIntOrNull(),
-            )
-            .info(info["Type"], info["Commencé le"]?.let { "Commencé le $it" })
+            .info(info["Type"])
             .description(selectFirst(".synopsis-section p"))
             .build()
+        rating = SManga.Rating.of(
+            selectFirst(".rating-avg-number")?.text()?.toDoubleOrNull(),
+            max = 5,
+            votes = selectFirst(".rating-avg-count")?.text()?.substringBefore(" ")?.toIntOrNull(),
+        )
+        extraInfo = listOf(SManga.ExtraInfo("Commencé le", info["Commencé le"]))
     }
 
     private fun Document.toSChapters() = select("a.chapter-card").map { card ->

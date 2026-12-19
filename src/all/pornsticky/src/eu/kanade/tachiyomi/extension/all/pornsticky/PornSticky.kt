@@ -26,7 +26,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class PornSticky : KeiSource() {
-
     // The home page lists the site's categories: there is no list of all its galleries, and no latest one
     override val supportsLatest = false
 

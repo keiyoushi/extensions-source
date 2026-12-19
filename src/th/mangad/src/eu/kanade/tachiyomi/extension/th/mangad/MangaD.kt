@@ -22,7 +22,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MangaD : KeiSource() {
-
     // The site's manga list holds every series, with its cover, on one page
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(getMangaList(), false)
 

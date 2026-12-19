@@ -34,7 +34,6 @@ abstract class Mango :
     KeiSource(),
     ConfigurableSource,
     UnmeteredSource {
-
     override val supportsLatest = false
 
     private val preferences: SharedPreferences by getPreferencesLazy()

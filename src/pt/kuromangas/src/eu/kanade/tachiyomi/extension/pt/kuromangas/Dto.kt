@@ -57,13 +57,8 @@ class MangaDto(
         url = "/manga/$id"
         title = this@MangaDto.title
         thumbnailUrl = coverImage?.let { buildThumbnailUrl(cdnUrl, it) }
-        description = buildString {
-            this@MangaDto.description?.let { append(it) }
-            alternativeTitles?.takeIf { it.isNotEmpty() }?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Títulos alternativos: ${it.joinToString()}")
-            }
-        }.takeIf { it.isNotBlank() }
+        description = this@MangaDto.description
+        altTitles = alternativeTitles.orEmpty()
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         genres = this@MangaDto.genres.orEmpty()

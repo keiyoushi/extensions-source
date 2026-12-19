@@ -25,7 +25,6 @@ import java.util.Calendar
 
 @Source
 abstract class Gafeland : KeiSource() {
-
     // The archive's sort and filter parameters (/seriler/?orderby=...) answer 429 after a few requests
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/siralamalar/?rank_tab=views", Fetch.DOCUMENT).asJsoup()
@@ -88,9 +87,9 @@ abstract class Gafeland : KeiSource() {
             artist = info?.infoValue("Çizer"),
             status = parseStatus(document.selectFirst(".ymk-qm-item:has(.ymk-qm-label:contains(Durum)) .ymk-qm-value")?.text()),
             genres = document.select(".ymk-series-genre-pill span").map { it.text() },
+            altTitles = listOfNotNull(alternative),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".ymk-series-synopsis-content"))
-                .altTitles(listOfNotNull(alternative), "Alternatif isim")
                 .build(),
         )
     }
@@ -103,7 +102,7 @@ abstract class Gafeland : KeiSource() {
         "Devam Ediyor", "Yeni Başladı", "Güncel" -> SManga.Status.ONGOING
         "Tamamlandı" -> SManga.Status.COMPLETED
         "Ara Verildi", "Sezon Finali" -> SManga.Status.ON_HIATUS
-        "Bırakıldı" -> SManga.Status.CANCELLED
+        "Bırakıldı" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

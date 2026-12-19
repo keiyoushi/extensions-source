@@ -21,7 +21,6 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 class TextOverlayInterceptor(private val baseUrl: () -> String) : Interceptor {
-
     private val typefaces = ConcurrentHashMap<String, Typeface>()
 
     override fun intercept(chain: Interceptor.Chain): Response {

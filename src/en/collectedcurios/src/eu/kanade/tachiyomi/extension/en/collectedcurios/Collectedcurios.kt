@@ -14,7 +14,6 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class Collectedcurios : KeiSource() {
-
     override val supportsLatest = false
 
     // ============================== Popular ===============================

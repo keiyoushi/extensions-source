@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class KomikAV : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
     override suspend fun getPopularMangaList(page: Int) = mangaList("$baseUrl/popular/".toHttpUrl(), page)
@@ -99,6 +98,12 @@ abstract class KomikAV : KeiSource() {
         author = document.select("p:containsOwn(Author) ~ p").joinToString { it.text() }
         val type = document.selectFirst("div.rounded-l-full")?.text()
         genres = (listOfNotNull(type) + document.select("a[href^=\"/tax/genre/\"]").map { it.text() })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.selectFirst("div.rounded-r-full")?.text()?.lowercase()) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED

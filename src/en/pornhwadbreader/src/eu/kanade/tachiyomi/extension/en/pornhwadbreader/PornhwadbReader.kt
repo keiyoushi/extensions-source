@@ -27,7 +27,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class PornhwadbReader : KeiSource() {
-
     override val supportsRelatedMangas = true
 
     override val supportsFilterFetching = true
@@ -87,14 +86,8 @@ abstract class PornhwadbReader : KeiSource() {
             artist = main.select("p.credits > span:containsOwn(Art) a").joinToString { it.text() }.ifEmpty { null }
             genres = main.select("ul[aria-label=Genres] a").map { it.text() }
             status = parseStatus(main.selectFirst("dt:containsOwn(Status) + dd")?.text())
-            description = buildString {
-                main.selectFirst(".synopsis > p")?.textOrNull()?.let(::append)
-                val altTitles = main.select("dt:containsOwn(Also known as) ~ dd").map { it.text() }
-                if (altTitles.isNotEmpty()) {
-                    if (isNotEmpty()) append("\n\n")
-                    append("Alternative titles: ", altTitles.joinToString())
-                }
-            }.ifEmpty { null }
+            description = main.selectFirst(".synopsis > p")?.textOrNull()
+            altTitles = main.select("dt:containsOwn(Also known as) ~ dd").map { it.text() }
         }
     }
 

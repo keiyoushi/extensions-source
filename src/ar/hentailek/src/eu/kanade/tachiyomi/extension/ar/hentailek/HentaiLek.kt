@@ -23,7 +23,6 @@ import java.time.ZoneId
 
 @Source
 abstract class HentaiLek : KeiSource() {
-
     // ============================== Popular ===============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchBrowse(page, "", FilterList(SortFilter("popular")))
@@ -111,6 +110,11 @@ abstract class HentaiLek : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         genres = (genres() + listOfNotNull(info("النوع")))
+        originalLanguage = when (info("النوع")) {
+            "مانجا" -> "ja"
+            "مانهوا" -> "ko"
+            else -> null
+        }
         initialized = true
     }
 

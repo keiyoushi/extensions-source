@@ -32,7 +32,7 @@ abstract class SummerToon : MangaThemesia() {
         "devam ediyor", "güncel" -> SManga.Status.ONGOING
         "tamamlandı" -> SManga.Status.COMPLETED
         "sezon finali" -> SManga.Status.ON_HIATUS
-        "bırakıldı" -> SManga.Status.CANCELLED
+        "bırakıldı" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

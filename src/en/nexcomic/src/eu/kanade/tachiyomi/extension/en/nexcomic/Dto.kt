@@ -46,19 +46,22 @@ class SeriesDto(
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
         genres = (listOfNotNull(type) + this@SeriesDto.genres + tags).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            this@SeriesDto.description?.let { append(it) }
-            alternativeTitles.filter { it != title }.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Titles:\n", it.joinToString("\n"))
-            }
-        }.trim()
+        description = this@SeriesDto.description?.trim()
+        altTitles = alternativeTitles
     }
 }
 

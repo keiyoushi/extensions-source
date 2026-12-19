@@ -23,7 +23,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class DigimonWeb : KeiSource() {
-
     // A fixed set of short works, with no dates to sort them by
     override val supportsLatest = false
 

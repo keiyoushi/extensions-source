@@ -15,7 +15,6 @@ import keiyoushi.utils.parseAs
 
 @Source
 abstract class Oduto : KeiSource() {
-
     override val supportsLatest get() = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

@@ -21,7 +21,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Toonjai : KeiSource() {
-
     private val rscHeaders get() = headersBuilder().set("RSC", "1").build()
 
     override suspend fun getPopularMangaList(page: Int) = getMangaList("popular", page)

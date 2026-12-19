@@ -42,7 +42,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class ManwaManhua :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsRelatedMangas = true
 
     override val supportsFilterFetching = true

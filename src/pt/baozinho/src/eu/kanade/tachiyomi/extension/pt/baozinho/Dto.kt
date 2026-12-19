@@ -96,7 +96,6 @@ class WorkDto(
 ) {
     fun descriptionMarkdown() = MarkdownDescription.Builder()
         .description(synopsis)
-        .altTitles(alternativeTitles.orEmpty().split("|"), "Nomes alternativos")
         .build()
 
     fun genres() = (listOfNotNull(format) + tags).map { it.name }
@@ -108,6 +107,7 @@ class WorkDto(
         author = authorInfo?.name
         artist = artistName
         description = descriptionMarkdown()
+        altTitles = alternativeTitles.orEmpty().split("|")
         genres = genres()
         status = parseStatus(statusText)
         // Chapters are listed by this numeric id, so keep it instead of refetching the details.

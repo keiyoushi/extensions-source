@@ -45,19 +45,13 @@ class MangaDto(
         author = this@MangaDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDto.artist?.takeIf { it.isNotBlank() }
         genres = this@MangaDto.genres
-        description = buildString {
-            synopsis?.let { append(it) }
-            if (alternativeNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Nomes alternativos:\n")
-                alternativeNames.joinTo(this, "\n") { "• ${it.name}" }
-            }
-        }.ifEmpty { null }
+        description = synopsis
+        altTitles = alternativeNames.map { it.name }
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class SpnManga : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "popular") }
 
     override suspend fun getLatestMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "latest") }
@@ -84,6 +83,12 @@ abstract class SpnManga : KeiSource() {
         // The type (Manga, Manhwa...) comes first in "Manga · Shōnen", or "Manhua ·" without a demographic
         val type = detail.selectFirst(".eyebrow")?.text()?.substringBefore("·")?.trim()
         genres = (listOfNotNull(type) + detail.select(".chips a.chip").map { it.text() })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (detail.selectFirst(".detail__facts [data-status]")?.attr("data-status")) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -93,8 +98,8 @@ abstract class SpnManga : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(detail.selectFirst(".detail__syn")?.text())
-            .altTitles(detail.selectFirst(".detail__alt")?.text()?.split(" · ").orEmpty())
             .build()
+        altTitles = detail.selectFirst(".detail__alt")?.text()?.split(" · ").orEmpty()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

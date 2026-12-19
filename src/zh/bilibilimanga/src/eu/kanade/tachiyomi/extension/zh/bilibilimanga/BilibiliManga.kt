@@ -44,7 +44,6 @@ import kotlin.time.Clock
 abstract class BilibiliManga :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = apply {

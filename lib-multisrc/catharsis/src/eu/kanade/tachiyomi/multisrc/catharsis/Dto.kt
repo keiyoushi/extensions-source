@@ -56,18 +56,24 @@ class MangaDto(
             addAll(generos.map { it.genre.nombre })
             if (nsfw) add("+18")
         }.distinct()
+        originalLanguage = when (tipo?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa", "manwha" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
-            .rating(ratingAverage?.toDoubleOrNull()?.takeIf { (ratingCount ?: 0) > 0 }, max = 5, votes = ratingCount)
-            .info((anioLanzamiento ?: releaseYear)?.stringOrNull?.let { "Año: $it" })
             // The site prints "None" for series without a synopsis
             .description(descripcion?.takeUnless { it == "None" })
-            .altTitles(listOfNotNull(nombreAlt1, nombreAlt2, alternativeNames) + this@MangaDto.altTitles.orEmpty(), "Nombres alternativos")
             .build()
+        rating = SManga.Rating.of(ratingAverage?.toDoubleOrNull()?.takeIf { (ratingCount ?: 0) > 0 }, max = 5, votes = ratingCount)
+        altTitles = listOfNotNull(nombreAlt1, nombreAlt2, alternativeNames) + this@MangaDto.altTitles.orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Año", (anioLanzamiento ?: releaseYear)?.stringOrNull))
         status = when (estado?.lowercase()) {
             "curso", "ongoing" -> SManga.Status.ONGOING
             "pausado" -> SManga.Status.ON_HIATUS
             "terminado" -> SManga.Status.COMPLETED
-            "abandonado" -> SManga.Status.CANCELLED
+            "abandonado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

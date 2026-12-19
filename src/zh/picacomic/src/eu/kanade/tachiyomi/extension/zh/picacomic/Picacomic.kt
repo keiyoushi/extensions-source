@@ -44,7 +44,6 @@ import kotlin.time.Instant
 abstract class Picacomic :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences = getPreferences {
         if (getString(APP_CHANNEL, null) == "3") {
             edit().putString(APP_CHANNEL, "2").apply()

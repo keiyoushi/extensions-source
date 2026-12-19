@@ -9,7 +9,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class AthreaScans : MangaThemesia() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
     override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {

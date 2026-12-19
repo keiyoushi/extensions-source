@@ -29,7 +29,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Lapkzone : KeiSource() {
-
     private val host get() = baseUrl.toHttpUrl().host
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == host }

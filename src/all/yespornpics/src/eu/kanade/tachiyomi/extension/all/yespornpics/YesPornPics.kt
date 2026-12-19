@@ -20,7 +20,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class YesPornPics : KeiSource() {
-
     // The site has a single gallery list
     override val supportsLatest = false
 

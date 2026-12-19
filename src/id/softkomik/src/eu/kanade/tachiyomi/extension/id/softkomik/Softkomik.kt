@@ -35,7 +35,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Softkomik : KeiSource() {
-
     // session cache by URL/page route.
     private val sessionsByUrlKey = ConcurrentHashMap<String, SessionDto>()
     private var bearerToken: BearerTokenDto? = null
@@ -138,6 +137,12 @@ abstract class Softkomik : KeiSource() {
             author = manga.author
             description = manga.sinopsis
             genres = manga.genre.orEmpty()
+            originalLanguage = when (manga.type?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
             status = when (manga.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "tamat" -> SManga.Status.COMPLETED

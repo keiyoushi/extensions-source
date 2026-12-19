@@ -5,7 +5,6 @@ import keiyoushi.utils.sha256
 
 // Port of soraraw.wasm `unscramble`, the site reader's "canva2" mode
 object Canva2Descrambler {
-
     private const val GRID = 8
 
     // Digest embedded in the wasm

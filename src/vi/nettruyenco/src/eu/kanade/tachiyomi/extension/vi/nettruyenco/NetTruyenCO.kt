@@ -8,7 +8,6 @@ import okhttp3.HttpUrl
 
 @Source
 abstract class NetTruyenCO : WPComics() {
-
     override val popularPath = "truyen-tranh-hot"
 
     override val useChapterListApi = true

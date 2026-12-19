@@ -21,7 +21,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class OceanWP : KeiSource() {
-
     override val supportsLatest = false
 
     // Popular

@@ -65,32 +65,26 @@ internal class WorkDto(
         author = this@WorkDto.author?.takeIf(String::isNotBlank)
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
         genres = (listOfNotNull(format) + this@WorkDto.genres.orEmpty()).distinct()
+        originalLanguage = when (format?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = this@WorkDto.status.toStatus()
-        description = buildDescription()
+        description = synopsis
+        altTitles = listOfNotNull(originalName, englishTitle, nativeTitle)
+        extraInfo = listOf(
+            SManga.ExtraInfo("País de origem", originCountry),
+            SManga.ExtraInfo("Ano", releaseYear?.toString()),
+            SManga.ExtraInfo("Editora", publisher?.name),
+        )
+        externalLinks = listOfNotNull(
+            publisher?.workUrl?.let { SManga.ExternalLink(publisher.name?.takeIf(String::isNotBlank) ?: it, it) },
+        )
     }
 
     private val format get() = (contentType ?: type)?.takeIf(String::isNotBlank)
-
-    private fun buildDescription(): String? {
-        val facts = listOfNotNull(
-            originCountry?.takeIf(String::isNotBlank),
-            releaseYear?.toString(),
-            publisher?.name?.takeIf(String::isNotBlank),
-        ).joinToString(" · ")
-        val altTitles = listOfNotNull(originalName, englishTitle, nativeTitle)
-            .filter { it.isNotBlank() && !it.equals(title, ignoreCase = true) }
-            .distinct()
-            .joinToString("\n") { "- $it" }
-            .takeIf(String::isNotEmpty)
-            ?.let { "**Títulos alternativos:**\n$it" }
-
-        val link = publisher?.workUrl?.takeIf(String::isNotBlank)?.let { "**Links:**\n- [${publisher.name?.takeIf(String::isNotBlank) ?: it}]($it)" }
-
-        return listOf(facts, synopsis.orEmpty(), altTitles.orEmpty(), link.orEmpty())
-            .filter(String::isNotBlank)
-            .joinToString("\n\n")
-            .ifEmpty { null }
-    }
 }
 
 @Serializable

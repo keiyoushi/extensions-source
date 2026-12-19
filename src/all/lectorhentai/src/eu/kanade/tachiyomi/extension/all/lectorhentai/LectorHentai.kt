@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class LectorHentai : MangaThemesia() {
-
     private val siteLang get() = LANGUAGES.getValue(lang)
 
     override val latestFilter get() = FilterList(OrderByFilter("", orderByFilterOptions, "latest"))
@@ -64,10 +63,10 @@ abstract class LectorHentai : MangaThemesia() {
         author = artist
         val rating = document.selectFirst("[class^=resultMedia]")?.text()?.let(RATING_REGEX::find)?.groupValues
         description = MarkdownDescription.Builder()
-            .rating(rating?.get(1)?.toDoubleOrNull(), max = 5, votes = rating?.get(2)?.toIntOrNull())
             .info(document.selectFirst(".imptdt:contains(Tipo) a")?.text(), document.selectFirst(".imptdt:contains(Sección) a")?.text())
-            .field("Revistas", document.select(".wd-full:has(b:contains(Revistas)) a").map { it.text() })
             .build()
+        this.rating = SManga.Rating.of(rating?.get(1)?.toDoubleOrNull(), max = 5, votes = rating?.get(2)?.toIntOrNull())
+        extraInfo = listOf(SManga.ExtraInfo("Revistas", document.select(".wd-full:has(b:contains(Revistas)) a").map { it.text() }))
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

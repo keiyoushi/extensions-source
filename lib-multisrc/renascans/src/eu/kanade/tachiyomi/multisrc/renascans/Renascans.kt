@@ -34,7 +34,6 @@ import kotlin.time.Instant
 abstract class Renascans :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true

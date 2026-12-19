@@ -18,7 +18,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class XyzComics : KeiSource() {
-
     override val supportsLatest = false
 
     private class ArtistTagFilter : Filter.Text(ARTIST_TAG_FILTER_NAME)

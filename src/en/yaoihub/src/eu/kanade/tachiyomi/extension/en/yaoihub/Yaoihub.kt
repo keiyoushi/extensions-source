@@ -27,7 +27,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Yaoihub : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 2.seconds) { !it.encodedPath.startsWith("/uploads/") }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse("popular", page)
@@ -106,8 +105,8 @@ abstract class Yaoihub : KeiSource() {
         status = badges?.select("span")?.firstNotNullOfOrNull { STATUSES[it.text()] } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(series.description)
-            .altTitles(series.alternateName)
             .build()
+        altTitles = series.alternateName
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

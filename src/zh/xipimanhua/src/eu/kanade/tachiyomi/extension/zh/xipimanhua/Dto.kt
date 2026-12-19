@@ -71,8 +71,8 @@ class MangaDto(
         title = title.trim(),
         description = MarkdownDescription.Builder()
             .description(description)
-            .altTitles(altTitles.filter { it.trim() != title.trim() }, "別名")
             .build(),
+        altTitles = altTitles.filter { it.trim() != title.trim() },
         author = authors.joinToString { it.name.trim() }.ifEmpty { null },
         genres = (categories + genres + tags).map { it.name.trim() }.distinct(),
         status = when (status) {

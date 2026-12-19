@@ -19,7 +19,6 @@ internal open class MangaWorkSingleSelectFilter(
     options.indexOfFirst { it.second == defaultValue }.takeIf { it >= 0 } ?: 0,
 ),
     MangaWorkQueryFilter {
-
     val selectedValue: String
         get() = options[state].second
 
@@ -63,7 +62,6 @@ internal open class MangaWorkMultiSelectFilter(
     options.map { MangaWorkCheckboxOption(it.first, it.second) },
 ),
     MangaWorkQueryFilter {
-
     override fun appendQueryParameters(parameters: MutableList<Pair<String, String>>) {
         state.filter { it.state }
             .forEach { option ->

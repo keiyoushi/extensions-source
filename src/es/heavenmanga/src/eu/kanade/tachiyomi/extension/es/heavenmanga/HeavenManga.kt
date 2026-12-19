@@ -21,7 +21,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class HeavenManga : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/top?orderby=views&pages=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaGrid(document)

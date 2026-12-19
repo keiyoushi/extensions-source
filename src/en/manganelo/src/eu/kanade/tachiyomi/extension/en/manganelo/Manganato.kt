@@ -6,7 +6,6 @@ import keiyoushi.source.model.SManga
 
 @Source
 abstract class Manganato : MangaBox() {
-
     override val mirrorLegacyMap = mapOf(
         "https://www.saiyanmanga.com" to false,
         "https://www.nelomanga.net" to true,

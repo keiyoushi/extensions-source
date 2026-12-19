@@ -28,7 +28,6 @@ import kotlin.time.Instant
 abstract class ParadiseScans :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     private val showLockedChapters: Boolean

@@ -35,7 +35,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class MediocreToons :
     KeiSource(),
     ConfigurableSource {
-
     private val apiHost = API_URL.toHttpUrl().host
 
     private val preferences by getPreferencesLazy()

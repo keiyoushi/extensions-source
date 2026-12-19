@@ -82,18 +82,19 @@ abstract class MomonGA : KeiSource() {
 
         val details = SManga.create().apply {
             url = chapterUrl
-            val descriptionBuilder = MarkdownDescription.Builder()
+            description = MarkdownDescription.Builder()
                 .info(document.selectFirst("#post-number")?.text())
-            document.select("#post-tag > div.post-tag-table").forEach { div ->
+                .build()
+            extraInfo = document.select("#post-tag > div.post-tag-table").mapNotNull { div ->
                 val tags = div.select("div.post-tags > a").map { it.text() }
                 when (val label = div.selectFirst("div.post-tag-title")!!.text()) {
                     "サークル" -> artist = tags.joinToString()
                     "作者" -> author = tags.joinToString()
                     "内容" -> genres = tags
-                    else -> descriptionBuilder.field(label, tags)
+                    else -> return@mapNotNull SManga.ExtraInfo(label, tags)
                 }
+                null
             }
-            description = descriptionBuilder.build()
             title = document.selectFirst("#post-data > h1")!!.text()
             thumbnailUrl = document.selectFirst("#post-hentai img")?.absUrl("src")
             status = SManga.Status.COMPLETED

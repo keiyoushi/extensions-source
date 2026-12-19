@@ -20,7 +20,6 @@ import java.util.Calendar
 
 @Source
 abstract class OppaiStream : KeiSource() {
-
     private val cdnUrl = "https://myspacecat.pictures"
 
     // popular

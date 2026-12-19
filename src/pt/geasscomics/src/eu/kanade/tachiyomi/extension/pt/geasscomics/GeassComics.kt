@@ -30,7 +30,6 @@ import okhttp3.OkHttpClient
 abstract class GeassComics :
     KeiSource(),
     ConfigurableSource {
-
     private val apiUrl get() = baseUrl.replace("://", "://api.")
 
     private val preferences by getPreferencesLazy()

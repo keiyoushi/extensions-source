@@ -54,10 +54,10 @@ class MangaDetailsDto(
         genres = genreOf(type, this@MangaDetailsDto.genres)
         status = statusOf(this@MangaDetailsDto.status)
         description = MarkdownDescription.Builder()
-            .field("Released", releaseYear?.toString())
             .description(this@MangaDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(listOfNotNull(this@MangaDetailsDto.altTitles))
             .build()
+        altTitles = listOfNotNull(this@MangaDetailsDto.altTitles)
+        extraInfo = listOf(SManga.ExtraInfo("Released", releaseYear?.toString()))
     }
 }
 
@@ -95,7 +95,8 @@ private fun statusOf(status: String?) = when (status?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING
     "completed" -> SManga.Status.COMPLETED
     "hiatus" -> SManga.Status.ON_HIATUS
-    "cancelled", "dropped" -> SManga.Status.CANCELLED
+    "cancelled" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 

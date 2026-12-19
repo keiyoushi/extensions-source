@@ -28,7 +28,6 @@ import okhttp3.Request
 
 @Source
 abstract class SunshineButterflyScans : KeiSource() {
-
     private val cdnUrl = "$baseUrl/images/projcoverjpeg/"
 
     // Madara -> custom theme

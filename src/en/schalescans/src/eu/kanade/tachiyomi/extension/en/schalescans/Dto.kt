@@ -67,11 +67,11 @@ class SeriesDetailsDto(
     @SerialName("read_elsewhere") private val readElsewhere: List<ReadElsewhereDto>? = null,
 ) {
     private fun links() = buildList {
-        mangadexId?.let { add("[MangaDex](https://mangadex.org/title/$it)") }
-        anilistId?.let { add("[AniList](https://anilist.co/manga/$it)") }
-        malId?.let { add("[MyAnimeList](https://myanimelist.net/manga/$it)") }
-        storeLinks?.forEach { add("[${it.label}](${it.url})") }
-        readElsewhere?.forEach { add(it.toString()) }
+        mangadexId?.let { add(SManga.ExternalLink("MangaDex", "https://mangadex.org/title/$it")) }
+        anilistId?.let { add(SManga.ExternalLink("AniList", "https://anilist.co/manga/$it")) }
+        malId?.let { add(SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it")) }
+        storeLinks?.forEach { add(SManga.ExternalLink(it.label, it.url)) }
+        readElsewhere?.forEach { add(it.toExternalLink()) }
     }
 
     fun toSManga() = SManga.create().apply {
@@ -85,23 +85,13 @@ class SeriesDetailsDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed", "oneshot" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            this@SeriesDetailsDto.description?.let { append(it.trim()) }
-            if (!this@SeriesDetailsDto.altTitles.isNullOrEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                this@SeriesDetailsDto.altTitles.joinTo(this, "\n") { "- $it" }
-            }
-            val links = links()
-            if (links.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Links:\n")
-                links.joinTo(this, "\n") { "- $it" }
-            }
-        }
+        description = this@SeriesDetailsDto.description?.trim()
+        altTitles = this@SeriesDetailsDto.altTitles.orEmpty()
+        externalLinks = links()
+        trackers = SManga.Trackers(aniList = anilistId?.toString(), myAnimeList = malId?.toString())
         memo = buildJsonObject {
             put(MEMO_SLUG, slug)
             put(MEMO_R18, isR18)
@@ -130,12 +120,15 @@ class ReadElsewhereDto(
     private val from: Float? = null,
     private val to: Float? = null,
 ) {
-    override fun toString() = buildString {
-        append("[$label]($url)")
-        if (from != null && to != null) {
-            append(" (Ch. ${from.toString().removeSuffix(".0")}–${to.toString().removeSuffix(".0")})")
-        }
-    }
+    fun toExternalLink() = SManga.ExternalLink(
+        label = buildString {
+            append(label)
+            if (from != null && to != null) {
+                append(" (Ch. ${from.toString().removeSuffix(".0")}–${to.toString().removeSuffix(".0")})")
+            }
+        },
+        url = url,
+    )
 }
 
 @Serializable

@@ -34,7 +34,6 @@ import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 abstract class CrunchyScanSt : KeiSource() {
-
     private val verificationLock = Mutex()
 
     @Volatile
@@ -105,12 +104,19 @@ abstract class CrunchyScanSt : KeiSource() {
         artist = info["Artiste"]
         description = series?.description
         // The type comes with a flag emoji, e.g. "🇰🇷 Manhwa".
-        genres = (listOfNotNull(info["Type"]?.substringAfter(' ')) + series?.genres.orEmpty())
+        val type = info["Type"]?.substringAfter(' ')
+        genres = (listOfNotNull(type) + series?.genres.orEmpty())
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (info["Statut"]) {
             "En Cours" -> SManga.Status.ONGOING
             "Terminé" -> SManga.Status.COMPLETED
             "En Pause" -> SManga.Status.ON_HIATUS
-            "Abandonné" -> SManga.Status.CANCELLED
+            "Abandonné" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

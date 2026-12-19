@@ -7,7 +7,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class KaijiMangaOnline : SoloManga() {
-
     override val mangaTitle = "Kaiji"
 
     private val chapterUrlRegex = Regex("""/manga/(.+)-chapter-(\d+)/?$""")

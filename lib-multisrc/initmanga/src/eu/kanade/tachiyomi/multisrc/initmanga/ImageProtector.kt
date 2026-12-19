@@ -14,7 +14,6 @@ import okio.Buffer
 
 // Port of the site's Init Manga Image Protector reader (imip-reader.js 2.5.0)
 internal object ImageProtector {
-
     fun proof(token: String, chapterId: String): String = hash("$token:$chapterId:imip_v24", chapterId.toInt()).toUInt().toString()
 
     // Key, then page urls, masked with one stream seeded by the token, the chapter id and the salt

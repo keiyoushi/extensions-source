@@ -9,7 +9,6 @@ import java.util.Locale
 
 @Source
 abstract class Manga24 : Madara() {
-
     override val chapterMode = ChapterMode.MangaAjax
 
     override val chapterDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d, yyyy", Locale.KOREAN)

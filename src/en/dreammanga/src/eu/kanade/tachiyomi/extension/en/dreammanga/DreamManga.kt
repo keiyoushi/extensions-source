@@ -32,7 +32,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class DreamManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { passGuard(it) }
         .rateLimit(3)
 
@@ -121,8 +120,8 @@ abstract class DreamManga : KeiSource() {
         genres = select("div.page__tags a").eachText()
         description = MarkdownDescription.Builder()
             .description(selectFirst("div.page__text"))
-            .altTitles(selectFirst("header.page__header h2")?.text()?.split(" ; ").orEmpty())
             .build()
+        altTitles = selectFirst("header.page__header h2")?.text()?.split(" ; ").orEmpty()
         status = when (selectFirst(".page__list > li:has(> div:contains(Release type))")?.ownText()?.lowercase()) {
             null -> SManga.Status.UNKNOWN
             "ongoing" -> SManga.Status.ONGOING

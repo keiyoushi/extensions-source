@@ -31,7 +31,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class AstralManga : KeiSource() {
-
     // ========================== Popular ==========================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(POPULAR))

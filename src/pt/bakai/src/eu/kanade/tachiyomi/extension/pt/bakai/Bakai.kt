@@ -19,7 +19,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Bakai : KeiSource() {
-
     // ============================== Popular ===============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

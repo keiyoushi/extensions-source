@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class XSanoManga : ZeistManga() {
-
     // Missing popular
     override val supportsLatest = false
 

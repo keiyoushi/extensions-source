@@ -44,7 +44,6 @@ import java.util.Locale
 abstract class RinkoComics :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.encodedPath == AJAX_PATH }
@@ -116,8 +115,8 @@ abstract class RinkoComics :
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#cwSynopsis"))
-            .altTitles(altTitles)
             .build()
+        this.altTitles = altTitles
     }
 
     private suspend fun parseChapterList(document: Document, mangaUrl: String): List<SChapter> {
@@ -257,7 +256,7 @@ abstract class RinkoComics :
     private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

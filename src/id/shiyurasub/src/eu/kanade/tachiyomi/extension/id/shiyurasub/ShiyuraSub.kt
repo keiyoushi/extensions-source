@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class ShiyuraSub : ZeistManga() {
-
     override val hasFilters = true
     override val hasLanguageFilter = false
 

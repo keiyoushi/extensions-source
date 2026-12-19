@@ -26,7 +26,6 @@ import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
 abstract class ManhwaZ : KeiSource() {
-
     protected open val mangaDetailsAuthorHeading: String = "author(s)"
 
     protected open val mangaDetailsStatusHeading: String = "status"

@@ -7,7 +7,6 @@ import java.time.ZoneOffset
 
 @Source
 abstract class ParadoxScans : InitManga() {
-
     override val popularUrlSlug = "manga-ranking"
 
     override val latestUrlSlug = "recently-updated"

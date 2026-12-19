@@ -16,7 +16,6 @@ class TranslationInterceptor(
     private val settings: () -> Language,
     private val translator: () -> TranslatorEngine,
 ) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val language = settings()

@@ -112,14 +112,20 @@ abstract class MyNimeku : KeiSource() {
         thumbnailUrl = document.selectFirst(".komik-series-hero__cover img")?.imageUrl()
         author = document.tableValue("Author")
         genres = (document.select(".komik-series-taxonomy__terms a").map { it.text() } + listOfNotNull(document.tableValue("Type")))
+        originalLanguage = when (document.tableValue("Type")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.tableValue("Status")?.lowercase()) {
             "on-going" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOf("Japanese", "English", "Synonyms").mapNotNull { document.tableValue(it) }.distinct().filter { it != title }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".komik-series-entry"))
-            .altTitles(listOf("Japanese", "English", "Synonyms").mapNotNull { document.tableValue(it) }.distinct().filter { it != title })
             .build()
     }
 

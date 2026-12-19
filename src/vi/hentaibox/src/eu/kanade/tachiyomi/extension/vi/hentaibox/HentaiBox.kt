@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class HentaiBox : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override suspend fun getPopularMangaList(page: Int) = getMangaList(listUrl(page, sort = "views"))

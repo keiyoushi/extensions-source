@@ -68,22 +68,19 @@ class MangaInfoDto(
             "zrušeno" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            this@MangaInfoDto.description?.takeIf { it.isNotBlank() }?.let { html ->
-                val body = Jsoup.parseBodyFragment(html).body()
-                val paragraphs = body.select("p").ifEmpty { listOf(body) }
-                append(paragraphs.map { it.text() }.filter { it.isNotBlank() }.joinToString("\n\n"))
-            }
-            val altNames = listOfNotNull(originalName, alternateNames).filter { it.isNotBlank() }
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternativní názvy: ", altNames.joinToString())
-            }
-            state?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Stav originálu: ", it)
-            }
-        }.takeIf { it.isNotEmpty() }
+        originalLanguage = when (type?.trim()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
+        description = this@MangaInfoDto.description?.takeIf { it.isNotBlank() }?.let { html ->
+            val body = Jsoup.parseBodyFragment(html).body()
+            val paragraphs = body.select("p").ifEmpty { listOf(body) }
+            paragraphs.map { it.text() }.filter { it.isNotBlank() }.joinToString("\n\n")
+        }
+        altTitles = listOfNotNull(originalName, alternateNames)
+        extraInfo = listOf(SManga.ExtraInfo("Stav originálu", state))
     }
 }
 

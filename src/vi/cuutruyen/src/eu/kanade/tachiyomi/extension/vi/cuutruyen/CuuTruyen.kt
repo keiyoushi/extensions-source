@@ -29,7 +29,6 @@ import okhttp3.OkHttpClient
 abstract class CuuTruyen :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {

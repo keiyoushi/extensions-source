@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.tr.nonafansub
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.attrOrNull
 import org.jsoup.nodes.Document
@@ -22,12 +23,12 @@ abstract class NonaFansub : Madara() {
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?) = super.parseDetails(document, id, preserveUrl).apply {
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        rating = SManga.Rating.of(
+            document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
+            max = 5,
+            votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
+        )
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
-            )
             .info(document.selectFirst(".post-content_item:has(h5:containsOwn(Yıl)) .summary-content")?.text())
             .apply { descriptionParagraphs(document).forEach(::markdown) }
             .build()

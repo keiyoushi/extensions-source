@@ -40,7 +40,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class LibGroup :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy {
         if (getString(SERVER_PREF, "main") == "fourth") {
             edit().putString(SERVER_PREF, "secondary").apply()

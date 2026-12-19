@@ -16,8 +16,6 @@ abstract class SushiScan : MangaThemesia() {
     override val datePattern = "d MMMM yyyy"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2, 1.seconds)
-
-    override val altNamePrefix = "Nom alternatif : "
     override val seriesAuthorSelector = ".infotable tr:contains(Auteur) td:last-child"
     override val seriesStatusSelector = ".infotable tr:contains(Statut) td:last-child"
 

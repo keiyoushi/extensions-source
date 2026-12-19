@@ -15,7 +15,6 @@ import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
 class WatermarkRemover : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val keys = request.url.fragment?.parseAs<MangaKeys>() ?: return chain.proceed(request)

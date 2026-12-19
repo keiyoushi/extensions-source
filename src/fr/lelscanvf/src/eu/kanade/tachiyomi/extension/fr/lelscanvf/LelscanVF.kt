@@ -5,6 +5,5 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class LelscanVF : FuzzyDoodle() {
-
     override val latestFromHomePage = true
 }

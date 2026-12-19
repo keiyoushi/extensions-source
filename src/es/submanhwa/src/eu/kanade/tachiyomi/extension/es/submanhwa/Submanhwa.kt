@@ -133,8 +133,8 @@ abstract class Submanhwa : KeiSource() {
             description = MarkdownDescription.Builder()
                 .info(*stats.toTypedArray())
                 .description(document.selectFirst(".sr-summary > p")?.text())
-                .altTitles(altNames, "Nombres alternativos")
                 .build(),
+            altTitles = altNames,
             status = when {
                 info?.selectFirst(".ongoing") != null -> SManga.Status.ONGOING
                 info?.selectFirst(".ended") != null -> SManga.Status.COMPLETED
@@ -143,6 +143,12 @@ abstract class Submanhwa : KeiSource() {
             author = meta?.select("dt:contains(Autor(es)) + dd a")?.joinToString { it.text() },
             artist = meta?.select("dt:contains(Artist(s)) + dd a")?.joinToString { it.text() },
             genres = info?.select(".sr-badge.type, .sr-cat, .sr-tag")?.map { it.text() }.orEmpty(),
+            originalLanguage = when (info?.selectFirst(".sr-badge.type")?.text()?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            },
             contentRating = info?.selectFirst(".sr-badge.type")?.text()?.let {
                 when {
                     "🔞" in it -> SManga.ContentRating.Adults

@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Omicaso : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val catalog = client.get("$baseUrl/api/manga.php?page=1&limit=1&mode=all", Fetch.XHR).parseAs<CatalogDto>()
         return MangasPage(catalog.sections.trending.all.map { it.toSManga() }, false)
@@ -85,12 +84,8 @@ abstract class Omicaso : KeiSource() {
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            document.selectFirst(".synopsis-box p")?.text()?.let { append(it) }
-            document.selectFirst(".detail-alt-title")?.ownText()?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Name: ", it)
-            }
-        }.trim()
+        description = document.selectFirst(".synopsis-box p")?.text()
+        altTitles = listOfNotNull(document.selectFirst(".detail-alt-title")?.ownText())
     }
 
     private fun Document.statValue(label: String) = selectFirst(".detail-stat-grid div:has(> span:containsOwn($label)) > strong")?.textOrNull()

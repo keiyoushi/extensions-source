@@ -10,7 +10,6 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 class FontLoader(private val baseUrl: () -> String, private val id: Long) {
-
     private val typefaces = ConcurrentHashMap<String, Typeface>()
     private val lock = Any()
 

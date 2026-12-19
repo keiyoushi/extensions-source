@@ -22,7 +22,6 @@ import java.util.Locale
 
 @Source
 abstract class ShiraiScans : KeiSource() {
-
     // ============================== Popular ==============================
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())

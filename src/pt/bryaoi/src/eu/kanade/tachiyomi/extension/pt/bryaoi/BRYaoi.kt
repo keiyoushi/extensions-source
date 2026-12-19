@@ -15,7 +15,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class BRYaoi : KeiSource() {
-
     override val supportsLatest = false
     // ====================== Popular ===============================
 

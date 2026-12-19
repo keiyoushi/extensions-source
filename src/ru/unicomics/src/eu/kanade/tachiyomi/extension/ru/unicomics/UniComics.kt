@@ -27,7 +27,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class UniComics : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         connectTimeout(10.seconds)
         readTimeout(30.seconds)
@@ -176,10 +175,8 @@ abstract class UniComics : KeiSource() {
             }.toMap()
             author = infoMap["Издательство"]
 
-            description = buildString {
-                if (!titleEn.isNullOrEmpty()) append(titleEn).append("\n\n")
-                document.selectFirst(".series-description")?.text()?.let { append(it) }
-            }
+            altTitles = listOfNotNull(titleEn)
+            description = document.selectFirst(".series-description")?.text()
         }
         initialized = true
     }

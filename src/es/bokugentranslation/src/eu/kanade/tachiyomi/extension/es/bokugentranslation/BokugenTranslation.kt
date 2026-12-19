@@ -9,7 +9,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class BokugenTranslation : MangaThemesia() {
-
     override val datePattern = "d MMMM, yyyy"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds) { it.host == baseUrl.toHttpUrl().host }

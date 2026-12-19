@@ -42,13 +42,8 @@ class DetailsResponse(
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@DetailsResponse.title
-        description = buildString {
-            synopsis?.let { append(it) }
-            alternativeTitles?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Titles:\n")
-                append(it.joinToString("\n") { altTitle -> "- $altTitle" })
-            }
-        }
+        description = synopsis
+        altTitles = alternativeTitles.orEmpty()
         author = authors?.joinToString { it.name }
         artist = artists?.joinToString { it.name }
         genres = this@DetailsResponse.genres?.map { it.name }.orEmpty()

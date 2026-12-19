@@ -21,7 +21,6 @@ import org.jsoup.nodes.Element
 // MangaCatalog is a network of sites for single franshise sites
 
 abstract class MangaCatalog : KeiSource() {
-
     open val sourceList = listOf(
         name to baseUrl,
     ).sortedBy { it.first }.distinctBy { it.second }

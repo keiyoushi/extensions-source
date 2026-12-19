@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ArabToons : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api".toHttpUrl()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "views_count") }

@@ -20,7 +20,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class NHentaiWebsite : GalleryAdults() {
-
     override val mangaLang = when (lang) {
         "en" -> LANGUAGE_ENGLISH
         "ja" -> LANGUAGE_JAPANESE

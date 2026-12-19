@@ -21,7 +21,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class Mangitto : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api/manga"
 
     override fun OkHttpClient.Builder.configureClient() = apply {

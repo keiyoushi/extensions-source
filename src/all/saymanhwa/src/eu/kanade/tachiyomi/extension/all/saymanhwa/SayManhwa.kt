@@ -132,6 +132,12 @@ abstract class SayManhwa : KeiSource() {
         val genresContent = document.select(".series-v72-genres a").map { it.text() }
         genres = (listOfNotNull(type) + genresContent)
             .distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         val altTitles = document.selectFirst(".series-v72-alt")?.text()?.let { altText ->
             val separator = ALT_TITLE_SEPARATORS.firstOrNull { it in altText } ?: ", "
@@ -139,8 +145,8 @@ abstract class SayManhwa : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series-v72-description"))
-            .altTitles(altTitles.orEmpty())
             .build()
+        this.altTitles = altTitles.orEmpty()
     }
 
     private fun Element.creators(): String? = select("a")

@@ -14,7 +14,6 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class GWTB : KeiSource() {
-
     override val supportsLatest = false
     override suspend fun getPopularMangaList(page: Int) = SManga.create().apply {
         title = name

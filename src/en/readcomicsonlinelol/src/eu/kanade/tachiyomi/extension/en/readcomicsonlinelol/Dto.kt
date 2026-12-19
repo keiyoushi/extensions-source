@@ -97,8 +97,8 @@ class SeriesDto(
         if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .description(this@SeriesDto.description)
-            .field("Publisher", publisher?.name)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher?.name))
     }
 }
 

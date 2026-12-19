@@ -28,7 +28,6 @@ import org.jsoup.nodes.Document
 
 /** 漫漫看 */
 abstract class MMLook : KeiSource() {
-
     protected open val desktopUrl get() = baseUrl.replace("https://m.", "https://www.")
 
     protected open val useLegacyMangaUrl: Boolean = false
@@ -165,9 +164,9 @@ abstract class MMLook : KeiSource() {
         }
 
         description = MarkdownDescription.Builder()
-            .field("更新时间", updated)
             .description(container.selectFirst(".content"))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("更新时间", updated))
     }
 
     private suspend fun fetchChapterList(document: Document, mangaId: String): List<SChapter> {

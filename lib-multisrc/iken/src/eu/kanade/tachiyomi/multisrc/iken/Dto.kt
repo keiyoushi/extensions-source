@@ -76,7 +76,6 @@ class Manga(
     private val genres: List<Genre> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
 ) {
-
     val isNovel: Boolean
         get() = rawIsNovel || seriesType.equals("novel", ignoreCase = true)
 
@@ -87,7 +86,14 @@ class Manga(
         author = this@Manga.author?.takeUnless { it.isEmpty() }
         artist = this@Manga.artist?.takeUnless { it.isEmpty() }
         description = getDescription(postContent)
+        altTitles = listOfNotNull(alternativeTitles)
         genres = getGenres()
+        originalLanguage = when (seriesType) {
+            "MANGA" -> "ja"
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            else -> null
+        }
         status = getStatus()
         memo = buildJsonObject {
             put("id", id)
@@ -95,21 +101,16 @@ class Manga(
         }
     }
 
-    fun getDescription(postContent: String?) = buildString {
-        postContent?.takeUnless { it.isEmpty() }?.let { desc ->
-            append(Jsoup.parse(desc.replace("\n", "<br>")).text())
-        }
-        alternativeTitles?.takeUnless { it.isEmpty() }?.let { altName ->
-            append("\n\n")
-            append("Alternative Names: ")
-            append(altName)
-        }
-    }.trim()
+    fun getDescription(postContent: String?) = postContent?.takeUnless { it.isEmpty() }
+        ?.let { Jsoup.parse(it.replace("\n", "<br>")).text() }
+        .orEmpty()
 
     private fun getStatus() = when (seriesStatus) {
-        "ONGOING", "COMING_SOON", "MASS_RELEASED" -> SManga.Status.ONGOING
+        "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
+        "COMING_SOON" -> SManga.Status.UPCOMING
         "COMPLETED" -> SManga.Status.COMPLETED
-        "CANCELLED", "DROPPED" -> SManga.Status.CANCELLED
+        "CANCELLED" -> SManga.Status.CANCELLED
+        "DROPPED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -148,7 +149,6 @@ class Chapter(
     private val price: Int? = 0,
     private val chapterPurchased: Boolean? = false,
 ) {
-
     fun isLocked() = (isLocked == true) || (isTimeLocked == true) || (chapterPurchased == false && price != 0)
 
     fun toSChapter(mangaSlug: String?) = SChapter.create().apply {

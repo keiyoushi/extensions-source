@@ -76,6 +76,12 @@ class MangaDetailsDto(
         genres = (listOfNotNull(TYPE_LABELS[type]) + genre.orEmpty().split(',').map { it.trim() })
             .filter { it.isNotEmpty() }
             .distinct()
+        originalLanguage = when (type) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDetailsDto.status) {
             "مستمر" -> SManga.Status.ONGOING
             "مكتمل" -> SManga.Status.COMPLETED
@@ -83,10 +89,10 @@ class MangaDetailsDto(
             "ملغي" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(titleEn)
         description = MarkdownDescription.Builder()
             .info(year?.toString())
             .description(this@MangaDetailsDto.description)
-            .altTitles(listOfNotNull(titleEn))
             .build()
     }
 }

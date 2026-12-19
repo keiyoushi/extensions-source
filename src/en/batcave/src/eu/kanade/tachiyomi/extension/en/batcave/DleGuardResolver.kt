@@ -9,7 +9,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 object DleGuardResolver {
-
     private const val TIMEOUT_SECONDS = 30L
     private const val POLL_INTERVAL_MS = 250L
     private const val PARALLEL_TRUST_WINDOW_MS = 5_000L

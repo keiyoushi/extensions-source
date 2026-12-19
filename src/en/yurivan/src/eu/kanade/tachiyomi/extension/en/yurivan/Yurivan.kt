@@ -27,7 +27,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class Yurivan : KeiSource() {
-
     override val supportsFilterFetching = true
 
     private val rscHeaders get() = headers.newBuilder().set("rsc", "1").build()

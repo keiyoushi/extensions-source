@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 // so the default getMangaUrl/getChapterUrl open the right webview page
 @Source
 abstract class ArknightsComics : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchComics().map { it.toSManga() }, false)

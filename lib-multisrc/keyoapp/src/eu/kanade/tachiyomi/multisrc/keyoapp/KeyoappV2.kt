@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class KeyoappV2 : KeyoappBase() {
-
     override suspend fun getPopularMangaList(page: Int) = fetchMangaListPage(page, sort = "popular")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {

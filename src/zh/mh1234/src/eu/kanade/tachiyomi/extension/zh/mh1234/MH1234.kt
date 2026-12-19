@@ -23,7 +23,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class MH1234 : KeiSource() {
-
     // Popular Page
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

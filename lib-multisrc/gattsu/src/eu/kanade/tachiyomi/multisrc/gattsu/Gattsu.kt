@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 abstract class Gattsu : KeiSource() {
-
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("Accept-Language", ACCEPT_LANGUAGE)
 
     // Website does not have a popular, so the latest listing is used instead.

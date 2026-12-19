@@ -25,7 +25,6 @@ import java.util.Locale
 
 @Source
 abstract class MonoManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     private val rscHeaders: Headers
@@ -120,12 +119,18 @@ abstract class MonoManga : KeiSource() {
             )
         }
         genres = tags
+        originalLanguage = when (dto.manga.type?.lowercase(Locale.ROOT)) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         status = when (dto.manga.status?.lowercase(Locale.ROOT)) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = dto.manga.coverImage?.let {

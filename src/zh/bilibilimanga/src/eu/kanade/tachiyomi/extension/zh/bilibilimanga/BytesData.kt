@@ -8,7 +8,6 @@ import keiyoushi.utils.aesDecrypt
  * The key comes from the buvid3 cookie and the request's id field (`comic_id`, `ep_id`, `urls`); the IV is the key's first 16 bytes.
  */
 object BytesData {
-
     fun decrypt(data: ByteArray, buvid3: String, idField: String): String {
         val key = key(buvid3, idField)
         return data.aesDecrypt(aesCbc(key, key.copyOf(16))).decodeToString()

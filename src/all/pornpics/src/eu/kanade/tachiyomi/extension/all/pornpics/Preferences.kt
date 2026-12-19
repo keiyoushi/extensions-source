@@ -6,7 +6,6 @@ import androidx.preference.ListPreference
 import keiyoushi.lib.i18n.Intl
 
 object Preferences {
-
     private const val PS_KEY_ROOT = "PornPics"
 
     private const val PS_KEY_CATEGORY = "$PS_KEY_ROOT::CATEGORY"

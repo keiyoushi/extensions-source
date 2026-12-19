@@ -129,15 +129,21 @@ class SeriesDto(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .rating(rating, max = 5)
-            .field("Année", year)
             .description(synopsis.replace("\r\n", "\n"))
-            // Titles are separated by commas, which titles contain too, or by "|" or ";"
-            .altTitles(altNames.split('|', ';'), "Autres titres")
             .build(),
+        // Titles are separated by commas, which titles contain too, or by "|" or ";"
+        altTitles = altNames.split('|', ';'),
+        rating = SManga.Rating.of(rating, max = 5),
+        extraInfo = listOf(SManga.ExtraInfo("Année", year)),
         genres = (genres.map { it.name } + type.replaceFirstChar { it.uppercase() })
             .filter(String::isNotBlank)
             .distinct(),
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
     )
 }
 

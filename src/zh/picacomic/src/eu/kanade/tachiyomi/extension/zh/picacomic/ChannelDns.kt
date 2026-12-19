@@ -17,7 +17,6 @@ class ChannelDns(
     private val client: OkHttpClient,
     private val preferences: SharedPreferences,
 ) : Dns {
-
     private val defaultInitUrl = "http://68.183.234.72/init"
 
     private var channelHost: String? = null

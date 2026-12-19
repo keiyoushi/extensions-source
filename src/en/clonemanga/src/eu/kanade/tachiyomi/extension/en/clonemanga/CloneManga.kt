@@ -14,7 +14,6 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class CloneManga : KeiSource() {
-
     override val supportsLatest = false
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/viewer_landing.php", Fetch.DOCUMENT).asJsoup()

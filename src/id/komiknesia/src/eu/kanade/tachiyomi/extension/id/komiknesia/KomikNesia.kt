@@ -23,7 +23,6 @@ import java.util.Locale
 
 @Source
 abstract class KomikNesia : KeiSource() {
-
     private val apiUrl = "https://api-be.komiknesia.my.id/api"
 
     private inline fun <reified T> Response.parseAs(): T = parseAs(

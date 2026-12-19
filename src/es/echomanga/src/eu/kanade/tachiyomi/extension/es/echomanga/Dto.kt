@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.extension.es.echomanga
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -44,12 +44,10 @@ class MangaDto(
         genres = this@MangaDto.genres.map { it.name },
         author = author,
         artist = artist,
-        description = MarkdownDescription.Builder().apply {
-            description(this@MangaDto.description)
-            rating(this@MangaDto.rating, 10)
-            alternativeTitle?.let { altTitles(listOf(it)) }
-            scanGroup?.let { field("Scan", it.name) }
-        }.build(),
+        description = this@MangaDto.description?.trim()?.escapeMarkdown(),
+        rating = SManga.Rating.of(this@MangaDto.rating?.takeIf { it > 0 }, 10),
+        altTitles = listOfNotNull(alternativeTitle),
+        extraInfo = listOf(SManga.ExtraInfo("Scan", scanGroup?.name)),
         status = parseStatus(this@MangaDto.status),
     )
 

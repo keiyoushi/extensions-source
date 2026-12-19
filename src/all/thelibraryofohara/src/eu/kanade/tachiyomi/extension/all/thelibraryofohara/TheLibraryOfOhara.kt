@@ -19,7 +19,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class TheLibraryOfOhara : KeiSource() {
-
     private val siteLang: String
         get() = when (lang) {
             "id" -> "Indonesia"

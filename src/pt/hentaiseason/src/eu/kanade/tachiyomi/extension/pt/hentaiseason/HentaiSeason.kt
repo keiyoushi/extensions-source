@@ -8,6 +8,5 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class HentaiSeason : Gattsu() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(1, 2.seconds)
 }

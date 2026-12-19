@@ -27,7 +27,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class YiffComics : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = getComicList(baseUrl.toHttpUrl(), page)

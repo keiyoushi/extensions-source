@@ -24,7 +24,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class TheInterpretationOfShadows : KeiSource() {
-
     override val supportsLatest = false
 
     private val botCheckLock = Any()

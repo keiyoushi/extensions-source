@@ -22,7 +22,6 @@ import javax.crypto.Cipher
  * The token it needs for that rides in the request fragment, where the site never sees it.
  */
 class ImageInterceptor : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         // Only the reader's pages carry a fragment, and it is `<type>|<token>`.

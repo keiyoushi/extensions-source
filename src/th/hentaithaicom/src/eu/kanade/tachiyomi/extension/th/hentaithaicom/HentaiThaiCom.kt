@@ -13,7 +13,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class HentaiThaiCom : HentaiThai() {
-
     override fun latestUrl(page: Int): HttpUrl = baseUrl.toHttpUrl().newBuilder().addPathSegment("page-$page").build()
 
     override fun mangaListParse(document: Document): List<SManga> = cardListParse(document, "a.doujin-item")

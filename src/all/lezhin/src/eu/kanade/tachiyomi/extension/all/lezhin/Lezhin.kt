@@ -46,7 +46,6 @@ import kotlin.time.TimeSource
 abstract class Lezhin :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val intl = Intl(

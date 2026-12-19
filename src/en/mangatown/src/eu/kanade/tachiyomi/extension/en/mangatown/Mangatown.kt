@@ -25,7 +25,6 @@ import java.util.Locale
 
 @Source
 abstract class Mangatown : KeiSource() {
-
     private val dateFormat = DateTimeFormatter.ofPattern("MMM dd,yyyy", Locale.US)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

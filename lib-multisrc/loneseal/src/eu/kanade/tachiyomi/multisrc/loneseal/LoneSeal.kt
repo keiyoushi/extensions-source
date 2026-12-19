@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
 abstract class LoneSeal : KeiSource() {
-
     protected open val apiUrl: String
         get() {
             val base = baseUrl.toHttpUrl()

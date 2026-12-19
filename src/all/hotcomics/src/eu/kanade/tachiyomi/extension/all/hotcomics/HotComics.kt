@@ -45,7 +45,6 @@ import java.util.concurrent.ConcurrentHashMap
 abstract class HotComics :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

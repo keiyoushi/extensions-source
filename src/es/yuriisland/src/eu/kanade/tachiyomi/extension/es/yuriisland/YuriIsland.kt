@@ -20,7 +20,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class YuriIsland : KeiSource() {
-
     private val cacheDir = applicationContext.cacheDir.resolve("source_$id").apply { mkdirs() }
     private val cache = Cache(cacheDir, 10 * 1024 * 1024)
     override fun OkHttpClient.Builder.configureClient() = apply {

@@ -29,6 +29,7 @@ import kotlin.time.Instant
 
 @Source
 abstract class HentaiDaTia : KeiSource() {
+    override val altTitlesHeading = "Título original"
 
     private val host get() = baseUrl.toHttpUrl().host
 
@@ -109,10 +110,12 @@ abstract class HentaiDaTia : KeiSource() {
         genres = (postItem("Categorias") + postItem("Tags"))
         description = MarkdownDescription.Builder()
             .description(selectFirst(".post-texto > p"))
-            .field("Título original", selectFirst("ul.post-itens > li:has(strong:contains(Título Original))")?.ownText())
-            .field("Paródia", postItem("Paródia"))
-            .field("Tradutor", postItem("Tradutor"))
             .build()
+        altTitles = listOfNotNull(selectFirst("ul.post-itens > li:has(strong:contains(Título Original))")?.ownText())
+        extraInfo = listOf(
+            SManga.ExtraInfo("Paródia", postItem("Paródia")),
+            SManga.ExtraInfo("Tradutor", postItem("Tradutor")),
+        )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

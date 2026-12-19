@@ -24,7 +24,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class YaoiFlix : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList("populer", page)

@@ -48,6 +48,12 @@ class SeriesDto(
         author = this@SeriesDto.author?.trim()?.ifEmpty { null }
         artist = this@SeriesDto.artist?.trim()?.ifEmpty { null }
         genres = (listOfNotNull(TYPE_LABELS[type]) + this@SeriesDto.genres).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status) {
             "ongoing", "current" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -55,11 +61,11 @@ class SeriesDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(this@SeriesDto.rating, max = 5)
         // Alternative names are one free text, and some of them contain commas
+        altTitles = listOfNotNull(altNames)
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDto.rating, max = 5)
             .description(this@SeriesDto.description)
-            .altTitles(listOfNotNull(altNames))
             .build()
     }
 }

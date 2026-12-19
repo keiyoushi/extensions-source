@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class HibonBlScanlation : ZeistManga() {
-
     // Popular lists the series newest first: the home page's popular widget has five, novels included
     override val supportsLatest = false
 
@@ -93,9 +92,9 @@ abstract class HibonBlScanlation : ZeistManga() {
         if (state == "One-shot") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#synopsis"))
-            .apply { info.filterKeys { it !in CREDITS }.forEach { (name, value) -> field(name, value) } }
-            .altTitles(heading.previousElementSibling()?.selectFirst("span:not([data-bg])")?.text()?.split(",").orEmpty())
             .build()
+        extraInfo = info.filterKeys { it !in CREDITS }.map { (name, value) -> SManga.ExtraInfo(name, value) }
+        altTitles = heading.previousElementSibling()?.selectFirst("span:not([data-bg])")?.text()?.split(",").orEmpty()
     }
 
     private suspend fun getChapters(mangaUrl: String): List<SChapter> {

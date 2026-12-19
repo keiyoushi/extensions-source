@@ -29,7 +29,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class LorangeTeam : KeiSource() {
-
     // The home page's "recently updated" series are the ones last opened by anyone
     override val supportsLatest = false
 

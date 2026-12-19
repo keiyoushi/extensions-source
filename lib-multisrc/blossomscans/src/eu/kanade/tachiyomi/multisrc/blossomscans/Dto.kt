@@ -70,8 +70,8 @@ class SeriesDetailsDto(
         thumbnailUrl = cover?.let { baseUrl.resolveImage(it) },
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(altTitles, "Titres alternatifs")
             .build(),
+        altTitles = altTitles,
         author = author,
         artist = artist,
         genres = genres.map { it.name },

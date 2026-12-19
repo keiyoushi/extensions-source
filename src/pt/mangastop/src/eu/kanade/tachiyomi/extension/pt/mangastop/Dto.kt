@@ -79,15 +79,15 @@ internal class ObraDto(
         thumbnailUrl = capaUrl?.takeIf { it.isNotEmpty() }
         author = mangaAutor.joinToString { it.nome }.ifEmpty { autor }?.takeIf { it.isNotBlank() }
         artist = mangaArtista.joinToString { it.nome }.ifEmpty { artista }?.takeIf { it.isNotBlank() }
-        description = buildString {
-            sinopse?.let { append(Jsoup.parseBodyFragment(it).wholeText().trim()) }
-            if (!alternativo.isNullOrBlank()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Títulos alternativos: ")
-                append(alternativo)
-            }
-        }.ifEmpty { null }
+        description = sinopse?.let { Jsoup.parseBodyFragment(it).wholeText().trim() }
+        altTitles = listOfNotNull(alternativo)
         genres = (generos.map { it.nome } + listOfNotNull(tipo))
+        originalLanguage = when (tipo?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@ObraDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

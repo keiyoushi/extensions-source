@@ -30,7 +30,6 @@ class AjaxResponse(
 )
 
 abstract class MangaReader : KeiSource() {
-
     open fun addPage(page: Int, builder: HttpUrl.Builder) {
         builder.addQueryParameter("page", page.toString())
     }
@@ -138,16 +137,8 @@ abstract class MangaReader : KeiSource() {
             manga.thumbnailUrl = selectFirst("img")?.imgAttr()
             manga.genres = select(".genres > a").map { it.ownText() }
 
-            manga.description = buildString {
-                selectFirst(".description")?.ownText()?.let { append(it) }
-                append("\n\n")
-                selectFirst(".manga-name-or")?.ownText()?.let {
-                    if (it.isNotEmpty() && it != manga.title) {
-                        append("Alternative Title: ")
-                        append(it)
-                    }
-                }
-            }.trim()
+            manga.description = selectFirst(".description")?.ownText()
+            manga.altTitles = listOfNotNull(selectFirst(".manga-name-or")?.ownText()?.takeIf { it != manga.title })
 
             select(".anisc-info > .item").forEach { info ->
                 when (info.selectFirst(".item-head")?.ownText()) {

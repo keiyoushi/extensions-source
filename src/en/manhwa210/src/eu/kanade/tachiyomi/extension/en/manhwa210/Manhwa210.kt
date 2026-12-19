@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Manhwa210 : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(searchUrl("-views", page), page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(searchUrl("-updated_at", page), page)
@@ -81,8 +80,8 @@ abstract class Manhwa210 : KeiSource() {
                 .orEmpty()
             description = MarkdownDescription.Builder()
                 .description(document.select("div.py-4:has(> p.text-lg:containsOwn(Plot)) > p:not(.text-lg)").eachText().joinToString("\n\n"))
-                .altTitles(altTitles)
                 .build()
+            this.altTitles = altTitles
         }
         val chapterList = document.select("ul.overflow-y-auto > a[href*='/manga/']").map { element ->
             SChapter.create().apply {

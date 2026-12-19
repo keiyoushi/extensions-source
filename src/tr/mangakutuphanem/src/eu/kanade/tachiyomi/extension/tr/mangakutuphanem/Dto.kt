@@ -68,17 +68,17 @@ class SeriesDto(
         title = this@SeriesDto.title
         thumbnailUrl = coverUrl?.let { coverProxyUrl(apiUrl, it) }
         author = credit?.author?.name
+        extraInfo = listOf(SManga.ExtraInfo("Kaynak", sourceName))
         description = MarkdownDescription.Builder()
             .info("Bölümler kaynak sitede okunur".takeIf { linkOnly })
             .description(this@SeriesDto.description)
-            .field("Kaynak", sourceName)
             .build()
         genres = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + this@SeriesDto.genres.orEmpty()).distinct()
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
             "ara verildi" -> SManga.Status.ON_HIATUS
-            "bırakıldı" -> SManga.Status.CANCELLED
+            "bırakıldı" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

@@ -24,7 +24,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaThNet : KeiSource() {
-
     private val rscHeaders: Headers
         get() = headersBuilder().set("RSC", "1").build()
 

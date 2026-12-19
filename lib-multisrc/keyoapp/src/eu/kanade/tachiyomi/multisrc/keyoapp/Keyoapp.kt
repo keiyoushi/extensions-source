@@ -23,7 +23,6 @@ import org.jsoup.nodes.Element
 import java.util.Locale
 
 abstract class Keyoapp : KeyoappBase() {
-
     // ============================== Popular ==============================
 
     override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get(baseUrl, Fetch.DOCUMENT).asJsoup())
@@ -140,17 +139,24 @@ abstract class Keyoapp : KeyoappBase() {
         status = document.selectFirst(statusSelector).parseStatus()
         author = document.selectFirst(authorSelector)?.text()
         artist = document.selectFirst(artistSelector)?.text()
+        val type = document.selectFirst(typeSelector)?.text()
         genres = buildList {
-            document.selectFirst(typeSelector)?.text()?.replaceFirstChar {
+            type?.replaceFirstChar {
                 it.titlecase(Locale.ENGLISH)
             }?.let(::add)
             document.select(genreSelector).forEach { add(it.text().trim(',', ' ')) }
         }.filter(String::isNotBlank)
+        originalLanguage = when (type?.trim()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(descriptionSelector))
-            .altTitles(document.select(altNameSelector).eachText().filter { it != "No alternative titles." })
             .build()
+        altTitles = document.select(altNameSelector).eachText().filter { it != "No alternative titles." }
     }
 
     protected open val paidChapterSelector: String = "img[alt~=Coin]"

@@ -25,7 +25,6 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 
 abstract class GoDa : KeiSource() {
-
     open val enableGenres = true
 
     // Popular + latest

@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class HV2TComics : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         addInterceptor(authInterceptor())
         addInterceptor(avifToWebpInterceptor())

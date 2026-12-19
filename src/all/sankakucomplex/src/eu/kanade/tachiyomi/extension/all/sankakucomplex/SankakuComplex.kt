@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class SankakuComplex : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { it.host == API_HOST }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())

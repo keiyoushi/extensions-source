@@ -20,7 +20,6 @@ import java.util.Locale
 
 @Source
 abstract class ReadComicsOnline : MMRCMS() {
-
     override val itemPath = "comic"
 
     override val chapterString = ""
@@ -80,7 +79,7 @@ abstract class ReadComicsOnline : MMRCMS() {
             status = when (it.text().lowercase()) {
                 in detailStatusComplete -> SManga.Status.COMPLETED
                 in detailStatusOngoing -> SManga.Status.ONGOING
-                in detailStatusDropped -> SManga.Status.CANCELLED
+                in detailStatusDropped -> SManga.Status.DROPPED
                 else -> SManga.Status.UNKNOWN
             }
         }

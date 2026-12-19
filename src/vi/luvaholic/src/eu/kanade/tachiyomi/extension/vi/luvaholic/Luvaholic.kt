@@ -27,7 +27,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Luvaholic : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(3)
     }
@@ -224,7 +223,8 @@ abstract class Luvaholic : KeiSource() {
         value.contains("Hoàn thành", true) -> SManga.Status.COMPLETED
         value.contains("Đang cập nhật", true) -> SManga.Status.ONGOING
         value.contains("Tạm", true) -> SManga.Status.ON_HIATUS
-        value.contains("Drop", true) || value.contains("Hủy", true) -> SManga.Status.CANCELLED
+        value.contains("Drop", true) -> SManga.Status.DROPPED
+        value.contains("Hủy", true) -> SManga.Status.CANCELLED
         else -> SManga.Status.UNKNOWN
     }
 

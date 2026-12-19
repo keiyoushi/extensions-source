@@ -26,7 +26,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class LHentaiUnoriginal : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getListing("popular", page)
 
     override suspend fun getLatestMangaList(page: Int) = getListing("new", page)

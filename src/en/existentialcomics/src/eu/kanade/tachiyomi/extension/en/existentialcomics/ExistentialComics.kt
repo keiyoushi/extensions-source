@@ -14,7 +14,6 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class ExistentialComics : KeiSource() {
-
     override val supportsLatest = false
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val manga = SManga.create().apply {

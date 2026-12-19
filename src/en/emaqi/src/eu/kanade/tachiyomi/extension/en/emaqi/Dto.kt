@@ -146,16 +146,11 @@ class ComicDetails(
     fun toSManga() = SManga.create().apply {
         title = this@ComicDetails.title
         author = creators?.joinToString()
-        description = buildString {
-            synopsis?.let { append(it) }
-            publisher?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nPublisher: $it")
-            }
-
-            if (this@ComicDetails.rating != null) {
-                append("\n\nAge limit: ${this@ComicDetails.rating}+")
-            }
-        }
+        description = synopsis
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Age limit", this@ComicDetails.rating?.let { "$it+" }),
+        )
         genres = this@ComicDetails.genres?.map { it.name }.orEmpty()
         status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = cover?.url

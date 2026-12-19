@@ -27,7 +27,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class SexKomix2 : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true

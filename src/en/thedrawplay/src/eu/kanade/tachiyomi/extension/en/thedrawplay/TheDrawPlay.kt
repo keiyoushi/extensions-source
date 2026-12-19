@@ -32,7 +32,6 @@ import java.util.Locale
 abstract class TheDrawPlay :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(TextInterceptor()).rateLimit(2)

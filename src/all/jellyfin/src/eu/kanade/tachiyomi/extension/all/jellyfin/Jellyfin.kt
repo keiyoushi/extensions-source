@@ -51,7 +51,6 @@ abstract class Jellyfin :
     KeiSource(),
     ConfigurableSource,
     UnmeteredSource {
-
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

@@ -8,7 +8,6 @@ class ImageFallbackInterceptor(
     private val fallbackHost: String,
     private val fallbackPrefix: String,
 ) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val url = request.url

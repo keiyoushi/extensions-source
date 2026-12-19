@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaDraft : KeiSource() {
-
     // Popular
     override suspend fun getPopularMangaList(page: Int): MangasPage = catalogParse(
         client.get(

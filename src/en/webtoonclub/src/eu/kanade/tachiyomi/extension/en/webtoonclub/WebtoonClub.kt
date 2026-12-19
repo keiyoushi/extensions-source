@@ -20,7 +20,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.int
 import keiyoushi.utils.intOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.ratingStars
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -35,7 +34,6 @@ import org.jsoup.nodes.Document
 abstract class WebtoonClub :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("popular"), RatingFilter(preferences.rating)))
@@ -124,6 +122,12 @@ abstract class WebtoonClub :
         thumbnailUrl = book.image
         author = book.author.joinToString { it.name }.ifEmpty { null }
         genres = (listOfNotNull(document.fact("Type")) + book.genre).distinct()
+        originalLanguage = when (document.fact("Type")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.fact("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -132,20 +136,18 @@ abstract class WebtoonClub :
             else -> SManga.Status.UNKNOWN
         }
         // The page's rating widget; JSON-LD only carries ratings with more votes
-        val rating = document.extractNextJs<RatingDto> { it is JsonObject && "ratingAvg" in it && "ratingCount" in it }
+        rating = document.extractNextJs<RatingDto> { it is JsonObject && "ratingAvg" in it && "ratingCount" in it }
             ?.takeIf { it.ratingCount > 0 }
-            ?.let { "${ratingStars(it.ratingAvg.toDouble(), max = 5)} ${it.ratingAvg} (${it.ratingCount})" }
+            ?.let { SManga.Rating.of(it.ratingAvg, max = 5, votes = it.ratingCount) }
         // "None" is a placeholder in the site's alt title data
-        val altTitles = book.alternateName.filterNot { it == "None" || it == title }.distinct()
-        description = listOfNotNull(
-            listOfNotNull(rating, document.fact("Released"), document.fact("Origin")).joinToString(" · ").ifEmpty { null },
-            // The page's synopsis; JSON-LD has a reworded one, and none where the page shows a placeholder
-            book.description?.let { document.selectFirst("p.whitespace-pre-line")?.wholeText()?.trim() },
-            listOfNotNull(
-                altTitles.joinToString(" · ").ifEmpty { null }?.let { "**Alt titles:** $it" },
-                book.character.joinToString(" · ") { it.name }.ifEmpty { null }?.let { "**Characters:** $it" },
-            ).joinToString("\n").ifEmpty { null },
-        ).joinToString("\n\n").ifEmpty { null }
+        altTitles = book.alternateName.filterNot { it == "None" }
+        // The page's synopsis; JSON-LD has a reworded one, and none where the page shows a placeholder
+        description = book.description?.let { document.selectFirst("p.whitespace-pre-line")?.wholeText()?.trim() }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Released", document.fact("Released")),
+            SManga.ExtraInfo("Origin", document.fact("Origin")),
+            SManga.ExtraInfo("Characters", book.character.map { it.name }),
+        )
         memo = buildJsonObject { put(COMIC_ID, document.selectFirst("[data-comic-id]")!!.attr("data-comic-id").toInt()) }
     }
 

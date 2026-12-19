@@ -19,6 +19,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class OkuToon : KeiSource() {
+    override val linksHeading = "Kaynak"
 
     private val apiUrl get() = "$baseUrl/api/v1".toHttpUrl()
 

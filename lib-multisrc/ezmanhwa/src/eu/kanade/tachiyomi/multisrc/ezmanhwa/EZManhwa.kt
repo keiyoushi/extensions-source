@@ -23,7 +23,6 @@ import okhttp3.Response
 abstract class EZManhwa :
     KeiSource(),
     ConfigurableSource {
-
     abstract val apiUrl: String
 
     private val preferences by getPreferencesLazy()

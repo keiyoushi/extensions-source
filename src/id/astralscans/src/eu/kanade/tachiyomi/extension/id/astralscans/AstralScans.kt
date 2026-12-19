@@ -17,7 +17,6 @@ import java.util.Locale
 
 @Source
 abstract class AstralScans : MangaThemesia() {
-
     override val hasProjectPage = true
 
     // The site writes chapter dates with English month names

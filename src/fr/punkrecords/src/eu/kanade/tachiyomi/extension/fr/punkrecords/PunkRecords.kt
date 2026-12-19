@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class PunkRecords : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getCatalog(page, "popular")
 
     override suspend fun getLatestMangaList(page: Int) = getCatalog(page, "updated")

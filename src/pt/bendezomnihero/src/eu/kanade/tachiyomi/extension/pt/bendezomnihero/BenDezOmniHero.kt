@@ -20,7 +20,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class BenDezOmniHero : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 2, period = 1.seconds)
 
     override val supportsLatest = false

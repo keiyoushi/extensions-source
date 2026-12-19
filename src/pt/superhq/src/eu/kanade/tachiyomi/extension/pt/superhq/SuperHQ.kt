@@ -30,7 +30,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class SuperHQ : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getListing(listingUrl(page, "", null))

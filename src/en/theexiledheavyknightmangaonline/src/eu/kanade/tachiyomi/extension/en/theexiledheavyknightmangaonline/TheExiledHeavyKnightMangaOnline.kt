@@ -8,7 +8,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class TheExiledHeavyKnightMangaOnline : SoloManga() {
-
     override val mangaTitle = "The Exiled Heavy Knight"
 
     override val chapterListSelector = "ul.scroll-sm a"

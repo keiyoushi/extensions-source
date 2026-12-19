@@ -28,7 +28,6 @@ import okhttp3.Response
 abstract class WebdexScans :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val supabaseUrl = "https://apidb.webdexscans.com/rest/v1"

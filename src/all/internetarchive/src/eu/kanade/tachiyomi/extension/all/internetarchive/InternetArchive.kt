@@ -22,7 +22,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class InternetArchive : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
         .addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())

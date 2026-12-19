@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class MangaRawJP : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listUrl(page, "views"))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listUrl(page, "lastest"))
@@ -95,8 +94,8 @@ abstract class MangaRawJP : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".description"))
-            .altTitles(info.selectFirst("h6")?.text()?.split(",").orEmpty().map { it.trim() }.filter { it.isNotEmpty() && it != title }.distinct())
             .build()
+        altTitles = info.selectFirst("h6")?.text()?.split(",").orEmpty().map { it.trim() }.filter { it.isNotEmpty() && it != title }.distinct()
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select(".m-list li.item a").map {

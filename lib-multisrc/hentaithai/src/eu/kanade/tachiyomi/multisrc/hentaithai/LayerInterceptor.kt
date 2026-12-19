@@ -15,7 +15,6 @@ import java.io.IOException
 
 /** Draws the transparent text layer (url in the fragment) over the clean page, as the site's reader stacks them. */
 class LayerInterceptor : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val layerUrl = request.url.fragment?.toHttpUrlOrNull() ?: return chain.proceed(request)

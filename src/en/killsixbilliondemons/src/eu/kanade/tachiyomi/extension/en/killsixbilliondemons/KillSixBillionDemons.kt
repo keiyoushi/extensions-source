@@ -28,7 +28,6 @@ import org.jsoup.nodes.Element
 abstract class KillSixBillionDemons :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override val supportsLatest = false

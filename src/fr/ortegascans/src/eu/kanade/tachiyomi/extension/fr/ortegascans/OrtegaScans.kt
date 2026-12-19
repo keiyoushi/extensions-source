@@ -29,7 +29,6 @@ import okhttp3.OkHttpClient
 abstract class OrtegaScans :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     private val rscHeaders get() = headersBuilder().add("rsc", "1").build()

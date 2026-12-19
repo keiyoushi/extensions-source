@@ -52,8 +52,8 @@ class TitleDto(
         genres = (listOfNotNull(typeLabel) + this@TitleDto.genres.map { it.title }).distinct()
         description = MarkdownDescription.Builder()
             .description(synopsisHtml?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
-            .altTitles(this@TitleDto.altTitles)
             .build()
+        altTitles = this@TitleDto.altTitles
         status = when (this@TitleDto.status) {
             "releasing" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED

@@ -14,7 +14,6 @@ import java.util.Locale
 
 @Source
 abstract class AverisFansub : Madara() {
-
     override val altNameSelector = ".post-content_item:contains(Diğer isimler) .summary-content"
 
     override val chapterDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT)

@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class IAmAnEvilGod : KeiSource() {
-
     override val supportsLatest = false
     // --- Catalogue (single entry) ---
 

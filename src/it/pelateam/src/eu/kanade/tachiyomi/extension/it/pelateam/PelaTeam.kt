@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class PelaTeam : KeiSource() {
-
     // The site only has its list of series
     override val supportsLatest = false
 

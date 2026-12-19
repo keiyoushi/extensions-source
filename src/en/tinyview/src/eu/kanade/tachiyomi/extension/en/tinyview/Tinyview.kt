@@ -19,7 +19,6 @@ import kotlin.time.Clock
 
 @Source
 abstract class Tinyview : KeiSource() {
-
     // The site's feeds come from its API, which needs a Firebase token: only its directory of series is public
     override val supportsLatest = false
 
@@ -55,8 +54,8 @@ abstract class Tinyview : KeiSource() {
             title = comic.title
             description = MarkdownDescription.Builder()
                 .description(comic.description?.asJsoup(baseUrl)?.body())
-                .links(comic.links.map { (site, link) -> site.replaceFirstChar { it.uppercase() } to link })
                 .build()
+            externalLinks = comic.links.map { (site, link) -> SManga.ExternalLink(site.replaceFirstChar { it.uppercase() }, link) }
             thumbnailUrl = comic.panels.firstOrNull { it.image != null && it.action == null }
                 ?.let { imageUrl(manga.url, it.image!!) } ?: manga.thumbnailUrl
         }

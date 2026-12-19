@@ -29,7 +29,6 @@ import org.jsoup.nodes.Document
 abstract class RimuScans :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     // =============================== Popular ==============================

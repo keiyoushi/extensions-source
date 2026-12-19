@@ -24,7 +24,6 @@ import org.jsoup.Jsoup
 
 @Source
 abstract class NetTruyenS : WPComics() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(

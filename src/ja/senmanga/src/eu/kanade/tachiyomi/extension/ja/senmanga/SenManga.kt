@@ -19,7 +19,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class SenManga : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$apiUrl/directory?order=Popular&page=$page", Fetch.XHR).parseAs<DirectoryResponse>().toMangasPage()

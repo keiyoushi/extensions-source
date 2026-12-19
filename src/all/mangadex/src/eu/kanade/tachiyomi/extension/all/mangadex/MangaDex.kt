@@ -35,6 +35,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -66,6 +67,7 @@ class MangaDex(
     override val id: Long,
 ) : KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading get() = intl["alternative_titles"]
 
     private val dexLang = when (lang) {
         "zh-Hans" -> "zh"
@@ -441,15 +443,27 @@ class MangaDex(
             description = MarkdownDescription.Builder()
                 // unescaped, text like <Twilight> is dropped as an html tag
                 .markdown((attr.description[dexLang] ?: attr.description["en"])?.removeEntities()?.replace(htmlTagRegex, "\\\\<"))
-                .altTitles(altTitles, intl["alternative_titles"])
-                .field(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter))
                 .build()
+            this.altTitles = altTitles
+            extraInfo = listOf(SManga.ExtraInfo(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter)))
             author = relationships.names(AUTHOR)
             artist = relationships.names(ARTIST)
             status = getPublicationStatus(attr, volumes)
             genres = genreList
                 .filter(String::isNotEmpty)
+            originalLanguage = attr.originalLanguage.toLanguageTag()
+            if (dexLang == ALL_LANGUAGES) {
+                language = attr.availableTranslatedLanguages.filterNotNull().map { it.toLanguageTag() }.toMangaLanguage()
+            }
         }
+    }
+
+    /** MangaDex's language codes as BCP 47 tags. */
+    private fun String.toLanguageTag(): String = when (this) {
+        "zh-hk" -> "zh-Hant"
+        "es-la" -> "es-419"
+        "ja-ro", "ko-ro", "zh-ro" -> "${substringBefore('-')}-Latn"
+        else -> Locale.forLanguageTag(this).toLanguageTag()
     }
 
     private fun List<RelationshipDto>.names(type: String) = filter { it.type == type }
@@ -719,7 +733,6 @@ class MangaDex(
     private fun setupEditTextUuidValidator(editText: EditText) {
         editText.addTextChangedListener(
             object : TextWatcher {
-
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
 
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit

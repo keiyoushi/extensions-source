@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class MerlinScans : InitManga() {
-
     override val popularUrlSlug = "seri-siralamasi"
 
     override val latestUrlSlug = "son-guncellenenler"

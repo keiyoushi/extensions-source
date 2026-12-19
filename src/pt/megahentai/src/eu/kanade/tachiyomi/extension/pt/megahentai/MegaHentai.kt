@@ -117,8 +117,8 @@ abstract class MegaHentai : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(header.selectFirst(".sinopse .texto"))
-            .altTitles(header.select(".alt_title li").map { it.text() }, label = "Nomes alternativos")
             .build()
+        altTitles = header.select(".alt_title li").map { it.text() }
     }
 
     private fun chapterList(document: Document): List<SChapter> {

@@ -38,7 +38,6 @@ import kotlin.time.Instant
 abstract class Comick :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -241,21 +240,18 @@ abstract class Comick :
             }
             author = data.authors.joinToString { it.name }
             artist = data.artists.joinToString { it.name }
-            description = buildString {
-                val des = Jsoup.parseBodyFragment(data.desc).wholeText()
-                    .replace(Regex("\\s+"), " ") // collapse multiple whitespaces into a single space
-                    .replace(Regex("(?<=[^.]{12})(?<!\\bMr|\\bMs|\\bMrs|\\bDr|\\bProf|\\bSr|\\bJr|\\bVol|\\bCh)\\.\\s+"), ".\n\n") // insert line breaks after periods
-                    .replace(Regex("(?<=[^:]{12})(?<!\\b[a-zA-Z]{1,10}):\\s+"), ":\n\n") // insert line breaks after colons
-                    .trim()
-                append(des)
-
-                if (data.titles.isNotEmpty()) {
-                    append("\n\n Alternative Titles: \n")
-                    data.titles.forEach {
-                        append("- ", it.title.trim(), "\n")
-                    }
-                }
-            }.trim()
+            description = Jsoup.parseBodyFragment(data.desc).wholeText()
+                .replace(Regex("\\s+"), " ") // collapse multiple whitespaces into a single space
+                .replace(Regex("(?<=[^.]{12})(?<!\\bMr|\\bMs|\\bMrs|\\bDr|\\bProf|\\bSr|\\bJr|\\bVol|\\bCh)\\.\\s+"), ".\n\n") // insert line breaks after periods
+                .replace(Regex("(?<=[^:]{12})(?<!\\b[a-zA-Z]{1,10}):\\s+"), ":\n\n") // insert line breaks after colons
+                .trim()
+            altTitles = data.titles.map { it.title }
+            originalLanguage = when (data.country.lowercase()) {
+                "jp" -> "ja"
+                "kr", "ko" -> "ko"
+                "cn" -> "zh"
+                else -> null
+            }
             genres = buildList {
                 when (data.country) {
                     "jp" -> add("Manga")

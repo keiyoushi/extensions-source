@@ -28,7 +28,6 @@ abstract class StashApp :
     KeiSource(),
     ConfigurableSource,
     UnmeteredSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {

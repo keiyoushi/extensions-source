@@ -17,7 +17,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class CartoonPorn : Madara() {
-
     override val mangaSubString = "porncomic"
 
     override val supportsPostId = false

@@ -23,7 +23,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Inkwell : KeiSource() {
-
     override val supportsRelatedMangas = true
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalog(page) {}

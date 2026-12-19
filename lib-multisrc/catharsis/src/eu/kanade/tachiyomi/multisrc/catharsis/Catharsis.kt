@@ -34,7 +34,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 abstract class Catharsis : KeiSource() {
-
     protected abstract val apiUrl: String
 
     // What the site's own API calls send

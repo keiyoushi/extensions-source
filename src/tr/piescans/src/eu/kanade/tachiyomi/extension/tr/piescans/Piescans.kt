@@ -31,7 +31,6 @@ import java.util.Locale
 
 @Source
 abstract class Piescans : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(ImageInterceptor())
     }
@@ -97,6 +96,12 @@ abstract class Piescans : KeiSource() {
             title = document.selectFirst("h1.kmk-title")!!.ownText(),
             thumbnailUrl = document.selectFirst(".kmk-poster img")?.fullSize(),
             genres = (listOfNotNull(type) + document.select(".kmk-pills a.kmk-pill").map { it.text() }).distinct(),
+            originalLanguage = when (type?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            },
             status = document.selectFirst(".kmk-badges .series-status-badge")?.let {
                 when {
                     it.hasClass("status-publishing") -> SManga.Status.ONGOING
@@ -106,9 +111,9 @@ abstract class Piescans : KeiSource() {
                     else -> null
                 }
             } ?: SManga.Status.UNKNOWN,
+            altTitles = listOfNotNull(document.selectFirst(".kmk-alt")?.text()),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#kmk-summary-text"))
-                .altTitles(listOfNotNull(document.selectFirst(".kmk-alt")?.text()))
                 .build(),
         )
     }

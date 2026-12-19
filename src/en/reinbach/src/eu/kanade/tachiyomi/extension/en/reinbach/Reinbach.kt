@@ -41,7 +41,6 @@ import java.util.concurrent.ConcurrentHashMap
  */
 @Source
 abstract class Reinbach : KeiSource() {
-
     private val coverCache = ConcurrentHashMap<Int, String>()
 
     // The catalogue is a single ongoing comic, so there is no distinct latest feed.

@@ -23,7 +23,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class JenTranslation : ZeistManga() {
-
     // The front page only lists a few trending series, so the series feed is the catalogue
     override val supportsLatest = false
 
@@ -63,8 +62,8 @@ abstract class JenTranslation : ZeistManga() {
         thumbnailUrl = document.selectFirst("[data-separator] .separator img")?.absUrl("src")?.toOriginalSize()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn_bod"), keepNewlines = true)
-            .field("Year", document.selectFirst("#trelease")?.text())
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Year", document.selectFirst("#trelease")?.text()))
         genres = badges?.select("span[type], a[rel=tag]")?.map { it.text() }.orEmpty()
         status = parseStatus(badges?.selectFirst("span.capitalize")?.text().orEmpty())
     }

@@ -28,7 +28,6 @@ import java.util.Locale
 
 @Source
 abstract class NarasiNinja : KeiSource() {
-
     // ======================== CSRF & Headers =================
     private var csrfToken: String? = null
 

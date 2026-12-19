@@ -27,7 +27,6 @@ import kotlin.time.Clock
 
 @Source
 abstract class HOMOcdrs : KeiSource() {
-
     override val supportsLatest = false
     override val supportRelatedMangasBySearch = true
 

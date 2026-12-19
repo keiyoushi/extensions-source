@@ -26,7 +26,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class Klto9 : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga-list.html".toHttpUrl().newBuilder()
             .addQueryParameter("listType", "pagination")
@@ -154,11 +153,10 @@ abstract class Klto9 : KeiSource() {
             title = document.selectFirst("h1.cinema-title")!!.text()
             author = document.creators("/manga-author")
             artist = document.creators("/manga-artist")
-            description = listOfNotNull(
-                document.selectFirst("#synopsis-content")?.wholeText()?.trim()?.takeUnless { it.isEmpty() || it == PLACEHOLDER },
-                document.selectFirst("span.alt-value")?.textOrNull()?.takeUnless { it == PLACEHOLDER }
-                    ?.split(", ")?.joinToString("\n", "**Other Names:**\n\n") { "- $it" },
-            ).joinToString("\n\n").ifEmpty { null }
+            description = document.selectFirst("#synopsis-content")?.wholeText()?.trim()?.takeUnless { it == PLACEHOLDER }
+            altTitles = document.selectFirst("span.alt-value")?.textOrNull()?.takeUnless { it == PLACEHOLDER }
+                ?.split(", ")
+                .orEmpty()
             genres = document.select("a.cinema-genre-pill").map { it.text() }
             status = when (document.selectFirst("span.poster-status-chip")?.text()?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING

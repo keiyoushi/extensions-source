@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.all.kagane
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -67,7 +66,6 @@ class SearchDto(
         @SerialName("alternate_titles")
         val alternateTitles: List<String> = emptyList(),
     ) {
-
         fun toSManga(apiUrl: String, showSource: Boolean, sources: Map<String, String>, cleanTitle: Boolean): SManga = SManga.create().apply {
             title = if (showSource && !sources.isEmpty()) "${this@Book.title.trim()} [${sources[this@Book.sourceId]}]" else this@Book.title.clean(cleanTitle)
             url = id
@@ -92,7 +90,6 @@ class TrackerDto(
         @SerialName("cover_image_id")
         val coverImage: String? = null,
     ) {
-
         fun toSManga(apiUrl: String, showSource: Boolean, sources: Map<String, String>, cleanTitle: Boolean): SManga = SManga.create().apply {
             title = if (showSource && !sources.isEmpty()) "${this@Book.title.trim()} [${sources[this@Book.sourceId]}]" else this@Book.title.clean(cleanTitle)
             url = id
@@ -229,39 +226,49 @@ class DetailsDto(
         val byAuthorRoles = seriesStaff.filter { it.roleIs(BOOK_CREATOR_ROLES) }
         val byArtistRoles = seriesStaff.filter { it.roleIs(ARTIST_ROLES) }
 
-        description = MarkdownDescription.Builder().apply {
-            markdown(this@DetailsDto.description?.let { Jsoup.parse(it.trim().replace("\n", "<br>")).wholeText() })
+        originalLanguage = this@DetailsDto.originalLanguage?.takeIf { it != "unk" }?.let { Locale.forLanguageTag(it).toLanguageTag() }
+            ?: FORMAT_LANGUAGES[format]
+        description = this@DetailsDto.description?.let { Jsoup.parse(it.trim().replace("\n", "<br>")).wholeText().trim() }
 
-            if (showDetails) {
-                val originalName = this@DetailsDto.originalLanguage?.let { LANGUAGE_NAMES[it] }
-                rating(averageRating?.div(10), votes = totalRatings)
-                field("Content Rating", ageRating?.toContentRating(isPornographic, isDisturbing))
-                field("Followers", subscriberCount?.takeIf { it > 0 }?.toLong()?.toCompactCount())
-                field("Format", format)
-                field("Original Language", originalName)
-                field("Translated Language", translatedLanguage?.let { LANGUAGE_NAMES[it] }?.takeIf { it != originalName })
-                field("Views", totalViews?.takeIf { it > 0 }?.toCompactCount())
-                field("Volumes", currentVolumes?.takeIf { it > 0 }?.toString())
-                field("Year", startYear?.takeIf { it > 0 }?.let { start -> endYear?.takeIf { it > start }?.let { "$start–$it" } ?: "$start" })
-            }
+        if (showDetails) {
+            rating = averageRating?.takeIf { it > 0 && totalRatings != 0 }?.let { SManga.Rating.of(it, 100, totalRatings) }
+            stats = SManga.Stats(
+                views = totalViews?.takeIf { it > 0 },
+                followers = subscriberCount?.takeIf { it > 0 }?.toLong(),
+            )
+        }
 
-            seriesStaff
-                .filter { !it.roleIs(BOOK_CREATOR_ROLES) && !it.roleIs(ARTIST_ROLES) }
-                .sortedBy { it.priority }
-                .groupBy { it.role }
-                .forEach { (role, members) -> field(role, members.map { it.name.displayWithNative(it.nativeName) }) }
+        val originalName = this@DetailsDto.originalLanguage?.let { LANGUAGE_NAMES[it] }
+        val details = if (showDetails) {
+            listOf(
+                SManga.ExtraInfo("Content Rating", ageRating?.toContentRating(isPornographic, isDisturbing)),
+                SManga.ExtraInfo("Format", format),
+                SManga.ExtraInfo("Original Language", originalName),
+                SManga.ExtraInfo("Translated Language", translatedLanguage?.let { LANGUAGE_NAMES[it] }?.takeIf { it != originalName }),
+                SManga.ExtraInfo("Volumes", currentVolumes?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Year", startYear?.takeIf { it > 0 }?.let { start -> endYear?.takeIf { it > start }?.let { "$start–$it" } ?: "$start" }),
+            )
+        } else {
+            emptyList()
+        }
+        extraInfo = details + seriesStaff
+            .filter { !it.roleIs(BOOK_CREATOR_ROLES) && !it.roleIs(ARTIST_ROLES) }
+            .sortedBy { it.priority }
+            .groupBy { it.role }
+            .map { (role, members) -> SManga.ExtraInfo(role, members.map { it.name.displayWithNative(it.nativeName) }) }
 
-            if (sourceName != null && sourceId != null) links(listOf(sourceName to "$baseUrl/sources/$sourceId"), label = "Source")
+        val sourceLink = if (sourceName != null && sourceId != null) listOf(SManga.ExternalLink(sourceName, "$baseUrl/sources/$sourceId")) else emptyList()
+        val siteLinks = if (showDetails) {
+            seriesLinks
+                .filter { it.kind != null }
+                .sortedWith(compareBy({ it.kind != "Official" }, { it.kind != "Tracker" }))
+                .map { SManga.ExternalLink(it.label ?: it.url, it.url) }
+        } else {
+            emptyList()
+        }
+        externalLinks = sourceLink + siteLinks
 
-            if (showDetails) {
-                fun Collection<SeriesLink>.byLabel() = map { (it.label ?: it.url) to it.url }
-                links(seriesLinks.filter { it.kind == "Official" }.byLabel(), label = "Official Link(s)")
-                links(seriesLinks.filter { it.kind == "Tracker" }.byLabel(), label = "Tracker(s)")
-                links(seriesLinks.filter { it.kind != null && it.kind != "Official" && it.kind != "Tracker" }.byLabel(), label = "Other(s)")
-            }
-
-            altTitles(seriesAlternateTitles.map { it.title }, label = "Associated Name(s)")
-        }.build()
+        altTitles = seriesAlternateTitles.map { it.title }
 
         author = byAuthorRoles.sortedBy { it.priority }.distinctBy { it.staffId }.joinToString { it.name }
         artist = byArtistRoles.sortedBy { it.priority }.distinctBy { it.staffId }.joinToString { it.name }
@@ -273,7 +280,7 @@ class DetailsDto(
         "ONGOING" -> SManga.Status.ONGOING
         "COMPLETED" -> SManga.Status.COMPLETED
         "HIATUS" -> SManga.Status.ON_HIATUS
-        "ABANDONED" -> SManga.Status.CANCELLED
+        "ABANDONED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 }
@@ -304,12 +311,7 @@ private val ARTIST_ROLES = setOf("artist", "art")
 
 private val CAMEL_CASE_WEIGHT = Regex("(?<!^)([A-Z])")
 
-private fun Long.toCompactCount(): String = when {
-    this >= 1_000_000_000 -> "%.1f".format(Locale.US, this / 1_000_000_000.0).removeSuffix(".0") + "B"
-    this >= 1_000_000 -> "%.1f".format(Locale.US, this / 1_000_000.0).removeSuffix(".0") + "M"
-    this >= 1_000 -> "%.1f".format(Locale.US, this / 1_000.0).removeSuffix(".0") + "K"
-    else -> toString()
-}
+private val FORMAT_LANGUAGES = mapOf("Manga" to "ja", "Manhwa" to "ko", "Manhua" to "zh")
 
 private fun DetailsDto.SeriesStaff.roleIs(roles: Set<String>): Boolean = role.trim().lowercase() in roles
 

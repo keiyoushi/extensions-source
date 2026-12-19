@@ -34,7 +34,6 @@ import java.time.temporal.ChronoUnit
 
 @Source
 abstract class AchyManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 
     // The site only ranks its Spanish series
@@ -127,8 +126,8 @@ abstract class AchyManga : KeiSource() {
         thumbnailUrl = document.selectFirst("main img")?.absUrl("src")
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#sinopsis"))
-            .altTitles(document.selectFirst("h1 ~ p[title]")?.text()?.split(" · ").orEmpty().filterNot { it.equals(title, ignoreCase = true) })
             .build()
+        altTitles = document.selectFirst("h1 ~ p[title]")?.text()?.split(" · ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }
     }
 
     private fun Document.isNovel() = selectFirst(".chip-active")!!.siblingElements().any { it.text().startsWith("Novel") }

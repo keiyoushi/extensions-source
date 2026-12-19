@@ -17,7 +17,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class OtakuAngel : KeiSource() {
-
     private val host get() = baseUrl.toHttpUrl().host
 
     override suspend fun getPopularMangaList(page: Int) = fetchPopular(listDataUrl("populer", page))

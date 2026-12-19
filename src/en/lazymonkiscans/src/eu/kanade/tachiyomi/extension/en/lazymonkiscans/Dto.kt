@@ -36,9 +36,9 @@ class MangaDto(
     fun toSMangaDetails(id: String, coverUrl: String?) = toSManga(id, coverUrl).apply {
         val ratings = ratingCount ?: 0
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg?.takeIf { ratings > 0 }, max = 5, votes = ratings)
             .description(this@MangaDto.description)
             .build()
+        rating = SManga.Rating.of(ratingAvg?.takeIf { ratings > 0 }, max = 5, votes = ratings)
         genres = this@MangaDto.genres
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

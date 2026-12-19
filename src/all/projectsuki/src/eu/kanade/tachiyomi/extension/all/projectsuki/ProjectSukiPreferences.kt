@@ -11,9 +11,7 @@ import java.util.Locale
 private inline val INFO: Nothing get() = error("INFO")
 
 class ProjectSukiPreferences(internal val shared: SharedPreferences) {
-
     abstract inner class PSPreference<Raw : Any, T : Any>(val preferenceIdentifier: String, val default: Raw) {
-
         abstract val rawGet: SharedPreferences.(identifier: String, default: Raw) -> Raw
         abstract fun Raw.transform(): T
         abstract fun PreferenceScreen.constructPreference(): Preference

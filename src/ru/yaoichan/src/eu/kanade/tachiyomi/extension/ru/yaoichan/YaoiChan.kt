@@ -9,7 +9,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class YaoiChan : MultiChan() {
-
     override val siteDomains = listOf("yaoi-chan.me")
 
     override fun searchMangaUrl(page: Int, query: String, filters: FilterList): String {

@@ -25,7 +25,6 @@ import java.util.Locale
 
 @Source
 abstract class TheFarSide : KeiSource() {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(CaptionInterceptor())

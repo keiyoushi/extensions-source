@@ -20,7 +20,6 @@ import java.time.ZoneOffset
 
 @Source
 abstract class MeoSSS : InitManga() {
-
     override val mangaUrlDirectory = "truyen"
 
     override val popularUrlSlug = "bang-xep-hang-truyen"

@@ -14,7 +14,6 @@ import okhttp3.OkHttpClient
 abstract class HentaiSlayer :
     FuzzyDoodle(),
     ConfigurableSource {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     private val preferences by getPreferencesLazy()

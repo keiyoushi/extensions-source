@@ -36,7 +36,6 @@ import java.io.IOException
 abstract class LuraToon :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = apply {

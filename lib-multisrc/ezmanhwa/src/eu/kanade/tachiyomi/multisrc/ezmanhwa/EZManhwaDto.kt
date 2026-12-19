@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.multisrc.ezmanhwa
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -47,17 +48,19 @@ data class EZManhwaSeriesDto(
         thumbnailUrl = cover
         author = this@EZManhwaSeriesDto.author?.trim()?.takeIf { it.isNotBlank() }
         artist = this@EZManhwaSeriesDto.artist?.trim()?.takeIf { it.isNotBlank() }
-        description = buildString {
-            this@EZManhwaSeriesDto.description?.let { append(Jsoup.parse(it).text()) }
-            if (!alternativeTitles.isNullOrBlank()) {
-                append("\n\nAlternative Titles: $alternativeTitles")
-            }
-        }.trim().takeIf { it.isNotBlank() }
+        description = this@EZManhwaSeriesDto.description?.let { Jsoup.parseBodyFragment(it).body().toMarkdown() }
+        altTitles = listOfNotNull(alternativeTitles)
         genres = this@EZManhwaSeriesDto.genres?.map { it.name }.orEmpty()
+        originalLanguage = when (type) {
+            "MANGA" -> "ja"
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            else -> null
+        }
         status = when (this@EZManhwaSeriesDto.status) {
             "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
-            "DROPPED" -> SManga.Status.CANCELLED
+            "DROPPED" -> SManga.Status.DROPPED
             "HIATUS" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

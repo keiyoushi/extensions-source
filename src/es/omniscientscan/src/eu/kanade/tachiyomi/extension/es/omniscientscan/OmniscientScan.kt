@@ -30,7 +30,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class OmniscientScan : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getLibrary("", FilterList(SortFilter(SORT_VISITS)))
@@ -107,6 +106,12 @@ abstract class OmniscientScan : KeiSource() {
         title = selectFirst("h1.fx-title")!!.text()
         thumbnailUrl = selectFirst(".fx-cover img.cover")?.absUrl("src")
         genres = detail("Género")?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }.orEmpty()
+        originalLanguage = when (detail("Tipo")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = selectFirst(".fx-dl div:has(dt:containsOwn(Estado)) .ok")?.let {
             when {
                 it.hasClass("end") -> SManga.Status.COMPLETED
@@ -115,12 +120,15 @@ abstract class OmniscientScan : KeiSource() {
             }
         } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
-            .rating(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
-            .info(detail("Tipo"), detail("Publicado"))
+            .info(detail("Tipo"))
             .description(selectFirst("#fxSynText")?.text())
-            .field("Scan", select(".scan-team-body strong").map { it.text() })
-            .altTitles(listOfNotNull(selectFirst("p.fx-alt")?.textOrNull()))
             .build()
+        rating = SManga.Rating.of(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publicado", detail("Publicado")),
+            SManga.ExtraInfo("Scan", select(".scan-team-body strong").map { it.text() }),
+        )
+        altTitles = listOfNotNull(selectFirst("p.fx-alt")?.textOrNull())
     }
 
     private fun Document.detail(label: String) = selectFirst(".fx-dl div:has(dt:containsOwn($label)) dd")?.textOrNull()

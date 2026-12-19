@@ -37,7 +37,6 @@ import java.util.Locale
 abstract class Xkcd :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(TextInterceptor("/assets/fonts/noto_sans_symbols_script.ttf"))

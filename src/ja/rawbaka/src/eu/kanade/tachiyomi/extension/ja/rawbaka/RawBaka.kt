@@ -37,7 +37,6 @@ import java.util.Locale
 
 @Source
 abstract class RawBaka : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 
     // The site ranks popularity only in a five-title homepage slider, so Popular lists the whole catalogue

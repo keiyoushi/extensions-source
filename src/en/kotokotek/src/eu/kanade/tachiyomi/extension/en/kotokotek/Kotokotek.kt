@@ -25,7 +25,6 @@ import java.util.zip.GZIPOutputStream
 
 @Source
 abstract class Kotokotek : KeiSource() {
-
     override val supportsLatest = false
 
     // The author stopped posting on the site in 2024, so its public comics are a fixed list. Each Wix page

@@ -71,13 +71,15 @@ class MangaDetailsDto(
             1 -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        // Several names are joined with "|", and some just repeat the title
+        altTitles = alternateTitle?.split('|').orEmpty().filter { it.trim() != this@MangaDetailsDto.title }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Doujinshi", doujinshiNames),
+            SManga.ExtraInfo("Nhân vật", characterNames),
+            SManga.ExtraInfo("Dịch giả", translatorNames),
+        )
         description = MarkdownDescription.Builder()
             .description(this@MangaDetailsDto.description)
-            .field("Doujinshi", doujinshiNames)
-            .field("Nhân vật", characterNames)
-            .field("Dịch giả", translatorNames)
-            // Several names are joined with "|", and some just repeat the title
-            .altTitles(alternateTitle?.split('|').orEmpty().filter { it.trim() != this@MangaDetailsDto.title }, "Tên khác")
             .build()
     }
 }

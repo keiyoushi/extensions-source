@@ -44,7 +44,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Aedex : Catharsis() {
-
     override val apiUrl get() = "$baseUrl/api/backend"
 
     override val apiHeaders get() = headersBuilder()

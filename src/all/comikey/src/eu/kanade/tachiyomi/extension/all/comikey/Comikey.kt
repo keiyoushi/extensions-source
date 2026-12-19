@@ -43,7 +43,6 @@ import kotlin.time.Instant
 abstract class Comikey :
     KeiSource(),
     ConfigurableSource {
-
     private val defaultLanguage: String get() = if (baseUrl == "https://br.comikey.com") "pt-BR" else "en"
 
     private val gundamUrl: String = "https://gundam.comikey.net"

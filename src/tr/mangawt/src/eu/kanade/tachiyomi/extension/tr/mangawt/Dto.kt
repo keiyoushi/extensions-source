@@ -41,14 +41,14 @@ class MangaDto(
             type?.let(::add)
             addAll(this@MangaDto.genres)
         }
-        description = buildString {
-            this@MangaDto.description?.let { append(it.trim()) }
-            if (this@MangaDto.altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternatif isimler: ")
-                append(this@MangaDto.altTitles.joinToString())
-            }
-        }.ifBlank { null }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
+        description = this@MangaDto.description?.trim()
+        altTitles = this@MangaDto.altTitles
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

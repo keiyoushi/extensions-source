@@ -32,7 +32,6 @@ import java.util.Locale
 abstract class PoseidonScans :
     KeiSource(),
     ConfigurableSource {
-
     val rscHeaders: Headers get() = headers.newBuilder().add("RSC", "1").build()
 
     private val preferences: SharedPreferences by getPreferencesLazy()
@@ -118,7 +117,8 @@ abstract class PoseidonScans :
         "en cours" -> SManga.Status.ONGOING
         "terminé" -> SManga.Status.COMPLETED
         "en pause", "hiatus" -> SManga.Status.ON_HIATUS
-        "annulé", "abandonné" -> SManga.Status.CANCELLED
+        "annulé" -> SManga.Status.CANCELLED
+        "abandonné" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

@@ -20,7 +20,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class HentaiComics : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/top-hentais/", Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select("div.post").map(::postParse), false)

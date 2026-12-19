@@ -28,9 +28,9 @@ class MangaDto(
         url = id
         title = this@MangaDto.title ?: return null
         thumbnailUrl = coverImage
+        altTitles = alternativeTitles.filterNot { it == this@MangaDto.title }
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .altTitles(alternativeTitles.filterNot { it == this@MangaDto.title })
             .build()
         author = this@MangaDto.author
         artist = this@MangaDto.artist
@@ -38,7 +38,7 @@ class MangaDto(
         status = when (this@MangaDto.status) {
             "مستمر" -> SManga.Status.ONGOING
             "مكتمل" -> SManga.Status.COMPLETED
-            "متروك", "متروكة" -> SManga.Status.CANCELLED
+            "متروك", "متروكة" -> SManga.Status.DROPPED
             "معلق" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

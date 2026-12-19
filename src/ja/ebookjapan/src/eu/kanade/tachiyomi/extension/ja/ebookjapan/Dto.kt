@@ -116,10 +116,8 @@ class DetailTitle(
     fun toSManga() = SManga.create().apply {
         title = name
         author = titleAuthor?.name
-        description = buildString {
-            summary?.let { append(it) }
-            publisher?.let { append("\n\nPublisher: ", it.name) }
-        }
+        description = summary
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher?.name))
         genres = editorTags?.map { it.name }.orEmpty()
         status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = lastPublication?.goods?.imageFileName?.toThumbnail()
@@ -148,10 +146,8 @@ class SerialStoryDetail(
     fun toSManga() = SManga.create().apply {
         title = this@SerialStoryDetail.title.name
         author = this@SerialStoryDetail.author?.name
-        description = buildString {
-            summary?.let { append(it) }
-            publisher?.let { append("\n\nPublisher: ", it.name) }
-        }
+        description = summary
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher?.name))
         genres = editorTags?.map { it.name }.orEmpty()
         status = if (storiesSummary.isCompleteSerialStory) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = cover

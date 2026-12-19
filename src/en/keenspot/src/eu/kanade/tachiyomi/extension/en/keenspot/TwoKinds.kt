@@ -16,7 +16,6 @@ import kotlin.math.min
 
 @Source
 abstract class TwoKinds : KeiSource() {
-
     override val supportsLatest = false
 
     // the one and only manga entry

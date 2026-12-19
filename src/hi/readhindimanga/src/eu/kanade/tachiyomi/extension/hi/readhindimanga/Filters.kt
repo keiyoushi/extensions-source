@@ -22,7 +22,6 @@ internal open class SelectFilter(
     private val queryParameter: String,
     private val options: Array<Pair<String, String>>,
 ) : Filter.Select<String>(label, options.map { it.first }.toTypedArray()) {
-
     fun addToUri(builder: HttpUrl.Builder) {
         val value = options[state].second
         if (value.isNotEmpty()) builder.addQueryParameter(queryParameter, value)

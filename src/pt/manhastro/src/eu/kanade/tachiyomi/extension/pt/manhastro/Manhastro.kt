@@ -30,7 +30,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Manhastro :
     KeiSource(),
     ConfigurableSource {
-
     private val apiUrl = "https://api2.manhastro.net"
 
     private val preferences by getPreferencesLazy()

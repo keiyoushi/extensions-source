@@ -39,7 +39,6 @@ import java.security.SecureRandom
 abstract class Swarm :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val showAdult get() = preferences.getBoolean(PREF_ADULT, false)

@@ -33,7 +33,6 @@ import kotlin.coroutines.cancellation.CancellationException
 
 @Source
 abstract class Kumanga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     private val redirectClient by lazy { client.newBuilder().followRedirects(false).build() }
@@ -107,13 +106,19 @@ abstract class Kumanga : KeiSource() {
         thumbnailUrl = document.selectFirst("img.lazy-loaded")?.absUrl("data-src")
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#idesc")?.textOrNull()?.takeIf { it != "Sin descripción." })
-            .altTitles(document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(), "Nombres alternativos")
             .build()
+        altTitles = document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty()
         genres = (listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() })
+        originalLanguage = when (document.infoValue("Tipo")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.infoValue("Estado")?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
-            "abandonado" -> SManga.Status.CANCELLED
+            "abandonado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

@@ -16,6 +16,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class BRScans : KeiSource() {
+    override val altTitlesHeading = "Título original"
+
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$API_URL/manhwas/top/", Fetch.XHR).parseAs<List<ManhwaDto>>()
         return MangasPage(mangas.map { it.toSManga() }, false)

@@ -27,7 +27,6 @@ import kotlin.time.Instant
 // Yaoi Manga Online's posts under other titles and addresses, with their pages loaded from yaoimangaonline.com
 @Source
 abstract class MangaLotus : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsRelatedMangas get() = true

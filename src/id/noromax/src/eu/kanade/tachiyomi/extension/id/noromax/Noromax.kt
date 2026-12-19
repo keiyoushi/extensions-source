@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Noromax : MangaThemesia() {
-
     override val hasProjectPage = true
 
     override val pageSelector = "div#readerarea img:not(noscript img)"

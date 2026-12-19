@@ -36,11 +36,17 @@ class WorkDto(
         thumbnailUrl = images.firstOrNull()?.let { "$IMAGE_URL/${it.substringBeforeLast('.')}-900w.webp" }
         author = this@WorkDto.author
         genres = categories.orEmpty().flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .description(synopsisText())
-            .field("Tipo", type)
-            .altTitles(altNames)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Tipo", type))
+        altTitles = altNames
         status = when (this@WorkDto.status?.lowercase()) {
             "activo" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED

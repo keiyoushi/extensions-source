@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Capitoons : MangaWork() {
-
     override fun getOrderFilterOptions() = orderFilterOptions
 
     override fun getStatusFilterOptions() = statusFilterOptions

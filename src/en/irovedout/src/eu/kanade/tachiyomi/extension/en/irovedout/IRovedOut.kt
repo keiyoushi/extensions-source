@@ -19,7 +19,6 @@ import java.util.Locale
 
 @Source
 abstract class IRovedOut : KeiSource() {
-
     override val supportsLatest = false
     private val archiveUrl get() = "$baseUrl/archive"
     private val coverUrl = "https://i.ibb.co/2g7Htwq/irovedout.png"

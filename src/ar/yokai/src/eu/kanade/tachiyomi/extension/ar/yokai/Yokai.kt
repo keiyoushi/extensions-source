@@ -7,7 +7,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Yokai : ZeistManga() {
-
     override val supportsChapterFeed = false
     override val preferChapterUpdatedDate = true
 

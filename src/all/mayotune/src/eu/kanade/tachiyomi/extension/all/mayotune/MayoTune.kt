@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MayoTune : KeiSource() {
-
     private val chapterEndpoint: String get() = if (lang == "ja") "raw" else ""
 
     private val names = mapOf(

@@ -12,7 +12,6 @@ interface UrlQueryFilter {
 class HasAvailableChaptersFilter :
     Filter.CheckBox("Has available chapters"),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         if (state) {
             url.addQueryParameter("hasAvailableChapters", "true")
@@ -26,7 +25,6 @@ class ContentRating(name: String, val value: String) : Filter.CheckBox(name)
 class ContentRatingList :
     Filter.Group<ContentRating>("Content rating", contentRatings),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         state.filter(ContentRating::state)
             .forEach { url.addQueryParameter("contentRatings[]", it.value) }
@@ -44,7 +42,6 @@ class Status(name: String, val value: String) : Filter.CheckBox(name)
 class StatusList :
     Filter.Group<Status>("Status", status),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         state.filter(Status::state)
             .forEach { url.addQueryParameter("publicationStatuses[]", it.value) }
@@ -81,7 +78,6 @@ class SortFilter :
         Selection(5, false),
     ),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         if (state != null) {
             val query = sortables[state!!.index].value
@@ -97,7 +93,6 @@ class Tag(val id: String, name: String) : Filter.TriState(name)
 class TagList(collection: String, tags: List<Tag>) :
     Filter.Group<Tag>(collection, tags),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         state.forEach { tag ->
             if (tag.isIncluded()) {
@@ -121,7 +116,6 @@ private val tagModes = arrayOf(
 private class TagInclusionMode :
     Filter.Select<TagMode>("Included tags mode", tagModes, 0),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         url.addQueryParameter("includedTagsMode", values[state].value)
     }
@@ -130,7 +124,6 @@ private class TagInclusionMode :
 private class TagExclusionMode :
     Filter.Select<TagMode>("Excluded tags mode", tagModes, 1),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         url.addQueryParameter("excludedTagsMode", values[state].value)
     }
@@ -139,7 +132,6 @@ private class TagExclusionMode :
 class TagsFilterMode :
     Filter.Group<Filter<*>>("Tags mode", tagsFilterMode),
     UrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder, extLang: String) {
         state.filterIsInstance<UrlQueryFilter>()
             .forEach { filter -> filter.addQueryParameter(url, extLang) }

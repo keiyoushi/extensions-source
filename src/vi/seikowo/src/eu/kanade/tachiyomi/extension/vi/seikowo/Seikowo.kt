@@ -37,7 +37,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Seikowo : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3)
     }
@@ -274,12 +273,9 @@ abstract class Seikowo : KeiSource() {
             title = decodeHtmlEntities(metadata.title),
             author = metadata.author?.let(::decodeHtmlEntities),
             artist = metadata.artist?.let(::decodeHtmlEntities),
+            altTitles = metadata.alternativeTitles.orEmpty().map(::decodeHtmlEntities),
             description = MarkdownDescription.Builder()
                 .description(metadata.description?.let(::decodeHtmlEntities))
-                .altTitles(
-                    metadata.alternativeTitles.orEmpty().map(::decodeHtmlEntities),
-                    label = "Tên khác",
-                )
                 .build(),
             thumbnailUrl = metadata.coverImage,
             status = parseStatus(metadata.status),

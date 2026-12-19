@@ -44,7 +44,6 @@ import kotlin.time.TimeSource
 abstract class DoroToons :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override val supportsFilterFetching = true
@@ -121,14 +120,20 @@ abstract class DoroToons :
         genres = (listOfNotNull(document.fact("Type")) + main.select(".genres a.tag").map { it.text() })
             .distinct()
         status = parseStatus(document.fact("Status"))
+        originalLanguage = when (document.fact("Type")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         val score = main.selectFirst(".sp-stat-score b")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull()
         val votes = main.selectFirst(".sp-stat-score span")?.text()?.substringBefore(' ')?.replace(",", "")?.toIntOrNull()
         description = MarkdownDescription.Builder()
-            .rating(score, max = 5, votes = votes)
             .info(document.fact("Released"), document.fact("New chapters")?.let { "New chapters $it" })
             .description(main.selectFirst("#synopsis"), keepNewlines = true)
-            .altTitles(main.select(".aka-list > span").map { it.text() })
             .build()
+        rating = SManga.Rating.of(score, max = 5, votes = votes)
+        altTitles = main.select(".aka-list > span").map { it.text() }
     }
 
     private fun Document.fact(name: String) = selectFirst(".sp-facts dt:matchesOwn(^$name$) + dd")?.textOrNull()
@@ -137,7 +142,7 @@ abstract class DoroToons :
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
         "hiatus" -> SManga.Status.ON_HIATUS
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

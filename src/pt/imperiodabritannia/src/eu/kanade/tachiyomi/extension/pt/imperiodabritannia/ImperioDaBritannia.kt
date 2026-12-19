@@ -11,7 +11,6 @@ import okhttp3.Request
 
 @Source
 abstract class ImperioDaBritannia : MangoTheme() {
-
     override val cdnUrl = "https://cdn.imperiodabritannia.net"
 
     override val encryptionKey = "mangotoons_encryption_key_2025"

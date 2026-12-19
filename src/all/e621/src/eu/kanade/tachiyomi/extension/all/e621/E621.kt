@@ -37,7 +37,6 @@ private val WHITESPACE_REGEX = Regex("""\s+""")
 abstract class E621 :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     @Volatile private var cachedAccountBlockedTags: String? = null

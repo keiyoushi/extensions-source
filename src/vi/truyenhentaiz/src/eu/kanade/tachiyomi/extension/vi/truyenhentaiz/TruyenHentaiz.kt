@@ -36,7 +36,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class TruyenHentaiz : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
     // ============================== Popular ===============================

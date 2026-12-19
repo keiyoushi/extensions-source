@@ -55,8 +55,8 @@ class MangaDto(
         genres = (this@MangaDto.genres + tags).distinct()
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .altTitles(altTitle?.split(", ").orEmpty())
             .build()
+        altTitles = altTitle?.split(", ").orEmpty()
     }
 }
 

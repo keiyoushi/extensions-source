@@ -35,7 +35,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Komiwa : KeiSource() {
-
     private val host get() = baseUrl.toHttpUrl().host.removePrefix("www.")
 
     private var saltCache: Pair<String, String>? = null

@@ -13,7 +13,6 @@ import java.time.ZonedDateTime
 
 @Source
 abstract class BLKomik : WPComics() {
-
     override val searchPath = "search/manga"
     override val mangaUrlDirectory = "manga"
 
@@ -29,8 +28,8 @@ abstract class BLKomik : WPComics() {
         author = author?.takeUnless { it == PLACEHOLDER }
         description = MarkdownDescription.Builder().apply {
             document.selectFirst("div.detail-content")?.select("p")?.forEach { description(it) }
-            field(intl["OTHER_NAME"], document.selectFirst("li.othername p.col-xs-8")?.text()?.takeUnless { it == PLACEHOLDER })
         }.build()
+        altTitles = listOfNotNull(document.selectFirst("li.othername p.col-xs-8")?.text()?.takeUnless { it == PLACEHOLDER })
     }
 
     // Chapter dates are only relative Indonesian text, e.g. "21 jamyang lalu"

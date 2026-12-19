@@ -19,6 +19,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Relamanhua : KeiSource() {
+    override val altTitlesHeading = "別名"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getComics(page, "-popular", theme = null)
 

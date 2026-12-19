@@ -25,7 +25,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class ColorcitoScan : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

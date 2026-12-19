@@ -14,7 +14,6 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class ToonTop : MangaKSource() {
-
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         // ToonTop answers a text query and a Tag filter together with an empty page, so only
         // one can go out. The text box is what the user searched for, so the query wins:

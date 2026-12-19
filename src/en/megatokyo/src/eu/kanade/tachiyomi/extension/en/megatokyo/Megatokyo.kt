@@ -24,7 +24,6 @@ import javax.net.ssl.X509TrustManager
 
 @Source
 abstract class Megatokyo : KeiSource() {
-
     override val supportsLatest = false
     private val dateParser = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US)
 

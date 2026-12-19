@@ -17,6 +17,7 @@ import keiyoushi.source.model.SManga.Status.COMPLETED
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.parseCount
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
@@ -26,7 +27,6 @@ import org.jsoup.nodes.Element
 abstract class Gensura :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val advSearchURL get() = "$baseUrl/advanced-search"
@@ -168,19 +168,15 @@ abstract class Gensura :
             author = authors.ifEmpty { artists }
             artist = artists
             genres = document.select("a[href*=/tags/]").eachText()
-            description = buildString {
-                titles.getOrNull(1)?.let {
-                    append("Alternative Titles: ", "\n", "- $it", "\n")
-                    if (altit.isNotBlank()) append("- $altit", "\n")
-                    append("\n")
-                }
-                append("Categories: ", document.select("a[href*=/categories/]").text(), "\n")
-                append("Parodies: ", document.select("a[href*=/parodies/]").text(), "\n")
-                append("Circles: ", document.select("a[href*=/circles/]").text(), "\n\n")
-                append(document.select("tr:contains(page)").text(), "\n")
-                append(document.select("tr:contains(view)").text(), "\n")
-                if (mainSeries.isNotBlank() && showAllChapters()) append("\nMain Series: ", mainSeries, "\n")
-            }
+            altTitles = listOfNotNull(titles.getOrNull(1), altit)
+            extraInfo = listOf(
+                SManga.ExtraInfo("Categories", document.select("a[href*=/categories/]").eachText()),
+                SManga.ExtraInfo("Parodies", document.select("a[href*=/parodies/]").eachText()),
+                SManga.ExtraInfo("Circles", document.select("a[href*=/circles/]").eachText()),
+                SManga.ExtraInfo("Main Series", mainSeries.takeIf { showAllChapters() }),
+            )
+            description = document.select("tr:contains(page)").text()
+            stats = SManga.Stats(views = document.select("tr:contains(view)").text().substringAfterLast(' ').parseCount())
             thumbnailUrl = document.selectFirst("img[src*=thumbnail].w-96")?.absUrl("src")
             status = COMPLETED
         }

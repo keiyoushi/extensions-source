@@ -13,7 +13,6 @@ import okhttp3.OkHttpClient
 import org.jsoup.nodes.Element
 
 class BingTranslator(private val client: OkHttpClient, private val headers: () -> Headers) : TranslatorEngine {
-
     private var tokens: TokenGroup = TokenGroup()
 
     override suspend fun translate(from: String, to: String, text: String): String {

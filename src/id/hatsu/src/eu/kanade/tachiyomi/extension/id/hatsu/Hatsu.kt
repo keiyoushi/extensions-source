@@ -20,7 +20,6 @@ import okhttp3.Response
 
 @Source
 abstract class Hatsu : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = searchLibrary(page) {

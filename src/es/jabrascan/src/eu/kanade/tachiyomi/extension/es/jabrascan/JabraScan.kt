@@ -35,7 +35,6 @@ import kotlin.time.Duration.Companion.hours
 
 @Source
 abstract class JabraScan : KeiSource() {
-
     private val pdfCache by lazy { File(applicationContext.cacheDir, "jabrascan_pdf").apply { mkdirs() } }
 
     private val pdfLock = Mutex()

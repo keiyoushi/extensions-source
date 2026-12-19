@@ -31,7 +31,6 @@ import java.util.Locale
 
 @Source
 abstract class NovelasChafas : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = MangasPage(getMangaList(), false)

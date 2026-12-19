@@ -51,17 +51,23 @@ class SeriesDto(
         author = this@SeriesDto.author.toPerson()
         artist = this@SeriesDto.artist.toPerson()
         genres = (listOfNotNull(type) + this@SeriesDto.genre).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor", "güncel", "ongoing" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
             "durduruldu" -> SManga.Status.ON_HIATUS
-            "bırakıldı" -> SManga.Status.CANCELLED
+            "bırakıldı" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(about)
-            .altTitles(alternativeNames.filterNot { it.equals(title, ignoreCase = true) })
             .build()
+        altTitles = alternativeNames.filterNot { it.equals(title, ignoreCase = true) }
     }
 
     // "Bilinmiyor" and "Güncellenecek..." stand for an unknown author ("unknown", "to be updated")

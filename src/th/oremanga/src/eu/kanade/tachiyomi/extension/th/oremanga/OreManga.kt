@@ -32,7 +32,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class OreManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSeriesList(page, "popular")

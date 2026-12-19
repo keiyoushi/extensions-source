@@ -20,7 +20,6 @@ import kotlinx.serialization.json.JsonElement
 
 @Source
 abstract class RoliaScan : MangaTaro() {
-
     // ========================== Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchMultiplePages(page) { fetchBrowsePage(it, query, filters) }
 

@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Asuratoons : KeiSource() {
-
     // The pages' data as React Server Components, without the HTML
     private val rscHeaders: Headers
         get() = headersBuilder().set("RSC", "1").build()

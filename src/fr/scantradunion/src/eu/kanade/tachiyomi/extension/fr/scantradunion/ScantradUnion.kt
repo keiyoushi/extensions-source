@@ -20,7 +20,6 @@ import java.util.Locale
 
 @Source
 abstract class ScantradUnion : KeiSource() {
-
     // ========================= Popular =========================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

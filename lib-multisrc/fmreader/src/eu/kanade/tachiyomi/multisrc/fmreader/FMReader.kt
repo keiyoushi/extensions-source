@@ -29,7 +29,6 @@ import java.util.Locale
  * For sites based on the Flat-Manga CMS
  */
 abstract class FMReader : KeiSource() {
-
     protected open val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ENGLISH)
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0")
@@ -181,7 +180,6 @@ abstract class FMReader : KeiSource() {
     open val mangaDetailsSelectorThumbnail = "img.thumbnail"
 
     open val altNameSelector = "li:contains(Other names)"
-    open val altName = "Alternative Name" // the alt name already contains ": " eg. ": alt name1, alt name2"
 
     open fun mangaDetailsParse(document: Document): SManga {
         val infoElement = document.select(infoElementSelector).first()!!
@@ -194,16 +192,11 @@ abstract class FMReader : KeiSource() {
             status = parseStatus(infoElement.select(mangaDetailsSelectorStatus).first()?.text())
             description = document.select(mangaDetailsSelectorDescription).text().trim()
             thumbnailUrl = infoElement.select(mangaDetailsSelectorThumbnail).imgAttr()
-
-            // add alternative name to manga description
-            infoElement.select(altNameSelector).firstOrNull()?.ownText()?.let {
-                if (it.isBlank().not() && it.contains("Updating", true).not()) {
-                    description = when {
-                        description.isNullOrBlank() -> altName + it
-                        else -> description + "\n\n$altName" + it
-                    }
-                }
-            }
+            altTitles = infoElement.selectFirst(altNameSelector)?.ownText()
+                ?.takeUnless { it.contains("Updating", true) }
+                ?.removePrefix(":")
+                ?.split(",")
+                .orEmpty()
         }
     }
 
@@ -219,12 +212,13 @@ abstract class FMReader : KeiSource() {
         val ongoingWords = setOf(
             "ongoing", "on going", "updating", "incomplete",
             "chưa hoàn thành", "đang cập nhật", "Đang tiến hành",
-            "devam ediyor", "Çevirisi Bırakıldı", "Çevirisi Yok",
+            "devam ediyor", "Çevirisi Yok",
         )
         return when {
             status == null -> SManga.Status.UNKNOWN
             completedWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.COMPLETED
             ongoingWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.ONGOING
+            status.equals("Çevirisi Bırakıldı", ignoreCase = true) -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

@@ -71,10 +71,16 @@ class Series(
         author = names["author"]?.joinToString()
         artist = names["artist"]?.joinToString()
         genres = (listOf(type) + names["genre"].orEmpty())
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .field("Alternative titles", alter)
             .build()
+        altTitles = listOfNotNull(alter)
         status = when (this@Series.status) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED

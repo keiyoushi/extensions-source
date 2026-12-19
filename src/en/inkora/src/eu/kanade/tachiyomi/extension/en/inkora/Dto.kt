@@ -61,6 +61,12 @@ class InfoDto(
         artist = artists.joinToString().ifEmpty { null }
         genres = (listOfNotNull(type) + this@InfoDto.genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
             .distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@InfoDto.status) {
             "releasing", "ongoing" -> SManga.Status.ONGOING
             "finished", "completed" -> SManga.Status.COMPLETED
@@ -69,11 +75,11 @@ class InfoDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(this@InfoDto.rating, votes = ratingCount)
             .info(year?.toString())
             .description(this@InfoDto.description)
-            .altTitles(this@InfoDto.altTitles.filter { it != this@InfoDto.title })
             .build()
+        rating = SManga.Rating.of(this@InfoDto.rating, max = 10, votes = ratingCount)
+        altTitles = this@InfoDto.altTitles.filter { it != this@InfoDto.title }
     }
 
     // Each chapter comes from one of the sources the site reads, with the same chapter from the others as versions

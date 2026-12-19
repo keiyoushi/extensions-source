@@ -36,7 +36,6 @@ import okhttp3.OkHttpClient
 abstract class VineTheme :
     KeiSource(),
     ConfigurableSource {
-
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(FragmentInterceptor())
 
     private val preferences by getPreferencesLazy()

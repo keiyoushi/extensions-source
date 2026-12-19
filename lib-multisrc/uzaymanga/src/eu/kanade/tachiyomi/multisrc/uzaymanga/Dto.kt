@@ -33,7 +33,6 @@ class SvelteNode(
  * In this format, object properties are represented as integer indices pointing to other elements in the array.
  */
 class SvelteData(private val array: JsonArray) {
-
     fun getObject(index: Int) = array.getOrNull(index)?.let {
         if (it !is JsonPrimitive && it !is JsonNull) it.jsonObject else null
     }

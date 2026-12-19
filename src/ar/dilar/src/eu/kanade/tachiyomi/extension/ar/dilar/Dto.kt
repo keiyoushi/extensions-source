@@ -34,7 +34,6 @@ class SeriesDto(
     @SerialName("translation_status") private val translationStatus: String? = null,
     private val seriesType: SeriesTypeDto? = null,
 ) {
-
     fun isNovel() = seriesType?.title == "رواية"
 
     context(source: Dilar)
@@ -50,7 +49,7 @@ class SeriesDto(
         status = when (translationStatus) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

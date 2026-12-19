@@ -43,7 +43,6 @@ import kotlin.time.Instant
 abstract class Tappytoon :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val intl = Intl(

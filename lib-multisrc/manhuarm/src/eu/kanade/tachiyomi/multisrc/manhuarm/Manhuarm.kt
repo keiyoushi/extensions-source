@@ -65,7 +65,6 @@ import kotlin.time.TimeSource
 abstract class Manhuarm :
     KeiSource(),
     ConfigurableSource {
-
     private val languageDefaults: Language
         get() = when (lang) {
             "ar" -> Language(lang, disableFontSettings = true)
@@ -186,15 +185,22 @@ abstract class Manhuarm :
         thumbnailUrl = selectFirst(".mrm-hero__cover img")?.imageUrl()
         author = select(".author-content a").eachText().joinToString().ifEmpty { null }
         artist = select(".artist-content a").eachText().joinToString().ifEmpty { null }
+        val type = summaryContent("Type")
         genres = buildList {
             addAll(select(".mrm-genres__list a").eachText())
             addAll(select(".tags-content a").eachText())
-            summaryContent("Type")?.let(::add)
+            type?.let(::add)
         }.distinctBy(String::lowercase)
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".summary__content"))
-            .altTitles(selectFirst("#mrm-hero-alt-text")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty())
             .build()
+        altTitles = selectFirst("#mrm-hero-alt-text")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty()
         status = when (summaryContent("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -33,7 +33,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Futapo : KeiSource() {
-
     // The site has no popularity ranking; comics newest first, like its comics index
     override val supportsLatest = false
 

@@ -59,7 +59,6 @@ import kotlin.time.Instant
 abstract class CatharsisWorld :
     Catharsis(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy {
         if (contains(OLD_HD_PREF)) {
             edit()

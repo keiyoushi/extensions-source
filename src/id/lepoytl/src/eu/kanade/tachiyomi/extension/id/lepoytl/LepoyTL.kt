@@ -7,7 +7,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class LepoyTL : ZeistManga() {
-
     override val popularMangaSelector = "div.PopularPosts div.grid > article"
     override val popularMangaSelectorTitle = "h3 > a"
     override val popularMangaSelectorUrl = "h3 > a"

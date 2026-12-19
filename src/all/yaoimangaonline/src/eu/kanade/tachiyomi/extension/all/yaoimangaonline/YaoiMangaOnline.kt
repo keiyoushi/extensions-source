@@ -26,7 +26,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class YaoiMangaOnline : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsRelatedMangas get() = true

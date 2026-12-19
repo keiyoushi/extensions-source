@@ -34,7 +34,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class CosmicScansID : KeiSource() {
-
     private val apiUrl = "https://cdncid.csmcscns.id/v1/manga"
 
     // Next page's cursor and the listing it belongs to

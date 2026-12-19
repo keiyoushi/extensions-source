@@ -11,7 +11,6 @@ import kotlin.random.Random
  * install from common values for that kind of browser, so installs differ without describing the real device.
  */
 object M2 {
-
     fun fingerprint(userAgent: String, acceptLanguage: String?, timeZone: String, seed: Long): String {
         val random = Random(seed)
         val isChrome = "Chrome/" in userAgent

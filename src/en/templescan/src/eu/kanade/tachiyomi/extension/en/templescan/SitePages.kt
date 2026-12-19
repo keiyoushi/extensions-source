@@ -25,7 +25,6 @@ internal class SitePages(
     baseUrl: String,
     private val userAgent: () -> String,
 ) {
-
     private val host = baseUrl.toHttpUrl().host
 
     private val mutex = Mutex()

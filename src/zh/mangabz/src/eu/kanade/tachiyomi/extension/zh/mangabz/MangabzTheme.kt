@@ -11,7 +11,6 @@ import org.jsoup.select.Elements
 import org.jsoup.select.Evaluator
 
 abstract class MangabzTheme : KeiSource() {
-
     protected fun parseMangaList(document: Document): MangasPage {
         val mangas = document.selectFirst(Evaluator.Class("mh-list"))?.children().orEmpty().map { element ->
             SManga.create().apply {

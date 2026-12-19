@@ -26,7 +26,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class GoComics : KeiSource() {
-
     private val rscHeaders get() = headersBuilder().set("RSC", "1").build()
 
     // The site's CDN answers 429 for minutes past about 20 requests a minute; images are on other hosts

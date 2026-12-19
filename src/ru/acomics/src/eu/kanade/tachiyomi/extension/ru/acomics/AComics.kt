@@ -27,7 +27,6 @@ import kotlin.collections.List
 
 @Source
 abstract class AComics : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         addCookie { listOf("ageRestrict" to "18") }
     }

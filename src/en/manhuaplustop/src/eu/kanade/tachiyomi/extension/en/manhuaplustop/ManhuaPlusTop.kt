@@ -29,7 +29,6 @@ import java.time.ZonedDateTime
 
 @Source
 abstract class ManhuaPlusTop : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = allManga(page, "views")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = allManga(page, "latest-updated")
@@ -110,8 +109,8 @@ abstract class ManhuaPlusTop : KeiSource() {
         thumbnailUrl = info.selectFirst("div.col-image img")?.imageUrl()
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("div.detail-content p"), keepNewlines = true)
-            .altTitles(info.selectFirst("h2.other-name")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty().filterNot { it == title })
             .build()
+        altTitles = info.selectFirst("h2.other-name")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty().filterNot { it == title }
     }
 
     private fun parseChapter(element: Element): SChapter = SChapter.create().apply {

@@ -110,9 +110,9 @@ abstract class BacaKomikPics : KeiSource() {
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(synopsis?.field("Alternatif"))
         description = MarkdownDescription.Builder()
             .description(synopsis?.field("Sinopsis"))
-            .altTitles(listOfNotNull(synopsis?.field("Alternatif")))
             .build()
     }
 

@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class SanyTeam : KeiSource() {
-
     // The site has no view ranking: the most commented series come first
     override suspend fun getPopularMangaList(page: Int) = getMangaList("manga", page, mapOf("orderby" to "comment_count"))
 
@@ -82,9 +81,9 @@ abstract class SanyTeam : KeiSource() {
             "đã hoàn" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = document.info("Tên Khác")?.split(", ").orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".infox .desc .entry-content"))
-            .altTitles(document.info("Tên Khác")?.split(", ").orEmpty())
             .build()
     }
 

@@ -180,35 +180,33 @@ abstract class SpyFakku :
                 thumbnailUrl = "$baseImageUrl/$hash/$thumbnail?type=cover"
                 genres = groupedTags?.get("tag")?.map { it.name }.orEmpty()
 
-                this@apply.description = buildString {
-                    description?.let { append(it, "\n\n") }
-
-                    groupedTags?.get("circle")?.ifEmpty { null }?.joinToString { it.name }?.let { append("Circles: ", it, "\n") }
-                    groupedTags?.get("publisher")?.ifEmpty { null }?.joinToString { it.name }?.let { append("Publishers: ", it, "\n") }
-                    groupedTags?.get("magazine")?.ifEmpty { null }?.joinToString { it.name }?.let { append("Magazines: ", it, "\n") }
-                    groupedTags?.get("event")?.ifEmpty { null }?.joinToString { it.name }?.let { append("Events: ", it, "\n\n") }
-                    groupedTags?.get("parody")?.ifEmpty { null }?.joinToString { it.name }?.let { append("Parodies: ", it, "\n") }
-
-                    append("Pages: ", pages, "\n\n")
-
-                    releasedAtFormat.tryParseDateTime(releasedAt?.take(19)).takeIf { it != 0L }?.let { date ->
-                        append("Released: ", dateReformat.format(Instant.ofEpochMilli(date)), "\n")
-                    }
-
-                    createdAtFormat.tryParseDateTime(createdAt).takeIf { it != 0L }?.let { date ->
-                        append("Added: ", dateReformat.format(Instant.ofEpochMilli(date)), "\n")
-                    }
-
-                    append(
-                        "Size: ",
+                this@apply.description = description
+                fun names(namespace: String) = groupedTags?.get(namespace)?.map { it.name }.orEmpty()
+                this@apply.extraInfo = listOf(
+                    SManga.ExtraInfo("Circles", names("circle")),
+                    SManga.ExtraInfo("Publishers", names("publisher")),
+                    SManga.ExtraInfo("Magazines", names("magazine")),
+                    SManga.ExtraInfo("Events", names("event")),
+                    SManga.ExtraInfo("Parodies", names("parody")),
+                    SManga.ExtraInfo("Pages", pages.toString()),
+                    SManga.ExtraInfo(
+                        "Released",
+                        releasedAtFormat.tryParseDateTime(releasedAt?.take(19)).takeIf { it != 0L }?.let { dateReformat.format(Instant.ofEpochMilli(it)) },
+                    ),
+                    SManga.ExtraInfo(
+                        "Added",
+                        createdAtFormat.tryParseDateTime(createdAt).takeIf { it != 0L }?.let { dateReformat.format(Instant.ofEpochMilli(it)) },
+                    ),
+                    SManga.ExtraInfo(
+                        "Size",
                         when {
                             size >= 300 * 1000 * 1000 -> "${"%.2f".format(size / (1000.0 * 1000.0 * 1000.0))} GB"
                             size >= 100 * 1000 -> "${"%.2f".format(size / (1000.0 * 1000.0))} MB"
                             size >= 1000 -> "${"%.2f".format(size / (1000.0))} kB"
                             else -> "$size B"
                         },
-                    )
-                }
+                    ),
+                )
             }
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

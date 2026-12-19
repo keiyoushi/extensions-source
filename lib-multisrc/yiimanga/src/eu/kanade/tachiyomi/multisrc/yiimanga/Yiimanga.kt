@@ -27,7 +27,6 @@ import java.time.temporal.ChronoField
 import java.util.Locale
 
 abstract class Yiimanga : KeiSource() {
-
     protected abstract val mangaPath: String
 
     protected open val searchParam = "s"
@@ -118,18 +117,16 @@ abstract class Yiimanga : KeiSource() {
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        val synopsis = document.selectFirst(".short-desc-content, .dsct, .description-summary")?.let { block ->
+        description = document.selectFirst(".short-desc-content, .dsct, .description-summary")?.let { block ->
             block.select("p, li").ifEmpty { listOf(block) }
                 .mapNotNull { it.textOrNull() }
                 .joinToString("\n\n")
                 .takeIf { it.isNotEmpty() }
         }
-        val altNames = document.info("Alternative")?.textOrNull()
-            ?: document.selectFirst(".main-info-list li > h4, .manga-detail .info h6")?.textOrNull()
-        description = listOfNotNull(
-            synopsis,
-            altNames?.let { "Alternative names: $it" },
-        ).joinToString("\n\n").takeIf { it.isNotEmpty() }
+        altTitles = listOfNotNull(
+            document.info("Alternative")?.textOrNull()
+                ?: document.selectFirst(".main-info-list li > h4, .manga-detail .info h6")?.textOrNull(),
+        )
     }
 
     private fun Document.info(vararg labels: String): Element? {

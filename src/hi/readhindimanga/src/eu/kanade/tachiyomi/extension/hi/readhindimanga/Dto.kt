@@ -32,15 +32,21 @@ class MangaDto(
         author = authors.cleanNames()
         artist = artists.cleanNames()
         genres = this@MangaDto.genres?.withoutTypeTags().orEmpty()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDto.status?.lowercase()) {
             "completed" -> SManga.Status.COMPLETED
             "ongoing" -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = altTitles()
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
             .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
-            .altTitles(altTitles())
             .build()
     }
 

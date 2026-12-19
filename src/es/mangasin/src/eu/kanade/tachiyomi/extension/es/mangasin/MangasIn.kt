@@ -30,7 +30,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MangasIn : MMRCMS() {
-
     override val supportsAdvancedSearch = false
 
     override val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
@@ -82,7 +81,7 @@ abstract class MangasIn : MMRCMS() {
         status = when (document.selectFirst("div.manga-name span.label")?.text()?.lowercase()) {
             in detailStatusComplete -> SManga.Status.COMPLETED
             in detailStatusOngoing -> SManga.Status.ONGOING
-            in detailStatusDropped -> SManga.Status.CANCELLED
+            in detailStatusDropped -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

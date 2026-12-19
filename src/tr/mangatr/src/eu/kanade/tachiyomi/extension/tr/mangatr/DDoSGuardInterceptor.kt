@@ -9,7 +9,6 @@ import okhttp3.Request
 import okhttp3.Response
 
 class DDoSGuardInterceptor(private val client: OkHttpClient) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
         val response = chain.proceed(originalRequest)

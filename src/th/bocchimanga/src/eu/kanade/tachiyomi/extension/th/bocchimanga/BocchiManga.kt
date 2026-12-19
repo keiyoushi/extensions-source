@@ -25,7 +25,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class BocchiManga : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsFilterFetching = true
@@ -94,15 +93,13 @@ abstract class BocchiManga : KeiSource() {
             "Completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(info.attrOrNull("data-skor")?.toDoubleOrNull(), max = 10)
+        altTitles = (postBody.selectFirst(".judulAlt")?.ownTextOrNull() ?: postBody.selectFirst("#alternateTitle")?.textOrNull())
+            ?.split(ALT_TITLE_SEPARATOR)
+            .orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Serialization", postBody.selectFirst(".infonya.serial > span, .infoTambahan > .serial").infoText()))
         description = MarkdownDescription.Builder()
-            .rating(info.attrOrNull("data-skor")?.toDoubleOrNull())
             .description(postBody.selectFirst(".descManga")?.ownTextOrNull() ?: postBody.selectFirst("#sinop")?.textOrNull())
-            .field("Serialization", postBody.selectFirst(".infonya.serial > span, .infoTambahan > .serial").infoText())
-            .altTitles(
-                (postBody.selectFirst(".judulAlt")?.ownTextOrNull() ?: postBody.selectFirst("#alternateTitle")?.textOrNull())
-                    ?.split(ALT_TITLE_SEPARATOR)
-                    .orEmpty(),
-            )
             .build()
     }
 

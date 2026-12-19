@@ -31,7 +31,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 abstract class WPComics : KeiSource() {
-
     protected open val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy Z", Locale.US)
 
     protected open val gmtOffset: String? = "+0500"
@@ -44,6 +43,8 @@ abstract class WPComics : KeiSource() {
         availableLanguages = setOf("en", "vi", "ja", "id"),
         classLoader = this::class.java.classLoader!!,
     )
+
+    override val altTitlesHeading get() = intl["OTHER_NAME"]
 
     protected fun List<String>.doesInclude(thisWord: String): Boolean = this.any { it.contains(thisWord, ignoreCase = true) }
 
@@ -168,8 +169,8 @@ abstract class WPComics : KeiSource() {
                 info.select("div.detail-content div.shortened > *")
                     .ifEmpty { info.select("div.detail-content p") }
                     .forEach { description(it) }
-                field(intl["OTHER_NAME"], info.selectFirst("h2.other-name")?.text())
             }.build()
+            altTitles = listOfNotNull(info.selectFirst("h2.other-name")?.text())
         }
     }
 

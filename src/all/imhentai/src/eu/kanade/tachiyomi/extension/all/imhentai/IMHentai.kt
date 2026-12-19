@@ -11,7 +11,6 @@ import java.io.IOException
 
 @Source
 abstract class IMHentai : GalleryAdults() {
-
     override val mangaLang = when (lang) {
         "en" -> LANGUAGE_ENGLISH
         "ja" -> LANGUAGE_JAPANESE

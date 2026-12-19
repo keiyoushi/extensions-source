@@ -16,7 +16,6 @@ import javax.crypto.spec.IvParameterSpec
  * secret of that key and the reader's (m1), the IV taken from `cpx`; the rest is plain.
  */
 object ImageCipher {
-
     // Buffer.copyTo shares okio segments instead of copying bytes, so only the AES head is ever duplicated.
     fun decrypt(encrypted: Buffer, cpx: ByteArray, ts: Long, privateKey: PrivateKey): Buffer {
         val imageLength = (encrypted.size - 1 - MARKER_COUNT).toInt()

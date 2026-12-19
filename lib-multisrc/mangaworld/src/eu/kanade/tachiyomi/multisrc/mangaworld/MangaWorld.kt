@@ -10,10 +10,12 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
@@ -28,7 +30,6 @@ private val dateFormat = DateTimeFormatterBuilder()
     .toFormatter(Locale.ITALY)
 
 abstract class MangaWorld : KeiSource() {
-
     override val supportsLatest = true
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(CookieRedirectInterceptor(network.client))
@@ -118,23 +119,23 @@ abstract class MangaWorld : KeiSource() {
             artist = infoElement.selectFirst(".manga-facts a[href*='artist=']")?.text() ?: ""
             thumbnailUrl = document.selectFirst(".manga-cover img")?.attr("abs:src")
 
-            description = buildString {
-                infoElement.selectFirst("a[href*='year=']")?.let {
-                    append("Anno di uscita: ${it.text()}")
-                    append("\n\n")
-                }
-
-                append(document.select(".manga-plot").text())
-
-                val otherTitle = infoElement.selectFirst(".manga-alt")?.text()
-                if (!otherTitle.isNullOrEmpty() && otherTitle.contains("Titoli alternativi")) {
-                    append("\n\n").append(otherTitle)
-                }
-            }
+            description = document.select(".manga-plot").text()
+            altTitles = infoElement.selectFirst(".manga-alt:has(strong:containsOwn(Titoli alternativi))")
+                ?.ownText()?.split(", ").orEmpty()
+            extraInfo = listOf(SManga.ExtraInfo("Anno di uscita", infoElement.selectFirst("a[href*='year=']")?.text()))
+            stats = SManga.Stats(views = infoElement.selectFirst(".manga-facts div:has(dt:containsOwn(Visualizzazioni)) dd")?.text()?.parseCount())
 
             genres = listOf("a[href*='type=']", ".hero-chips a").flatMap {
                 infoElement.select(it)
             }.map { it.text() }
+            originalLanguage = when (infoElement.selectFirst("a[href*='type=']")?.absUrl("href")?.toHttpUrlOrNull()?.queryParameter("type")) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                "thai" -> "th"
+                "vietnamese" -> "vi"
+                else -> null
+            }
 
             val statusText = infoElement.selectFirst(".manga-facts a[href*='status=']")?.text()
             status = parseStatus(statusText)

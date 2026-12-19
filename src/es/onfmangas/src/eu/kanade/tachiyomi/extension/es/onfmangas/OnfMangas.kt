@@ -44,7 +44,6 @@ import kotlin.time.Clock
 abstract class OnfMangas :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::onfTokenInterceptor)
@@ -175,8 +174,8 @@ abstract class OnfMangas :
         author = document.selectFirst(".author-link")?.textOrNull()?.takeUnless { it in authorPlaceholders }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".manga-description")?.textOrNull()?.takeUnless { it == "Información no completada" })
-            .altTitles(document.select(".onf-alt-desktop .mal-alt-titulo").eachText(), "Nombres alternativos")
             .build()
+        altTitles = document.select(".onf-alt-desktop .mal-alt-titulo").eachText()
         genres = document.select(".genre-tag").eachText()
         thumbnailUrl = document.selectFirst(".manga-poster")?.attrOrNull("abs:src")
 

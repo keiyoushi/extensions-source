@@ -14,7 +14,6 @@ import org.jsoup.Jsoup
 
 @Source
 abstract class TuSachXinhXinh : Koi() {
-
     // The reader hides chapter images behind a login, but the WordPress REST API serves them unauthenticated
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter)

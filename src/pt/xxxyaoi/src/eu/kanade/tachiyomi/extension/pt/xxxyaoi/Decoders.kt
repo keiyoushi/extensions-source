@@ -37,7 +37,6 @@ internal fun String.decodeReversed() = decodeBase64()?.toByteArray()?.reversedAr
 
 /** The chapter reader's inline script: its page list, image request headers and Turnstile sitekey. */
 internal class Reader private constructor(private val script: String, private val orchestration: MatchResult) {
-
     val siteKey: String = SITE_KEY.find(script)?.groupValues?.get(1)?.decodeAtob() ?: throw IOException(READER_CHANGED)
 
     val imageHeaders: Map<String, String> = IMAGE_HEADER.findAll(script)

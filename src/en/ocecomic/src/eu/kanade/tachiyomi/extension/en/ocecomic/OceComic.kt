@@ -34,7 +34,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class OceComic : KeiSource() {
-
     private val botCheck = Interceptor { passBotCheck(it) }
 
     // The bot check's own requests go back to its WebView, not through the interceptor running it
@@ -131,8 +130,8 @@ abstract class OceComic : KeiSource() {
         genres = listOfNotNull(info["Theme"], info["Genre"]).flatMap { it.select("a") }.map { it.text() }.distinct()
         description = MarkdownDescription.Builder()
             .description(home.selectFirst(".about"))
-            .field("Publisher", info["Publisher"]?.text())
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", info["Publisher"]?.text()))
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/comic/${chapter.url}"

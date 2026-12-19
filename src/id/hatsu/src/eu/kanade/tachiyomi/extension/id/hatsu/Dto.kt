@@ -59,6 +59,12 @@ class MangaDetailDto(
         author = metadata?.author?.joinToString { it.name }
         artist = metadata?.artist?.joinToString { it.name }
         genres = metadata?.genre?.map { it.name }.orEmpty()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDetailDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -66,12 +72,12 @@ class MangaDetailDto(
             "CANCELLED" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(metadata?.score?.takeIf { it > 0 }, max = 10)
+        altTitles = metadata?.alternateTitles.orEmpty().filterNot { it.equals(title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
-            .rating(metadata?.score?.takeIf { it > 0 })
             .info(type?.lowercase()?.replaceFirstChar { it.uppercase() })
             .separator()
             .description(this@MangaDetailDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(metadata?.alternateTitles.orEmpty().filterNot { it.equals(title, ignoreCase = true) })
             .build()
     }
 }

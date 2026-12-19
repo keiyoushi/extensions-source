@@ -13,7 +13,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class QiScans : EZManhwa() {
-
     override val apiUrl = "https://api.qimanga.com/api/v1"
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = addEZManhwaHeaders()

@@ -17,7 +17,6 @@ import java.util.Locale
 
 @Source
 abstract class DarkLegacyComics : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = MangasPage(

@@ -20,7 +20,6 @@ private val dateFormat = DateTimeFormatter.ofPattern("d/M/yyyy")
 
 @Source
 abstract class ZeurelScan : KeiSource() {
-
     // Popular (not actually sorted as site has no such functionality)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchSeries(), false)

@@ -26,7 +26,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class ToonHub :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     // Each list of the site holds all its comics on one page

@@ -201,7 +201,6 @@ abstract class ArgosComics : KeiSource() {
     private class TokenManager(
         private val preferences: SharedPreferences,
     ) {
-
         private fun get(key: String): Token? = preferences.getString(key, null)
             ?.parseAs<Token>()
             ?.takeUnless(Token::isExpired)

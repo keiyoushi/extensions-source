@@ -41,7 +41,6 @@ import kotlin.math.abs
 abstract class MangoTheme :
     KeiSource(),
     ConfigurableSource {
-
     protected abstract val encryptionKey: String
 
     protected open val apiUrl: String

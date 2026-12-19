@@ -27,7 +27,6 @@ import okhttp3.OkHttpClient
 abstract class TomiloLib :
     KeiSource(),
     ConfigurableSource {
-
     private val apiUrl get() = "$baseUrl/api"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)

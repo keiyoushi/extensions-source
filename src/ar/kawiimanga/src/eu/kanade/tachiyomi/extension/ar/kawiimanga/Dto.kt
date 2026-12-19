@@ -36,19 +36,24 @@ class Manga(
     private val rating: Double? = null,
     val chapters: List<Chapter> = emptyList(),
 ) {
-
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@Manga.title
         thumbnailUrl = coverUrl
         author = this@Manga.author.takeIfValid()
         artist = this@Manga.artist.takeIfValid()
+        rating = SManga.Rating.of(this@Manga.rating?.takeIf { it > 0 }, max = 5)
+        altTitles = (listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
-            .rating(this@Manga.rating?.takeIf { it > 0 }, max = 5)
             .description(this@Manga.description)
-            .altTitles((listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) })
             .build()
         genres = getGenres()
+        originalLanguage = when (type) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = getStatus()
         initialized = true
     }
@@ -56,9 +61,11 @@ class Manga(
     private fun String?.takeIfValid(): String? = this?.takeUnless { it.isBlank() || it.equals("unknown", true) }
 
     private fun getStatus() = when (status) {
-        "ongoing", "coming_soon" -> SManga.Status.ONGOING
+        "ongoing" -> SManga.Status.ONGOING
+        "coming_soon" -> SManga.Status.UPCOMING
         "completed" -> SManga.Status.COMPLETED
-        "cancelled", "dropped" -> SManga.Status.CANCELLED
+        "cancelled" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -80,7 +87,6 @@ class Chapter(
     private val number: Float,
     private val createdAt: String,
 ) {
-
     fun toSChapter(slug: String) = SChapter.create().apply {
         val numberText = this@Chapter.number.toString().removeSuffix(".0")
         url = "$slug/$numberText"

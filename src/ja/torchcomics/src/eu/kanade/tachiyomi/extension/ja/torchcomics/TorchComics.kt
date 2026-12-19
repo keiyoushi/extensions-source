@@ -20,7 +20,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class TorchComics : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchListing(page)

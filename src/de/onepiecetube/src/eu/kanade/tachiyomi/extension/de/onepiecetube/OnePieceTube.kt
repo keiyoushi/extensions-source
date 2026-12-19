@@ -20,7 +20,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class OnePieceTube : KeiSource() {
-
     // The site has no list of updates, only its lists
     override val supportsLatest = false
 
@@ -82,8 +81,8 @@ abstract class OnePieceTube : KeiSource() {
             title = manga.title
             description = MarkdownDescription.Builder()
                 .description(html?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-                .field("Erstausgabe", data.category.published?.trim())
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("Erstausgabe", data.category.published?.trim()))
             status = when (document.selectFirst("h6:containsOwn(Status) + p")?.text()) {
                 "laufend" -> SManga.Status.ONGOING
                 else -> SManga.Status.UNKNOWN

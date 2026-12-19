@@ -26,7 +26,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class PornhwaMe : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listingUrl("trending", page))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listingUrl("latest-update", page))
@@ -76,8 +75,8 @@ abstract class PornhwaMe : KeiSource() {
                 ?.takeUnless { it.contains(title, ignoreCase = true) }
             description = MarkdownDescription.Builder()
                 .description(synopsis)
-                .altTitles(listOfNotNull(altTitle))
                 .build()
+            altTitles = listOfNotNull(altTitle)
         }
         val dates = document.chapterDates()
         val chapterList = document.select("ul#chapter-list > li[data-ch]").map { element ->

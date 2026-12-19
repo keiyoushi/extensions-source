@@ -22,7 +22,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class HentaiFox : GalleryAdults() {
-
     override val mangaLang = when (lang) {
         "en" -> LANGUAGE_ENGLISH
         "ja" -> LANGUAGE_JAPANESE

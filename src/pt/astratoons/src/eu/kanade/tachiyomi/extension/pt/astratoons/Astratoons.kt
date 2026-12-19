@@ -25,7 +25,6 @@ import java.util.Locale
 
 @Source
 abstract class Astratoons : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
     override suspend fun getPopularMangaList(page: Int) = getLibraryPage(page, "", FilterList(SortFilter("vistas")))

@@ -21,7 +21,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Nekopost : KeiSource() {
-
     private val projectDataEndpoint get() = "$baseUrl/api/project/detail2"
 
     /**

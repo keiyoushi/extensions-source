@@ -38,7 +38,6 @@ import okio.IOException
 abstract class MangaBall :
     KeiSource(),
     ConfigurableSource {
-
     private val siteLang: List<String>
         get() = when (lang) {
             "ar" -> listOf("ar")

@@ -38,6 +38,12 @@ class SeriesDto(
         thumbnailUrl = cover
         description = if (english) synopsisEn ?: synopsis else synopsis
         genres = (listOfNotNull(type) + this@SeriesDto.genres)
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = this@SeriesDto.status.orEmpty().lowercase().let {
             when {
                 "emisi" in it -> SManga.Status.ONGOING

@@ -23,7 +23,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class LycanToons : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(2)
     }

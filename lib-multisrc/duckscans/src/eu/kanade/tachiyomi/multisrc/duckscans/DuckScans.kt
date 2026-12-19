@@ -24,7 +24,6 @@ import java.util.Locale
 import kotlin.time.Clock
 
 abstract class DuckScans : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(ReaderInterceptor())

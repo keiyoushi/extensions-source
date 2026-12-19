@@ -44,6 +44,12 @@ abstract class LightsaberScanlation : ZeistManga() {
     override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
         val types = document.select(".y6x11p:contains(Type) a").map { it.text() }
         genres = (types + genres).filter { it.isNotEmpty() }.distinct()
+        originalLanguage = when (types.firstOrNull()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         val header = document.selectFirst("header > p")?.textNodes().orEmpty()
             .flatMap { it.wholeText.lines() }
@@ -51,15 +57,14 @@ abstract class LightsaberScanlation : ZeistManga() {
             .filter { it.isNotEmpty() }
             .joinToString("\n")
         author = AUTHOR_REGEX.find(header)?.groupValues?.get(1)
-        val altTitles = header.replace(AUTHOR_REGEX, "").lines()
+        altTitles = header.replace(AUTHOR_REGEX, "").lines()
             .filter { it.isNotEmpty() }
             .flatMap { it.substringAfter(":").split(";") }
             .map { it.trim() }
 
+        rating = SManga.Rating.of(document.selectFirst("span[data-icon*=star] ~ span:not([data-icon])")?.text()?.toDoubleOrNull()?.takeIf { it > 0 }, max = 10)
         description = MarkdownDescription.Builder()
-            .rating(document.selectFirst("span[data-icon*=star] ~ span:not([data-icon])")?.text()?.toDoubleOrNull()?.takeIf { it > 0 })
             .markdown(document.select(mangaDetailsSelectorDescription).joinToString("\n\n") { it.toMarkdown() })
-            .altTitles(altTitles, "Judul Alternatif")
             .build()
     }
 

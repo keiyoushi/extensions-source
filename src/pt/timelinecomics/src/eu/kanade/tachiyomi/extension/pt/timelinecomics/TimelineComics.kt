@@ -42,7 +42,6 @@ import kotlin.time.Duration.Companion.hours
 
 @Source
 abstract class TimelineComics : KeiSource() {
-
     private val pdfCache by lazy { File(applicationContext.cacheDir, "timelinecomics_pdf").apply { mkdirs() } }
 
     private val pdfLock = Mutex()

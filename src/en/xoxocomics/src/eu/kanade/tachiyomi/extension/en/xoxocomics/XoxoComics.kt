@@ -24,7 +24,6 @@ import java.util.Locale
 
 @Source
 abstract class XoxoComics : WPComics() {
-
     override val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US)
 
     override val gmtOffset = null

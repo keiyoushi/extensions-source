@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class HentaiThai : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(LayerInterceptor())
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = if (page == 1) {
@@ -125,8 +124,8 @@ abstract class HentaiThai : KeiSource() {
             thumbnailUrl = document.selectFirst(pageSelector)?.imageUrl(),
             description = MarkdownDescription.Builder()
                 .description(details.selectFirst("p.card-text"))
-                .altTitles(listOfNotNull(detailsAltTitle(document, title)))
                 .build(),
+            altTitles = listOfNotNull(detailsAltTitle(document, title)),
             genres = (byCategory - ARTIST - GROUP).values.flatten(),
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )

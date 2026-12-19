@@ -111,6 +111,12 @@ abstract class OrckuMangas : KeiSource() {
                 info?.selectFirst("div:has(dt:containsOwn(Tipo)) dd")?.textOrNull()?.let(::add)
                 document.select("a[href*=biblioteca?genre=]").mapTo(this) { it.text() }
             }
+            originalLanguage = when (info?.selectFirst("div:has(dt:containsOwn(Tipo)) dd")?.text()?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
         }
     }
 

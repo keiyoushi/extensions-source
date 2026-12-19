@@ -26,7 +26,6 @@ import okhttp3.Request
 
 @Source
 abstract class EgoToons : KeiSource() {
-
     private val apiUrl = "https://api.egotoons.com"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)

@@ -23,7 +23,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class HQNow : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(1, 2.seconds)
     }

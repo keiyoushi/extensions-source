@@ -32,9 +32,19 @@ class ComicDto(
         genres = this@ComicDto.genres.map { it.name }
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
-            .field("Tags", tags.map { it.name.replace('_', ' ') })
-            .field("Age rating", ageRating?.let { "$it+" })
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Tags", tags.map { it.name.replace('_', ' ') }),
+            SManga.ExtraInfo("Age rating", ageRating?.let { "$it+" }),
+        )
+        contentRating = ageRating?.let {
+            when {
+                it < 13 -> SManga.ContentRating.Everyone
+                it < 16 -> SManga.ContentRating.Teen
+                it < 18 -> SManga.ContentRating.Mature
+                else -> SManga.ContentRating.Adults
+            }
+        }
         status = when (this@ComicDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -78,6 +78,7 @@ class MangaDetailsDto(
         title = nome
         thumbnailUrl = coverUrl(id, imagem)
         description = descriptionMarkdown()
+        altTitles = parseAltTitles(alternativeTitles)
         genres = tags.map { it.nome }
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
             "em_lancamento" -> SManga.Status.ONGOING
@@ -90,7 +91,6 @@ class MangaDetailsDto(
 
     fun descriptionMarkdown() = MarkdownDescription.Builder()
         .description(descricao)
-        .altTitles(parseAltTitles(alternativeTitles), "Nomes alternativos")
         .build()
 
     fun toChapterList() = capitulos.map(ChapterDto::toSChapter).sortedByDescending(SChapter::chapterNumber)

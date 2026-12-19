@@ -7,7 +7,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class LeitorReverse : ZeistManga() {
-
     // The front page has no popular list, only the series feed
     override val supportsLatest = false
 

@@ -31,16 +31,11 @@ class DetailsDto(
             if (!credits.isNullOrBlank()) {
                 append("\n\n$credits")
             }
-            if (!this@DetailsDto.altTitles.isNullOrEmpty()) {
-                append("\n\nAlternative Titles:")
-                this@DetailsDto.altTitles
-                    .map { it.name }
-                    .forEach { append("\n$it") }
-            }
             if (!releaseSchedule.isNullOrBlank()) {
                 append("\n\n$releaseSchedule")
             }
         }
+        altTitles = this@DetailsDto.altTitles.orEmpty().map { it.name }
         genres = tags.orEmpty()
         status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }

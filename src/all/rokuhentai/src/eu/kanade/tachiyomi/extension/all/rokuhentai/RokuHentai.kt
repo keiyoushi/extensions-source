@@ -33,7 +33,6 @@ import java.util.concurrent.ConcurrentHashMap
 abstract class RokuHentai :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     // Customize

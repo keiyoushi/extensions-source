@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class YomuMangas : KeiSource() {
-
     private val apiUrl = "https://api.yomumangas.com"
 
     // ============================== Popular ==============================

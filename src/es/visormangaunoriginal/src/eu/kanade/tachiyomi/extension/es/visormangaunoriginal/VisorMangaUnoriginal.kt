@@ -22,7 +22,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class VisorMangaUnoriginal : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/biblioteca?page=$page".toHttpUrl())

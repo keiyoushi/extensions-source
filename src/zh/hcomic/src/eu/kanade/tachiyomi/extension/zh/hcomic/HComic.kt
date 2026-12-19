@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class HComic : KeiSource() {
-
     private val imgUrl = "https://h-comic.link/api"
 
     // Popular (Random)

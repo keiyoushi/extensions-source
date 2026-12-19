@@ -19,7 +19,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 internal class ReaderCheckInterceptor(private val errorMessage: String) : Interceptor {
-
     private var verifiedAt: TimeSource.Monotonic.ValueTimeMark? = null
 
     override fun intercept(chain: Interceptor.Chain): Response {

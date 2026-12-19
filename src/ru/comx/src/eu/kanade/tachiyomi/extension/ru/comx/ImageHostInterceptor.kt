@@ -7,7 +7,6 @@ import java.io.IOException
 
 // The site's onerror switch between its two upload hosts, keeping the one that loaded
 class ImageHostInterceptor : Interceptor {
-
     @Volatile
     private var workingHost: String? = null
 

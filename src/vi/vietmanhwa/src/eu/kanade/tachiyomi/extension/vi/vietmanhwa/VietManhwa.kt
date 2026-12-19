@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class VietManhwa : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getListPage(page, "views")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getListPage(page, "updatedAt")

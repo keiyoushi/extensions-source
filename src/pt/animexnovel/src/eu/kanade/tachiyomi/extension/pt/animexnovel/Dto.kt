@@ -65,7 +65,6 @@ class ChapterDto(
     private val id: Long,
     private val link: String,
 ) {
-
     fun toSChapter() = SChapter.create().apply {
         name = title.substringAfter("–").trim()
         url = id.toString()

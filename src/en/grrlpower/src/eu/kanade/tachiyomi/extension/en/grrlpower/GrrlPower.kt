@@ -28,7 +28,6 @@ import java.util.Locale
 abstract class GrrlPower :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     private val comicAuthor = "David Barrack"

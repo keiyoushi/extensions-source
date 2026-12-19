@@ -33,7 +33,6 @@ import java.util.Locale
 
 @Source
 abstract class NameeToon : KeiSource() {
-
     // Each front's old domains redirect to its current one
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = coroutineScope {
         (fetchableBaseUrl as MirrorPreferences).mirrors.map { (_, url) ->

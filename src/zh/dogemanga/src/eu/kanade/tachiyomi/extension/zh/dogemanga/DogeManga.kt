@@ -21,7 +21,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class DogeManga : KeiSource() {
-
     // The hot and latest lists only go on from the last series of the previous page
     private var popularNextUrl: String? = null
     private var latestNextUrl: String? = null

@@ -31,7 +31,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class ArvenScans :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val apiUrl get() = "https://api.${baseUrl.toHttpUrl().host}"

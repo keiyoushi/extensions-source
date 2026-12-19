@@ -24,7 +24,6 @@ import java.util.Locale
 
 @Source
 abstract class JJCOS : KeiSource() {
-
     override val supportsLatest = false
 
     // ============================== Popular ==============================

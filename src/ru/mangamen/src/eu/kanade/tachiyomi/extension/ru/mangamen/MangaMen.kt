@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaMen : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(2)
     }
@@ -199,32 +198,29 @@ abstract class MangaMen : KeiSource() {
 
         description = buildString {
             if (!synopsis.isNullOrBlank()) append(synopsis)
-            if (!altTitle.isNullOrBlank()) {
+            rows["Статус перевода"]?.takeIf(String::isNotEmpty)?.let {
                 if (isNotEmpty()) append("\n\n")
-                append("Альтернативные названия: $altTitle")
-            }
-            val extras = listOfNotNull(
-                rows["Издатель"]?.takeIf(String::isNotEmpty)?.let { "Издатель: $it" },
-                rows["Статус перевода"]?.takeIf(String::isNotEmpty)?.let { "Статус перевода: $it" },
-                rows["Дата релиза"]?.takeIf(String::isNotEmpty)?.let { "Дата релиза: $it" },
-                rows["Формат выпуска"]?.takeIf(String::isNotEmpty)?.let { "Формат: $it" },
-                rows["Загружено глав"]?.takeIf(String::isNotEmpty)?.let { "Загружено глав: $it" },
-                rows["Просмотров"]?.takeIf(String::isNotEmpty)?.let { "Просмотров: $it" },
-                rows["Рейтинг"]?.takeIf(String::isNotEmpty)?.let { "Рейтинг: $it" },
-                translators?.let { "Переводчики: $it" },
-            )
-            if (extras.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                extras.joinTo(this, separator = "\n")
+                append("Статус перевода: $it")
             }
         }
+        altTitles = listOfNotNull(altTitle)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Издатель", rows["Издатель"]),
+            SManga.ExtraInfo("Дата релиза", rows["Дата релиза"]),
+            SManga.ExtraInfo("Формат", rows["Формат выпуска"]),
+            SManga.ExtraInfo("Загружено глав", rows["Загружено глав"]),
+            SManga.ExtraInfo("Просмотров", rows["Просмотров"]),
+            SManga.ExtraInfo("Рейтинг", rows["Рейтинг"]),
+            SManga.ExtraInfo("Переводчики", translators),
+        )
     }
 
     private fun parseStatus(raw: String?): SManga.Status = when (raw?.lowercase()) {
         "онгоинг", "продолжается" -> SManga.Status.ONGOING
         "завершён", "завершен", "закончен" -> SManga.Status.COMPLETED
         "приостановлен", "заморожен" -> SManga.Status.ON_HIATUS
-        "заброшен", "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        "заброшен" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

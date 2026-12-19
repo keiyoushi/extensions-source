@@ -27,7 +27,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Instahentai : KeiSource() {
-
     private val host get() = baseUrl.toHttpUrl().host
 
     // Covers on /wp-content/ load with every listing page

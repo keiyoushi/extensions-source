@@ -31,10 +31,16 @@ class SeriesDto(
         artist = artist?.ifEmpty { null },
         status = parseStatus(status),
         genres = buildGenre(genres, type),
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
+        altTitles = alternativeTitles,
+        rating = SManga.Rating.of(rating?.takeIf { ratingCount != 0 }, max = 10, votes = ratingCount),
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { ratingCount != 0 }, votes = ratingCount)
             .description(description)
-            .altTitles(alternativeTitles, "Alternatif Adlar")
             .build(),
     )
 
@@ -42,7 +48,7 @@ class SeriesDto(
         "ONGOING" -> SManga.Status.ONGOING
         "COMPLETED" -> SManga.Status.COMPLETED
         "HIATUS" -> SManga.Status.ON_HIATUS
-        "DROPPED" -> SManga.Status.CANCELLED
+        "DROPPED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

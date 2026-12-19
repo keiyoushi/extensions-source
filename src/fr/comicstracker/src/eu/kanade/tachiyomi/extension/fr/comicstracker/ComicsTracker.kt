@@ -23,7 +23,6 @@ import kotlin.time.Clock
 
 @Source
 abstract class ComicsTracker : KeiSource() {
-
     // The editions most read lately, on the home page
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val home = client.get(baseUrl, Fetch.DOCUMENT).asJsoup().extractNextJs<HomeDto>()!!

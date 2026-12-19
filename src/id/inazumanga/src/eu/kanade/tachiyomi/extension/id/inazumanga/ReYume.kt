@@ -11,7 +11,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class ReYume : ZeistManga() {
-
     override val popularMangaSelector = ".pop-card"
     override val popularMangaSelectorTitle = "h4 a"
     override val popularMangaSelectorUrl = "h4 a"

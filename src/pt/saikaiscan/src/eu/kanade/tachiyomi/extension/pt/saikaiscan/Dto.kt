@@ -13,7 +13,6 @@ class Result<T>(
     val data: T? = null,
     private val meta: Meta? = null,
 ) {
-
     val hasNextPage: Boolean
         get() = meta !== null && meta.currentPage < meta.lastPage
 }
@@ -40,7 +39,6 @@ class Story(
     private val synopsis: String,
     private val title: String,
 ) {
-
     fun toSManga(storageUrl: String): SManga = SManga.create().apply {
         title = this@Story.title
         author = authors.joinToString { it.name }
@@ -85,7 +83,6 @@ class Release(
     private val slug: String,
     private val title: String? = "",
 ) {
-
     fun toSChapter(storySlug: String): SChapter = SChapter.create().apply {
         name = "Capítulo $chapter" +
             (if (this@Release.title.isNullOrEmpty().not()) " - ${this@Release.title}" else "")

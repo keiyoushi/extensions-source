@@ -211,8 +211,8 @@ abstract class Taiyo : KeiSource() {
 
             description = MarkdownDescription.Builder()
                 .description(synopsisText)
-                .altTitles(altTitles)
                 .build()
+            this.altTitles = altTitles
         }
     }
 

@@ -24,7 +24,6 @@ import java.time.ZoneOffset
 
 @Source
 abstract class SangChanhTeam : InitManga() {
-
     override val mangaUrlDirectory = "truyen"
 
     override val popularUrlSlug = "bang-xep-hang-truyen"

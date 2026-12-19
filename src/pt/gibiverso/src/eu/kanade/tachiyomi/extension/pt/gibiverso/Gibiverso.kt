@@ -44,7 +44,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Gibiverso :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override val supportsFilterFetching = true

@@ -39,7 +39,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Yupmanga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(1)
 
     private val apiHeaders: Headers
@@ -120,7 +119,7 @@ abstract class Yupmanga : KeiSource() {
     private fun Element?.parseStatus(): SManga.Status = when (this?.text()?.lowercase()) {
         "activo" -> SManga.Status.ONGOING
         "finalizado" -> SManga.Status.COMPLETED
-        "abandonado" -> SManga.Status.CANCELLED
+        "abandonado" -> SManga.Status.DROPPED
         "pausado" -> SManga.Status.ON_HIATUS
         else -> SManga.Status.UNKNOWN
     }

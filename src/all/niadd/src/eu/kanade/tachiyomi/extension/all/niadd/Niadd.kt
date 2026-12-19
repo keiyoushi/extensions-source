@@ -45,7 +45,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class Niadd : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::expiredImageInterceptor)
         .addNetworkInterceptor(::blockedUserInterceptor)
 
@@ -156,20 +155,22 @@ abstract class Niadd : KeiSource() {
                 else -> SManga.Status.UNKNOWN
             }
             description = MarkdownDescription.Builder()
-                .rating(
-                    document.selectFirst("div.bookside-big-rate")?.text()?.toDoubleOrNull(),
-                    max = 5,
-                    votes = document.selectFirst("div.bookside-rate-vote span")?.text()?.toIntOrNull(),
-                )
-                .field(
-                    released?.selectFirst("span")?.text()?.removeSuffix(":").orEmpty(),
-                    released?.selectFirst("[itemprop=datePublished]")?.text(),
-                )
                 // The genre and uploader blocks share this class, and an empty genre block is blank
                 .description(document.selectFirst("section.detail-synopsis:not(:has(a)):matchesOwn(\\S)"))
-                // The unlabelled cell is the alternative names
-                .altTitles(document.selectFirst("div.bookside-general-cell:not(:has(a, [itemprop]))")?.ownText()?.split(";").orEmpty())
                 .build()
+            rating = SManga.Rating.of(
+                document.selectFirst("div.bookside-big-rate")?.text()?.toDoubleOrNull(),
+                max = 5,
+                votes = document.selectFirst("div.bookside-rate-vote span")?.text()?.toIntOrNull(),
+            )
+            extraInfo = listOf(
+                SManga.ExtraInfo(
+                    released?.selectFirst("span")?.text()?.removeSuffix(":").orEmpty(),
+                    released?.selectFirst("[itemprop=datePublished]")?.text(),
+                ),
+            )
+            // The unlabelled cell is the alternative names
+            altTitles = document.selectFirst("div.bookside-general-cell:not(:has(a, [itemprop]))")?.ownText()?.split(";").orEmpty()
             thumbnailUrl = document.selectFirst("div.bookside-img img")?.absUrl("src")
         }
     }

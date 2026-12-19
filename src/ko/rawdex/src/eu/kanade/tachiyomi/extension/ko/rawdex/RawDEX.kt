@@ -19,7 +19,6 @@ import org.jsoup.nodes.Element
 // so this source cannot live on the madaralegacy theme anymore.
 @Source
 abstract class RawDEX : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=views")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=latest")
@@ -86,23 +85,11 @@ abstract class RawDEX : KeiSource() {
         genres = document.select(".rdx-manga-tags a")
             .map { it.text() }
 
-        val altNames = document.selectFirst(".rdx-manga-alternative")?.text()
+        altTitles = document.selectFirst(".rdx-manga-alternative")?.text()
             ?.split('/', ';')
-            ?.map(String::trim)
-            ?.filter(String::isNotEmpty)
             .orEmpty()
 
-        description = buildString {
-            document.selectFirst(".rdx-manga-summary")?.text()
-                ?.takeIf { it.isNotEmpty() }
-                ?.let(::append)
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append(ALT_NAME_PREFIX)
-                append("\n")
-                altNames.joinTo(this, "\n") { "- $it" }
-            }
-        }.takeIf(String::isNotEmpty)
+        description = document.selectFirst(".rdx-manga-summary")?.text()
     }
 
     // Chapters render newest first, matching the descending order the app expects.
@@ -148,8 +135,6 @@ abstract class RawDEX : KeiSource() {
         return System.currentTimeMillis() - amount * unitMillis
     }
 }
-
-private const val ALT_NAME_PREFIX = "Alternative Names:"
 
 private val CHAPTER_NUMBER_REGEX = Regex("""(\d+(?:\.\d+)?)""")
 private val RELATIVE_DATE_REGEX = Regex("""(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago""")

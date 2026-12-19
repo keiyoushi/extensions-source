@@ -34,7 +34,6 @@ import java.text.Normalizer
 import kotlin.time.Duration.Companion.seconds
 
 abstract class Oyst : KeiSource() {
-
     // The reader's endpoints only answer the site's own scripts.
     private val readerHeaders: Headers get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
@@ -124,7 +123,7 @@ abstract class Oyst : KeiSource() {
             "en cours" -> SManga.Status.ONGOING
             "terminé", "one-shot" -> SManga.Status.COMPLETED
             "en pause" -> SManga.Status.ON_HIATUS
-            "abandonné" -> SManga.Status.CANCELLED
+            "abandonné" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

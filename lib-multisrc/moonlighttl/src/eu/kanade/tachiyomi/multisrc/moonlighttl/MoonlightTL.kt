@@ -20,13 +20,14 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class MoonlightTL : KeiSource() {
-
     protected val intl = Intl(
         lang,
         setOf("en", "es"),
         "en",
         this::class.java.classLoader!!,
     )
+
+    override val altTitlesHeading get() = intl["alternative_names"]
 
     private val seriesPath = "/ver"
 
@@ -109,7 +110,7 @@ abstract class MoonlightTL : KeiSource() {
         val slug = manga.url.substringAfterLast('/')
         val series = client.get("$baseUrl/api/showProject/$slug", Fetch.XHR).parseAs<ResponseDto<SeriesDto>>().response
         return SMangaUpdate(
-            series.toSMangaDetails(intl),
+            series.toSMangaDetails(),
             series.chapters.map { it.toSChapter(seriesPath, series.slug, intl) },
         )
     }

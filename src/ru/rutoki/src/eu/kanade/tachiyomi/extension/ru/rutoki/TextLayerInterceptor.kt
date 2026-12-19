@@ -18,7 +18,6 @@ import java.io.IOException
 
 /** Draws the reader's text layer, carried in the page url's fragment, onto the page image */
 class TextLayerInterceptor(private val fontUrl: () -> String, private val sourceId: Long) : Interceptor {
-
     @Volatile
     private var typeface: Typeface? = null
 

@@ -20,7 +20,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Kuaikanmanhua : KeiSource() {
-
     private val apiUrl = "https://api.kkmh.com"
 
     // Popular

@@ -22,7 +22,6 @@ import java.text.Normalizer
 
 @Source
 abstract class BDplus : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {

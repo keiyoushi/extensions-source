@@ -22,7 +22,6 @@ import java.util.Locale
 
 @Source
 abstract class KuraManga : KeiSource() {
-
     // ============================== Popular ===============================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
@@ -148,7 +147,8 @@ abstract class KuraManga : KeiSource() {
     }
 
     private fun String?.parseStatus(): SManga.Status = when (this) {
-        "ongoing", "upcoming" -> SManga.Status.ONGOING
+        "ongoing" -> SManga.Status.ONGOING
+        "upcoming" -> SManga.Status.UPCOMING
         "completed" -> SManga.Status.COMPLETED
         "on_hold", "on hold", "hiatus" -> SManga.Status.ON_HIATUS
         "canceled", "cancelled" -> SManga.Status.CANCELLED

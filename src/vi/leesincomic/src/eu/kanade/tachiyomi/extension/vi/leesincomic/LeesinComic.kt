@@ -41,7 +41,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class LeesinComic : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(3)
         // get_comics is ~6 MB and the server can take over a minute to deliver it
@@ -195,11 +194,8 @@ abstract class LeesinComic : KeiSource() {
                 thumbnailUrl = comic.coverImage?.fixImageHost() ?: thumbnailUrl
                 genres = comic.genres
                 author = comic.authors.joinToString().takeIf { it.isNotBlank() }
-                description = buildString {
-                    comic.altTitles.takeIf { it.isNotEmpty() }
-                        ?.let { append("Tên khác: ").append(it.joinToString(" / ")).append("\n\n") }
-                    comic.summary?.takeIf { it.isNotBlank() }?.let { append(it) }
-                }.trim()
+                description = comic.summary
+                altTitles = comic.altTitles
                 status = when {
                     comic.isOngoing() -> SManga.Status.ONGOING
                     comic.isCompleted() -> SManga.Status.COMPLETED

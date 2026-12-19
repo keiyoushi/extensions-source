@@ -9,7 +9,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class OnePunchManOnline : SoloManga() {
-
     override val mangaTitle = "One Punch Man"
 
     override val imageHosts = listOf("images.mangafreak.me")

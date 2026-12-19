@@ -8,7 +8,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class ReuoManga : ZeistManga() {
-
     // Besides its three trending series, the home page has no popular list
     override val supportsLatest = false
 
@@ -19,9 +18,9 @@ abstract class ReuoManga : ZeistManga() {
         genres = document.select("a[rel=tag]").eachText()
         // Only finished series have a status badge
         status = if (document.select("span.capitalize").any { it.text() == "Completed" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
+        extraInfo = listOf(SManga.ExtraInfo("سنة الإصدار", document.selectFirst("#trelease")?.text()))
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn_bod"))
-            .field("سنة الإصدار", document.selectFirst("#trelease")?.text())
             .build()
     }
 

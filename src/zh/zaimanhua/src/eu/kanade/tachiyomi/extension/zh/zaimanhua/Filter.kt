@@ -57,7 +57,6 @@ class GenreGroup :
             ThemeFilter(),
         ),
     ) {
-
     private class SortTypeFilter :
         QueryFilter(
             "排序",

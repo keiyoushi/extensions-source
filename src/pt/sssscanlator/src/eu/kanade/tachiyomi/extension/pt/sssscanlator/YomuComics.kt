@@ -21,7 +21,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class YomuComics : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(5) { it.host == API_URL.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, sort = "popular")

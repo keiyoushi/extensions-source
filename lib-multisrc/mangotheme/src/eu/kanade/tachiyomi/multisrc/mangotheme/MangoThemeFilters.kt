@@ -16,7 +16,6 @@ internal class StatusFilter(
     private val options: Array<Pair<String, String>>,
 ) : Filter.Select<String>("Status", options.map { it.first }.toTypedArray()),
     MangoThemeUrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder) {
         options[state].second
             .takeIf { it.isNotEmpty() }
@@ -28,7 +27,6 @@ internal class FormatFilter(
     private val options: Array<Pair<String, String>>,
 ) : Filter.Select<String>("Formato", options.map { it.first }.toTypedArray()),
     MangoThemeUrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder) {
         options[state].second
             .takeIf { it.isNotEmpty() }
@@ -39,7 +37,6 @@ internal class FormatFilter(
 internal class MinChaptersFilter :
     Filter.Text("Cap\u00edtulos m\u00ednimos"),
     MangoThemeUrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder) {
         state.trim()
             .takeIf { it.toIntOrNull() != null }
@@ -59,7 +56,6 @@ internal class TagFilter(
     options.map { TagCheckBox(it.name, it.id) },
 ),
     MangoThemeUrlQueryFilter {
-
     override fun addQueryParameter(url: HttpUrl.Builder) {
         state.filter { it.state }
             .joinToString(",") { it.id }

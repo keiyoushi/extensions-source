@@ -22,7 +22,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class HuakaComic : KeiSource() {
-
     override val supportsRelatedMangas = true
 
     private val apiUrl get() = "$baseUrl/api/bff"

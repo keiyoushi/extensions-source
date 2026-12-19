@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Inkora : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$API_URL/latest?page=$page", Fetch.XHR).parseAs<MangaListDto>().toMangasPage()

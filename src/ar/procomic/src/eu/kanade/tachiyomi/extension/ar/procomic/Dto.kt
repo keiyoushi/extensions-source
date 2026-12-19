@@ -73,9 +73,9 @@ class ContentDto(
         banner = metadata?.coverBackdrop.toImageUrl(siteHost)
         author = metadata?.author
         artist = metadata?.artist
+        altTitles = listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty()
         description = MarkdownDescription.Builder()
             .description(this@ContentDto.description)
-            .altTitles(listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty(), "عناوين بديلة")
             .build()
         genres = buildList {
             add(type.replaceFirstChar(Char::titlecase))
@@ -85,6 +85,13 @@ class ContentDto(
                 meta.genres?.let { addAll(it) }
                 meta.tags?.let { addAll(it) }
             }
+        }
+        originalLanguage = when (metadata?.origin ?: type) {
+            "japanese", "manga" -> "ja"
+            "korean", "manhwa" -> "ko"
+            "chinese", "manhua" -> "zh"
+            "english" -> "en"
+            else -> null
         }
         status = when (progress?.trim()) {
             "مستمر" -> SManga.Status.ONGOING

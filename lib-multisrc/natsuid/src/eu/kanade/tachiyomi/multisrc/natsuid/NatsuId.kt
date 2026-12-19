@@ -34,7 +34,6 @@ import kotlin.time.Instant
 // https://themesinfo.com/natsu_id-theme-wordpress-c8x1c Wordpress Theme Author "Dzul Qurnain"
 
 abstract class NatsuId : KeiSource() {
-
     protected open val dateFormat: DateTimeFormatter? = null
 
     // Popular + Latest

@@ -38,7 +38,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class MangaKutuphanem : KeiSource() {
-
     private val host get() = baseUrl.toHttpUrl().host
 
     private val apiUrl get() = "$baseUrl/api/v1"

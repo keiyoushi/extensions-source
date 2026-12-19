@@ -40,7 +40,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class HattoriScans : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override fun OkHttpClient.Builder.configureClient() = apply {

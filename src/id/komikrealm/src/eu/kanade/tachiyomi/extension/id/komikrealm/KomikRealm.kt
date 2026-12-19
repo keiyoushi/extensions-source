@@ -22,7 +22,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 @Source
 abstract class KomikRealm : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getListing("$baseUrl/popular/".toHttpUrl(), POPULAR_FUNCTION, page)
 
     override suspend fun getLatestMangaList(page: Int) = getListing("$baseUrl/".toHttpUrl(), LATEST_FUNCTION, page)

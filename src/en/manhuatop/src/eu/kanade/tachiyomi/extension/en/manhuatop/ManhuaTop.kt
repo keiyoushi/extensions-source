@@ -13,6 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.string
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -27,7 +28,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class ManhuaTop : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(4) { it.encodedPath.startsWith("/api/") }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("trending-week")))
@@ -89,6 +89,12 @@ abstract class ManhuaTop : KeiSource() {
         artist = document.metadata("Artist").joinToString().ifEmpty { null }
         genres = (document.metadata("Type") + document.select(".genre-chips a, .tags-chips a").eachText())
             .distinctBy(String::lowercase)
+        originalLanguage = when (document.metadata("Type").firstOrNull()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.selectFirst(".detail-stats .status-badge")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -96,16 +102,15 @@ abstract class ManhuaTop : KeiSource() {
             "canceled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        val info = listOfNotNull(
-            document.selectFirst(".detail-stats .card-rating")?.textOrNull()?.let { "★ $it" },
-            document.selectFirst(".detail-stats span[title$=views]")?.textOrNull(),
-            document.metadata("Release").firstOrNull(),
-        ).joinToString(" · ").ifEmpty { null }
         val synopsis = document.selectFirst(".rich-content.synopsis")?.wholeText()
             ?.lines()?.joinToString("\n") { it.trim() }?.replace(BLANK_LINES, "\n\n")?.trim()?.ifEmpty { null }
-        val altTitles = document.selectFirst("p.alternative-title")?.textOrNull()
-            ?.split(" / ")?.joinToString("\n") { "- $it" }?.let { "**Alternative titles:**\n$it" }
-        description = listOfNotNull(info, synopsis, altTitles).joinToString("\n\n").ifEmpty { null }
+        description = synopsis
+        stats = SManga.Stats(views = document.selectFirst(".detail-stats span[title$=views]")?.text()?.substringBefore(' ')?.parseCount())
+        altTitles = document.selectFirst("p.alternative-title")?.textOrNull()?.split(" / ").orEmpty()
+        // "4.4 out of 5 from 8 votes"
+        rating = document.selectFirst(".detail-stats .card-rating")?.attr("title")?.let { RATING_REGEX.find(it) }?.destructured
+            ?.let { (score, max, votes) -> SManga.Rating.of(score.toDoubleOrNull(), max = max.toInt(), votes = votes.toInt()) }
+        extraInfo = listOf(SManga.ExtraInfo("Release", document.metadata("Release").firstOrNull()))
     }
 
     // "Updating" is the site's placeholder value
@@ -199,6 +204,7 @@ abstract class ManhuaTop : KeiSource() {
 
     companion object {
         private const val CHAPTERS_PER_PAGE = 30
+        private val RATING_REGEX = Regex("""([\d.]+) out of (\d+) from (\d+) vote""")
         private val BLANK_LINES = Regex("""\n{3,}""")
     }
 }

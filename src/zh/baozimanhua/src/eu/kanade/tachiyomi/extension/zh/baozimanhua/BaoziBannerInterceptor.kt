@@ -10,7 +10,6 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.ByteArrayOutputStream
 
 class BaoziBannerInterceptor(var level: Int) : Interceptor {
-
     object ReaderPageImageTag
 
     override fun intercept(chain: Interceptor.Chain): Response {

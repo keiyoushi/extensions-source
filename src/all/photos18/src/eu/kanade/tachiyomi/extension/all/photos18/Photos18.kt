@@ -29,7 +29,6 @@ import org.jsoup.select.Evaluator
 abstract class Photos18 :
     KeiSource(),
     ConfigurableSource {
-
     private val baseUrlWithLang get() = if (useTrad) baseUrl else "$baseUrl/zh-hans"
     private fun String.stripLang() = removePrefix("/zh-hans")
 

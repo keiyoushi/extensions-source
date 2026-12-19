@@ -35,7 +35,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class TheBlank : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api/partner/v1"
 
     override val supportsLatest = false

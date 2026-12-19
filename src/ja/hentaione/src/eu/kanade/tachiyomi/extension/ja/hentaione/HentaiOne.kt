@@ -25,7 +25,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class HentaiOne : KeiSource() {
-
     // Cloudflare answers 429 past 15 pages in 10 seconds, cached ones included; the image host has no limit
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 1, period = 1.seconds) { it.host == baseUrl.toHttpUrl().host }
 
@@ -103,9 +102,11 @@ abstract class HentaiOne : KeiSource() {
             genres = (names("categories") + names("tags"))
             description = MarkdownDescription.Builder()
                 .info("${document.select("a[href^='/viewer'] > div[role=button]").size}ページ")
-                .field("原作", names("parodies"))
-                .field("キャラクター", names("characters"))
                 .build()
+            extraInfo = listOf(
+                SManga.ExtraInfo("原作", names("parodies")),
+                SManga.ExtraInfo("キャラクター", names("characters")),
+            )
             thumbnailUrl = info.selectFirst("img")?.absUrl("src")
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

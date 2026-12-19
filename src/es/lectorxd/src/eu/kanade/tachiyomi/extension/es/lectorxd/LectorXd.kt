@@ -14,7 +14,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.ratingStars
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -28,12 +27,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.math.RoundingMode
 import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class LectorXd : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(
         permits = 1,
         period = 2.seconds,
@@ -429,34 +426,13 @@ abstract class LectorXd : KeiSource() {
             ?.trim()
             .orEmpty()
 
-        val description = buildString {
-            if (communityRating.isNotBlank()) {
-                append(formatCommunityRating(communityRating))
-            }
-
-            if (synopsis.isNotBlank()) {
-                if (isNotEmpty()) {
-                    append("\n\n")
-                }
-
-                append(synopsis)
-            }
-
-            if (alternativeTitles.isNotBlank()) {
-                if (isNotEmpty()) {
-                    append("\n\n")
-                }
-
-                append("Títulos alternativos: ")
-                append(alternativeTitles)
-            }
-        }
-
         return SManga.create().apply {
             this.title = title
             this.url = original.url
             thumbnailUrl = cover?.imageUrl() ?: original.thumbnailUrl
-            this.description = description.ifBlank { original.description }
+            this.description = synopsis.ifBlank { original.description }
+            altTitles = listOf(alternativeTitles)
+            rating = communityRating.toDoubleOrNull()?.takeIf { it in 0.0..5.0 }?.let { SManga.Rating.of(it, max = 5) }
             genres = parseGenres(document).ifEmpty { original.genres }
             status = parseStatus(document)
         }
@@ -551,29 +527,6 @@ abstract class LectorXd : KeiSource() {
             data.getValue("average")
                 .jsonPrimitive.contentOrNull
                 .orEmpty()
-        }
-    }
-
-    private fun formatCommunityRating(
-        communityRating: String,
-    ): String {
-        val rating = communityRating
-            .toBigDecimalOrNull()
-            ?: return ""
-
-        if (rating.signum() < 0 || rating > 5.toBigDecimal()) {
-            return ""
-        }
-
-        val ratingText = rating
-            .setScale(1, RoundingMode.DOWN)
-            .toPlainString()
-
-        return buildString {
-            append(ratingStars(rating.toDouble(), max = 5))
-            append(" ")
-            append(ratingText)
-            append("/5.0")
         }
     }
 

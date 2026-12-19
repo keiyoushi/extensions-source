@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class DaysNeo : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getWorkList(rankingUrl("all", page))
 
     override suspend fun getLatestMangaList(page: Int) = getWorkList(rankingUrl("new", page))

@@ -30,7 +30,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class HangTruyenOnline : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3)
     }

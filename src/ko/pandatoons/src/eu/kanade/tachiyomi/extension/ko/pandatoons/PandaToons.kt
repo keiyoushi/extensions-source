@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class PandaToons : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getBrowse(page, listOf("sort" to "popular"))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getBrowse(page, listOf("sort" to "updated"))
@@ -107,6 +106,12 @@ abstract class PandaToons : KeiSource() {
         author = detail.people("작가")
         artist = detail.people("그림")
         genres = detail.select(".genre-tags .tag").map { it.text() }
+        originalLanguage = when (detail.fact("유형")?.text()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (detail.fact("상태")?.text()) {
             "연재중" -> SManga.Status.ONGOING
             "완결" -> SManga.Status.COMPLETED
@@ -114,11 +119,19 @@ abstract class PandaToons : KeiSource() {
             "중단" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(detail.selectFirst(".alt-title")?.textOrNull())
         description = MarkdownDescription.Builder()
             .info(detail.fact("유형")?.text(), detail.fact("등급")?.text())
             .description(detail.selectFirst(".synopsis"), keepNewlines = true)
-            .altTitles(listOfNotNull(detail.selectFirst(".alt-title")?.textOrNull()), "다른 제목")
             .build()
+        contentRating = detail.fact("등급")?.text()?.let { grade ->
+            when {
+                grade == "전체" -> SManga.ContentRating.Everyone
+                "12" in grade || "15" in grade -> SManga.ContentRating.Teen
+                "19" in grade || "성인" in grade -> SManga.ContentRating.Adults
+                else -> null
+            }
+        }
     }
 
     private fun Element.fact(label: String): Element? = selectFirst("table.facts td.k:containsOwn($label) + td")

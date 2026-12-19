@@ -9,7 +9,6 @@ import okhttp3.Response
 import java.util.Base64
 
 object ImageDecryptor {
-
     private const val IMAGE_KEY_HEADER = "x-ik"
     private const val CONTENT_TYPE_HEADER = "X-Ct"
     private const val DEFAULT_CONTENT_TYPE = "image/webp"

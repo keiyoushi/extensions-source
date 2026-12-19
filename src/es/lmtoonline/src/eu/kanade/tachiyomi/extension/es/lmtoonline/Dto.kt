@@ -34,18 +34,18 @@ class Manga(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@Manga.title
-        description = buildString {
-            append(this@Manga.description)
-            append("\n\n")
-            if (!alternativeTitles.isNullOrEmpty()) {
-                append("Nombres alternativos: ")
-                append(alternativeTitles.joinToString())
-            }
-        }
+        description = this@Manga.description
+        altTitles = alternativeTitles.orEmpty()
         thumbnailUrl = coverImage
         genres = buildList {
             type?.let { add(it.replaceFirstChar { c -> c.uppercase() }) }
             this@Manga.genres?.let { addAll(it) }
+        }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
         }
         this@Manga.author?.let { author = it }
         this@Manga.artist?.let { artist = it }

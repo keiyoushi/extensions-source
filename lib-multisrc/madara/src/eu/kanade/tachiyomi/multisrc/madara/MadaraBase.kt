@@ -55,7 +55,6 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.cancellation.CancellationException
 
 abstract class MadaraBase : KeiSource() {
-
     protected open val supportsPostId = true
 
     enum class ChapterMode {
@@ -116,6 +115,7 @@ abstract class MadaraBase : KeiSource() {
     protected val xhrHeaders: Headers
         get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
+    override val altTitlesHeading get() = intl["alt_names_heading"].removeSuffix(":")
     override val supportsFilterFetching get() = true
     override val supportsRelatedMangas get() = true
 
@@ -242,6 +242,7 @@ abstract class MadaraBase : KeiSource() {
             val slug = path.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return@mapNotNull null
             GenreRoute(element.text(), slug, path)
         }
+        val type = document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)
         return SManga(
             url = if (supportsPostId) preserveUrl?.takeIf { !it.all(Char::isDigit) } ?: id else mangaPath,
             title = title,
@@ -249,15 +250,21 @@ abstract class MadaraBase : KeiSource() {
             artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null },
             description = MarkdownDescription.Builder()
                 .apply { descriptionParagraphs(document).forEach(::markdown) }
-                .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
                 .build(),
+            altTitles = listOfNotNull(alternative),
             thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) },
             status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN,
             genres = buildList {
                 addAll(genres.map(GenreRoute::name))
                 addAll(document.select(mangaDetailsSelectorTag).eachText())
-                document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
+                type?.let(::add)
             }.distinctBy(String::lowercase),
+            originalLanguage = when (type?.lowercase()) {
+                "manga", "mangá", "มังงะ", "مانجا", "مانغا" -> "ja"
+                "manhwa", "มังฮวา", "مانهوا" -> "ko"
+                "manhua", "มังฮัว", "مانها" -> "zh"
+                else -> null
+            },
             memo = mangaMemo(
                 path = mangaPath,
                 genres = genres,
@@ -658,15 +665,22 @@ abstract class MadaraBase : KeiSource() {
         "đang chờ", "متوقف", "en pause", "заморожено", "en attente", "tạm dừng",
     )
     protected open val cancelledStatus = arrayOf(
-        "canceled", "cancelled", "cancelado", "iptal edildi", "đã hủy", "ملغي",
-        "abandonné", "заброшено", "annulé",
+        "canceled",
+        "cancelled",
+        "cancelado",
+        "iptal edildi",
+        "đã hủy",
+        "ملغي",
+        "annulé",
     )
+    protected open val droppedStatus = arrayOf("abandonné", "заброшено")
 
     protected fun String.toStatus(): SManga.Status = when {
         completedStatus.any { contains(it, true) } -> SManga.Status.COMPLETED
         ongoingStatus.any { contains(it, true) } -> SManga.Status.ONGOING
         hiatusStatus.any { contains(it, true) } -> SManga.Status.ON_HIATUS
         cancelledStatus.any { contains(it, true) } -> SManga.Status.CANCELLED
+        droppedStatus.any { contains(it, true) } -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

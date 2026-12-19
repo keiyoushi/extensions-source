@@ -41,8 +41,8 @@ class MangaDto(
         thumbnailUrl = coverUrl
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .altTitles(listOfNotNull(alternateName), "Títulos alternativos")
             .build()
+        altTitles = listOfNotNull(alternateName)
         author = this@MangaDto.author?.name
         genres = this@MangaDto.genre
         val location = slug.toHttpUrlOrNull()

@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaXiaoSi : KeiSource() {
-
     // Set a desktop User-Agent to prevent the site from serving the mobile layout
     override fun Headers.Builder.configureHeaders() = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
 
@@ -131,8 +130,8 @@ abstract class MangaXiaoSi : KeiSource() {
         val altTitle = info.selectFirst(".subtitle:contains(别名)")?.text()?.substringAfter("：")?.trim()
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".content")?.text())
-            .altTitles(listOfNotNull(altTitle).filter { it != title }, "别名")
             .build()
+        altTitles = listOfNotNull(altTitle).filter { it != title }
         thumbnailUrl = document.selectFirst(".banner_detail_form .cover img")?.absUrl("src")
     }
 

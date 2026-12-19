@@ -8,7 +8,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Raw1001 : Liliana() {
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val siteUrl = baseUrl.toHttpUrl()
         if (url.host != siteUrl.host && url.host !in MIRROR_HOSTS) return null

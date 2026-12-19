@@ -23,7 +23,6 @@ import org.jsoup.nodes.TextNode
 
 @Source
 abstract class HistoryOfHyrule : KeiSource() {
-
     // The site lists its publications by category, without dates
     override val supportsLatest = false
 
@@ -73,11 +72,9 @@ abstract class HistoryOfHyrule : KeiSource() {
             author = fields.firstOrNull { AUTHOR_LABEL.containsMatchIn(it.first) }?.second
             description = MarkdownDescription.Builder()
                 .info(version)
-                .apply {
-                    fields.filterNot { it.first == "Title" || AUTHOR_LABEL.containsMatchIn(it.first) }
-                        .forEach { (label, value) -> field(label, value) }
-                }
                 .build()
+            extraInfo = fields.filterNot { it.first == "Title" || AUTHOR_LABEL.containsMatchIn(it.first) }
+                .map { (label, value) -> SManga.ExtraInfo(label, value) }
             thumbnailUrl = document.selectFirst("img[src^=pages/]")?.absUrl("src") ?: manga.thumbnailUrl
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

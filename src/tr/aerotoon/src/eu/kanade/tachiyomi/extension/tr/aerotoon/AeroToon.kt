@@ -22,7 +22,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class AeroToon : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
 
     // The API answers 429 past 30 requests a minute; images are on another host

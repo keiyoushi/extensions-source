@@ -54,7 +54,6 @@ import kotlin.time.Instant
 abstract class ImperioManhwa :
     KeiSource(),
     ConfigurableSource {
-
     /** The site's search route, `paths.search` in its props */
     protected open val searchPath = "search"
 
@@ -64,6 +63,8 @@ abstract class ImperioManhwa :
         availableLanguages = setOf("en", "es"),
         classLoader = this::class.java.classLoader!!,
     )
+
+    override val altTitlesHeading get() = intl["alt_names"]
 
     private val baseHttpUrl get() = baseUrl.toHttpUrl()
 
@@ -116,7 +117,7 @@ abstract class ImperioManhwa :
     ): SMangaUpdate {
         val props = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().inertiaPage<SeriesProps>().props
         // A labelled tag row holds something else, like the series' groups
-        props.series.applyTo(manga, intl["alt_names"], withTags = props.tagsLabel == null)
+        props.series.applyTo(manga, withTags = props.tagsLabel == null)
         if (!fetchChapters) return SMangaUpdate(manga, chapters)
 
         // Dates from the series page, the rest from the full chapter list

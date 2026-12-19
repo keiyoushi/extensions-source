@@ -48,10 +48,22 @@ class LunarMangaDto(
         artist = this@LunarMangaDto.artist?.trim()
 
         description = MarkdownDescription.Builder()
-            .info(this@LunarMangaDto.rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
+            .info(this@LunarMangaDto.rating)
             .description(this@LunarMangaDto.description)
-            .altTitles(alternativeTitles?.parseAs<List<String>>().orEmpty())
             .build()
+        altTitles = alternativeTitles?.parseAs<List<String>>().orEmpty()
+        contentRating = when (this@LunarMangaDto.rating?.uppercase(Locale.ROOT)) {
+            "G", "PG" -> SManga.ContentRating.Everyone
+            "PG-13" -> SManga.ContentRating.Teen
+            "R", "R+" -> SManga.ContentRating.Mature
+            "RX", "NC-17" -> SManga.ContentRating.Adults
+            else -> null
+        }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", publicationYear?.toString()),
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Serialization", serialization.takeIf { it != publisher }),
+        )
 
         status = when (publicationStatus?.lowercase(Locale.ROOT)) {
             "ongoing" -> SManga.Status.ONGOING

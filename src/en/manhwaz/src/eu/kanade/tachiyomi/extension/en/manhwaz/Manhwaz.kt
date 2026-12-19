@@ -25,7 +25,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class Manhwaz : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this.rateLimit(2)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

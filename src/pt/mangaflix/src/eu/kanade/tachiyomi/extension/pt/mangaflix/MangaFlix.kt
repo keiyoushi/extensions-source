@@ -23,7 +23,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaFlix : KeiSource() {
-
     private val apiUrl = "https://api.mangaflix.net/v1"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)

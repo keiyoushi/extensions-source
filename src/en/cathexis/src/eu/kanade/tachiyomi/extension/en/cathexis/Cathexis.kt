@@ -20,7 +20,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class Cathexis : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchComics().map { it.manga }, false)

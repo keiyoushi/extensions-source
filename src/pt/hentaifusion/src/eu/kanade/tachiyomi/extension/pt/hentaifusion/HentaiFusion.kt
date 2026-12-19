@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class HentaiFusion : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

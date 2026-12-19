@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Hayalistic"
-    versionCode = 71
+    versionCode = 72
     contentWarning = ContentWarning.SAFE
 
     source {

@@ -12,7 +12,6 @@ import kotlinx.serialization.json.JsonElement
 
 @Source
 abstract class MangaMtl : Manhuarm() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = archive(page, "trending")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = archive(page, "latest")

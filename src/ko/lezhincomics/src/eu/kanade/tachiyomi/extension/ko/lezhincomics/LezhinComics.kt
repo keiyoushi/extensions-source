@@ -46,7 +46,6 @@ import kotlin.time.Clock
 abstract class LezhinComics :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val apiUrl get() = baseUrl.toHttpUrl().newBuilder().addPathSegments("lz-api/v2/").build()

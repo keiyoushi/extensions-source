@@ -32,7 +32,6 @@ import okio.Buffer
 
 @Source
 abstract class DbMultiverse : KeiSource() {
-
     private val internalLang: String
         get() = when (lang) {
             "en" -> "en"

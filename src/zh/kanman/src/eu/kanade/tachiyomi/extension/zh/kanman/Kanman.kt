@@ -31,7 +31,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 @Source
 abstract class Kanman : KeiSource() {
-
     // Last page of the site's listing, last non-empty page of each full list, and where its next page starts
     @Volatile
     private var listingLastPage: Int? = null
@@ -132,8 +131,8 @@ abstract class Kanman : KeiSource() {
             }
             description = MarkdownDescription.Builder()
                 .description(intro?.selectFirst(".desc-box .content"))
-                .field("更新", intro?.selectFirst(".update-date")?.text())
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("更新", intro?.selectFirst(".update-date")?.text()))
         }
         val chapterList = document.select("#j_chapter_list > li.item").map { item ->
             val locked = item.hasClass("lock")

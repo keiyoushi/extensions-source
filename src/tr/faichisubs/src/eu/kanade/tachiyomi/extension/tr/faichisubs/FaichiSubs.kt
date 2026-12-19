@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class FaichiSubs : KeiSource() {
-
     // The site is mostly anime: its few manga all fit on one page, and it has no list of new chapters for them
     override val supportsLatest = false
 

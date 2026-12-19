@@ -18,6 +18,7 @@ class SeriesDto(
         url = "$slug/$languageCode"
         title = "${this@SeriesDto.title} [${languageCode.uppercase()}]"
         thumbnailUrl = coverUrl
+        language = languageCode
         description = this@SeriesDto.description
         status = SManga.Status.ONGOING
     }

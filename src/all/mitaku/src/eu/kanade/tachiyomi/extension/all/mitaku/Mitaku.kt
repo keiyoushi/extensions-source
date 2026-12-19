@@ -29,7 +29,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Mitaku : KeiSource() {
-
     override val supportsLatest = false
 
     // ========================= Popular =========================

@@ -14,7 +14,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.time.Instant
 
 abstract class PizzaReader : KeiSource() {
-
     protected open val apiPath: String = "/api"
 
     open val apiUrl get() = "$baseUrl$apiPath"

@@ -73,11 +73,11 @@ class TitleDto(
         genres = tags.map { it.name }
         author = this@TitleDto.author.joinToString { it.name }
         description = MarkdownDescription.Builder()
-            .rating(ratings?.takeIf { it.count > 0 }?.average, votes = ratings?.count)
             .separator()
             .apply { this@TitleDto.description.forEach { markdown(it) } }
-            .altTitles(alternateName.filterNot { it.equals(name, ignoreCase = true) })
             .build()
+        rating = SManga.Rating.of(ratings?.takeIf { it.count > 0 }?.average, max = 10, votes = ratings?.count)
+        altTitles = alternateName.filterNot { it.equals(name, ignoreCase = true) }
         memo = buildJsonObject { put("id", id) }
         this.status = when (this@TitleDto.status) {
             "ongoing" -> SManga.Status.ONGOING

@@ -37,7 +37,6 @@ import java.util.Calendar
 abstract class Faust :
     KeiSource(),
     ConfigurableSource {
-
     private val domain get() = baseUrl.toHttpUrl()
     private val apiUrl get() = "https://${domain.host}/api"
 

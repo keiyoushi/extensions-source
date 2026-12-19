@@ -17,6 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 // SManga.url is the series slug; SChapter.url is "<slug>/<chapter number>".
 @Source
 abstract class TidalScans : KeiSource() {
+    override val linksHeading = "Official"
 
     private val apiUrl get() = "$baseUrl/api/v1"
 

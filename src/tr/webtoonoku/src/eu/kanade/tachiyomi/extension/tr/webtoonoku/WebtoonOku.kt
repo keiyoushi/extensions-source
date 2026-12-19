@@ -24,7 +24,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class WebtoonOku : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(2)
     }
@@ -102,7 +101,7 @@ abstract class WebtoonOku : KeiSource() {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
             "ara verildi" -> SManga.Status.ON_HIATUS
-            "bırakıldı" -> SManga.Status.CANCELLED
+            "bırakıldı" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

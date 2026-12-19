@@ -22,7 +22,6 @@ import java.util.Locale
 
 @Source
 abstract class Mangahot : Madara() {
-
     override val genreDirectory = "genre"
     override val chapterMode = ChapterMode.AdminAjaxGetChapters
     override val chapterDateFormat = DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH)
@@ -80,20 +79,16 @@ abstract class Mangahot : Madara() {
     }
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
-        description = MarkdownDescription.Builder().apply {
-            description(document.selectFirst(mangaDetailsSelectorDescription))
-            rating(
-                document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
-            )
-            info(document.summaryRow("Release")?.text(), document.summaryRow("Type")?.textOrNull())
-            // Alts are separated by ", "; names may contain their own commas, so splitting is approximate.
-            altTitles(
-                document.summaryRow("Alternative")?.ownText()?.takeIf { it.isNotEmpty() && !isUpdating(it) }?.split(", ").orEmpty(),
-                label = "Associated Name(s)",
-            )
-        }.build()
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(mangaDetailsSelectorDescription))
+            .info(document.summaryRow("Type")?.textOrNull())
+            .build()
+        val votes = document.selectFirst("#countrate")?.text()?.toIntOrNull()
+        rating = SManga.Rating.of(document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(), max = 5, votes = votes)
+            .takeIf { votes != 0 }
+        // Alts are separated by ", "; names may contain their own commas, so splitting is approximate.
+        altTitles = document.summaryRow("Alternative")?.ownText()?.takeIf { it.isNotEmpty() && !isUpdating(it) }?.split(", ").orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Release", document.summaryRow("Release")?.textOrNull()))
     }
 
     override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.withoutWordPressSize()

@@ -32,7 +32,6 @@ import org.jsoup.parser.Parser
 abstract class TheWanderingInn :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     private val preferences by getPreferencesLazy()

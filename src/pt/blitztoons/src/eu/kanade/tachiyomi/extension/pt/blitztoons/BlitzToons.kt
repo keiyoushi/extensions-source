@@ -28,7 +28,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class BlitzToons : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(catalogUrl("populares", page))
@@ -135,14 +134,15 @@ abstract class BlitzToons : KeiSource() {
                 else -> SManga.Status.UNKNOWN
             },
             description = MarkdownDescription.Builder()
-                .rating(
-                    rating?.selectFirst("strong")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull(),
-                    votes = rating?.selectFirst("span")?.text()?.substringBefore(" ")?.toIntOrNull(),
-                )
                 .info(selectFirst(".sbanner-txt .pill")?.text())
                 .description(selectFirst(".syn"), keepNewlines = true)
-                .altTitles(listOfNotNull(selectFirst(".sbanner-txt .salt")?.textOrNull()))
                 .build(),
+            altTitles = listOfNotNull(selectFirst(".sbanner-txt .salt")?.textOrNull()),
+            rating = SManga.Rating.of(
+                rating?.selectFirst("strong")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull(),
+                max = 10,
+                votes = rating?.selectFirst("span")?.text()?.substringBefore(" ")?.toIntOrNull(),
+            ),
         )
     }
 

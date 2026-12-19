@@ -22,6 +22,7 @@ import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.graphQLGet
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.toJsonElement
@@ -42,7 +43,6 @@ import kotlin.time.Duration.Companion.minutes
 abstract class Luscious :
     KeiSource(),
     ConfigurableSource {
-
     private val lusLang: String get() = toLusLang(lang)
 
     private val preferences: SharedPreferences by getPreferencesLazy {
@@ -267,11 +267,14 @@ abstract class Luscious :
             description = MarkdownDescription.Builder()
                 .description(if (listed < data.numberOfPictures) "Log in via WebView to list all ${data.numberOfPictures} pictures" else null)
                 .description(data.description)
-                .field("Pictures", data.numberOfPictures.toString())
-                .field("Animated Pictures", data.numberOfAnimatedPictures.toString())
                 .build(),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Pictures", data.numberOfPictures.toString()),
+                SManga.ExtraInfo("Animated Pictures", data.numberOfAnimatedPictures.toString()),
+            ),
             genres = genres,
             thumbnailUrl = data.cover.url,
+            language = data.language?.title?.lowercase()?.let { languageTag(it) }?.takeIf { lang == "all" },
         )
     }
 

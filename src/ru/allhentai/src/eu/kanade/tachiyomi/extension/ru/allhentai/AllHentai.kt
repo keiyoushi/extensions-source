@@ -8,7 +8,6 @@ import keiyoushi.source.model.SMangaUpdate
 
 @Source
 abstract class AllHentai : GroupLe() {
-
     override val siteId: Int get() = if (baseUrl == "https://x.ahen.me") {
         11
     } else {

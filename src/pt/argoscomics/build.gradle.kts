@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Argos Comics"
-    versionCode = 65
+    versionCode = 66
     contentWarning = ContentWarning.SAFE
 
     source {

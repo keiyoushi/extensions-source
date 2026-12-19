@@ -22,7 +22,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ReadHindiManga : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse(browseUrl())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = browse(browseUrl().newBuilder().addQueryParameter("sort", "latest").build())

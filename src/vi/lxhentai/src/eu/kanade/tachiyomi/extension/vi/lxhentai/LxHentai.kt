@@ -44,7 +44,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class LxHentai : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3)
     }
@@ -152,7 +151,6 @@ abstract class LxHentai : KeiSource() {
 
         val summary = document.select("p:contains(Tóm tắt) ~ p").joinToString("\n") { it.wholeText() }
         val description = MarkdownDescription.Builder()
-            .altTitles(altNames, label = "Tên khác")
             .description(summary)
             .build()
 
@@ -168,6 +166,7 @@ abstract class LxHentai : KeiSource() {
             genres = document.infoRow("Thể loại:")
                 ?.select("a[href*=/the-loai/]")
                 ?.map { it: Element -> it.text() }.orEmpty(),
+            altTitles = altNames,
             description = description,
             status = parseStatus(document.infoRow("Tình trạng:")?.text()),
         )

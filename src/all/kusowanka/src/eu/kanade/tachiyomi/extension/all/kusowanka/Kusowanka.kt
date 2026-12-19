@@ -11,7 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -22,7 +21,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class Kusowanka : KeiSource() {
-
     // Popular is the latest posts: the site's popular and top-rated lists are mostly videos and posts kept for members
     override val supportsLatest = false
 
@@ -101,10 +99,11 @@ abstract class Kusowanka : KeiSource() {
             artist = document.select(".artists_list a").joinToString { it.text() }.ifEmpty { null }
             author = artist
             genres = document.select(".tags_list a").map { it.text() }
-            description = MarkdownDescription.Builder()
-                .field("Parodies", document.select(".parodies_list a").map { it.text() })
-                .field("Characters", document.select(".characters_list a").map { it.text() })
-                .build()
+            description = null
+            extraInfo = listOf(
+                SManga.ExtraInfo("Parodies", document.select(".parodies_list a").map { it.text() }),
+                SManga.ExtraInfo("Characters", document.select(".characters_list a").map { it.text() }),
+            )
             thumbnailUrl = document.postImage() ?: thumbnailUrl
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

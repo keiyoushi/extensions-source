@@ -19,6 +19,7 @@ import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParse
@@ -36,7 +37,6 @@ import kotlin.time.Instant
 abstract class TempleScan :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy {
         edit().remove("pref_rsc_keys").remove("pref_rsc_key_table").apply()
     }
@@ -127,7 +127,7 @@ abstract class TempleScan :
     private fun parseDetails(document: Document, url: String): SManga {
         val series = document.jsonLd<ComicSeriesLd> { it.isSeries }
         val (adult, genres) = series?.genre.orEmpty().partition { it == "+18" }
-        val stats = document.select("ul[aria-label=\"Series stats\"] li")
+        val statItems = document.select("ul[aria-label=\"Series stats\"] li")
 
         return SManga(
             url = url,
@@ -135,19 +135,19 @@ abstract class TempleScan :
             thumbnailUrl = series?.image,
             author = (document.info("Author") ?: series?.author?.name)
                 ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null },
-            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN,
+            status = statItems.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN,
             genres = buildList {
                 if (adult.isNotEmpty()) add("Adult")
                 addAll(genres)
             },
-            description = MarkdownDescription.Builder().apply {
-                description(document.selectFirst("#series-synopsis-text"))
-                field("Views", stats.selectFirst("span[title$= views]")?.attrOrNull("title")?.removeSuffix(" views"))
-                field("Studio", document.info("Studio"))
-                field("Released", document.info("Released"))
-                // Commas also appear inside names; only `|` always separates them, in author names too
-                altTitles((series?.alternateName ?: document.info("Also known as"))?.split('|').orEmpty())
-            }.build(),
+            description = MarkdownDescription.Builder().description(document.selectFirst("#series-synopsis-text")).build(),
+            stats = SManga.Stats(views = statItems.selectFirst("span[title$= views]")?.attrOrNull("title")?.parseCount()),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Studio", document.info("Studio")),
+                SManga.ExtraInfo("Released", document.info("Released")),
+            ),
+            // Commas also appear inside names; only `|` always separates them, in author names too
+            altTitles = (series?.alternateName ?: document.info("Also known as"))?.split('|').orEmpty(),
         )
     }
 

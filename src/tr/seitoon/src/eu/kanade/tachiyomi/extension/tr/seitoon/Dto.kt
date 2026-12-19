@@ -57,6 +57,12 @@ class SeriesDto(
         artist = creators.names("artist")
         genres = (listOfNotNull(TYPES[contentType]) + this@SeriesDto.genres.map { it.name } + tags.map { it.name })
             .distinct()
+        originalLanguage = when (contentType?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (publicationStatus) {
             "current", "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -65,15 +71,17 @@ class SeriesDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(signals?.ratingAverage?.takeIf { signals.ratingCount > 0 }, max = 5, votes = signals?.ratingCount)
+        altTitles = alternativeTitles.filterNot { it.equals(title, ignoreCase = true) }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", creators.names("publisher")),
+            SManga.ExtraInfo("Studio", creators.names("studio")),
+            SManga.ExtraInfo("Translator", creators.names("translator")),
+            SManga.ExtraInfo("Editor", creators.names("editor")),
+        )
         description = MarkdownDescription.Builder()
-            .rating(signals?.ratingAverage?.takeIf { signals.ratingCount > 0 }, max = 5, votes = signals?.ratingCount)
-            .field("Publisher", creators.names("publisher"))
-            .field("Studio", creators.names("studio"))
-            .field("Translator", creators.names("translator"))
-            .field("Editor", creators.names("editor"))
             .description(this@SeriesDto.description)
             .markdown(editorialNote?.trim()?.takeIf { it.isNotEmpty() }?.let { "**Editor's note:** ${it.escapeMarkdown()}" })
-            .altTitles(alternativeTitles.filterNot { it.equals(title, ignoreCase = true) })
             .build()
         if (publicationStatus == "completed") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

@@ -7,7 +7,6 @@ class SortFilter :
         "Ordenar por",
         arrayOf("Recientes", "Populares", "Valorados", "A - Z"),
     ) {
-
     fun toUriPart() = when (state) {
         0 -> "newest"
         1 -> "popular"

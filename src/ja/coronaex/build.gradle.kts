@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Corona EX"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {

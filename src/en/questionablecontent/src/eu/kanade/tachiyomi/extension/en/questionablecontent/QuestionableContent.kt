@@ -25,7 +25,6 @@ import java.util.Date
 abstract class QuestionableContent :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = apply {

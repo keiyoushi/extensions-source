@@ -26,7 +26,6 @@ import java.io.IOException
 
 @Source
 abstract class Cookmana : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getList(page, "/api/popular/list")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getList(page, "/api/lastest/list")

@@ -54,13 +54,15 @@ class Product(
         description = MarkdownDescription.Builder()
             .description(headline?.let { Jsoup.parseBodyFragment(it).body() })
             .description(detail?.introduction?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("角色設定", info?.characterSetting)
-            .field("機械設定", info?.mechanicalSetting)
-            .field("攝影", info?.photographer)
-            .field("監製", info?.producer)
-            .field("譯者", info?.translator)
-            .field("出版社", publisher?.text)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("角色設定", info?.characterSetting),
+            SManga.ExtraInfo("機械設定", info?.mechanicalSetting),
+            SManga.ExtraInfo("攝影", info?.photographer),
+            SManga.ExtraInfo("監製", info?.producer),
+            SManga.ExtraInfo("譯者", info?.translator),
+            SManga.ExtraInfo("出版社", publisher?.text),
+        )
         if (!isSeries) {
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

@@ -25,6 +25,7 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class MangaMukai : KeiSource() {
+    override val altTitlesHeading = "Título original"
 
     private val apiUrl get() = "$baseUrl/wp-json/mangamukai/v1"
 

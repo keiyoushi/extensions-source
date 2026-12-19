@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class MangaKulesi : UzayManga() {
-
     override val cdnUrl: String
         get() = "$baseUrl/upload"
 }

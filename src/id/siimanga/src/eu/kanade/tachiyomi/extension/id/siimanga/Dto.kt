@@ -41,10 +41,10 @@ class ComicDto(
     // Older entries keep a post id in url and the path in memo, so details update the entry in place
     fun applyTo(manga: SManga, baseUrl: String) = manga.apply {
         applyListFields()
+        rating = SManga.Rating.of(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
+        altTitles = alternativeTitles
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
             .description(synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles(alternativeTitles)
             .build()
     }
 
@@ -52,6 +52,12 @@ class ComicDto(
         title = this@ComicDto.title
         thumbnailUrl = coverUrl?.toHttpUrl()?.newBuilder()?.fragment(slug)?.build()?.toString()
         genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + this@ComicDto.genres).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

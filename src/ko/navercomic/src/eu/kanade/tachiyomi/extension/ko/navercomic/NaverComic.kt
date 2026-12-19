@@ -27,7 +27,6 @@ private val seoulZone = ZoneId.of("Asia/Seoul")
 
 @Source
 abstract class NaverComic : KeiSource() {
-
     private val mType: String get() = when (name) {
         "Naver Webtoon Best Challenge" -> "bestChallenge"
         "Naver Webtoon Challenge" -> "challenge"

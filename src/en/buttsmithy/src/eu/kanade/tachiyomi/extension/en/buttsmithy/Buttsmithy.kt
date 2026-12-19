@@ -25,7 +25,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Buttsmithy : KeiSource() {
-
     // Alfie lives on its own host; the other comics are on incase.buttsmithy.com
     private val baseUrlAlfie = "https://buttsmithy.com"
 

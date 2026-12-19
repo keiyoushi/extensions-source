@@ -74,17 +74,23 @@ class SeriesDetailDto(
         author = authorName
         artist = artistName
         description = MarkdownDescription.Builder()
-            .rating(ratingAverage?.takeIf { it > 0 && (ratingCount ?: 0) > 0 }, votes = ratingCount)
             .info(comicSubtype?.lowercase()?.replaceFirstChar { it.uppercase() }, ageRating, releaseYear?.toString())
-            .field("Publisher", publisherName)
             .separator()
             .description(synopsis?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
-            .altTitles(alternativeTitles.toTitles())
             .build()
+        rating = SManga.Rating.of(ratingAverage?.takeIf { it > 0 && (ratingCount ?: 0) > 0 }, max = 10, votes = ratingCount)
+        altTitles = alternativeTitles.toTitles()
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisherName))
         genres = buildList {
             if (primaryGenre != null) add(primaryGenre)
             addAll(this@SeriesDetailDto.genres.map { it.name })
         }.distinct()
+        originalLanguage = when (comicSubtype?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = comicStatus.parseStatus()
     }
 }

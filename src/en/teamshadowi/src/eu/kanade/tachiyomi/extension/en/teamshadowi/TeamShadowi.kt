@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class TeamShadowi : KeiSource() {
-
     private val rscHeaders get() = headersBuilder().set("rsc", "1").build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaPage(page, "rating")

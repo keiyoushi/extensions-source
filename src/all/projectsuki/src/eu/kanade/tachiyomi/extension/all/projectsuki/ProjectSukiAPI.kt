@@ -59,7 +59,6 @@ internal typealias BookTitle = String
  * @author Federico d'Alonzo &lt;me@npgx.dev&gt;
  */
 object ProjectSukiAPI {
-
     /**
      * Represents the data that needs to be sent to [callpageUrl] to obtain the pages of a chapter.
      */

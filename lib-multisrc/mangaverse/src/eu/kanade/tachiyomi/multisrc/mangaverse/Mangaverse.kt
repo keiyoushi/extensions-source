@@ -21,7 +21,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class Mangaverse : KeiSource() {
-
     // The theme's latest chapters feed mixes every language, so there is no Latest
     override val supportsLatest = false
 

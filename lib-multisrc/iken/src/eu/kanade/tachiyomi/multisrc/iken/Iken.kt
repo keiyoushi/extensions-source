@@ -39,7 +39,6 @@ import kotlin.time.Duration.Companion.hours
 abstract class Iken :
     KeiSource(),
     ConfigurableSource {
-
     protected open val apiUrl: String
         get() = baseUrl.replace("https://", "https://api.")
 

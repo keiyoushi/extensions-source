@@ -26,7 +26,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ZipComic : KeiSource() {
-
     // No ranking on the site: Popular is its list of ongoing series by last update, which the home page starts
     override val supportsLatest = false
 
@@ -115,8 +114,8 @@ abstract class ZipComic : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("> div.push-10-t:not(:has(strong))"))
-            .altTitles(listOfNotNull(info.field("Other names:")?.textOrNull()))
             .build()
+        altTitles = listOfNotNull(info.field("Other names:")?.textOrNull())
     }
 
     // The value next to a label such as "Status:"

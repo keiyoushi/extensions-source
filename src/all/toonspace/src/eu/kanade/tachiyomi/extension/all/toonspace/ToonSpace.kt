@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ToonSpace : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getToons(toonsUrl(page).addQueryParameter("sort[0]", POPULAR_SORT).build())
 
     // The series of the latest episodes, newest first
