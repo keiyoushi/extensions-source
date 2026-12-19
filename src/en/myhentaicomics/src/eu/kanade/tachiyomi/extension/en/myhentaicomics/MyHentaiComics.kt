@@ -18,9 +18,13 @@ import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.util.concurrent.ConcurrentHashMap
 
 @Source
 abstract class MyHentaiComics : KeiSource() {
+
+    // Reuse successful exact lookups across result pages; failures remain retryable.
+    private val nameIdCache = ConcurrentHashMap<String, String>()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseComicListing("$baseUrl/views/$page".toHttpUrl())
 
@@ -60,10 +64,15 @@ abstract class MyHentaiComics : KeiSource() {
     private suspend fun resolveName(name: String): String? {
         // Two characters still cover short catalogue names without the one-character response.
         if (name.length < MIN_TAG_QUERY_LENGTH) return null
-        return searchTags(name)
+        val cacheKey = name.lowercase()
+        nameIdCache[cacheKey]?.let { return it }
+        val id = searchTags(name)
             .firstOrNull { it.text.equals(name, ignoreCase = true) }
             ?.id
             ?.toString()
+            ?: return null
+        nameIdCache[cacheKey] = id
+        return id
     }
 
     private suspend fun searchTags(term: String): List<TagOption> {
