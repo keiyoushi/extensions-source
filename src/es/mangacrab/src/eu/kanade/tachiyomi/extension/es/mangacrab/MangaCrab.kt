@@ -229,7 +229,7 @@ abstract class MangaCrab :
         const val PER_PAGE = 24
         const val CHAPTERS_PER_PAGE = 5000
         const val PREF_MV_CLIENT = "pref_mv_header"
-        val MV_CLIENT_REGEX = Regex("""["'`](x-rbs-[A-Za-z0-9-]+)["'`]\s*:\s*[`"']([A-Za-z0-9_-]+)[`"']""")
+        val MV_CLIENT_REGEX = Regex("""return\s*\{\s*["'`]([A-Za-z0-9-]+)["'`]\s*:\s*[`"']([A-Za-z0-9_-]+)[`"']\s*\}\s*\}\s*function""")
         const val PREF_SHOW_LOCKED = "pref_show_locked"
         val UNLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT)
     }
