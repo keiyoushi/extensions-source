@@ -10,7 +10,6 @@ internal open class UriPartFilter(
     fun toUriPart() = vals[state].second
 }
 
-// /search expects sorting values rather than the old listing paths.
 internal class SortFilter :
     UriPartFilter(
         "Sort By",

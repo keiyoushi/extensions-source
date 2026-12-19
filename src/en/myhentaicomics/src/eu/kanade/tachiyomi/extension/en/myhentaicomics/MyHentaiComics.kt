@@ -23,7 +23,6 @@ import java.util.concurrent.ConcurrentHashMap
 @Source
 abstract class MyHentaiComics : KeiSource() {
 
-    // Reuse successful exact lookups across result pages; failures remain retryable.
     private val nameIdCache = ConcurrentHashMap<String, String>()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseComicListing("$baseUrl/views/$page".toHttpUrl())
@@ -32,19 +31,12 @@ abstract class MyHentaiComics : KeiSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sortFilter = filters.firstInstanceOrNull<SortFilter>()
-        val selectedTags = listOf(CATEGORY_GROUP, GROUP_GROUP).flatMap { groupName ->
-            (filters.firstOrNull { it.name == groupName } as? Filter.Group<*>)
-                ?.state.orEmpty()
-                .filterIsInstance<TagCheckBox>()
-                .filter { it.state }
-                .map { it.id }
-        }
+        val selectedTags = filters.filterIsInstance<TagCheckBoxGroup>()
+            .flatMap { group -> group.state.filter { it.state }.map { it.id } }
         val names = filters.firstInstanceOrNull<NameFilter>()?.state?.trim().orEmpty()
 
-        // The site ANDs repeated tags[], so each name becomes a separate filter.
         val nameIds = namesIn(names).map { resolveName(it) ?: return MangasPage(emptyList(), false) }
 
-        // /search accepts the title query, tag IDs, and sorting in one request.
         val url = "$baseUrl/search/$page".toHttpUrl().newBuilder().apply {
             if (query.isNotEmpty()) {
                 addQueryParameter("query", query)
@@ -62,7 +54,6 @@ abstract class MyHentaiComics : KeiSource() {
     private fun namesIn(raw: String): List<String> = raw.split(',', ';').map(String::trim).filter(String::isNotEmpty)
 
     private suspend fun resolveName(name: String): String? {
-        // Two characters still cover short catalogue names without the one-character response.
         if (name.length < MIN_TAG_QUERY_LENGTH) return null
         val cacheKey = name.lowercase()
         nameIdCache[cacheKey]?.let { return it }
@@ -128,7 +119,6 @@ abstract class MyHentaiComics : KeiSource() {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("li.item:not(.image-block) .comic-inner a").map { el ->
             SManga(
-                // Keep the existing path format so current library entries remain compatible.
                 url = el.absUrl("href").toHttpUrl().encodedPath,
                 title = el.select("h2.comic-name").text(),
                 thumbnailUrl = el.selectFirst("img")?.absUrl("src")?.encodeSpaces(),
@@ -177,7 +167,6 @@ abstract class MyHentaiComics : KeiSource() {
             description = pagesText?.takeIf(String::isNotBlank)
         }
 
-        // Details and chapters share this document, so both are returned regardless of the flags.
         val firstPageHref = document.selectFirst("div.comic-cover a")?.absUrl("href")
         val updatedChapters = if (firstPageHref == null) {
             emptyList()
