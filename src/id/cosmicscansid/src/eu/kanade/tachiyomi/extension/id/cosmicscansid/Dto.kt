@@ -137,7 +137,7 @@ class ImageSessionResponse(
 class SealedImageSession(
     val sessionId: String,
     val sealed: SealedKeys,
-    @SerialName("v") val version: Int,
+    @SerialName("v") val version: Int = 1,
 )
 
 @Serializable
