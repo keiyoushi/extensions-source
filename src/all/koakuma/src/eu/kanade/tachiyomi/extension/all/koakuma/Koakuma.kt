@@ -274,15 +274,14 @@ abstract class Koakuma :
         val link = firstPage.selectFirst("article[data-gallery-card] figure a[title]")
         val id = link?.absUrl("href")?.toHttpUrl()?.pathSegments?.get(1)
         val details = id?.let { client.get("$baseUrl/g/$it", Fetch.DOCUMENT).asJsoup().toDetails(it) }
-            ?: SManga(url = manga.url, title = manga.title)
+            ?: SManga(url = manga.url, title = manga.title, initialized = true)
         return details.apply {
             this.url = manga.url
             title = manga.title
             thumbnailUrl = link?.selectFirst("img")?.absUrl("src")
-            description = MarkdownDescription.Builder()
-                .field("Search", url.queryParameter("q"))
-                .field("Sort", url.queryParameter("sort"))
-                .build()
+            description = MarkdownDescription.Builder().apply {
+                url.searchFields().forEach { (label, values) -> field(label, values) }
+            }.build()
             status = SManga.Status.ONGOING
             updateStrategy = UpdateStrategy.ALWAYS_UPDATE
         }
@@ -297,33 +296,61 @@ abstract class Koakuma :
             document = searchDocument(url.newBuilder().addPage(++page).build())
             cards += document.select("article[data-gallery-card]")
         }
-        return cards.mapIndexedNotNull { index, card ->
-            val link = card.selectFirst("figure a[title]") ?: return@mapIndexedNotNull null
+        val chapters = cards.mapNotNull { card ->
+            val link = card.selectFirst("figure a[title]") ?: return@mapNotNull null
             val cover = link.selectFirst("img")
+            val title = link.attr("title")
             SChapter(
                 url = link.absUrl("href").toHttpUrl().pathSegments[1],
-                name = link.attr("title").let { if (shortTitles) it.shortenTitle() else it }.let {
-                    // apps drop the entry's title from the start of chapter names, which would leave this one empty or bare punctuation;
-                    // no chapterNumber, so they read it from what's left
-                    if (it.removePrefix(manga.title).none(Char::isLetterOrDigit)) "${manga.title} ${index + 1}" else it
-                },
+                name = if (shortTitles) title.shortenTitle() else title,
+                chapterNumber = title.titleNumber(),
                 dateUpload = Instant.tryParse(card.selectFirst("time[datetime]")?.attr("datetime")),
                 thumbnail = cover?.let {
                     val ratio = (it.attr("width").toDoubleOrNull() ?: 1.0) / (it.attr("height").toDoubleOrNull() ?: 1.0)
                     SChapter.Thumbnail(it.absUrl("src"), ratio)
                 },
             )
-        }.reversed()
+        }
+        // the site sorts titles as text, which puts "Ch. 10" before "Ch. 2"
+        val ordered = when (url.queryParameter("sort")) {
+            "title" -> chapters.sortedBy { it.name.titleOrder() }
+            "title-desc" -> chapters.sortedByDescending { it.name.titleOrder() }
+            else -> chapters
+        }
+        // numbers of their own only help when every gallery has one; otherwise they are the position in this order
+        val numbered = ordered.none { it.chapterNumber < 0 }
+        ordered.forEachIndexed { index, chapter ->
+            if (!numbered) chapter.chapterNumber = index + 1f
+            // apps drop the entry's title from the start of chapter names, which would leave this one empty or bare punctuation
+            if (chapter.name.startsWith(manga.title) && chapter.name.drop(manga.title.length).none(Char::isLetterOrDigit)) {
+                chapter.name = "${manga.title} ${index + 1}"
+            }
+        }
+        return ordered.reversed()
     }
+
+    /** The number the gallery's title gives it, e.g. `Ch. 3`, `#3`, `Vol. 2`, or a number at its end. */
+    private fun String.titleNumber(): Float {
+        val match = TITLE_NUMBER_REGEX.findAll(replace(BRACKETS_REGEX, " ")).lastOrNull() ?: return -1f
+        return match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toFloatOrNull() ?: -1f
+    }
+
+    /** Orders titles with their numbers as numbers, so `Ch. 2` comes before `Ch. 10`. */
+    private fun String.titleOrder() = replace(BRACKETS_REGEX, " ").lowercase().replace(DIGITS_REGEX) { it.value.padStart(10, '0') }
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        .select("article[data-gallery-card]")
-        .mapNotNull { it.toSManga() }
+    // a saved search's page holds its own galleries, which are its chapters
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = if (manga.isSavedSearch) {
+        emptyList()
+    } else {
+        client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+            .select("article[data-gallery-card]")
+            .mapNotNull { it.toSManga() }
+    }
 
     // galleries are kept by id, saved searches by their url
-    private val SManga.isSavedSearch get() = !url.first().isDigit()
+    private val SManga.isSavedSearch get() = url.firstOrNull()?.isDigit() != true
 
     override fun getMangaUrl(manga: SManga) = if (manga.isSavedSearch) "$baseUrl/${manga.url}" else "$baseUrl/g/${manga.url}"
 
@@ -394,6 +421,11 @@ abstract class Koakuma :
         private const val PREF_EXCLUDED_TAGS = "pref_excluded_tags"
         private val QUOTED_REGEX = Regex(""""[^"]*"""")
         private val BRACKETS_REGEX = Regex("""(\[[^]]*]|[({][^)}]*[)}])""")
+        private val DIGITS_REGEX = Regex("""\d+""")
+        private val TITLE_NUMBER_REGEX = Regex(
+            """(?:\b(?:ch(?:apter)?|vol(?:ume)?|part|ep(?:isode)?)\.?\s*|#)(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*$""",
+            RegexOption.IGNORE_CASE,
+        )
 
         // the namespaces that become genres, with the mark the site gives them
         private val GENRE_SUFFIXES = mapOf("female" to " ♀", "male" to " ♂", "mixed" to "", "tag" to "", "other" to "")
