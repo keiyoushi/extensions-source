@@ -1,113 +1,79 @@
 package eu.kanade.tachiyomi.extension.all.lunaranime
 
 import android.util.Base64
+import app.cash.quickjs.QuickJs
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import keiyoushi.utils.toJsonString
+import kotlinx.serialization.Serializable
+import org.jsoup.nodes.Document
 import java.security.GeneralSecurityException
 
-class PageKeys(val axis: String, val pitch: String)
-
-// The constants are read from the site's scripts
-class PageKeysReader private constructor(
-    private val salt: String,
-    private val tag: String,
-    private val magic: List<Int>,
+// The module of the site that a page gives its keys to. It also holds the constants and the field names of the page lists.
+class ReaderModule private constructor(
+    private val id: String,
+    private val props: String,
+    private val script: String,
 ) {
-    fun read(props: JsonElement): PageKeys? {
-        if (props !is JsonObject) return null
-        val texts = props.mapNotNull { (name, value) -> (value as? JsonPrimitive)?.contentOrNull?.let { name to it } }.toMap()
-        val bytes = texts.firstNotNullOfOrNull { (name, value) -> open(name, value, texts) } ?: return null
-        if (bytes.size < HEADER_SIZE || bytes.take(magic.size) != magic) return null
-        val (axisSize, pitchSize) = bytes.subList(magic.size, HEADER_SIZE).chunked(2) { (high, low) -> (high shl 8) or low }
-        val text = bytes.drop(HEADER_SIZE).joinToString("") { it.toChar().toString() }
-        return PageKeys(text.take(axisSize), text.drop(axisSize).take(pitchSize))
-    }
+    // [token] is the last path segment of the request, [response] its answer
+    fun open(token: String, response: String): PageList = QuickJs.create().use { engine ->
+        fun rename(function: String, json: String) = (engine.evaluate("rename('$function', ${json.toJsonString()})") as String).parseAs<LunarPageList>()
 
-    private fun open(name: String, value: String, texts: Map<String, String>): List<Int>? {
-        val sealed = try {
-            Base64.decode(value.reversed(), Base64.DEFAULT)
-        } catch (_: IllegalArgumentException) {
-            return null
-        }
-        val fields = sealed.mask("$salt|$name|").split("|")
-        if (fields.size != 6 || fields[0] != tag) return null
-
-        val (seed, factor, step) = fields.subList(1, 4).map { it.toLong(16) }
-        val (operations, names) = fields.subList(4, 6)
-        val program = operations.chunked(3) { it[0].digitToInt(16) to it.substring(1).toInt(16) }.asReversed()
-        val bytes = names.split(".").joinToString("") { texts[it].orEmpty() }.decodeHex()
-        var state = seed
-        var previous = 0
-        return bytes.mapIndexed { index, byte ->
-            state = (state * factor + step) and 0xFF
-            val sealedByte = byte.toInt() and 0xFF
-            program.fold(sealedByte xor previous) { x, (operation, argument) ->
-                undo(operation, argument, x, index, state.toInt()) and 0xFF
-            }.also { previous = sealedByte }
-        }
-    }
-
-    private fun undo(operation: Int, argument: Int, x: Int, index: Int, state: Int): Int = when (operation) {
-        0 -> x xor argument
-        1 -> x - argument
-        2 -> (argument and 7).coerceAtLeast(1).let { (x ushr it) or (x shl (8 - it)) }
-        3 -> (x shl 4) or (x ushr 4)
-        4 -> x xor state
-        5 -> x xor (index * (argument or 1) + argument)
-        6 -> x.inv()
-        else -> argument - x
+        engine.evaluate(javaClass.getResource(RUNTIME)!!.readText())
+        engine.evaluate(script)
+        val codec = (engine.evaluate("read($id, $props)") as String).parseAs<PageListCodec>()
+        val nonce = codec.nonceOf(token)
+        val received = rename("y", response)
+        val list = received.data?.sessionData?.let { rename("i", codec.decrypt(it, nonce)) } ?: received
+        PageList(list, codec.pages(list, nonce))
     }
 
     companion object {
-        // Three magic bytes, then the sizes of the two keys
-        private const val HEADER_SIZE = 7
-
-        private val SALT_REGEX = Regex(""""([0-9a-f]{32})\|"\+""")
-        private val TAG_REGEX = Regex("""6!==$NAME\.length\|\|"([^"]+)"!==$NAME\[0\]""")
-        private val MAGIC_REGEX = Regex("""=$NAME\("(\d+,\d+,\d+)"\),$NAME=$NAME\("\d+,\d+,\d+"\)""")
-
-        fun from(script: String): PageKeysReader? {
-            val (salt, tag, magic) = listOf(SALT_REGEX, TAG_REGEX, MAGIC_REGEX).map { it.find(script)?.groupValues?.get(1) ?: return null }
-            return PageKeysReader(salt, tag, magic.split(",").map { it.toInt() })
+        // [load] returns the script at a path
+        suspend fun from(page: Document, load: suspend (String) -> String): ReaderModule? {
+            val flight = page.select("script:containsData(__next_f.push)")
+                .mapNotNull { PUSH_REGEX.find(it.data()) }
+                .joinToString("") { it.groupValues[1].parseAs<String>() }
+            val elements = ELEMENT_REGEX.findAll(flight).filter { KEY_REGEX.findAll(it.value).count() > 1 }.toList()
+            val row = elements.firstOrNull()?.groupValues?.get(1) ?: return null
+            val (id, chunks) = Regex("""\b$row:I\[(\d+),\[([^\]]*)\]""").find(flight)?.destructured ?: return null
+            // The last one is its own
+            val chunk = chunks.substringAfterLast(",").trim('"')
+            val path = if (chunk.startsWith("$")) {
+                Regex("""\b${chunk.drop(1)}:"([^"]+)"""").find(flight)?.groupValues?.get(1) ?: return null
+            } else {
+                chunk
+            }
+            return ReaderModule(id, elements.joinToString(prefix = "[", postfix = "]") { it.groupValues[2] }, load(path))
         }
+
+        private val PUSH_REGEX = Regex("""__next_f\.push\(\[1,(".*")\]\)""", RegexOption.DOT_MATCHES_ALL)
+        private val ELEMENT_REGEX = Regex(""""\${'$'}L([0-9a-f]+)",[^,]+,(\{(?:"\w+":(?:"[^"]*"|\d+),?)+\})""")
+        private val KEY_REGEX = Regex(""""[0-9a-f]{64,}"""")
+
+        private const val RUNTIME = "/assets/reader-module.js"
     }
 }
 
-// The constants are read from the site's scripts
-class PageListCodec private constructor(
+@Serializable
+class PageListCodec(
+    private val axis: String,
+    private val pitch: String,
     private val salt: String,
+    private val secret: String,
     private val tokenStep: Int,
     private val keyStep: Int,
     private val keyOffset: Int,
-    private val nonceIndex: Int,
-    private val fieldNames: Map<String, String>,
+    private val fields: List<Int>,
 ) {
-    // [token] is the last path segment of the request, [response] its answer
-    fun open(token: String, response: String, keys: PageKeys): PageList {
-        val nonce = nonceOf(token, keys)
-        val received = parse(response)
-        val sealed = received.data?.sessionData ?: return PageList(received, pages(received, nonce))
-        val list = listOf("${keys.axis}\u0001$nonce\u0001$salt", "${keys.axis}\u0001$nonce")
-            .firstNotNullOfOrNull { decrypt(Base64.decode(sealed, Base64.DEFAULT), it) }
-            ?.let(::parse) ?: error("Could not open the page list")
-        return PageList(list, pages(list, nonce))
-    }
-
-    private fun parse(text: String): LunarPageList = text.parseAs<JsonElement>().named().parseAs()
-
-    private fun nonceOf(token: String, keys: PageKeys): String {
-        val digest = "${keys.axis}\u0001${keys.pitch}\u0001$salt".sha256()
-        val key = List(maxOf(keys.axis.length, keys.pitch.length)) { i ->
+    fun nonceOf(token: String): String {
+        val digest = "${axis}\u0001${pitch}\u0001$salt".sha256()
+        val key = List(maxOf(axis.length, pitch.length)) { i ->
             val mask = digest[i % digest.size].toInt() xor (i * keyStep + keyOffset)
-            keys.axis[i % keys.axis.length].code xor keys.pitch[i % keys.pitch.length].code xor mask
+            axis[i % axis.length].code xor pitch[i % pitch.length].code xor mask
         }
         val bytes = Base64.decode(token, Base64.URL_SAFE)
         val start = bytes[0].toInt() and 0xFF
@@ -115,23 +81,22 @@ class PageListCodec private constructor(
             val mask = key[(i + start) % key.size] xor (start + i * tokenStep)
             ((bytes[i + 1].toInt() xor mask) and 0xFF).toChar()
         }
-        return String(text).split("|")[nonceIndex]
+        return String(text).split("|")[fields.indexOf(NONCE_FIELD)]
     }
 
-    private fun decrypt(sealed: ByteArray, password: String): String? = try {
-        sealed.aesDecrypt(aesCbc(password.sha256(), ByteArray(16))).decodeToString().takeIf { it.startsWith("{") }
-    } catch (_: GeneralSecurityException) {
-        null
-    }
-
-    private fun JsonElement.named(): JsonElement = when (this) {
-        is JsonObject -> JsonObject(entries.associate { (key, value) -> (fieldNames[key] ?: key) to value.named() })
-        is JsonArray -> JsonArray(map { it.named() })
-        else -> this
+    fun decrypt(sealed: String, nonce: String): String {
+        val bytes = Base64.decode(sealed, Base64.DEFAULT)
+        return listOf("$axis\u0001$nonce$secret", "$axis\u0001$nonce").firstNotNullOfOrNull { password ->
+            try {
+                bytes.aesDecrypt(aesCbc(password.sha256(), ByteArray(16))).decodeToString().takeIf { it.startsWith("{") }
+            } catch (_: GeneralSecurityException) {
+                null
+            }
+        } ?: error("Could not open the page list")
     }
 
     // The images in reading order, without the ones the reader skips
-    private fun pages(list: LunarPageList, nonce: String): List<ReaderPage> {
+    fun pages(list: LunarPageList, nonce: String): List<ReaderPage> {
         val tag = "trap1|$salt|$nonce".sha256().take(5).joinToString("") { ((it.toInt() and 0xFF) % 36).toString(36) }
         val images = list.data?.images.orEmpty()
         val veils = list.veil.orEmpty()
@@ -169,29 +134,8 @@ class PageListCodec private constructor(
     }
 
     companion object {
-        // Its number in the script's list of fields
+        // Its number in the list of fields
         private const val NONCE_FIELD = 1
-
-        private val STEPS_REGEX = Regex("""=Number\("(\d+)"\),$NAME=Number\("(\d+)"\),$NAME=Number\("(\d+)"\),$NAME=String\("([\d,]+)"\)""")
-        private val SALT_REGEX = Regex("""",0,"([0-9a-f]{32})"""")
-        private val FIELD_NAME_REGEX = Regex("""\["(\w+)",(?:"(\w+)"|\(\(\.\.\.$NAME\)=>$NAME\.join\("_"\)\)\(([^)]+)\))\]""")
-
-        fun from(script: String): PageListCodec? {
-            val steps = STEPS_REGEX.find(script) ?: return null
-            val (tokenStep, keyStep, keyOffset, fields) = steps.destructured
-            val module = script.substring(steps.range.last)
-            return PageListCodec(
-                salt = SALT_REGEX.find(module)?.groupValues?.get(1) ?: return null,
-                tokenStep = tokenStep.toInt(),
-                keyStep = keyStep.toInt(),
-                keyOffset = keyOffset.toInt(),
-                nonceIndex = fields.split(",").indexOf("$NONCE_FIELD"),
-                fieldNames = FIELD_NAME_REGEX.findAll(module.substringBefore("Object.hasOwn")).associate { match ->
-                    val (alias, name, words) = match.destructured
-                    alias to name.ifEmpty { words.split(",").joinToString("_") { it.trim('"') } }
-                },
-            )
-        }
     }
 }
 
@@ -206,23 +150,22 @@ class PageList(private val list: LunarPageList, val pages: List<ReaderPage>) {
     // False for a list of other images
     val isChapter get() = list.slug != "unknown" &&
         pages.any { "/api/cdn/p/" !in it.url } &&
-        (pages.size < 2 || pages.any { it.veil != null } || pages.map { it.nameOffsets() }.distinct().singleOrNull() == null)
+        (pages.any { it.veil != null } || !isShuffled)
+
+    private val isShuffled: Boolean get() {
+        val pairs = pages.mapNotNull { it.number }.zipWithNext()
+        return pairs.count { (page, next) -> next < page } > pairs.size / 4
+    }
 }
 
 class ReaderPage(val url: String, val veil: String?) {
-    // How far each character at the end of the file name is from the page number, or null for other names
-    internal fun nameOffsets(): List<Int>? {
-        val (number, end) = NAME_END_REGEX.find(url)?.destructured ?: return null
-        return end.map { (it.digitToInt(36) - number.toInt()).mod(36) }
-    }
+    // The one in the file name, which old files don't have
+    internal val number get() = NUMBER_REGEX.find(url)?.groupValues?.get(1)?.toInt()
 
     companion object {
-        private val NAME_END_REGEX = Regex("""_page_(\d+)_([0-9a-z]{5})\.\w+$""")
+        private val NUMBER_REGEX = Regex("""_page_(\d+)_""")
     }
 }
-
-// A minified variable name
-private const val NAME = """[\w$]+"""
 
 // SHA-256 of the prefix and a counter, block after block
 private fun keystream(prefix: String, size: Int): ByteArray {

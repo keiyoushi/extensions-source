@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.all.lunaranime
 import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
+import app.cash.quickjs.QuickJsException
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -18,7 +19,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -27,7 +27,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -35,7 +34,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import org.jsoup.nodes.Document
 import kotlin.time.Clock
 
 @Source
@@ -234,44 +232,28 @@ abstract class LunarAnime :
     private val HttpUrl.language get() = queryParameter("lang") ?: "en"
 
     private suspend fun ReaderTab.Visit.readPages(language: String): Reading {
-        var keys: PageKeys? = null
+        var reader: ReaderModule? = null
         while (true) {
             val answer = next()
             when {
                 answer.url.host != API_HOST -> {
                     if (answer.code >= 400) throw HttpException(answer.code)
-                    keys = readKeys(answer.body.asJsoup(baseUrl))
+                    reader = ReaderModule.from(answer.body.asJsoup(baseUrl)) { client.get(answer.url.resolve(it)!!, Fetch.SCRIPT).body.string() }
                 }
                 answer.url.encodedPath.startsWith(ACCOUNT_PATH) -> if (answer.body.parseAs<LunarAccountOnly>().isAccountOnly) error(LOGIN_MESSAGE)
-                answer.code == 200 -> readList(answer, keys ?: error(SITE_CHANGED), language)?.let { return Reading(it) }
+                answer.code == 200 -> readList(answer, reader ?: error(SITE_CHANGED), language)?.let { return Reading(it) }
                 else -> readRefusal(answer)?.let { return it }
             }
         }
     }
 
-    // With the address of the script each one was read from
-    private var keysReader: Pair<String, PageKeysReader>? = null
-
-    private var listCodec: Pair<String, PageListCodec>? = null
-
-    private suspend fun readKeys(page: Document): PageKeys? {
-        val scripts = page.select("script[src]").map { it.absUrl("src") }
-        keysReader = keysReader?.takeIf { it.first in scripts }
-        listCodec = listCodec?.takeIf { it.first in scripts }
-        for (script in scripts) {
-            if (keysReader != null && listCodec != null) break
-            val text = client.get(script, Fetch.SCRIPT).use { it.body.string() }
-            PageKeysReader.from(text)?.let { keysReader = script to it }
-            PageListCodec.from(text)?.let { listCodec = script to it }
-        }
-        val (_, reader) = keysReader ?: return null
-        return page.extractNextJs<JsonObject> { reader.read(it) != null }?.let(reader::read)
-    }
-
     // Null when the page is about to ask for its list again
-    private fun readList(answer: ReaderTab.Answer, keys: PageKeys, language: String): List<Page>? {
-        val (_, codec) = listCodec ?: error(SITE_CHANGED)
-        val list = codec.open(answer.url.pathSegments.last(), answer.body, keys)
+    private fun readList(answer: ReaderTab.Answer, reader: ReaderModule, language: String): List<Page>? {
+        val list = try {
+            reader.open(answer.url.pathSegments.last(), answer.body)
+        } catch (e: QuickJsException) {
+            throw IllegalStateException(SITE_CHANGED, e)
+        }
         if (list.isComingSoon) return emptyList()
         if (list.isRenewed) return null
         if (!list.isChapter) error("The site did not send the pages of this chapter, try again later")

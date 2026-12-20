@@ -77,7 +77,8 @@ class ReaderTab(
         val isCopied = request.isForMainFrame || (url.host == apiHost && apiPaths.any(url.encodedPath::startsWith))
         if (!isCopied) return null
 
-        val response = proxyRequest(request, client) ?: return null
+        // WebView adds its own to the page's requests, but only after handing them over
+        val response = proxyRequest(request, client) { header("X-Requested-With", "com.android.chrome") } ?: return null
         val body = response.data?.readBytes() ?: return response
         visit.answers.trySend(Answer(url, response.statusCode, body.decodeToString()))
         return response.apply { data = ByteArrayInputStream(body) }
