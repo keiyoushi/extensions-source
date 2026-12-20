@@ -34,7 +34,9 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
@@ -62,10 +64,21 @@ abstract class Koakuma :
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(AnubisInterceptor())
+        addInterceptor(::retryAfter)
         addCookie { listOf("__Host-prefs" to prefsCookie) }
         // the site's limits: one new search per 3 seconds, 120 reads per minute
         rateLimit(1, 3.seconds) { it.queryParameter("q") != null && it.queryParameter("page") == null }
         rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
+    }
+
+    // the site answers a search that comes too soon after the last one with 429 and a Retry-After
+    private fun retryAfter(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        if (response.code != 429) return response
+        val seconds = response.header("Retry-After")?.toLongOrNull()?.takeIf { it <= MAX_RETRY_SECONDS } ?: return response
+        response.close()
+        Thread.sleep(seconds.seconds.inWholeMilliseconds)
+        return chain.proceed(chain.request())
     }
 
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = client.get(HUB_URL, Fetch.DOCUMENT).asJsoup()
@@ -374,6 +387,7 @@ abstract class Koakuma :
     companion object {
         private const val HUB_URL = "https://niyaniya.moe"
         private const val MAX_SAVED_PAGES = 20
+        private const val MAX_RETRY_SECONDS = 10L
         private const val PREF_ORIGINAL = "pref_original_quality"
         private const val PREF_SHORT_TITLES = "pref_short_titles"
         private const val PREF_LANGUAGES = "pref_languages"
