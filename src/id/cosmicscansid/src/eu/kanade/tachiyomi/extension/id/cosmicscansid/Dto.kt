@@ -107,6 +107,7 @@ class ChapterDto(
 @Serializable
 class ReadingPageDto(
     @SerialName("redirect_link") val redirectLink: String?,
+    val chapters: List<String>? = null,
 )
 
 @Serializable

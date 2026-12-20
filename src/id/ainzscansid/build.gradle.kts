@@ -6,12 +6,21 @@ plugins {
 
 keiyoushi {
     name = "Ainz Scans ID"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
     theme = "loneseal"
 
+    deeplink {
+        host("ainzscans01.com")
+        host("v1.ainzscans.uk")
+        host("v3.ainzscans01.com")
+        path("/comic/..*")
+    }
+
     source {
         lang = "id"
-        baseUrl = "https://v3.ainzscans01.com"
+        baseUrl {
+            custom("https://v1.ainzscans.uk")
+        }
     }
 }

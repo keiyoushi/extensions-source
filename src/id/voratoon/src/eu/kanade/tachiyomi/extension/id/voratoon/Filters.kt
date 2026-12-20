@@ -62,7 +62,7 @@ class FormatFilter :
             Pair("Manga", "manga"),
             Pair("Manhwa", "manhwa"),
             Pair("Manhua", "manhua"),
-            Pair("Webtoon", "webtoon"),
+            Pair("Mangatoon", "mangatoon"),
         ),
     )
 

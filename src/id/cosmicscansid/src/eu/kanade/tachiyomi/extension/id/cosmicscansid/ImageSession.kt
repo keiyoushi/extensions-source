@@ -87,7 +87,7 @@ internal class ImageSessionKeys {
 
     val deviceKey: String = device.public.encoded.base64Url()
 
-    fun open(session: SealedImageSession): ImageSession {
+    fun open(session: SealedImageSession, fallbackPageCount: Int): ImageSession {
         val sealed = session.sealed
         val shared = KeyAgreement.getInstance("ECDH").run {
             init(exchange.private)
@@ -98,12 +98,14 @@ internal class ImageSessionKeys {
         val cipher = aesGcm(Ece.hkdf(shared, sessionId, HKDF_INFO, 32), sealed.nonce.decodeBase64Url())
             .apply { updateAAD(sessionId) }
         val plain = sealed.ciphertext.decodeBase64Url().aesDecrypt(cipher)
-        require(plain.size == 66) { "Sesi gambar tidak valid, coba muat ulang bab" }
+        require(plain.size == 64 || plain.size == 66) { "Sesi gambar tidak valid, coba muat ulang bab" }
+        val pageCount = if (plain.size == 66) plain.readUShortBigEndian(64) else fallbackPageCount
+        require(pageCount > 0) { "Sesi gambar tidak valid, coba muat ulang bab" }
         return ImageSession(
             sessionId = session.sessionId,
             signKey = plain.copyOfRange(0, 32),
             maskKey = plain.copyOfRange(32, 64),
-            pageCount = plain.readUShortBigEndian(64),
+            pageCount = pageCount,
             version = session.version,
             deviceKey = device.private,
         )

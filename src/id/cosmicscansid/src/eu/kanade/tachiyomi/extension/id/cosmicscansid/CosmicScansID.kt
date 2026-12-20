@@ -115,7 +115,8 @@ abstract class CosmicScansID : KeiSource() {
         val slug = chapter.url.substringAfterLast('/')
         val data = client.get("$apiUrl/readingPage/$slug", Fetch.XHR).parseAs<ReadingPageResponse>().data
         if (!data.redirectLink.isNullOrEmpty()) return emptyList()
-        return List(imageSession(slug).pageCount) { Page(it, imageUrl = "$imageEndpoint#$slug:$it") }
+        val session = imageSession(slug, fallbackPageCount = data.chapters.orEmpty().size)
+        return List(session.pageCount) { Page(it, imageUrl = "$imageEndpoint#$slug:$it") }
     }
 
     // Stable page urls: the site's image tokens expire within minutes of being minted
@@ -136,7 +137,7 @@ abstract class CosmicScansID : KeiSource() {
     }
 
     private fun requestImageSession(slug: String, rejected: ImageSession?): ImageSession = try {
-        runBlocking { imageSession(slug, rejected) }
+        runBlocking { imageSession(slug, rejected, rejected?.pageCount ?: 0) }
     } catch (e: IOException) {
         throw e
     } catch (e: Exception) {
@@ -144,7 +145,11 @@ abstract class CosmicScansID : KeiSource() {
     }
 
     // One session per chapter like the site's reader; a failed solve replays for 10 s
-    private suspend fun imageSession(slug: String, rejected: ImageSession? = null): ImageSession = imageSessionMutex.withLock {
+    private suspend fun imageSession(
+        slug: String,
+        rejected: ImageSession? = null,
+        fallbackPageCount: Int = 0,
+    ): ImageSession = imageSessionMutex.withLock {
         imageSessions[slug]?.takeIf { it !== rejected }?.let { return it }
 
         val now = Clock.System.now()
@@ -160,7 +165,7 @@ abstract class CosmicScansID : KeiSource() {
             val keys = ImageSessionKeys()
             val body = ImageSessionRequest(token, slug, keys.publicKey, keys.deviceKey).toJsonRequestBody()
             val sealed = client.post("$apiUrl/img/session", Fetch.XHR, body = body).parseAs<ImageSessionResponse>().data
-            keys.open(sealed).also { imageSessions.put(slug, it) }
+            keys.open(sealed, fallbackPageCount).also { imageSessions.put(slug, it) }
         } catch (e: Exception) {
             failedImageSession = FailedImageSession(slug, now, e)
             throw e
