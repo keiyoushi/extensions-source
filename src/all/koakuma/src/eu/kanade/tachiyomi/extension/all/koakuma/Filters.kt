@@ -45,6 +45,8 @@ class KeywordFilter(name: String, private val keyword: String, private val quote
     }
 }
 
+class SaveSearchFilter : Filter.Text("Save as entry named")
+
 fun String.commaList() = split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
 fun getFilters(languages: Set<String>) = FilterList(
@@ -68,6 +70,9 @@ fun getFilters(languages: Set<String>) = FilterList(
     KeywordFilter("Pages (e.g. >20)", "pages", quoted = false),
     KeywordFilter("Rating (e.g. >=4)", "rating", quoted = false),
     KeywordFilter("Uploaded (e.g. <7d)", "uploaded", quoted = false),
+    Filter.Separator(),
+    Filter.Header("Fill in to save this search as one entry: its galleries become chapters, in the order of the sort (Oldest suits series)"),
+    SaveSearchFilter(),
 )
 
 // "best" is the site's default, which orders by newest without a query

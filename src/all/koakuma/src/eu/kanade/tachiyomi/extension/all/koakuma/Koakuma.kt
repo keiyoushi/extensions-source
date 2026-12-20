@@ -77,6 +77,20 @@ abstract class Koakuma :
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(NEWEST_SORT)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val entryName = filters.firstInstanceOrNull<SaveSearchFilter>()?.state?.trim().orEmpty()
+        if (entryName.isEmpty()) return searchDocument(searchUrl(page, query, filters)).toMangasPage()
+
+        // the whole search as one entry, see getSavedSearchUpdate
+        val url = searchUrl(1, query, filters)
+        val entry = SManga(
+            url = url.toString().removePrefix("$baseUrl/"),
+            title = entryName,
+            thumbnailUrl = searchDocument(url).selectFirst("article[data-gallery-card] figure img")?.absUrl("src"),
+        )
+        return MangasPage(listOf(entry), false)
+    }
+
+    private fun searchUrl(page: Int, query: String, filters: FilterList): HttpUrl {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value ?: "best"
         val terms = buildList {
             if (query.isNotEmpty()) add(query.toSearchTerm())
@@ -85,7 +99,7 @@ abstract class Koakuma :
         val popular = sort.startsWith("popular:")
         if (popular && terms.isNotEmpty()) throw Exception("Choose another sort to search")
 
-        val url = baseUrl.toHttpUrl().newBuilder().apply {
+        return baseUrl.toHttpUrl().newBuilder().apply {
             if (popular) {
                 addPathSegment("popular")
                 sort.substringAfter(':').takeIf { it.isNotEmpty() }?.let { addQueryParameter("window", it) }
@@ -106,13 +120,15 @@ abstract class Koakuma :
             languageFilter.value?.let { addEncodedQueryParameter("lang", it) }
             addPage(page)
         }.build()
+    }
 
+    private suspend fun searchDocument(url: HttpUrl): Document {
         val response = client.get(url, Fetch.DOCUMENT, ensureSuccess = false)
         val document = response.asJsoup()
         // a query the site can't read
         if (response.code == 400) document.selectFirst("[data-alert-message]")?.let { throw Exception(it.text()) }
         if (!response.isSuccessful) throw HttpException(response.code)
-        return document.toMangasPage()
+        return document
     }
 
     // a genre tapped in the details, e.g. "glasses ♀"
@@ -163,6 +179,7 @@ abstract class Koakuma :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
+        if (manga.isSavedSearch) return getSavedSearchUpdate(manga, chapters, fetchDetails, fetchChapters)
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val chapter = SChapter(
             url = manga.url,
@@ -219,13 +236,83 @@ abstract class Koakuma :
         )
     }
 
+    // a saved search is an entry whose chapters are its galleries, the first result first
+    private fun getSavedSearchUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val url = getMangaUrl(manga).toHttpUrl()
+        // both callbacks start from page 1 and older apps run them concurrently, so it's fetched once and shared
+        val page1Lock = Mutex()
+        var page1: Document? = null
+        suspend fun firstPage() = page1Lock.withLock {
+            page1 ?: searchDocument(url.newBuilder().addPage(1).build()).also { page1 = it }
+        }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) savedSearchDetails(manga, url, firstPage()) else manga },
+            chapters = { if (fetchChapters) savedSearchChapters(manga, url, firstPage()) else chapters },
+        )
+    }
+
+    // the cards carry no tags, so the entry takes its artists and tags from the first gallery
+    private suspend fun savedSearchDetails(manga: SManga, url: HttpUrl, firstPage: Document): SManga {
+        val link = firstPage.selectFirst("article[data-gallery-card] figure a[title]")
+        val id = link?.absUrl("href")?.toHttpUrl()?.pathSegments?.get(1)
+        val details = id?.let { client.get("$baseUrl/g/$it", Fetch.DOCUMENT).asJsoup().toDetails(it) }
+            ?: SManga(url = manga.url, title = manga.title)
+        return details.apply {
+            this.url = manga.url
+            title = manga.title
+            thumbnailUrl = link?.selectFirst("img")?.absUrl("src")
+            description = MarkdownDescription.Builder()
+                .field("Search", url.queryParameter("q"))
+                .field("Sort", url.queryParameter("sort"))
+                .build()
+            status = SManga.Status.ONGOING
+            updateStrategy = UpdateStrategy.ALWAYS_UPDATE
+        }
+    }
+
+    private suspend fun savedSearchChapters(manga: SManga, url: HttpUrl, firstPage: Document): List<SChapter> {
+        val cards = firstPage.select("article[data-gallery-card]").toMutableList()
+        var document = firstPage
+        var page = 1
+        while (document.selectFirst("a[rel=next]") != null) {
+            if (page == MAX_SAVED_PAGES) throw Exception("Over $MAX_SAVED_PAGES pages of results, narrow the search")
+            document = searchDocument(url.newBuilder().addPage(++page).build())
+            cards += document.select("article[data-gallery-card]")
+        }
+        return cards.mapIndexedNotNull { index, card ->
+            val link = card.selectFirst("figure a[title]") ?: return@mapIndexedNotNull null
+            val cover = link.selectFirst("img")
+            SChapter(
+                url = link.absUrl("href").toHttpUrl().pathSegments[1],
+                name = link.attr("title").let { if (shortTitles) it.shortenTitle() else it }.let {
+                    // apps drop the entry's title from the start of chapter names, which would leave this one empty or bare punctuation;
+                    // no chapterNumber, so they read it from what's left
+                    if (it.removePrefix(manga.title).none(Char::isLetterOrDigit)) "${manga.title} ${index + 1}" else it
+                },
+                dateUpload = Instant.tryParse(card.selectFirst("time[datetime]")?.attr("datetime")),
+                thumbnail = cover?.let {
+                    val ratio = (it.attr("width").toDoubleOrNull() ?: 1.0) / (it.attr("height").toDoubleOrNull() ?: 1.0)
+                    SChapter.Thumbnail(it.absUrl("src"), ratio)
+                },
+            )
+        }.reversed()
+    }
+
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("article[data-gallery-card]")
         .mapNotNull { it.toSManga() }
 
-    override fun getMangaUrl(manga: SManga) = "$baseUrl/g/${manga.url}"
+    // galleries are kept by id, saved searches by their url
+    private val SManga.isSavedSearch get() = !url.first().isDigit()
+
+    override fun getMangaUrl(manga: SManga) = if (manga.isSavedSearch) "$baseUrl/${manga.url}" else "$baseUrl/g/${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/g/${chapter.url}/read/1"
 
@@ -286,6 +373,7 @@ abstract class Koakuma :
 
     companion object {
         private const val HUB_URL = "https://niyaniya.moe"
+        private const val MAX_SAVED_PAGES = 20
         private const val PREF_ORIGINAL = "pref_original_quality"
         private const val PREF_SHORT_TITLES = "pref_short_titles"
         private const val PREF_LANGUAGES = "pref_languages"
