@@ -36,13 +36,17 @@ abstract class MyHentaiComics : KeiSource() {
         val names = filters.firstInstanceOrNull<NameFilter>()?.state?.trim().orEmpty()
 
         val nameIds = namesIn(names).map { resolveName(it) ?: return MangasPage(emptyList(), false) }
+        val queryName = query.trim()
+        val queryTagId = queryName
+            .takeIf { it.isNotEmpty() && names.isEmpty() && selectedTags.isEmpty() }
+            ?.let { resolveName(it) }
+        val tagIds = (selectedTags + nameIds + listOfNotNull(queryTagId)).distinct()
 
         val url = "$baseUrl/search/$page".toHttpUrl().newBuilder().apply {
-            if (query.isNotEmpty()) {
+            if (query.isNotEmpty() && queryTagId == null) {
                 addQueryParameter("query", query)
             }
-            selectedTags.forEach { addEncodedQueryParameter("tags[]", it) }
-            nameIds.forEach { addEncodedQueryParameter("tags[]", it) }
+            tagIds.forEach { addEncodedQueryParameter("tags[]", it) }
             sortFilter?.toUriPart()?.takeIf(String::isNotEmpty)?.let {
                 addQueryParameter("sorting", it)
             }
