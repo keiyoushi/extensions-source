@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.all.lunaranime
 
 import android.util.Base64
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
+import app.cash.quickjs.QuickJsException
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -18,26 +18,14 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.TURNSTILE_AREA
-import keiyoushi.utils.WebViewScope
+import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonRequestBody
-import keiyoushi.utils.toJsonString
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -46,16 +34,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import java.io.ByteArrayInputStream
-import java.io.IOException
-import kotlin.coroutines.resume
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 @Source
 abstract class LunarAnime :
@@ -224,41 +203,83 @@ abstract class LunarAnime :
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = (baseUrl + chapter.url).toHttpUrl()
-        val (slug, chapterNumber) = chapterUrl.pathSegments.takeLast(2)
-        val language = chapterUrl.queryParameter("lang") ?: "en"
-        val reader = javaClass.getResource(READER_SCRIPT)!!.readText()
-        val args = listOf(slug, chapterNumber, language, CDN_HOST).joinToString { it.toJsonString() }
-        val script = { step: Int -> "($reader)($args, $step)" }
-
-        val state = readerMutex.withLock { readerTab().read(chapterUrl.toString(), script) }
-
-        val loaded = when {
-            state.price != null -> {
-                if (!autoUnlock) {
-                    val balance = state.balance?.let { ", balance $it" }.orEmpty()
-                    error(
-                        "This chapter is unlocked with ad points (price ${state.price}$balance). " +
-                            "Turn on \"Auto-unlock with ad points\" in the extension settings, or unlock it in WebView.",
-                    )
-                }
-                unlock(slug, chapterNumber, language, state.price, state.balance ?: 0)
-                readerMutex.withLock { readerTab().read(chapterUrl.toString(), script) }
-                    .takeIf { it.pages != null } ?: error("Unlocked, but the chapter did not load. Open it in WebView.")
-            }
-            state.reason != null -> error(if ("account" in state.reason) LOGIN_MESSAGE else state.message ?: state.reason)
-            else -> state
+        val lock = readChapter(chapterUrl).let { it.lock ?: return it.pages }
+        val price = lock.price ?: 0
+        if (!autoUnlock) {
+            val balance = lock.balance?.let { ", balance $it" }.orEmpty()
+            error(
+                "This chapter is unlocked with ad points (price $price$balance). " +
+                    "Turn on \"Auto-unlock with ad points\" in the extension settings, or unlock it in WebView.",
+            )
         }
+        val (slug, chapterNumber) = chapterUrl.pathSegments.takeLast(2)
+        unlock(slug, chapterNumber, chapterUrl.language, price, lock.balance ?: 0)
+        return readChapter(chapterUrl).pages.ifEmpty { error("Unlocked, but the chapter did not load. Open it in WebView.") }
+    }
 
-        val veils = loaded.veils.mapNotNull { veil -> pageNumberOrNull(veil)?.let { it to veil } }.toMap()
-        return loaded.pages.orEmpty().sortedBy { pageNumber(it) }.mapIndexed { index, page ->
-            val url = page.toHttpUrl().newBuilder().fragment(veils[pageNumber(page)]).build()
-            Page(index, imageUrl = url.toString())
+    // The pages, none when they are out of reach, or the lock to open with points
+    private class Reading(val pages: List<Page>, val lock: LunarLock? = null)
+
+    private val readerMutex = Mutex()
+
+    private var readerTab: ReaderTab? = null
+
+    private suspend fun readChapter(url: HttpUrl): Reading = readerMutex.withLock {
+        val tab = readerTab?.takeUnless { it.closed } ?: ReaderTab(client, baseUrl, headers["User-Agent"]!!, API_HOST, READER_PATHS).also { readerTab = it }
+        tab.visit(url.toString()) { readPages(url.language) }
+    }
+
+    private val HttpUrl.language get() = queryParameter("lang") ?: "en"
+
+    private suspend fun ReaderTab.Visit.readPages(language: String): Reading {
+        var reader: ReaderModule? = null
+        while (true) {
+            val answer = next()
+            when {
+                answer.url.host != API_HOST -> {
+                    if (answer.code >= 400) throw HttpException(answer.code)
+                    reader = ReaderModule.from(answer.body.asJsoup(baseUrl)) { client.get(answer.url.resolve(it)!!, Fetch.SCRIPT).body.string() }
+                }
+                answer.url.encodedPath.startsWith(ACCOUNT_PATH) -> if (answer.body.parseAs<LunarAccountOnly>().isAccountOnly) error(LOGIN_MESSAGE)
+                answer.code == 200 -> readList(answer, reader ?: error(SITE_CHANGED), language)?.let { return Reading(it) }
+                else -> readRefusal(answer)?.let { return it }
+            }
         }
     }
 
-    private fun pageNumber(url: String): Int = pageNumberOrNull(url) ?: error("Could not read the page order, open the chapter in WebView")
+    // Null when the page is about to ask for its list again
+    private fun readList(answer: ReaderTab.Answer, reader: ReaderModule, language: String): List<Page>? {
+        val list = try {
+            reader.open(answer.url.pathSegments.last(), answer.body)
+        } catch (e: QuickJsException) {
+            throw IllegalStateException(SITE_CHANGED, e)
+        }
+        if (list.isComingSoon) return emptyList()
+        if (list.isRenewed) return null
+        if (!list.isChapter) error("The site did not send the pages of this chapter, try again later")
+        // The page falls back to English when the chapter is gone in its language
+        if (list.language != language) return emptyList()
+        val apiUrl = API_URL.toHttpUrl()
+        return list.pages.mapIndexed { index, page ->
+            val veil = page.veil?.let { apiUrl.resolve(it) }
+            Page(index, imageUrl = apiUrl.resolve(page.url)!!.newBuilder().fragment(veil?.toString()).build().toString())
+        }
+    }
 
-    private fun pageNumberOrNull(url: String): Int? = PAGE_NUMBER_REGEX.find(url.toHttpUrl().pathSegments.last())?.groupValues?.get(1)?.toInt()
+    // Null when the page is about to ask again
+    private fun readRefusal(answer: ReaderTab.Answer): Reading? {
+        if (answer.code == 404) error(LOGIN_MESSAGE)
+        if (answer.code != 403) throw HttpException(answer.code)
+        val refusal = answer.body.parseAs<LunarRefusal>()
+        return when {
+            refusal.pointsLock != null -> Reading(emptyList(), refusal.pointsLock)
+            refusal.needsAccount -> error(LOGIN_MESSAGE)
+            refusal.needsPassword -> error("This chapter needs a password, enter it in WebView")
+            refusal.isTokenRefused -> null
+            refusal.message != null -> error(refusal.message)
+            else -> Reading(emptyList())
+        }
+    }
 
     private suspend fun unlock(slug: String, chapter: String, language: String, price: Int, balance: Int) {
         var points = balance
@@ -303,114 +324,6 @@ abstract class LunarAnime :
         return GRANT_REGEX.find(String(decoded))?.value
     }
 
-    private val readerMutex = Mutex()
-
-    private val tabScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    private var tab: ReaderTab? = null
-
-    private fun readerTab(): ReaderTab = tab?.takeUnless { it.closed } ?: ReaderTab().also { tab = it }
-
-    // One reader tab, kept between chapters
-    private inner class ReaderTab {
-        private val ready = CompletableDeferred<WebViewScope<Unit>>()
-
-        @Volatile
-        private var navigations = 0
-
-        @Volatile
-        private var lastUsed = TimeSource.Monotonic.markNow()
-
-        @Volatile
-        private var failure: Throwable? = null
-
-        @Volatile
-        var closed = false
-            private set
-
-        init {
-            tabScope.launch {
-                try {
-                    runWebView<Unit>(TAB_TIMEOUT) {
-                        onPageStarted { navigations++ }
-                        onPageFinished { ready.complete(this) }
-                        interceptRequest(::intercept)
-                        injectAtDocumentStart("performance.setResourceTimingBufferSize($TIMING_BUFFER)", setOf(baseUrl))
-                        poll(IDLE_TIMEOUT / 4) {
-                            if (lastUsed.elapsedNow() > IDLE_TIMEOUT) resolve(Unit)
-                        }
-                        loadData(baseUrl, "<script>indexedDB.deleteDatabase('lunar-serenity')</script>")
-                    }
-                } catch (e: Throwable) {
-                    failure = e
-                    ready.completeExceptionally(e)
-                } finally {
-                    closed = true
-                }
-            }
-        }
-
-        // Page images stay with the app
-        private fun intercept(request: WebResourceRequest): WebResourceResponse? {
-            val host = request.url.host
-            if (request.requestHeaders["Accept"]?.startsWith("image/") != true || (host != CDN_HOST && host != API_HOST)) return null
-            return WebResourceResponse("image/gif", null, ByteArrayInputStream(PIXEL))
-        }
-
-        suspend fun read(url: String, script: (step: Int) -> String): LunarReaderState {
-            val scope = ready.await()
-            val before = navigations
-            scope.evaluateJs("location.assign(${url.toJsonString()})")
-
-            var deadline = TimeSource.Monotonic.markNow() + READ_TIMEOUT
-            var checkSince: TimeMark? = null
-            var step = 0
-            var passVeils = -1
-            var pagesSince: TimeMark? = null
-            var shown = false
-            try {
-                while (true) {
-                    if (closed) throw failure as? IOException ?: IOException("The reader was closed, try again", failure)
-                    lastUsed = TimeSource.Monotonic.markNow()
-                    val state = if (navigations > before) scope.evaluate(script(step))?.parseAs<LunarReaderState?>() else null
-                    if (state?.pages != null) {
-                        val veiled = state.veils.map { pageNumberOrNull(it) }.toSet()
-                        if (state.pages.all { pageNumber(it) in veiled }) return state
-                        val since = pagesSince ?: TimeSource.Monotonic.markNow().also { pagesSince = it }
-                        // A whole pass over the chapter brought no new veils
-                        if (state.bottom && state.veils.size == passVeils && since.elapsedNow() >= VEIL_SETTLE) return state
-                        if (state.bottom) passVeils = state.veils.size
-                        step = if (state.bottom) 0 else step + 1
-                    } else if (state != null && (state.price != null || state.reason != null)) {
-                        return state
-                    }
-                    if (state?.check == true) {
-                        val since = checkSince ?: TimeSource.Monotonic.markNow().also { checkSince = it }
-                        if (since.elapsedNow() >= CHECK_GRACE) {
-                            if (!shown) deadline = TimeSource.Monotonic.markNow() + CHECK_TIMEOUT
-                            shown = withContext(Dispatchers.Main) { scope.showToUser(if (state.turnstile) TURNSTILE_AREA else state.area) }
-                            if (!shown) throw IOException("Open the chapter in WebView to pass the site's check")
-                        }
-                    } else if (state != null && shown) {
-                        scope.hideFromUser()
-                        shown = false
-                        checkSince = null
-                        deadline = TimeSource.Monotonic.markNow() + READ_TIMEOUT
-                    }
-                    if (deadline.hasPassedNow()) throw IOException("The chapter did not load, open it in WebView")
-                    delay(POLL_INTERVAL)
-                }
-            } finally {
-                if (shown) scope.hideFromUser()
-                scope.evaluateJs("location.replace('about:blank')")
-            }
-        }
-
-        private suspend fun WebViewScope<Unit>.evaluate(script: String): String? = withTimeoutOrNull(SCRIPT_TIMEOUT) {
-            suspendCancellableCoroutine { continuation -> evaluateJs(script) { continuation.resume(it) } }
-        }
-    }
-
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement {
@@ -436,20 +349,11 @@ abstract class LunarAnime :
         private const val API_URL = "https://$API_HOST"
         private const val LOGIN_MESSAGE = "Log in via WebView to read chapters"
         private const val CDN_HOST = "vault.lunarx.cz"
-        private const val READER_SCRIPT = "/assets/lunar-reader.js"
-        private val TAB_TIMEOUT = 24.hours
-        private val IDLE_TIMEOUT = 30.minutes
-        private val READ_TIMEOUT = 60.seconds
-        private val CHECK_TIMEOUT = 3.minutes
-        private val CHECK_GRACE = 5.seconds
-        private val POLL_INTERVAL = 500.milliseconds
-        private val SCRIPT_TIMEOUT = 5.seconds
-        private val VEIL_SETTLE = 2.seconds
+        private const val SITE_CHANGED = "The site changed its reader, the extension needs an update"
+        private const val ACCOUNT_PATH = "/api/studio/account-only/manga/"
+        private val READER_PATHS = listOf(ACCOUNT_PATH, "/api/manga/r/")
         private const val AD_ZONE = 11766012
-        private const val TIMING_BUFFER = 10000
         private val TEXT_MEDIA_TYPE = "text/plain".toMediaType()
-        private val PAGE_NUMBER_REGEX = Regex("""_page_(\d+)_""")
-        private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", Base64.DEFAULT)
 
         private const val AUTHORIZATION = "Authorization"
         private const val PREF_AUTO_UNLOCK = "auto_unlock_points"
