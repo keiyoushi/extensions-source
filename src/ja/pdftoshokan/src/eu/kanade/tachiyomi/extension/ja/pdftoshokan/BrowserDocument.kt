@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.pdftoshokan
 
-import android.webkit.WebResourceResponse
 import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -11,13 +10,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-internal class BrowserDocument(private val baseUrl: String, private val templateUserAgent: String) {
+internal class BrowserDocument(private val baseUrl: String, private val sourceUserAgent: String) {
     private val mutex = Mutex()
     private var warmed = false
     private var lastLoad: TimeMark? = null
@@ -27,19 +25,14 @@ internal class BrowserDocument(private val baseUrl: String, private val template
         lastLoad = TimeSource.Monotonic.markNow()
         val host = url.toHttpUrl().host
         val html = runWebView<String>(timeout = 90.seconds) {
-            CHROME_VERSION_REGEX.find(userAgent)?.groupValues?.get(1)?.let { version ->
-                userAgent = chromiumUserAgent(templateUserAgent, version)
-            }
+            userAgent = sourceUserAgent
             configureRequestedWith(baseUrl)
             interceptRequest { request ->
                 val resourceHost = request.url.host.orEmpty()
-                if (resourceHost == host || resourceHost == "challenges.cloudflare.com" || resourceHost.endsWith(".challenges.cloudflare.com") ||
-                    resourceHost == "ca1.cloudflarecaptcha.com" || resourceHost == "ca2.cloudflarecaptcha.com" || resourceHost in SCRIPT_HOSTS
-                ) {
+                if (BrowserSupport.isAllowedHost(resourceHost, host)) {
                     null
                 } else {
-                    // A failed script response can trigger the site's error handlers.
-                    WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    BrowserSupport.emptyResponse()
                 }
             }
             onReceivedError { request, error ->
@@ -49,10 +42,12 @@ internal class BrowserDocument(private val baseUrl: String, private val template
             var pendingChecks = 0
             var readyAt: TimeMark? = null
             poll(1.seconds) {
-                evaluateJs(DOCUMENT_STATE) { result ->
+                evaluateJs(BrowserSupport.PAGE_STATE) { result ->
                     when (result.parseAs<String?>()) {
-                        "blocked" -> reject(IOException("サイトがこの接続をブロックしています。ブラウザでアクセス状況をご確認ください"))
-                        "ready" -> {
+                        BrowserSupport.BLOCKED -> reject(IOException("サイトがこの接続をブロックしています。ブラウザでアクセス状況をご確認ください"))
+                        BrowserSupport.MAINTENANCE -> reject(IOException("サイトはメンテナンス中です。後で再試行してください"))
+                        BrowserSupport.RATE_LIMITED -> reject(IOException("アクセスの回数制限に達しました。数分待ってから再試行してください"))
+                        BrowserSupport.READY -> {
                             hideFromUser()
                             pendingChecks = 0
                             val settled = readyAt ?: TimeSource.Monotonic.markNow().also { readyAt = it }
@@ -82,11 +77,3 @@ internal class BrowserDocument(private val baseUrl: String, private val template
         html.asJsoup(url)
     }
 }
-
-private val SCRIPT_HOSTS = setOf("ajax.googleapis.com", "cdnjs.cloudflare.com", "cdn.jsdelivr.net", "unpkg.com")
-
-private const val DOCUMENT_STATE = """(() => {
-    if (location.pathname === '/ban.html' || document.querySelector('h1')?.textContent.trim() === 'Access Restricted') return 'blocked';
-    if (document.readyState !== 'loading' && (document.querySelector('h1.entry-title') || [...document.scripts].some(script => script.textContent.includes('HES_CONFIG')))) return 'ready';
-    return null;
-})()"""

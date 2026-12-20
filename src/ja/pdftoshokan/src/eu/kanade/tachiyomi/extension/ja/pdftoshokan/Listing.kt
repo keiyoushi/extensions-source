@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ja.pdftoshokan
 
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.decodeHex
-import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.xor
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -66,10 +66,11 @@ internal fun Document.hasPageAfter(page: Int): Boolean = select("a[href]").any {
 internal fun Document.parseDetails(id: String) = SManga(url = id, title = selectFirst("h1.entry-title")!!.text()).apply {
     thumbnailUrl = selectFirst(COVER)?.absUrl("src")
         ?: selectFirst("meta[property=og:image]")?.attr("content")
-    description = select(".entry-content > p")
-        .filter { it.selectFirst("img, select, input") == null }
-        .joinToString("\n\n") { it.text().escapeMarkdown() }
-        .ifBlank { null }
+    description = MarkdownDescription.Builder().apply {
+        select(".entry-content > p")
+            .filter { it.selectFirst("img, select, input") == null }
+            .forEach { description(it.text()) }
+    }.build()
     genres = select(".cat-links a").map { it.text() }
     // Tags hold the author names; their href is a honeypot, so only the text is used
     author = select(".tags-links a").joinToString { it.text() }.ifBlank { null }

@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.pdftoshokan
 
-import android.net.http.HttpEngine
-import android.os.Build
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -16,7 +14,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -42,13 +39,6 @@ abstract class PdfToshokan : KeiSource() {
     }
 
     private val baseHost get() = baseUrl.toHttpUrl().host
-
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
-        if (Build.VERSION.SDK_INT >= 34) {
-            // The app's default UA can be newer than the system Cronet used for these requests.
-            set("User-Agent", chromiumUserAgent(get("User-Agent")!!, HttpEngine.getVersionString()))
-        }
-    }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this
         .rateLimit(2, interval = 500.milliseconds) { it.host == baseHost }

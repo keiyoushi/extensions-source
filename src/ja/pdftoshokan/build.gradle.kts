@@ -22,8 +22,3 @@ keiyoushi {
 dependencies {
     implementation(project(":lib:cronet"))
 }
-
-// Tests reuse the main source; the metadata processor requires an @Source in its input files.
-tasks.matching { it.name == "kspDebugUnitTestKotlin" }.configureEach {
-    enabled = false
-}
