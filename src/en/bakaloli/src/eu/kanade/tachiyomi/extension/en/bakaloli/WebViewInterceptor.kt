@@ -83,7 +83,10 @@ internal class WebViewInterceptor(
     }
 
     private suspend fun WebViewScope<*>.setUp() {
-        userAgent = this@WebViewInterceptor.userAgent()
+        // Match the app's User-Agent to the WebView engine's Chrome version.
+        val chrome = Regex("""Chrome/\d+""")
+        val appUa = this@WebViewInterceptor.userAgent()
+        userAgent = chrome.find(userAgent)?.value?.let { chrome.replace(appUa, it) } ?: appUa
         stripRequestedWith()
     }
 
