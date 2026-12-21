@@ -120,6 +120,7 @@ class Entities(val comics: Map<String, ComicSlug> = emptyMap())
 class ComicSlug(
     private val id: Int,
     val slug: String,
+    val title: String,
 ) {
     override fun toString() = "$slug|$id"
 }
