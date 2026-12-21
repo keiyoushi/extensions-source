@@ -97,7 +97,7 @@ abstract class YellowNote :
         }
 
         val category = filters.firstInstance<CategorySelector>().toUriPart()
-        val sort = filters.firstInstance<SortSelector>().toUriPart()).let {
+        val sort = filters.firstInstance<SortSelector>().toUriPart().let {
             if (it == "hot" && category == "amateurs") "featured" else it
         }
         return parseMangaList(listUrl(category, page, sort))
