@@ -73,18 +73,7 @@ abstract class CodeArc : KeiSource() {
             }
             filters.forEach { filter ->
                 when (filter) {
-                    is ContentTypeFilter -> {
-                        val part = filter.toUriPart()
-                        if (part.isNotEmpty()) addQueryParameter("tipo", part)
-                    }
-                    is FormatFilter -> {
-                        val part = filter.toUriPart()
-                        if (part != "both") addQueryParameter("formato", part)
-                    }
-                    is SortFilter -> {
-                        val part = filter.toUriPart()
-                        if (part != "latest") addQueryParameter("sort", part)
-                    }
+                    is UriPartFilter -> filter.toUriPart()?.let { addQueryParameter(filter.queryName, it) }
                     is GenreGroup -> {
                         val genres = filter.state
                             .filter { it.state }
@@ -143,17 +132,7 @@ abstract class CodeArc : KeiSource() {
         val chapterUrl = getChapterUrl(chapter).toHttpUrl()
         val pages = fetchReaderPages(client, headers, chapterUrl.toString(), readerPagesUrl(chapterUrl))
 
-        return pages.mapIndexed { index, page ->
-            Page(
-                index,
-                imageUrl = page.imagenUrl.toHttpUrl().newBuilder()
-                    .addQueryParameter("reader_slug", chapterUrl.pathSegments[1])
-                    .addQueryParameter("reader_chapter", chapterUrl.pathSegments[2])
-                    .addQueryParameter("reader_page", page.orden.toString())
-                    .build()
-                    .toString(),
-            )
-        }
+        return pages.mapIndexed { index, page -> Page(index, imageUrl = page.imagenUrl) }
     }
 
     override val supportsRelatedMangas = true
