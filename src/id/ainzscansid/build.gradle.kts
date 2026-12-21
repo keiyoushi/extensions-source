@@ -7,11 +7,15 @@ plugins {
 keiyoushi {
     name = "Ainz Scans ID"
     versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
     theme = "loneseal"
 
     source {
         lang = "id"
         baseUrl = "https://v1.ainzscans.uk"
+        baseUrl {
+            custom("https://v1.ainzscans.uk")
+        }
     }
 }
