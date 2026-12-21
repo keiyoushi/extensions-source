@@ -14,7 +14,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -34,9 +33,7 @@ abstract class LoneSeal : KeiSource() {
     protected open val includeProjectOnlyFilter = false
     protected open val includeOrientationFilter = false
 
-    override fun OkHttpClient.Builder.configureClient() = addUnscrambleInterceptor()
-
-    protected fun OkHttpClient.Builder.addUnscrambleInterceptor() = addInterceptor(UnscrambleInterceptor())
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(UnscrambleInterceptor())
 
     override suspend fun getPopularMangaList(page: Int) = client.get(
         searchUrl(page) {
@@ -44,7 +41,7 @@ abstract class LoneSeal : KeiSource() {
             addQueryParameter("order", "desc")
         },
         Fetch.XHR,
-    ).parseAs<SearchResponseDto>().toMangasPage(page, mangaUrlPrefix)
+    ).parseAs<SearchResponseDto>().toMangasPage(page, mangaUrlPrefix, apiUrl)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/comic/home-sections".toHttpUrl().newBuilder()
@@ -52,7 +49,7 @@ abstract class LoneSeal : KeiSource() {
             .addQueryParameter("updateLimit", "240") // Default: 12, 35. Max: 35, 100, 720.
             .build()
         val response = client.get(url, Fetch.XHR).parseAs<HomeSectionsDto>()
-        return MangasPage(response.latestComicUpdates.map { it.toSManga(mangaUrlPrefix) }, false)
+        return MangasPage(response.latestComicUpdates.map { it.toSManga(mangaUrlPrefix, apiUrl) }, false)
     }
 
     private fun searchUrl(
@@ -75,7 +72,7 @@ abstract class LoneSeal : KeiSource() {
             filters.filterIsInstance<UriQueryFilter>().forEach { it.addToQuery(this) }
         },
         Fetch.XHR,
-    ).parseAs<SearchResponseDto>().toMangasPage(page, mangaUrlPrefix)
+    ).parseAs<SearchResponseDto>().toMangasPage(page, mangaUrlPrefix, apiUrl)
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
@@ -85,7 +82,7 @@ abstract class LoneSeal : KeiSource() {
         val slug = segments.getOrNull(1) ?: return null
         return client.get("$apiUrl/series/comic/$slug", Fetch.XHR)
             .parseAs<SeriesDetailDto>()
-            .toSManga(mangaUrlPrefix)
+            .toSManga(mangaUrlPrefix, apiUrl)
             .apply { initialized = true }
     }
 
@@ -95,10 +92,10 @@ abstract class LoneSeal : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val detail = client.get("$apiUrl/series/comic/${mangaSlug(manga.url)}", apiHeaders(), Fetch.XHR)
+        val detail = client.get("$apiUrl/series/comic/${mangaSlug(manga.url)}", Fetch.XHR)
             .parseAs<SeriesDetailDto>()
         return SMangaUpdate(
-            detail.toSManga(mangaUrlPrefix),
+            detail.toSManga(mangaUrlPrefix, apiUrl),
             detail.units.map { it.toSChapter(detail.slug, includeChapterTitle) },
         )
     }
@@ -120,7 +117,7 @@ abstract class LoneSeal : KeiSource() {
             .interleave()
             .filterNot { it.slug == slug }
             .distinctBy { it.slug }
-            .map { it.toSManga(mangaUrlPrefix) }
+            .map { it.toSManga(mangaUrlPrefix, apiUrl) }
     }
 
     private suspend fun searchByKeyword(keyword: String): List<MangaDto> = client.get(searchUrl(1) { addQueryParameter("q", keyword) }, Fetch.XHR)
@@ -129,26 +126,18 @@ abstract class LoneSeal : KeiSource() {
     private suspend fun searchByGenre(genre: String): List<MangaDto> = client.get(searchUrl(1) { addQueryParameter("genre", genre) }, Fetch.XHR)
         .parseAs<SearchResponseDto>().data
 
-    protected open suspend fun Headers.Builder.configureApiHeaders() = this
-
-    private suspend fun apiHeaders() = headersBuilder().apply { configureApiHeaders() }.build()
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val (seriesSlug, chapterSlug) = chapterParts(chapter.url)
-        val dto = client.get("$apiUrl/series/comic/$seriesSlug/chapter/$chapterSlug", apiHeaders(), Fetch.XHR)
+        val dto = client.get("$apiUrl/series/comic/$seriesSlug/chapter/$chapterSlug", Fetch.XHR)
             .parseAs<ChapterPagesResponseDto>()
         if (dto.chapter.isScrambled && dto.chapter.pages.isNotEmpty() && dto.chapter.pages.all { it.scrambleData == null }) {
             error("Gambar bab ini diacak tanpa kunci dari situs")
         }
-        val pages = toPageList(dto)
-        if (pages.isEmpty()) onEmptyPages(dto)
-        return pages
+        return toPageList(dto)
     }
 
-    protected open fun onEmptyPages(dto: ChapterPagesResponseDto) = Unit
-
     protected open fun toPageList(dto: ChapterPagesResponseDto) = dto.chapter.pages.mapIndexed { index, page ->
-        val url = page.imageUrl.toFullResolutionImageUrl()
+        val url = page.imageUrl.toImageUrl(apiUrl).toFullResolutionImageUrl()
         Page(index, imageUrl = page.scrambleData?.let { url.toHttpUrl().newBuilder().fragment(it).toString() } ?: url)
     }
 
