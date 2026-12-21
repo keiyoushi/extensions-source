@@ -51,10 +51,10 @@ class PanelDto(
     fun isComicOf(series: String) = action != null && action.startsWith("/$series/") && action.endsWith("/index.json") &&
         actionType.isNullOrEmpty() && inAppProducts == null
 
-    fun toSChapter(number: Int) = SChapter.create().apply {
+    fun toSChapter(chapterNo: Int) = SChapter.create().apply {
         url = path!!
         name = if (showTo == SUBSCRIBERS_ONLY) "🔒 ${title!!.trim()}" else title!!.trim()
-        chapterNumber = number.toFloat()
+        number = chapterNo.toDouble()
         dateUpload = date()
     }
 

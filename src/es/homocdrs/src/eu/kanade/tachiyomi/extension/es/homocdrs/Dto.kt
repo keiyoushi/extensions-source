@@ -63,12 +63,12 @@ internal class ChapterDto(
 ) {
     val date get() = Instant.tryParse(publishAt ?: createdAt)
 
-    fun toSChapter(volume: Int?) = SChapter.create().apply {
+    fun toSChapter(volumeNo: Int?) = SChapter.create().apply {
         val displayNumber = this@ChapterDto.number.toString().removeSuffix(".0")
         url = id
         memo = buildJsonObject { put("path", "/leer/$seriesId/$displayNumber") }
         name = buildString {
-            if (volume != null) append("Vol. $volume · ")
+            if (volumeNo != null) append("Vol. $volumeNo · ")
             append(title.ifBlank { "Capítulo $displayNumber" })
         }
         chapterNumber = this@ChapterDto.number.toFloat()

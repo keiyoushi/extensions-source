@@ -176,7 +176,7 @@ abstract class StellarSaber : KeiSource() {
 
         volume.select(".chapter-item").map { element ->
             val title = element.selectFirst(".chapter-item__title")!!.text()
-            val number = element.selectFirst(".chapter-item__number")?.text()
+            val numberText = element.selectFirst(".chapter-item__number")?.text()
 
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
@@ -184,12 +184,12 @@ abstract class StellarSaber : KeiSource() {
                     if (!volumeName.isNullOrEmpty()) {
                         append("$volumeName - ")
                     }
-                    if (!number.isNullOrEmpty() && number !in title) {
-                        append("$number: ")
+                    if (!numberText.isNullOrEmpty() && numberText !in title) {
+                        append("$numberText: ")
                     }
                     append(title)
                 }
-                number?.let { NUMBER_REGEX.find(it) }?.let { chapterNumber = it.value.toFloat() }
+                numberText?.let { NUMBER_REGEX.find(it) }?.let { number = it.value.toDouble() }
                 scanlators = listOfNotNull(element.selectFirst(".chapter-item__team")?.text())
                 dateUpload = parseRelativeDate(element.selectFirst(".chapter-item__date")?.text())
             }

@@ -104,10 +104,10 @@ class ChapterDto(
     fun isScheduledAfter(time: Long) = publicacaoAgendada == true && Instant.tryParse(dataDeLancamento) > time
 
     // Locked chapters are the ones the site sells for its coins or keeps for members and supporters
-    fun toSChapter(number: Int, locked: Boolean) = SChapter.create().apply {
+    fun toSChapter(chapterNo: Int, locked: Boolean) = SChapter.create().apply {
         url = "/ler/$slug"
-        name = (if (locked) "🔒 " else "") + listOfNotNull("Capítulo $number", titulo?.takeIf { it.isNotBlank() }).joinToString(": ")
-        chapterNumber = number.toFloat()
+        name = (if (locked) "🔒 " else "") + listOfNotNull("Capítulo $chapterNo", titulo?.takeIf { it.isNotBlank() }).joinToString(": ")
+        number = chapterNo.toDouble()
         dateUpload = Instant.tryParse(dataDeLancamento ?: createdAt)
     }
 }

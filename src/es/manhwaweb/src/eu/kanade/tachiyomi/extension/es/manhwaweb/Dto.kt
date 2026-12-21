@@ -118,7 +118,7 @@ class CreatorDto(
 
 @Serializable
 class ChapterDto(
-    @SerialName("chapter") val number: Float,
+    @SerialName("chapter") val number: Double,
     val versions: List<ChapterVersionDto>,
 )
 

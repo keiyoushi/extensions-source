@@ -285,10 +285,10 @@ abstract class BiliManga :
         return chapters
     }
 
-    private fun Elements.toChapters(volume: String? = null) = mapIndexed { index, element ->
+    private fun Elements.toChapters(volumeName: String? = null) = mapIndexed { index, element ->
         SChapter.create().apply {
             name = element.text().toHalfWidthDigits()
-            scanlators = listOfNotNull(volume)
+            scanlators = listOfNotNull(volumeName)
             val url = element.absUrl("href").takeUnless("javascript:cid(1)"::equals)
             setUrlWithoutDomain(url ?: neighbourUrl(index, this@toChapters))
         }
