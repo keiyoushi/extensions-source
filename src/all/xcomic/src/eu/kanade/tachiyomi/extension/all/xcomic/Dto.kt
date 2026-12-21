@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.all.xcomic
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.parser.Parser
 import java.time.Instant
 import java.time.ZoneOffset
 
-// ============================= Shared primitives =============================
 @Serializable
 class XComicData<T>(
     val data: T,
@@ -28,48 +28,38 @@ class XComicPaging(
 
 @Serializable
 class DateYMD(
-    val y: Int? = null,
-    val m: Int? = null,
-    val d: Int? = null,
+    @SerialName("y") private val year: Int?,
+    @SerialName("m") private val month: Int?,
+    @SerialName("d") private val day: Int?,
 ) {
     override fun toString(): String = buildString {
-        if (y != null) append(y)
-        if (m != null) append("-", m.toString().padStart(2, '0'))
-        if (d != null) append("-", d.toString().padStart(2, '0'))
+        if (year != null) append(year)
+        if (month != null) append("-", month.toString().padStart(2, '0'))
+        if (day != null) append("-", day.toString().padStart(2, '0'))
     }
 }
 
 @Serializable
 class XComicStrings(
-    val text: String? = null,
-)
-
-// ====================== Title node (main identity) ========================
-@Serializable
-class ComicTrackingSites(
-    @SerialName("mangaupdates") val mangaUpdates: String? = null,
-    @SerialName("myanimelist") val myAnimeList: String? = null,
-    @SerialName("animeplanet") val animePlanet: String? = null,
-    @SerialName("anilist") val aniList: String? = null,
-    val kitsu: String? = null,
+    val text: String?,
 )
 
 @Serializable
 class TitleTrackingSites(
-    val anilist: Int? = null,
-    val myanimelist: Int? = null,
-    val mangaupdates: String? = null, // hash slug
-    val kitsu: Int? = null,
-    val animeplanet: String? = null, // text slug
-    val shikimori: String? = null, // = MAL id
-    val mangabaka: Int? = null,
+    @SerialName("anilist") val aniList: Int?,
+    @SerialName("myanimelist") val myAnimeList: Int?,
+    // Base 36 form of the MangaUpdates series id
+    @SerialName("mangaupdates") val mangaUpdates: String?,
+    val kitsu: Int?,
+    @SerialName("animeplanet") val animePlanet: String?,
+    val shikimori: String?,
+    @SerialName("mangabaka") val mangaBaka: Int?,
 )
 
-// ============================= Title Browse =============================
 @Serializable
 class TitleBrowseData(
     @SerialName("get_title_browse_items")
-    val items: List<TitleBrowseNode>? = null,
+    val items: List<TitleBrowseNode>?,
 )
 
 @Serializable
@@ -80,266 +70,221 @@ class TitleBrowsePagerData(
 
 @Serializable
 class TitleBrowseNode(
-    val id: String? = null,
-    val data: TitleBrowseItem? = null,
-)
-
-// ====================== Comic Probe (edition metadata) ===================
-@Serializable
-class ComicProbeEnvelope(
-    @SerialName("get_comicNode")
-    val response: XComicData<ComicProbeData?>? = null,
-)
-
-@Serializable
-class ComicProbeData(
-    val subName: String? = null,
-    val dbStatus: String? = null,
-    val isPublic: Boolean? = null,
-    val translatedLanguage: String? = null,
-    @SerialName("chaps_normal") val chapsNormal: Int? = null,
-    @SerialName("chapterNode_up_to") val chapterUpTo: ChapterUpToNode? = null,
+    val id: String,
+    val data: TitleBrowseItem,
 ) {
-    fun isLive(): Boolean = isPublic != false && (dbStatus == null || dbStatus == "normal")
+    fun toSManga(baseUrl: String, cleanTitle: (String) -> String): SManga = SManga(
+        url = id,
+        title = cleanTitle(data.title).ifBlank { data.title }.unescapeHtml(),
+        thumbnailUrl = (data.coverLocalUrl ?: data.coverUrl)?.toAbsoluteUrl(baseUrl),
+        memo = buildJsonObject { put(MANGA_TITLE_ID_MEMO, id) },
+    )
 }
 
 @Serializable
 class TitleBrowseItem(
-    val title: String? = null,
-    @SerialName("native_title") val nativeTitle: String? = null,
-    @SerialName("romanized_title") val romanizedTitle: String? = null,
-    @SerialName("original_language") val originalLanguage: String? = null,
-    @SerialName("translated_languages") val translatedLanguages: List<String?>? = null, // null elements 3×
-    val type: String? = null,
-    @SerialName("chap_last_public_at") val chapLastPublicAt: Long? = null,
-    @SerialName("cover_local_url") val coverLocalUrl: String? = null, // full-res — prefer
-    @SerialName("cover_url") val coverUrl: String? = null, // x250 thumb — fallback
-    @SerialName("comic_ids") val comicIds: List<String>? = null,
+    val title: String,
+    // Full size; cover_url is a 250 px thumbnail
+    @SerialName("cover_local_url") val coverLocalUrl: String?,
+    @SerialName("cover_url") val coverUrl: String?,
 )
 
-// ====================== Title Node (details backbone) =====================
 @Serializable
-class TitleNodeEnvelope(
-    @SerialName("get_title_titleNode")
-    val response: XComicData<TitleNodeData?>? = null,
+class Category(
+    val text: String,
+    val type: String,
+    val sort: Int,
 )
+
+@Serializable
+class EditionData(
+    val id: String,
+    val subName: String?,
+    val dbStatus: String?,
+    val isPublic: Boolean?,
+    val translatedLanguage: String?,
+    @SerialName("chaps_normal") val chapsNormal: Int?,
+    @SerialName("chapterNode_up_to") val chapterUpTo: ChapterUpToNode?,
+) {
+    fun isLive(): Boolean = isPublic != false && (dbStatus == null || dbStatus == "normal")
+}
 
 @Serializable
 class TitleNodeData(
-    val id: String? = null,
-    val title: String? = null,
-    @SerialName("alt_titles") val altTitles: List<String?>? = null,
-    @SerialName("native_title") val nativeTitle: String? = null,
-    @SerialName("romanized_title") val romanizedTitle: String? = null,
-    @SerialName("original_language") val originalLanguage: String? = null,
-    @SerialName("translated_languages") val translatedLanguages: List<String?>? = null,
-    val authors: List<String>? = null,
-    val artists: List<String>? = null,
-    // taxonomy — SLUG STRINGS (doc's Int claim wrong; triple-verified live)
-    @SerialName("content_rating_id") val contentRating: String? = null,
-    @SerialName("type_id") val typeId: String? = null,
-    @SerialName("demographic_ids") val demographicIds: List<String>? = null,
-    @SerialName("genre_ids") val genreIds: List<String>? = null,
-    @SerialName("format_ids") val formatIds: List<String>? = null,
-    val year: Int? = null,
-    val type: String? = null,
-    val status: String? = null,
-    val description: String? = null,
-    @SerialName("cover_local_url") val coverLocalUrl: String? = null, // full-res — prefer
-    @SerialName("cover_local") val coverLocal: String? = null, // raw key (redundant)
-    @SerialName("cover_url") val coverUrl: String? = null, // x250 thumb — fallback
-    val urlPath: String? = null,
-    @SerialName("total_comics") val totalComics: Int? = null,
-    @SerialName("total_chapters") val totalChapters: Int? = null,
-    @SerialName("total_follows") val totalFollows: Int? = null,
-    @SerialName("total_reviews") val totalReviews: Int? = null,
-    @SerialName("total_comments") val totalComments: Int? = null,
-    @SerialName("vote_avg") val voteAvg: Float? = null,
-    @SerialName("vote_users") val voteUsers: Int? = null,
-    @SerialName("vote_bay") val voteBay: Float? = null,
-    @SerialName("vote_val") val voteVal: Float? = null,
-    @SerialName("chap_last_public_at") val chapLastPublicAt: Long? = null, // work-level freshness
-    @SerialName("created_at") val createdAt: Long? = null,
-    @SerialName("updated_at") val updatedAt: Long? = null,
-    @SerialName("is_merged") val isMerged: Boolean? = null,
-    @SerialName("merged_to") val mergedTo: String? = null,
-    @SerialName("comic_ids") val comicIds: List<String>? = null,
-    @SerialName("tracking_sites") val trackingSites: TitleTrackingSites? = null,
-)
-
-fun TitleTrackingSites?.toMarkdownLinks(): List<String> = buildList {
-    this@toMarkdownLinks?.anilist?.let { add("[AniList](https://anilist.co/manga/$it)") }
-    this@toMarkdownLinks?.myanimelist?.let { add("[MyAnimeList](https://myanimelist.net/manga/$it)") }
-    this@toMarkdownLinks?.mangaupdates?.let { add("[MangaUpdates](https://www.mangaupdates.com/series/$it)") }
-    this@toMarkdownLinks?.kitsu?.let { add("[Kitsu](https://kitsu.app/manga/$it)") }
-    this@toMarkdownLinks?.animeplanet?.let { add("[Anime-Planet](https://www.anime-planet.com/manga/$it)") }
-    this@toMarkdownLinks?.shikimori?.let { add("[Shikimori](https://shikimori.io/mangas/$it)") }
-    this@toMarkdownLinks?.mangabaka?.let { add("[MangaBaka](https://mangabaka.org/$it)") }
+    val id: String,
+    val title: String,
+    @SerialName("alt_titles") val altTitles: List<String?>?,
+    @SerialName("native_title") val nativeTitle: String?,
+    @SerialName("romanized_title") val romanizedTitle: String?,
+    @SerialName("original_language") val originalLanguage: String?,
+    @SerialName("translated_languages") val translatedLanguages: List<String?>?,
+    val authors: List<String>?,
+    val artists: List<String>?,
+    @SerialName("content_rating_id") val contentRating: String?,
+    @SerialName("type_id") val typeId: String?,
+    @SerialName("demographic_ids") val demographicIds: List<String>?,
+    @SerialName("genre_ids") val genreIds: List<String>?,
+    @SerialName("format_ids") val formatIds: List<String>?,
+    val year: Int?,
+    val type: String?,
+    val status: String?,
+    val description: String?,
+    @SerialName("cover_local_url") val coverLocalUrl: String?,
+    @SerialName("cover_url") val coverUrl: String?,
+    @SerialName("total_chapters") val totalChapters: Int?,
+    @SerialName("total_follows") val totalFollows: Int?,
+    @SerialName("total_reviews") val totalReviews: Int?,
+    @SerialName("total_comments") val totalComments: Int?,
+    @SerialName("vote_avg") val voteAvg: Float?,
+    @SerialName("vote_users") val voteUsers: Int?,
+    @SerialName("vote_val") val voteVal: Float?,
+    @SerialName("is_merged") val isMerged: Boolean?,
+    @SerialName("merged_to") val mergedTo: String?,
+    @SerialName("comic_ids") val comicIds: List<String>?,
+    @SerialName("tracking_sites") val trackingSites: TitleTrackingSites?,
+) {
+    fun toBrowseNode() = TitleBrowseNode(
+        id = id,
+        data = TitleBrowseItem(title = title, coverLocalUrl = coverLocalUrl, coverUrl = coverUrl),
+    )
 }
 
-// ================== Comic node (source / upload identity) =================
 @Serializable
 class ComicNode(
-    private val id: String,
-    private val name: String,
-    val subName: String? = null,
-    private val altNames: List<String>? = null,
-    private val originalLanguage: String? = null,
-    val translatedLanguage: String? = null,
-    private val originalStatus: String? = null,
-    private val originalPubFrom: DateYMD? = null,
-    private val originalPubTill: DateYMD? = null,
-    private val originalPubZone: String? = null,
-    private val uploadStatus: String? = null,
-    private val type: String? = null,
-    private val demographics: List<String>? = null,
-    private val contentRating: String? = null,
-    private val genres: List<String>? = null,
-    private val tags: List<String>? = null,
-    private val summary: XComicStrings? = null,
-    private val extraInfo: XComicStrings? = null,
-    private val readDirection: String? = null,
-    private val dbStatus: String? = null,
-    private val isPublic: Boolean? = null,
-    @SerialName("is_hot") private val isHot: Boolean? = null,
-    @SerialName("is_new") private val isNew: Boolean? = null,
-    private val follows: Int? = null,
-    private val reviews: Int? = null,
-    @SerialName("comments_total") private val commentsTotal: Int? = null,
-    @SerialName("score_val") private val scoreVal: Float? = null,
-    @SerialName("chaps_normal") val chapsNormal: Int? = null,
-    @SerialName("dateUpload") val dateUpload: Long? = null,
-    @SerialName("chapterNode_up_to") val chapterUpTo: ChapterUpToNode? = null,
-    private val trackingSites: ComicTrackingSites? = null,
-    private val urlPath: String? = null,
-    private val urlCover: String? = null,
-    @SerialName("title_titleNode") private val titleNodeWrapper: XComicData<TitleNodeData?>? = null,
+    private val altNames: List<String>?,
+    private val originalLanguage: String?,
+    private val translatedLanguage: String?,
+    private val originalStatus: String?,
+    private val originalPubFrom: DateYMD?,
+    private val originalPubTill: DateYMD?,
+    private val originalPubZone: String?,
+    private val uploadStatus: String?,
+    private val type: String?,
+    private val demographics: List<String>?,
+    private val contentRating: String?,
+    private val genres: List<String>?,
+    private val tags: List<String>?,
+    private val summary: XComicStrings?,
+    private val extraInfo: XComicStrings?,
+    private val readDirection: String?,
+    @SerialName("is_hot") private val isHot: Boolean?,
+    @SerialName("is_new") private val isNew: Boolean?,
+    private val follows: Int?,
+    private val reviews: Int?,
+    @SerialName("comments_total") private val commentsTotal: Int?,
+    @SerialName("score_val") private val scoreVal: Float?,
+    @SerialName("chaps_normal") private val chapsNormal: Int?,
+    private val urlCover: String?,
+    @SerialName("title_titleNode") private val titleNode: IdNode?,
 ) {
-    val titleNode: TitleNodeData?
-        get() = titleNodeWrapper?.data
-
-    fun isLive(): Boolean = isPublic != false && (dbStatus == null || dbStatus == "normal")
+    val titleId: String?
+        get() = titleNode?.id
 
     fun toSManga(
+        url: String,
         baseUrl: String,
         cleanTitle: (String) -> String,
-        work: TitleNodeData? = titleNode,
-        uploaders: List<String>? = null,
+        work: TitleNodeData,
+        lastPublicAt: Long?,
+        uploaders: List<String>,
     ): SManga {
-        val displayTitle = cleanTitle(work?.title ?: name).unescapeHtml()
-        return SManga.create().apply {
-            url = id
-            title = displayTitle
-
-            author = work?.authors?.takeIf { it.isNotEmpty() }?.joinToString()
-            artist = work?.artists?.takeIf { it.isNotEmpty() }?.joinToString()
-
+        val displayTitle = cleanTitle(work.title).ifBlank { work.title }.unescapeHtml()
+        val trackingSites = work.trackingSites
+        return SManga(
+            url = url,
+            title = displayTitle,
+            author = work.authors?.takeIf { it.isNotEmpty() }?.joinToString(),
+            artist = work.artists?.takeIf { it.isNotEmpty() }?.joinToString(),
             genres = buildSet {
-                (work?.type ?: work?.typeId ?: type)?.let { add(it.toTitleCase()) }
-                (work?.demographicIds ?: demographics)?.forEach { add(it.toTitleCase()) }
-                (work?.contentRating ?: this@ComicNode.contentRating)?.let { add(it.toTitleCase()) }
-                (work?.genreIds ?: this@ComicNode.genres)?.forEach { add(it.toTitleCase()) }
-                work?.formatIds?.forEach { add(it.toTitleCase()) }
-            }.toList()
-
-            memo = buildJsonObject {
-                (urlPath ?: work?.urlPath)?.let { put("urlPath", it) }
-            }
-
-            status = parseStatus(work?.status ?: originalStatus ?: uploadStatus, uploadStatus)
-            thumbnailUrl = (work?.coverLocalUrl ?: work?.coverUrl ?: urlCover)?.toAbsoluteUrl(baseUrl)
-
-            val descriptionParts = buildList {
-                if (isHot == true || isNew == true) {
-                    add(
-                        buildString {
-                            if (isHot == true) append("🔥 HOT")
-                            if (isNew == true) {
-                                if (isNotEmpty()) append(" ")
-                                append("✨ NEW")
-                            }
-                        },
-                    )
-                }
-
-                val metadata = buildList {
-                    val original = work?.originalLanguage ?: this@ComicNode.originalLanguage
-                    original?.let { add("**Original**: ${languageName(it)}") }
-                    val translated = work?.translatedLanguages?.filterNotNull()?.takeIf { it.isNotEmpty() }
-                        ?: listOfNotNull(translatedLanguage)
-                    translated.takeIf { it.isNotEmpty() }?.let { values ->
-                        add("**Translated**: ${values.joinToString { languageName(it) }}")
-                    }
-                    originalPubFrom?.let { from ->
-                        add("**Publication**: $from - ${originalPubTill ?: "Ongoing"}")
-                    } ?: work?.year?.takeIf { it > 0 }?.let { add("**Released**: $it") }
-                    originalPubZone?.takeIf { it.isNotEmpty() }?.let { add("**Region**: $it") }
-                    readDirection?.let { direction ->
-                        val label = when (direction) {
-                            "ttb" -> "⬇️ Top To Bottom"
-                            "rtl" -> "⬅️ Right To Left"
-                            "ltr" -> "➡️ Left To Right"
-                            else -> direction
-                        }
-                        add("**Read Direction**: $label")
-                    }
-                    work?.chapLastPublicAt?.takeIf { it > 0 }?.let {
-                        val date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                        add("**Updated**: $date")
-                    }
-                }
-                if (metadata.isNotEmpty()) add(metadata.joinToString("\n"))
-
-                val stats = buildList {
-                    (work?.voteVal ?: work?.voteAvg ?: scoreVal)?.takeIf { it > 0 }?.let { add("**Score**: %.1f".format(it)) }
-                    work?.voteUsers?.takeIf { it > 0 }?.let { add("**Votes**: $it") }
-                    (work?.totalFollows ?: follows)?.takeIf { it > 0 }?.let { add("**Follows**: $it") }
-                    (work?.totalReviews ?: reviews)?.takeIf { it > 0 }?.let { add("**Reviews**: $it") }
-                    (work?.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.let { add("**Comments**: $it") }
-                    (work?.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.let { add("**Chapters**: $it") }
-                }
-                if (stats.isNotEmpty()) add("**Statistics**\n${stats.joinToString(" · ")}")
-
-                (work?.description?.takeIf { it.isNotBlank() } ?: summary?.text?.takeIf { it.isNotBlank() })?.let {
-                    add("**Description**\n${Parser.unescapeEntities(it, false).toMarkdownUrls()}")
-                }
-
-                val links = (work?.trackingSites.toMarkdownLinks() + comicTrackingLinks()).distinct()
-                if (links.isNotEmpty()) add("**External Links**:\n${links.joinToString("\n") { "- $it" }}")
-
-                val extras = buildList {
-                    uploaders?.takeIf { it.isNotEmpty() }?.let { add("**Uploaders**: ${it.joinToString()}") }
-                    tags?.takeIf { it.isNotEmpty() }?.let { add("**Tags**: ${it.joinToString()}") }
-                }
-                addAll(extras)
-
-                val alternatives = buildList {
-                    work?.nativeTitle?.let(::add)
-                    work?.romanizedTitle?.let(::add)
-                    addAll(work?.altTitles.orEmpty().filterNotNull())
-                    addAll(altNames.orEmpty())
-                }.map { Parser.unescapeEntities(it.trim(), false) }
-                    .filter { it.isNotEmpty() && it != displayTitle }
-                    .distinct()
-                if (alternatives.isNotEmpty()) {
-                    add("**Alternative Titles**:\n${alternatives.joinToString("\n") { "- $it" }}")
-                }
-
-                extraInfo?.text?.takeIf { it.isNotBlank() }?.let {
-                    add("**Extra Info**:\n${Parser.unescapeEntities(it, false).toMarkdownUrls()}")
-                }
-            }
-            description = descriptionParts.joinToString("\n\n")
-            initialized = work?.status != null || originalStatus != null || uploadStatus != null
-        }
+                (work.type ?: work.typeId ?: type)?.let { add(it.toTitleCase()) }
+                (work.demographicIds ?: demographics)?.forEach { add(it.toTitleCase()) }
+                (work.contentRating ?: contentRating)?.let { add(it.toTitleCase()) }
+                (work.genreIds ?: genres)?.forEach { add(it.toTitleCase()) }
+                work.formatIds?.forEach { add(it.toTitleCase()) }
+            }.toList(),
+            status = parseStatus(work.status ?: originalStatus ?: uploadStatus, uploadStatus),
+            thumbnailUrl = (work.coverLocalUrl ?: work.coverUrl ?: urlCover)?.toAbsoluteUrl(baseUrl),
+            contentRating = when ((work.contentRating ?: contentRating)?.lowercase()) {
+                "safe" -> SManga.ContentRating.Everyone
+                "suggestive" -> SManga.ContentRating.Teen
+                "erotica" -> SManga.ContentRating.Mature
+                "pornographic" -> SManga.ContentRating.Adults
+                else -> null
+            },
+            readingMode = when (readDirection) {
+                "rtl" -> SManga.ReadingMode.RightToLeft
+                "ltr" -> SManga.ReadingMode.LeftToRight
+                "ttb" -> SManga.ReadingMode.LongStrip
+                else -> null
+            },
+            trackers = SManga.Trackers(
+                aniList = trackingSites?.aniList?.toString(),
+                kitsu = trackingSites?.kitsu?.toString(),
+                mangaBaka = trackingSites?.mangaBaka?.toString(),
+                mangaUpdates = trackingSites?.mangaUpdates?.toLongOrNull(36)?.toString(),
+                myAnimeList = trackingSites?.myAnimeList?.toString(),
+                shikimori = trackingSites?.shikimori,
+                animePlanet = trackingSites?.animePlanet,
+            ),
+            description = description(work, displayTitle, lastPublicAt, uploaders),
+        )
     }
 
-    private fun comicTrackingLinks(): List<String> = buildList {
-        trackingSites?.mangaUpdates?.let { add("[MangaUpdates](https://www.mangaupdates.com/series/$it)") }
-        trackingSites?.myAnimeList?.let { add("[MyAnimeList](https://myanimelist.net/manga/$it)") }
-        trackingSites?.animePlanet?.let { add("[Anime-Planet](https://www.anime-planet.com/manga/$it)") }
-        trackingSites?.aniList?.let { add("[AniList](https://anilist.co/manga/$it)") }
-        trackingSites?.kitsu?.let { add("[Kitsu](https://kitsu.app/manga/$it)") }
+    private fun description(work: TitleNodeData, displayTitle: String, lastPublicAt: Long?, uploaders: List<String>): String? {
+        val translated = work.translatedLanguages?.filterNotNull()?.takeIf { it.isNotEmpty() }
+            ?: listOfNotNull(translatedLanguage)
+        val alternatives = buildList {
+            work.nativeTitle?.let(::add)
+            work.romanizedTitle?.let(::add)
+            addAll(work.altTitles.orEmpty().filterNotNull())
+            addAll(altNames.orEmpty())
+        }.map { it.unescapeHtml().trim() }.filter { it != displayTitle }
+        val trackingSites = work.trackingSites
+        val links = listOf(
+            "AniList" to trackingSites?.aniList?.let { "https://anilist.co/manga/$it" },
+            "MyAnimeList" to trackingSites?.myAnimeList?.let { "https://myanimelist.net/manga/$it" },
+            "MangaUpdates" to trackingSites?.mangaUpdates?.let { "https://www.mangaupdates.com/series/$it" },
+            "Kitsu" to trackingSites?.kitsu?.let { "https://kitsu.app/manga/$it" },
+            "Anime-Planet" to trackingSites?.animePlanet?.let { "https://www.anime-planet.com/manga/$it" },
+            "Shikimori" to trackingSites?.shikimori?.let { "https://shikimori.io/mangas/$it" },
+            "MangaBaka" to trackingSites?.mangaBaka?.let { "https://mangabaka.org/$it" },
+        )
+
+        return MarkdownDescription.Builder()
+            .rating((work.voteVal ?: work.voteAvg ?: scoreVal)?.takeIf { it > 0 }, votes = work.voteUsers?.takeIf { it > 0 })
+            .info(
+                "🔥 HOT".takeIf { isHot == true },
+                "✨ NEW".takeIf { isNew == true },
+            )
+            .field("Original", (work.originalLanguage ?: originalLanguage)?.let(::languageName))
+            .field("Translated", translated.map(::languageName))
+            .field("Publication", originalPubFrom?.let { "$it - ${originalPubTill ?: "Ongoing"}" })
+            .field("Released", work.year?.takeIf { it > 0 && originalPubFrom == null }?.toString())
+            .field("Region", originalPubZone)
+            .field(
+                "Read Direction",
+                when (readDirection) {
+                    "ttb" -> "⬇️ Top To Bottom"
+                    "rtl" -> "⬅️ Right To Left"
+                    "ltr" -> "➡️ Left To Right"
+                    else -> readDirection
+                },
+            )
+            .field("Updated", lastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() })
+            .field("Follows", (work.totalFollows ?: follows)?.takeIf { it > 0 }?.toString())
+            .field("Reviews", (work.totalReviews ?: reviews)?.takeIf { it > 0 }?.toString())
+            .field("Comments", (work.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.toString())
+            .field("Chapters", (work.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.toString())
+            .separator()
+            .markdown((work.description?.takeIf { it.isNotBlank() } ?: summary?.text)?.unescapeHtml()?.toMarkdownUrls())
+            .separator()
+            .field("Uploaders", uploaders)
+            .field("Tags", tags.orEmpty())
+            .links(links, label = "External Links")
+            .altTitles(alternatives, label = "Alternative Titles")
+            .separator()
+            .markdown(extraInfo?.text?.unescapeHtml()?.toMarkdownUrls())
+            .build()
     }
 }
 
@@ -357,30 +302,31 @@ private fun parseStatus(status: String?, uploadStatus: String?): SManga.Status {
     }
 }
 
-private fun String.unescapeHtml(): String = Parser.unescapeEntities(this, false)
+internal fun String.unescapeHtml(): String = Parser.unescapeEntities(this, false)
 
-private fun String.toAbsoluteUrl(baseUrl: String): String = if (startsWith("http")) this else "$baseUrl$this"
+internal fun String.toAbsoluteUrl(baseUrl: String): String? = baseUrl.toHttpUrl().resolve(this)?.toString()
 
-// ======================== Comic details for links =========================
 @Serializable
 class ComicNodeData(
     @SerialName("get_comicNode")
-    val response: XComicData<ComicNode>,
+    val response: XComicData<ComicNode?>,
+)
+
+@Serializable
+class IdNode(
+    val id: String,
 )
 
 @Serializable
 class ChapterUpToNode(
-    val id: String? = null,
-    val data: ChapterUpToData? = null,
+    val data: ChapterUpToData?,
 )
 
 @Serializable
 class ChapterUpToData(
-    val dname: String? = null,
-    @SerialName("datePublic") val datePublic: Long? = null,
+    val datePublic: Long?,
 )
 
-// ================================ Chapters ================================
 @Serializable
 class ChapterListData(
     @SerialName("get_comic_chapterList_fullList")
@@ -402,13 +348,7 @@ class ChapterListItems(
 @Serializable
 class ChapterPagesData(
     @SerialName("get_chapterNode")
-    val response: ChapterNodeWithImages,
-)
-
-@Serializable
-class ChapterNodeWithImages(
-    val id: String,
-    val data: ChapterImageUrls,
+    val response: XComicData<ChapterImageUrls>,
 )
 
 @Serializable
@@ -418,84 +358,58 @@ class ChapterImageUrls(
 
 @Serializable
 class ApiChapterWrapper(
-    val id: String,
     val data: ChapterData,
 )
 
 @Serializable
 class ChapterData(
     private val id: String,
-    private val dbStatus: String? = null,
-    private val isFinal: Boolean? = null,
-    private val volume: JsonElement? = null,
-    private val serial: Float? = null,
+    private val serial: Float?,
     @SerialName("dname")
-    private val displayName: String = "",
-    private val title: String? = null,
-    private val urlPath: String? = null,
-    @SerialName("sfw_result")
-    private val sfwResult: JsonElement? = null,
-    @SerialName("chaDuplications")
-    private val chaDuplications: JsonElement? = null,
-    private val dateCreate: Long? = null,
-    @SerialName("datePublic")
-    private val datePublic: Long? = null,
-    private val dateModify: Long? = null,
-    private val chaNum: Float? = null,
-    private val volNum: Float? = null,
-    private val count_images: Int? = null,
-    @SerialName("is_new")
-    private val isNew: Boolean? = null,
-    @SerialName("srcName")
-    private val srcName: String? = null,
-    @SerialName("srcTitle")
-    private val srcTitle: String? = null,
-    @SerialName("srcColor")
-    private val srcColor: String? = null,
-    @SerialName("comments_topic")
-    private val commentsTopic: Int? = null,
-    @SerialName("comments_total")
-    private val commentsTotal: Int? = null,
-    @SerialName("views_login")
-    private val viewsLogin: Int? = null,
-    @SerialName("views_guest")
-    private val viewsGuest: Int? = null,
+    private val displayName: String,
+    private val title: String?,
+    private val urlPath: String?,
+    private val dateCreate: Long?,
+    private val datePublic: Long?,
+    private val dateModify: Long?,
+    private val chaNum: Float?,
+    private val srcName: String?,
 ) {
-    fun toSChapter(comicId: String, editionLabel: String?): SChapter = SChapter.create().apply {
-        url = id
+    fun toSChapter(comicId: String, editionLabel: String?): SChapter {
         val uploader = srcName.normalizeEditionLabel()?.replaceFirstChar {
             if (it.isLowerCase()) it.titlecase() else it.toString()
         }
-        val scanlatorLabel = editionLabel.normalizeEditionLabel() ?: uploader
-
-        name = buildString {
-            val number = (chaNum ?: serial)?.toString()?.removeSuffix(".0")
-            if (number != null && !displayName.contains(number)) {
-                append("Chapter ", number)
-            }
-            if (displayName.isNotEmpty()) {
-                if (isNotEmpty()) append(": ")
-                append(displayName)
-            }
-            if (!title.isNullOrEmpty()) {
-                if (isNotEmpty()) append(": ")
-                append(title)
-            }
-        }
-
-        memo = buildJsonObject {
-            urlPath?.let { put("urlPath", it) }
-            put(CHAPTER_COMIC_ID_MEMO, comicId)
-            uploader?.let { put(CHAPTER_UPLOADER_MEMO, it) }
-        }
-
-        (chaNum ?: serial)?.let { chapterNumber = it }
-        dateUpload = dateModify ?: dateCreate ?: datePublic ?: 0L
-
-        scanlators = listOfNotNull(scanlatorLabel)
+        val number = chaNum ?: serial
+        return SChapter(
+            url = id,
+            name = buildString {
+                val numberText = number?.toString()?.removeSuffix(".0")
+                if (numberText != null && !displayName.contains(numberText)) {
+                    append("Chapter ", numberText)
+                }
+                if (displayName.isNotEmpty()) {
+                    if (isNotEmpty()) append(": ")
+                    append(displayName)
+                }
+                if (!title.isNullOrEmpty()) {
+                    if (isNotEmpty()) append(": ")
+                    append(title)
+                }
+            },
+            chapterNumber = number ?: -1f,
+            scanlators = listOfNotNull(editionLabel.normalizeEditionLabel() ?: uploader),
+            dateUpload = dateModify ?: dateCreate ?: datePublic ?: 0L,
+            memo = buildJsonObject {
+                urlPath?.let { put(CHAPTER_URL_PATH_MEMO, it) }
+                put(CHAPTER_COMIC_ID_MEMO, comicId)
+                uploader?.let { put(CHAPTER_UPLOADER_MEMO, it) }
+            },
+        )
     }
 }
 
+internal const val MANGA_TITLE_ID_MEMO = "titleId"
+internal const val CHAPTER_URL_PATH_MEMO = "urlPath"
 internal const val CHAPTER_COMIC_ID_MEMO = "comicId"
 internal const val CHAPTER_UPLOADER_MEMO = "uploader"
 
@@ -504,22 +418,20 @@ internal fun SChapter.comicId(): String? = memo[CHAPTER_COMIC_ID_MEMO]?.stringOr
 internal fun SChapter.uploader(): String? = memo[CHAPTER_UPLOADER_MEMO]?.stringOrNull
 
 internal fun String?.normalizeEditionLabel(): String? = this
-    ?.let { Parser.unescapeEntities(it, false).replace(labelWhitespaceRegex, " ").trim() }
+    ?.let { it.unescapeHtml().replace(labelWhitespaceRegex, " ").trim() }
     ?.takeIf { it.isNotEmpty() }
 
-private val labelWhitespaceRegex = Regex("\\s+")
+private val labelWhitespaceRegex = Regex("""\s+""")
 
-// ================================ Helpers =================================
-
-private fun String.toTitleCase(): String = this.replace("_", " ").split(" ").joinToString(" ") { word ->
+private fun String.toTitleCase(): String = replace("_", " ").split(" ").joinToString(" ") { word ->
     word.lowercase().replaceFirstChar {
         if (it.isLowerCase()) it.titlecase() else it.toString()
     }
 }
 
+// Descriptions are Markdown with bare URLs, which the app's renderer doesn't link
 private val urlRegex = Regex("""(?<![\[(])(https?://[^\s<"]+)""")
 
-fun String.toMarkdownUrls(): String = this.replace(urlRegex) { match ->
-    val url = match.value
-    "[$url]($url)"
+private fun String.toMarkdownUrls(): String = replace(urlRegex) { match ->
+    "[${match.value}](${match.value})"
 }
