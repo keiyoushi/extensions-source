@@ -2,13 +2,13 @@ package eu.kanade.tachiyomi.extension.en.coolmic
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.collections.flatten
-import kotlin.text.padStart
 
 @Serializable
 class SeriesResponse(
@@ -21,11 +21,13 @@ class Result(
     @SerialName("title_id") private val titleId: Int,
     @SerialName("title_name") private val titleName: String,
 ) {
-    fun toSManga(cdnUrl: String) = SManga.create().apply {
-        url = titleId.toString()
-        title = titleName
+    fun toSManga(cdnUrl: String): SManga {
         val id = titleId.toString().padStart(9, '0')
-        thumbnailUrl = "$cdnUrl/titles/${id.take(3)}/${id.take(6)}/$id/${id}_large_vertical.jpg"
+        return SManga(
+            url = titleId.toString(),
+            title = titleName,
+            thumbnailUrl = "$cdnUrl/titles/${id.take(3)}/${id.take(6)}/$id/${id}_large_vertical.jpg",
+        )
     }
 }
 
@@ -48,21 +50,23 @@ class Title(
     @SerialName("is_mature") private val isMature: Boolean?,
     private val agency: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = name
-        artist = artists?.joinToString { it.name }
-        description = buildString {
-            summary?.let { append(it) }
-            agency?.let { append("\n\nPublisher: $it") }
-            if (isMature == true) append("\n\nRating: 18+")
-        }
-        genres = listOfNotNull(this@Title.genres, subGenres, tags)
+    fun toSManga(url: String) = SManga(
+        url = url,
+        title = name,
+        thumbnailUrl = thumbnailUrl?.replace("_vertical.jpg", "_large_vertical.jpg"),
+        artist = artists?.joinToString { it.name },
+        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING,
+        contentRating = if (isMature == true) SManga.ContentRating.Adults else null,
+        description = MarkdownDescription.Builder()
+            .description(summary)
+            .field("Publisher", agency)
+            .field("Rating", if (isMature == true) "18+" else null)
+            .build(),
+        genres = listOfNotNull(genres, subGenres, tags)
             .flatten()
             .map(NamedEntity::name)
-            .distinct()
-        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
-        thumbnailUrl = this@Title.thumbnailUrl?.replace("_vertical.jpg", "_large_vertical.jpg")
-    }
+            .distinct(),
+    )
 }
 
 @Serializable
@@ -77,21 +81,20 @@ class Episode(
     @SerialName("start_at") private val startAt: String?,
     @SerialName("is_free") private val isFree: Boolean?,
     @SerialName("was_purchased") private val wasPurchased: Boolean?,
-    @SerialName("display_order") private val displayOrder: Int?,
 ) {
     val isLocked: Boolean
         get() = isFree == false && wasPurchased == false
 
-    fun toSChapter() = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
-        url = id.toString()
-        name = lock + "Chapter ${this@Episode.number}"
-        dateUpload = dateFormat.tryParseDate(startAt)
-        chapterNumber = displayOrder?.toFloat() ?: -1f
-    }
+    fun toSChapter() = SChapter(
+        url = id.toString(),
+        name = (if (isLocked) "🔒 " else "") + "Chapter $number",
+        dateUpload = dateFormat.tryParseDate(startAt, siteZone),
+        chapterNumber = number.toFloatOrNull() ?: -1f,
+    )
 }
 
 private val dateFormat = DateTimeFormatter.ofPattern("M/d/yy", Locale.ROOT)
+private val siteZone = ZoneId.of("America/Los_Angeles")
 
 @Serializable
 class ViewerResponse(
@@ -100,28 +103,5 @@ class ViewerResponse(
 
 @Serializable
 class ImageData(
-    val num: Int,
     val path: String,
-)
-
-@Serializable
-class PageResponse(
-    @SerialName("encrypted_image") val encryptedImage: String,
-    val iv: String,
-    val salt: String,
-    val iterations: Int,
-    @SerialName("kms_encrypted_data_key") val kmsEncryptedDataKey: String,
-    @SerialName("file_name") val fileName: String,
-)
-
-@Suppress("unused")
-@Serializable
-class KeyRequestBody(
-    @SerialName("encrypted_key") val encryptedKey: String,
-    @SerialName("file_name") val fileName: String,
-)
-
-@Serializable
-class KeyResponse(
-    @SerialName("decrypted_key") val decryptedKey: String,
 )
