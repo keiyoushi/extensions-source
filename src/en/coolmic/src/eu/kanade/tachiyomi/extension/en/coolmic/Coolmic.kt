@@ -100,15 +100,25 @@ abstract class Coolmic :
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/episodes/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val result = client.get("$apiUrl/viewer/comic/secure_episodes/${chapter.url}", Fetch.XHR).parseAs<ViewerResponse>()
+        val (result, encrypted) = viewerPages(chapter.url)
         if (result.imageData.isNullOrEmpty()) throw Exception("Log in via WebView and purchase this chapter to read.")
         return result.imageData.map {
-            Page(it.num - 1, it.path)
+            Page(it.num - 1, if (encrypted) "${it.path}#$ENCRYPTED_FRAGMENT" else it.path)
         }
     }
 
+    private suspend fun viewerPages(episodeId: String): Pair<ViewerResponse, Boolean> {
+        val secureResponse = client.get("$apiUrl/viewer/comic/secure_episodes/$episodeId", Fetch.XHR, ensureSuccess = false)
+        if (secureResponse.isSuccessful) return secureResponse.parseAs<ViewerResponse>() to true
+        secureResponse.close()
+        return client.get("$apiUrl/viewer/comic/episodes/$episodeId", Fetch.XHR).parseAs<ViewerResponse>() to false
+    }
+
     override suspend fun getImageUrl(page: Page): String {
-        val response = client.get(page.url, Fetch.XHR)
+        val pageUrl = page.url.toHttpUrl()
+        if (pageUrl.fragment != ENCRYPTED_FRAGMENT) return page.url
+
+        val response = client.get(pageUrl.newBuilder().fragment(null).build(), Fetch.XHR)
         val url = response.request.url
         val result = response.parseAs<PageResponse>()
         val key = fetchKey(result.kmsEncryptedDataKey, result.fileName)
@@ -157,6 +167,7 @@ abstract class Coolmic :
     }
 
     companion object {
+        private const val ENCRYPTED_FRAGMENT = "encrypted"
         private const val HIDE_LOCKED_PREF_KEY = "hide_locked"
         private const val SEARCH_SIZE = 20
     }
