@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.all.xcomic
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.Button
-import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -32,13 +31,13 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
-import org.jsoup.parser.Parser
+import kotlin.time.Clock
 
 @Source
 abstract class XCOMIC :
@@ -46,12 +45,10 @@ abstract class XCOMIC :
     ConfigurableSource {
     private val preferences by getPreferencesLazy()
 
-    // ========================= Popular & Latest ==========================
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(DefaultSortFilter("field_score")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(defaultIndex = 0)))
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(DefaultSortFilter("field_update")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(defaultIndex = 1)))
 
-    // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val idMatch = idQueryRegex.matchEntire(query.trim())
         if (idMatch != null) {
@@ -78,7 +75,6 @@ abstract class XCOMIC :
 
         filters.forEach { filter ->
             when (filter) {
-                is DefaultSortFilter -> sort = filter.sort
                 is ContentRatingFilter -> contentRating = filter.selected
                 is TypeFilter -> types = filter.selected
                 is DemographicFilter -> demographics = filter.selected
@@ -117,7 +113,6 @@ abstract class XCOMIC :
                 else -> {}
             }
         }
-        // NOTE: no UploadStatusFilter — Title_Browse_Select has no siteStatus.
 
         val chapMinNum = chapMin.toIntOrNull()
         val chapMaxNum = chapMax.toIntOrNull()
@@ -134,7 +129,7 @@ abstract class XCOMIC :
             size = BROWSE_PAGE_SIZE,
             init = (page - 1) * BROWSE_PAGE_SIZE,
             sortby = sort,
-            word = query.takeIf { it.isNotEmpty() } ?: "",
+            word = query,
             where = "browse",
             releaseYearMin = releaseYearMin,
             releaseYearMax = releaseYearMax,
@@ -143,12 +138,12 @@ abstract class XCOMIC :
             incContentRatings = contentRating,
             incGenres = incGenres,
             excGenres = excGenres,
-            incGenresMode = incGenresMode?.takeIf { it.isNotEmpty() },
-            excGenresMode = excGenresMode?.takeIf { it.isNotEmpty() },
+            incGenresMode = incGenresMode,
+            excGenresMode = excGenresMode,
             incOLangs = incOLangs,
             incTLangs = incTLangs,
             origStatus = origStatus,
-            chapCount = chapCount?.takeIf { it.isNotEmpty() },
+            chapCount = chapCount,
             ignoreGlobalGenres = isIgnoreGenreBlocklist(),
         )
 
@@ -163,28 +158,359 @@ abstract class XCOMIC :
                 client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<TitleBrowsePagerData>().pager
             }
 
-            MangasPage(parseSearchManga(itemsDeferred.await()), pagerDeferred.await().hasNextPage())
+            val mangas = itemsDeferred.await().items.orEmpty()
+                .mapNotNull { it.toSManga(baseUrl, ::cleanTitleIfNeeded) }
+                .distinctBy { it.url }
+            MangasPage(mangas, pagerDeferred.await().hasNextPage())
         }
     }
 
-    private fun parseSearchManga(data: TitleBrowseData): List<SManga> = data.items.orEmpty()
-        .mapNotNull { it.toSManga(baseUrl, ::cleanTitleIfNeeded) }
-        .distinctBy { it.url }
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val title = resolveStoredTitleNode(manga.url) ?: error("Title not found: ${manga.url}")
+        val editions = resolveTargetComics(title)
+        val deduplicate = isDeduplicateChapters()
+        val editionFilter = includedEditionLabels().sorted().joinToString(",")
+        val editionFingerprint = editions.fingerprint()
+        val chaptersCurrent = isChapterCacheCurrent(manga, title.chapLastPublicAt, editions, editionFingerprint, editionFilter, deduplicate)
 
-    private fun TitleBrowseNode.toSManga(baseUrl: String, cleanTitle: (String) -> String): SManga? {
-        val titleId = id?.takeIf { it.isNotBlank() } ?: return null
-        val item = data
-        return SManga.create().apply {
-            url = titleId
-            title = cleanTitle(item?.title.orEmpty()).unescapeHtml().ifBlank { titleId }
-            thumbnailUrl = (item?.coverLocalUrl ?: item?.coverUrl)?.let {
-                if (it.startsWith("http")) it else "$baseUrl$it"
+        val chapterList = when {
+            !fetchChapters -> chapters
+            chaptersCurrent -> postProcessChapters(disambiguateEditionLabels(chapters))
+            editions.sources.isEmpty() -> emptyList()
+            else -> fetchAllChapters(editions.sources, deduplicate)
+        }
+
+        val details = if (fetchDetails) {
+            getMangaDetails(manga, title, editions, chapterList.mapNotNull { it.uploader() }.distinct())
+        } else {
+            manga
+        }
+
+        val chapterMemo = if (fetchChapters && !chaptersCurrent && editions.sources.isNotEmpty()) {
+            buildChapterMemo(manga.memo, title.chapLastPublicAt, editionFingerprint, editionFilter, deduplicate)
+        } else {
+            manga.memo
+        }
+        details.memo = buildTitleMemo(chapterMemo, title)
+
+        return SMangaUpdate(details, chapterList)
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        val segments = url.pathSegments
+        if (segments.size < 2 || segments[0] !in listOf("title", "source", "comic")) return null
+        return resolveIdLookup(segments[1].substringBefore("-"))
+    }
+
+    override fun getMangaUrl(manga: SManga): String {
+        val titleId = manga.memo[MANGA_TITLE_ID_MEMO]?.string?.takeIf { it.isNotBlank() } ?: manga.url.substringBefore(':')
+        return "$baseUrl/title/$titleId"
+    }
+
+    private suspend fun resolveIdLookup(id: String): SManga? {
+        val title = resolveStoredTitleNode(id) ?: return null
+        val manga = title.toBrowseNode().toSManga(baseUrl, ::cleanTitleIfNeeded) ?: return null
+        return getMangaDetails(manga, title, resolveTargetComics(title), emptyList()).apply {
+            memo = buildTitleMemo(memo, title)
+            initialized = true
+        }
+    }
+
+    private suspend fun getMangaDetails(
+        manga: SManga,
+        title: TitleNodeData,
+        editions: TitleEditions,
+        uploaders: List<String>,
+    ): SManga {
+        val comicId = editions.bestComicId ?: title.comicIds.orEmpty().firstOrNull() ?: return manga
+        return fetchComicNode(comicId).toSManga(manga.url, baseUrl, ::cleanTitleIfNeeded, title, uploaders)
+    }
+
+    private suspend fun fetchTitleNode(id: String): TitleNodeData? {
+        val payload = graphQLBody(query = TITLE_NODE_QUERY, variables = ApiTitleNodeVariables(id))
+        return client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<TitleNodeEnvelope>().response?.data
+    }
+
+    private suspend fun fetchComicNode(id: String): ComicNode {
+        val payload = graphQLBody(query = COMIC_NODE_QUERY, variables = ApiComicNodeVariables(id))
+        return client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<ComicNodeData>().response.data
+    }
+
+    private suspend fun fetchComicProbe(id: String): ComicProbeData? {
+        val payload = graphQLBody(query = COMIC_PROBE_QUERY, variables = ApiComicNodeVariables(id))
+        return client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<ComicProbeEnvelope>().response?.data
+    }
+
+    private suspend fun fetchResolvedTitleNode(id: String): TitleNodeData? {
+        val title = fetchTitleNode(id) ?: return null
+        val mergedId = title.mergedTo?.takeIf { title.isMerged == true && it.isNotBlank() && it != id }
+        return mergedId?.let { fetchTitleNode(it) } ?: title
+    }
+
+    private suspend fun resolveStoredTitleNode(storedUrl: String): TitleNodeData? {
+        val ids = storedUrl.split(':', limit = 2).filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return null
+
+        fetchResolvedTitleNode(ids.first())?.let { return it }
+
+        for (comicId in ids) {
+            val parentTitle = fetchComicNode(comicId).titleNode ?: continue
+            val parentId = parentTitle.id?.takeIf { it.isNotBlank() } ?: continue
+            return fetchResolvedTitleNode(parentId) ?: parentTitle
+        }
+        return null
+    }
+
+    private suspend fun resolveTargetComics(title: TitleNodeData): TitleEditions {
+        val comicIds = title.comicIds.orEmpty().filter { it.isNotBlank() }.distinct()
+        val probeResults = coroutineScope {
+            comicIds.chunked(COMIC_PROBES_PER_TITLE).flatMap { batch ->
+                batch.map { comicId -> async { comicId to fetchComicProbe(comicId) } }.awaitAll()
             }
-            memo = buildJsonObject { put(MEMO_TITLE_ID, titleId) }
+        }
+        val expectedLanguage = if (lang == "all") null else mapLangCode(lang)
+        val sources = probeResults
+            .mapNotNull { (comicId, probe) -> probe?.let { comicId to it } }
+            .filter { (_, probe) -> probe.isLive() && (expectedLanguage == null || probe.translatedLanguage == expectedLanguage) }
+            .map { (comicId, probe) ->
+                ChapterEdition(
+                    comicId = comicId,
+                    label = probe.subName.normalizeEditionLabel(),
+                    lastPublicAt = probe.chapterUpTo?.data?.datePublic,
+                    chapterCount = probe.chapsNormal,
+                    translatedLanguage = probe.translatedLanguage,
+                )
+            }
+            .sortedBy { it.comicId }
+
+        return TitleEditions(sources)
+    }
+
+    private fun isChapterCacheCurrent(
+        manga: SManga,
+        titleLastPublicAt: Long?,
+        editions: TitleEditions,
+        editionFingerprint: String,
+        editionFilter: String,
+        deduplicate: Boolean,
+    ): Boolean {
+        val titleLastPublic = titleLastPublicAt?.takeIf { it > 0L } ?: return false
+        val fetchedAt = manga.memo[MEMO_FETCHED_AT]?.string?.toLongOrNull()?.takeIf { it > 0L } ?: return false
+        val previousTitleLastPublic = manga.memo[MEMO_LAST_PUBLIC]?.string?.toLongOrNull()?.takeIf { it > 0L } ?: return false
+        if (!editions.hasUsableFreshness || editions.sources.any { edition ->
+                edition.lastPublicAt?.takeIf { it > 0L }?.let { it > fetchedAt } == true
+            }
+        ) {
+            return false
+        }
+
+        return previousTitleLastPublic == titleLastPublic &&
+            manga.memo[MEMO_EDITION_FINGERPRINT]?.string == editionFingerprint &&
+            manga.memo[MEMO_CHAPTER_DATA_VERSION]?.string?.toIntOrNull() == CHAPTER_DATA_VERSION &&
+            manga.memo[MEMO_DEDUPLICATE]?.string == deduplicate.toString() &&
+            manga.memo[MEMO_SOURCES_FILTER]?.string.orEmpty() == editionFilter
+    }
+
+    private fun buildChapterMemo(
+        original: JsonObject,
+        titleLastPublicAt: Long?,
+        editionFingerprint: String,
+        editionFilter: String,
+        deduplicate: Boolean,
+    ) = buildJsonObject {
+        original.forEach { (key, value) -> put(key, value) }
+        put(MEMO_FETCHED_AT, Clock.System.now().toEpochMilliseconds().toString())
+        titleLastPublicAt?.takeIf { it > 0L }?.let { put(MEMO_LAST_PUBLIC, it.toString()) }
+        put(MEMO_EDITION_FINGERPRINT, editionFingerprint)
+        put(MEMO_CHAPTER_DATA_VERSION, CHAPTER_DATA_VERSION.toString())
+        put(MEMO_DEDUPLICATE, deduplicate.toString())
+        put(MEMO_SOURCES_FILTER, editionFilter)
+    }
+
+    private fun buildTitleMemo(original: JsonObject, title: TitleNodeData) = buildJsonObject {
+        original.forEach { (key, value) -> put(key, value) }
+        title.id?.takeIf { it.isNotBlank() }?.let { put(MANGA_TITLE_ID_MEMO, it) }
+    }
+
+    private class ChapterEdition(
+        val comicId: String,
+        val label: String?,
+        val lastPublicAt: Long?,
+        val chapterCount: Int?,
+        val translatedLanguage: String?,
+    )
+
+    private class TitleEditions(val sources: List<ChapterEdition>) {
+        val bestComicId: String?
+            get() = sources.maxByOrNull { it.chapterCount ?: Int.MIN_VALUE }?.comicId
+
+        val hasUsableFreshness: Boolean
+            get() = sources.isNotEmpty() && sources.all { edition ->
+                (edition.lastPublicAt ?: 0L) > 0L || edition.chapterCount == 0
+            }
+
+        fun fingerprint(): String = buildJsonArray {
+            sources.sortedBy { it.comicId }.forEach { edition ->
+                add(
+                    buildJsonObject {
+                        put("comicId", edition.comicId)
+                        put("label", edition.label.orEmpty())
+                        put("lastPublicAt", edition.lastPublicAt ?: 0L)
+                        put("chapterCount", edition.chapterCount?.let { JsonPrimitive(it) } ?: JsonNull)
+                        put("translatedLanguage", edition.translatedLanguage.orEmpty())
+                    },
+                )
+            }
+        }.toString()
+    }
+
+    private suspend fun fetchAllChapters(sources: List<ChapterEdition>, deduplicate: Boolean): List<SChapter> = coroutineScope {
+        val chapters = sources.chunked(COMIC_PROBES_PER_TITLE).flatMap { batch ->
+            batch.map { source ->
+                async { fetchChapterList(source.comicId, deduplicate, source.label) }
+            }.awaitAll().flatten()
+        }
+        postProcessChapters(disambiguateEditionLabels(chapters))
+    }
+
+    private fun disambiguateEditionLabels(chapters: List<SChapter>): List<SChapter> {
+        val chapterLabels = chapters.mapNotNull { chapter ->
+            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
+            val comicId = chapter.comicId()
+            if (label == null || comicId == null) null else Triple(chapter, label, comicId)
+        }
+        val collidingEditions = chapterLabels
+            .groupBy { (_, label, _) -> label.lowercase() }
+            .mapValues { (_, entries) -> entries.map { it.third }.distinct().takeIf { it.size > 1 }.orEmpty() }
+            .filterValues { it.isNotEmpty() }
+
+        return chapters.onEach { chapter ->
+            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
+            val comicId = chapter.comicId()
+            chapter.scanlators = listOfNotNull(
+                when {
+                    label == null -> null
+                    comicId != null && comicId in collidingEditions[label.lowercase()].orEmpty() -> "$label [$comicId]"
+                    else -> label
+                },
+            )
         }
     }
 
-    // ============================== Filters ==============================
+    private suspend fun fetchChapterList(comicId: String, deduplicate: Boolean, editionLabel: String?): List<SChapter> = coroutineScope {
+        val pageSize = if (deduplicate) 1000 else 100
+
+        val firstPage = fetchChapterListPage(comicId, 1, deduplicate, pageSize, editionLabel)
+        val allChapters = firstPage.chapters.toMutableList()
+        val totalItems = firstPage.total
+
+        if (firstPage.hasNextPage) {
+            if (totalItems == null || totalItems <= pageSize) {
+                error("Chapter pagination is incomplete for comic $comicId")
+            }
+            val totalPages = (totalItems + (pageSize - 1)) / pageSize
+
+            (2..totalPages).chunked(3).forEach { batch ->
+                val pages = batch.map { pageNum ->
+                    async {
+                        fetchChapterListPage(comicId, pageNum, deduplicate, pageSize, editionLabel)
+                    }
+                }.awaitAll()
+
+                pages.forEachIndexed { index, page ->
+                    val pageNum = batch[index]
+                    if (page.hasNextPage != (pageNum < totalPages) || page.total != totalItems) {
+                        error("Chapter pagination changed while fetching comic $comicId")
+                    }
+                    allChapters.addAll(page.chapters)
+                }
+            }
+        } else if (totalItems != null && totalItems > pageSize) {
+            error("Chapter pagination ended early for comic $comicId")
+        }
+
+        if (totalItems != null && allChapters.size != totalItems) {
+            error("Expected $totalItems chapters for comic $comicId, received ${allChapters.size}")
+        }
+
+        allChapters
+    }
+
+    // Chapters merged from several editions are only ordered by their numbers
+    @Suppress("KeiChapterSort")
+    private fun postProcessChapters(chapters: List<SChapter>): List<SChapter> {
+        val includedEditions = includedEditionLabels()
+        val filtered = if (includedEditions.isEmpty()) {
+            chapters
+        } else {
+            chapters.filter { chapter ->
+                val label = chapter.scanlators.firstOrNull().normalizeEditionLabel()?.lowercase() ?: return@filter false
+                label in includedEditions || includedEditions.any { base -> label.startsWith("$base [") }
+            }
+        }
+
+        return if (isGroupByEdition()) {
+            filtered.sortedWith(compareBy<SChapter> { it.scanlators.firstOrNull()?.lowercase().orEmpty() }.thenByDescending { it.chapterNumber })
+        } else {
+            filtered.sortedByDescending { it.chapterNumber }
+        }
+    }
+
+    private suspend fun fetchChapterListPage(
+        comicId: String,
+        page: Int,
+        deduplicate: Boolean,
+        pageSize: Int,
+        editionLabel: String?,
+    ): ChapterListPage {
+        val select = ApiChapterListSelect(
+            comicId = comicId,
+            page = page,
+            size = pageSize,
+        )
+
+        val query = if (deduplicate) CHAPTER_UNIQ_LIST_QUERY else CHAPTER_LIST_QUERY
+        val payload = graphQLBody(query = query, variables = ApiChapterListWrapper(select))
+        val response = client.post("$baseUrl/query/", Fetch.XHR, payload)
+
+        val data = if (deduplicate) {
+            response.parseGraphQLAs<ChapterListUniqData>().response
+        } else {
+            response.parseGraphQLAs<ChapterListData>().response
+        }
+
+        return ChapterListPage(
+            chapters = data.items.map { it.data.toSChapter(comicId, editionLabel) },
+            total = data.paging.total,
+            hasNextPage = data.paging.hasNextPage(),
+        )
+    }
+
+    private class ChapterListPage(
+        val chapters: List<SChapter>,
+        val total: Int?,
+        val hasNextPage: Boolean,
+    )
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val payload = graphQLBody(query = CHAPTER_PAGES_QUERY, variables = ApiChapterNodeVariables(chapter.url))
+        val data = client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<ChapterPagesData>().response.data
+
+        return data.imageUrls.mapIndexed { index, url ->
+            Page(index, imageUrl = url.toAbsoluteUrl(baseUrl))
+        }
+    }
+
+    override fun getChapterUrl(chapter: SChapter): String {
+        val urlPath = chapter.memo[CHAPTER_URL_PATH_MEMO]?.string
+        return if (urlPath != null) "$baseUrl$urlPath" else "$baseUrl/chapter/${chapter.url}"
+    }
+
     override val supportsFilterFetching: Boolean get() = true
 
     override suspend fun fetchFilterData(): JsonElement {
@@ -301,389 +627,6 @@ abstract class XCOMIC :
         }
     }
 
-    // ============================== Details ==============================
-    override suspend fun getMangaUpdate(
-        manga: SManga,
-        chapters: List<SChapter>,
-        fetchDetails: Boolean,
-        fetchChapters: Boolean,
-    ): SMangaUpdate {
-        if (!fetchDetails && !fetchChapters) return SMangaUpdate(manga, chapters)
-        val title = resolveStoredTitleNode(manga.url) ?: error("Title not found: ${manga.url}")
-        val editions = resolveTargetComics(title)
-        val deduplicate = isDeduplicateChapters()
-        val editionFilter = includedEditionLabels().sorted().joinToString(",")
-        val editionFingerprint = editions.fingerprint()
-        val chaptersCurrent = isChapterCacheCurrent(manga, title.chapLastPublicAt, editions, editionFingerprint, editionFilter, deduplicate)
-
-        val chapterList = when {
-            !fetchChapters -> chapters
-            chaptersCurrent -> postProcessChapters(disambiguateEditionLabels(chapters))
-            editions.sources.isEmpty() -> emptyList()
-            else -> fetchAllChapters(editions.sources, deduplicate)
-        }
-
-        val details = if (fetchDetails) {
-            getMangaDetails(manga, title, editions, chapterList.mapNotNull { it.uploader() }.distinct())
-        } else {
-            manga
-        }
-
-        details.url = manga.url
-        val chapterMemo = if (fetchChapters && !chaptersCurrent && editions.sources.isNotEmpty()) {
-            buildChapterMemo(manga.memo, title.chapLastPublicAt, editionFingerprint, editionFilter, deduplicate)
-        } else {
-            manga.memo
-        }
-        details.memo = buildTitleMemo(chapterMemo, title)
-
-        return SMangaUpdate(details, chapterList)
-    }
-
-    private suspend fun fetchTitleNode(id: String): TitleNodeData? {
-        val payload = graphQLBody(query = TITLE_NODE_QUERY, variables = ApiTitleNodeVariables(id))
-        return client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<TitleNodeEnvelope>().response?.data
-    }
-
-    private suspend fun fetchComicNode(id: String): ComicNode? {
-        val payload = graphQLBody(query = COMIC_NODE_QUERY, variables = ApiComicNodeVariables(id))
-        return client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<ComicNodeData>().response.data
-    }
-
-    private suspend fun fetchComicProbe(id: String): ComicProbeData? {
-        val payload = graphQLBody(query = COMIC_PROBE_QUERY, variables = ApiComicNodeVariables(id))
-        return client.post("$baseUrl/query/", Fetch.XHR, payload).parseGraphQLAs<ComicProbeEnvelope>().response?.data
-    }
-
-    private suspend fun fetchResolvedTitleNode(id: String): TitleNodeData? {
-        val title = fetchTitleNode(id) ?: return null
-        val mergedId = title.mergedTo?.takeIf { title.isMerged == true && it.isNotBlank() && it != id }
-        return mergedId?.let { fetchTitleNode(it) } ?: title
-    }
-
-    private suspend fun resolveStoredTitleNode(storedUrl: String): TitleNodeData? {
-        val ids = storedUrl.split(':', limit = 2).filter { it.isNotBlank() }.distinct()
-        if (ids.isEmpty()) return null
-
-        fetchResolvedTitleNode(ids.first())?.let { return it }
-
-        for (comicId in ids) {
-            val comic = fetchComicNode(comicId) ?: continue
-            val parentTitle = comic.titleNode ?: continue
-            val parentId = parentTitle.id?.takeIf { it.isNotBlank() } ?: continue
-            return fetchResolvedTitleNode(parentId) ?: parentTitle
-        }
-        return null
-    }
-
-    private suspend fun resolveTargetComics(title: TitleNodeData): TitleEditions {
-        val comicIds = title.comicIds.orEmpty().filter { it.isNotBlank() }.distinct()
-        val probeResults = coroutineScope {
-            comicIds.chunked(COMIC_PROBES_PER_TITLE).flatMap { batch ->
-                batch.map { comicId -> async { comicId to fetchComicProbe(comicId) } }.awaitAll()
-            }
-        }
-        val expectedLanguage = if (lang == "all") null else mapLangCode(lang)
-        val sources = probeResults
-            .mapNotNull { (comicId, probe) -> probe?.let { comicId to it } }
-            .filter { (_, probe) -> probe.isLive() && (expectedLanguage == null || probe.translatedLanguage == expectedLanguage) }
-            .map { (comicId, probe) ->
-                ChapterEdition(
-                    comicId = comicId,
-                    label = probe.subName.normalizeEditionLabel(),
-                    lastPublicAt = probe.chapterUpTo?.data?.datePublic,
-                    chapterCount = probe.chapsNormal,
-                    translatedLanguage = probe.translatedLanguage,
-                )
-            }
-            .sortedBy { it.comicId }
-
-        return TitleEditions(sources)
-    }
-
-    private fun isChapterCacheCurrent(
-        manga: SManga,
-        titleLastPublicAt: Long?,
-        editions: TitleEditions,
-        editionFingerprint: String,
-        editionFilter: String,
-        deduplicate: Boolean,
-    ): Boolean {
-        val titleLastPublic = titleLastPublicAt?.takeIf { it > 0L } ?: return false
-        val fetchedAt = manga.memo[MEMO_FETCHED_AT]?.string?.toLongOrNull()?.takeIf { it > 0L } ?: return false
-        val previousTitleLastPublic = manga.memo[MEMO_LAST_PUBLIC]?.string?.toLongOrNull()?.takeIf { it > 0L } ?: return false
-        if (!editions.hasUsableFreshness || editions.sources.any { edition ->
-                edition.lastPublicAt?.takeIf { it > 0L }?.let { it > fetchedAt } == true
-            }
-        ) {
-            return false
-        }
-
-        return previousTitleLastPublic == titleLastPublic &&
-            manga.memo[MEMO_EDITION_FINGERPRINT]?.string == editionFingerprint &&
-            manga.memo[MEMO_CHAPTER_DATA_VERSION]?.string?.toIntOrNull() == CHAPTER_DATA_VERSION &&
-            manga.memo[MEMO_DEDUPLICATE]?.string == deduplicate.toString() &&
-            manga.memo[MEMO_SOURCES_FILTER]?.string.orEmpty() == editionFilter
-    }
-
-    private fun buildChapterMemo(
-        original: JsonElement,
-        titleLastPublicAt: Long?,
-        editionFingerprint: String,
-        editionFilter: String,
-        deduplicate: Boolean,
-    ) = buildJsonObject {
-        original.jsonObject.forEach { (key, value) -> put(key, value) }
-        put(MEMO_FETCHED_AT, System.currentTimeMillis().toString())
-        titleLastPublicAt?.takeIf { it > 0L }?.let { put(MEMO_LAST_PUBLIC, it.toString()) }
-        put(MEMO_EDITION_FINGERPRINT, editionFingerprint)
-        put(MEMO_CHAPTER_DATA_VERSION, CHAPTER_DATA_VERSION.toString())
-        put(MEMO_DEDUPLICATE, deduplicate.toString())
-        put(MEMO_SOURCES_FILTER, editionFilter)
-    }
-
-    private fun buildTitleMemo(original: JsonElement, title: TitleNodeData) = buildJsonObject {
-        original.jsonObject.forEach { (key, value) -> put(key, value) }
-        title.id?.takeIf { it.isNotBlank() }?.let { put(MEMO_TITLE_ID, it) }
-    }
-
-    private suspend fun getMangaDetails(
-        manga: SManga,
-        title: TitleNodeData,
-        editions: TitleEditions,
-        uploaders: List<String>,
-    ): SManga {
-        val comicId = editions.bestComicId ?: title.comicIds.orEmpty().firstOrNull() ?: return manga
-        val comic = fetchComicNode(comicId) ?: return manga
-        return comic.toSManga(baseUrl, ::cleanTitleIfNeeded, title, uploaders).apply {
-            url = manga.url
-            memo = buildJsonObject {}
-        }
-    }
-
-    private class ChapterEdition(
-        val comicId: String,
-        val label: String?,
-        val lastPublicAt: Long?,
-        val chapterCount: Int?,
-        val translatedLanguage: String?,
-    )
-
-    private class TitleEditions(val sources: List<ChapterEdition>) {
-        val bestComicId: String?
-            get() = sources.maxByOrNull { it.chapterCount ?: Int.MIN_VALUE }?.comicId
-
-        val hasUsableFreshness: Boolean
-            get() = sources.isNotEmpty() && sources.all { edition ->
-                (edition.lastPublicAt ?: 0L) > 0L || edition.chapterCount == 0
-            }
-
-        fun fingerprint(): String = buildJsonArray {
-            sources.sortedBy { it.comicId }.forEach { edition ->
-                add(
-                    buildJsonObject {
-                        put("comicId", edition.comicId)
-                        put("label", edition.label.orEmpty())
-                        put("lastPublicAt", edition.lastPublicAt ?: 0L)
-                        put("chapterCount", edition.chapterCount?.let { JsonPrimitive(it) } ?: JsonNull)
-                        put("translatedLanguage", edition.translatedLanguage.orEmpty())
-                    },
-                )
-            }
-        }.toString()
-    }
-
-    private suspend fun resolveIdLookup(id: String): SManga? {
-        val title = resolveStoredTitleNode(id) ?: return null
-        val titleId = title.id?.takeIf { it.isNotBlank() } ?: return null
-        val manga = title.toBrowseNode().toSManga(baseUrl, ::cleanTitleIfNeeded) ?: return null
-        manga.url = titleId
-        return getMangaDetails(manga, title, resolveTargetComics(title), emptyList()).apply {
-            url = titleId
-            memo = buildTitleMemo(memo, title)
-        }
-    }
-
-    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        val seg = url.pathSegments
-        val id = seg.takeIf { it.size >= 2 }?.get(1)?.substringBefore("-") ?: return null
-        return when (seg[0]) {
-            "title" -> resolveIdLookup(id)
-            "source", "comic" -> resolveIdLookup(id)
-            else -> null
-        }
-    }
-
-    override fun getMangaUrl(manga: SManga): String {
-        val titleId = manga.memo[MEMO_TITLE_ID]?.string?.takeIf { it.isNotBlank() } ?: manga.url.substringBefore(':')
-        return "$baseUrl/title/$titleId"
-    }
-
-    // ============================= Chapters ==============================
-    private suspend fun fetchAllChapters(sources: List<ChapterEdition>, deduplicate: Boolean): List<SChapter> = coroutineScope {
-        val chapters = sources.chunked(COMIC_PROBES_PER_TITLE).flatMap { batch ->
-            batch.map { source ->
-                async { fetchChapterList(source.comicId, deduplicate, source.label) }
-            }.awaitAll().flatten()
-        }
-        postProcessChapters(disambiguateEditionLabels(chapters))
-    }
-
-    private fun disambiguateEditionLabels(chapters: List<SChapter>): List<SChapter> {
-        val chapterLabels = chapters.mapNotNull { chapter ->
-            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
-            val comicId = chapter.comicId()
-            if (label == null || comicId == null) null else Triple(chapter, label, comicId)
-        }
-        val collidingEditions = chapterLabels
-            .groupBy { (_, label, _) -> label.lowercase() }
-            .mapValues { (_, entries) -> entries.map { it.third }.distinct().takeIf { it.size > 1 }.orEmpty() }
-            .filterValues { it.isNotEmpty() }
-
-        return chapters.onEach { chapter ->
-            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
-            val comicId = chapter.comicId()
-            chapter.scanlators = listOfNotNull(
-                when {
-                    label == null -> null
-                    comicId != null && comicId in collidingEditions[label.lowercase()].orEmpty() -> "$label [$comicId]"
-                    else -> label
-                },
-            )
-        }
-    }
-
-    private suspend fun fetchChapterList(comicId: String, deduplicate: Boolean, editionLabel: String?): List<SChapter> = coroutineScope {
-        val pageSize = if (deduplicate) 1000 else 100
-
-        val firstPage = fetchChapterListPage(comicId, 1, deduplicate, pageSize, editionLabel)
-        val allChapters = firstPage.chapters.toMutableList()
-        val totalItems = firstPage.total
-
-        if (firstPage.hasNextPage) {
-            if (totalItems == null || totalItems <= pageSize) {
-                error("Chapter pagination is incomplete for comic $comicId")
-            }
-            val totalPages = (totalItems + (pageSize - 1)) / pageSize
-
-            (2..totalPages).chunked(3).forEach { batch ->
-                val pages = batch.map { pageNum ->
-                    async {
-                        fetchChapterListPage(comicId, pageNum, deduplicate, pageSize, editionLabel)
-                    }
-                }.awaitAll()
-
-                pages.forEachIndexed { index, page ->
-                    val pageNum = batch[index]
-                    if (page.hasNextPage != (pageNum < totalPages) || page.total != totalItems) {
-                        error("Chapter pagination changed while fetching comic $comicId")
-                    }
-                    allChapters.addAll(page.chapters)
-                }
-            }
-        } else if (totalItems != null && totalItems > pageSize) {
-            error("Chapter pagination ended early for comic $comicId")
-        }
-
-        if (totalItems != null && allChapters.size != totalItems) {
-            error("Expected $totalItems chapters for comic $comicId, received ${allChapters.size}")
-        }
-
-        allChapters
-    }
-
-    private fun postProcessChapters(chapters: List<SChapter>): List<SChapter> {
-        val includedEditions = includedEditionLabels()
-        val filtered = if (includedEditions.isEmpty()) {
-            chapters
-        } else {
-            chapters.filter { chapter ->
-                val label = chapter.scanlators.firstOrNull().normalizeEditionLabel()?.lowercase() ?: return@filter false
-                label in includedEditions || includedEditions.any { base -> label.startsWith("$base [") }
-            }
-        }
-
-        return if (isGroupByEdition()) {
-            filtered.sortedWith(compareBy<SChapter> { it.scanlators.firstOrNull()?.lowercase().orEmpty() }.thenByDescending { it.chapterNumber })
-        } else {
-            filtered.sortedByDescending { it.chapterNumber }
-        }
-    }
-
-    private suspend fun fetchChapterListPage(
-        comicId: String,
-        page: Int,
-        deduplicate: Boolean,
-        pageSize: Int,
-        editionLabel: String?,
-    ): ChapterListPage {
-        val select = ApiChapterListSelect(
-            comicId = comicId,
-            page = page,
-            size = pageSize,
-        )
-
-        val query = if (deduplicate) CHAPTER_UNIQ_LIST_QUERY else CHAPTER_LIST_QUERY
-        val payload = graphQLBody(query = query, variables = ApiChapterListWrapper(select))
-        val response = client.post("$baseUrl/query/", Fetch.XHR, payload)
-
-        val data = if (deduplicate) {
-            response.parseGraphQLAs<ChapterListUniqData>().response
-        } else {
-            response.parseGraphQLAs<ChapterListData>().response
-        }
-
-        return ChapterListPage(
-            chapters = data.items.map { it.data.toSChapter(comicId, editionLabel) },
-            total = data.paging.total,
-            hasNextPage = data.paging.hasNextPage(),
-        )
-    }
-
-    private data class ChapterListPage(
-        val chapters: List<SChapter>,
-        val total: Int?,
-        val hasNextPage: Boolean,
-    )
-
-    // =============================== Pages ===============================
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterId = getChapterId(chapter.url)
-
-        val payload = graphQLBody(query = CHAPTER_PAGES_QUERY, variables = ApiChapterNodeVariables(chapterId))
-        val response = client.post("$baseUrl/query/", Fetch.XHR, payload)
-        val data = response.parseGraphQLAs<ChapterPagesData>().response.data
-
-        return data.imageUrls.mapIndexed { index, url ->
-            Page(index, imageUrl = if (url.startsWith("http")) url else "$baseUrl$url")
-        }
-    }
-
-    override fun getChapterUrl(chapter: SChapter): String {
-        val urlPath = chapter.memo["urlPath"]?.string
-        return if (urlPath != null) "$baseUrl$urlPath" else "$baseUrl/chapter/${chapter.url}"
-    }
-
-    private fun getChapterId(url: String): String = url
-
-    // ============================ Title node mapper ==========================
-    private fun TitleNodeData.toBrowseNode(): TitleBrowseNode = TitleBrowseNode(
-        id = id,
-        data = TitleBrowseItem(
-            title = title,
-            nativeTitle = nativeTitle,
-            romanizedTitle = romanizedTitle,
-            originalLanguage = originalLanguage,
-            translatedLanguages = translatedLanguages,
-            type = type,
-            chapLastPublicAt = chapLastPublicAt,
-            coverLocalUrl = coverLocalUrl,
-            coverUrl = coverUrl,
-            comicIds = comicIds,
-        ),
-    )
-
-    // ============================ Title cleaning ============================
     private fun cleanTitleIfNeeded(title: String): String {
         var tempTitle = title
         customRemoveTitle().takeIf { it.isNotEmpty() }?.let { customRegex ->
@@ -697,7 +640,6 @@ abstract class XCOMIC :
         return tempTitle.trim()
     }
 
-    // ============================ Preferences ============================
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = REMOVE_TITLE_VERSION_PREF
@@ -736,8 +678,8 @@ abstract class XCOMIC :
             }
 
             setOnPreferenceChangeListener { _, newValue ->
-                val (isValid, message) = validate(newValue as String)
-                if (isValid) summary = newValue else Toast.makeText(screen.context, message, Toast.LENGTH_LONG).show()
+                val isValid = validate(newValue as String).first
+                if (isValid) summary = newValue
                 isValid
             }
         }.also(screen::addPreference)
@@ -787,11 +729,6 @@ abstract class XCOMIC :
 
     private fun includeEditionsSummary(value: String = preferences.getString(SOURCE_INCLUDE_PREF, "")!!): String = "Comma-separated edition labels; a base label includes matching editions, while a suffixed label selects one. Current: ${value.ifBlank { "(all editions)" }}"
 
-    // ========================= Helpers =========================
-    private fun String.unescapeHtml(): String = Parser.unescapeEntities(this, false)
-
-    private class DefaultSortFilter(val sort: String) : Filter.Header("")
-
     private fun mapLangCode(code: String): String = when (code) {
         "pt-BR" -> "pt_br"
         "es-419" -> "es_419"
@@ -808,7 +745,7 @@ abstract class XCOMIC :
         private const val SOURCE_INCLUDE_PREF = "SOURCE_INCLUDE"
         private const val GROUP_BY_SOURCE_PREF = "GROUP_BY_SOURCE"
 
-        private val idQueryRegex = Regex("^id\\s*:?\\s*([a-zA-Z0-9_-]+(?::[a-zA-Z0-9_-]+)?)\\s*$", RegexOption.IGNORE_CASE)
+        private val idQueryRegex = Regex("""^id\s*:?\s*([a-zA-Z0-9_-]+(?::[a-zA-Z0-9_-]+)?)\s*$""", RegexOption.IGNORE_CASE)
 
         // Maximum is 48
         private const val BROWSE_PAGE_SIZE = 12
@@ -818,16 +755,18 @@ abstract class XCOMIC :
         private val filterValueRegex = Regex("""^[a-z0-9][a-z0-9_]*$""")
         private val DYNAMIC_FILTER_GROUPS = listOf("contentRatings", "types", "demographics", "genres", "formats")
 
-        private const val MEMO_TITLE_ID = "titleId"
-        private const val MEMO_FETCHED_AT = "chaptersFetchedAt" // when we last pulled the list
-        private const val MEMO_LAST_PUBLIC = "lastPublicAt" // title.chapLastPublicAt at that time
+        // When the chapter list was last fetched, and the title's chap_last_public_at at that time
+        private const val MEMO_FETCHED_AT = "chaptersFetchedAt"
+        private const val MEMO_LAST_PUBLIC = "lastPublicAt"
         private const val MEMO_EDITION_FINGERPRINT = "chapterEditions"
         private const val MEMO_CHAPTER_DATA_VERSION = "chapterDataVersion"
         private const val MEMO_DEDUPLICATE = "chapterDeduplicate"
         private const val MEMO_SOURCES_FILTER = "sourcesFilter"
         private const val CHAPTER_DATA_VERSION = 1
 
-        private val titleRegex: Regex =
-            Regex("\\([^()]*\\)|\\{[^{}]*\\}|\\[(?:(?!]).)*]|«[^»]*»|〘[^〙]*〙|「[^」]*」|『[^』]*』|≪[^≫]*≫|﹛[^﹜]*﹜|〖[^〖〗]*〗|\uD81A\uDD0D.+?\uD81A\uDD0D|《[^》]*》|⌜.+?⌝|⟨[^⟩]*⟩|/Official|/ Official", RegexOption.IGNORE_CASE)
+        private val titleRegex = Regex(
+            """\([^()]*\)|\{[^{}]*\}|\[(?:(?!]).)*]|«[^»]*»|〘[^〙]*〙|「[^」]*」|『[^』]*』|≪[^≫]*≫|﹛[^﹜]*﹜|〖[^〖〗]*〗|\x{1690D}.+?\x{1690D}|《[^》]*》|⌜.+?⌝|⟨[^⟩]*⟩|/Official|/ Official""",
+            RegexOption.IGNORE_CASE,
+        )
     }
 }
