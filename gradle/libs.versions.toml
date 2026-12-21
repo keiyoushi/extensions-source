@@ -13,7 +13,7 @@ spotless = "8.10.1"
 dokka = "2.3.1"
 tapmoc = "0.4.2"
 okhttp = "5.4.0"
-keiyoushi-runtime = "v1"
+keiyoushi-runtime = "v2"
 
 [libraries]
 android-gradle = { module = "com.android.tools.build:gradle", version.ref = "android-gradle" }
