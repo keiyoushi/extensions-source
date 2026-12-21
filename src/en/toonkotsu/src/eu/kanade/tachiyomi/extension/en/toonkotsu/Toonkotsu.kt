@@ -4,11 +4,13 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.network.rateLimit
@@ -19,14 +21,13 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
-import keiyoushi.utils.extractNextJsRsc
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.intOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -43,17 +44,19 @@ abstract class Toonkotsu :
     ConfigurableSource {
     private val preferences by getPreferencesLazy()
 
+    // Pages and covers, as the site's reader loads them
+    private val imageUrl get() = "https://img.${baseUrl.toHttpUrl().host}"
+
     private val englishCovers get() = preferences.getBoolean(PREF_ENGLISH_COVERS, true)
 
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(SlicedPageInterceptor())
+    // Pages without the site's `tkv` cookie answer a script that sets it and reloads
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("tkv" to "1")
+        .addInterceptor(SlicedPageInterceptor())
         .rateLimit(1, 1.seconds) { it.pathSegments.take(2) == listOf("api", "chapters") }
-
-    // The site redirects RSC requests without `_rsc` to the same url with it
-    private suspend fun fetchRsc(url: HttpUrl) = client.get(url.newBuilder().addQueryParameter("_rsc", null).build(), headersBuilder().set("RSC", "1").build(), Fetch.XHR)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "follows") }
 
@@ -78,26 +81,14 @@ abstract class Toonkotsu :
     }
 
     private suspend fun browse(page: Int, params: HttpUrl.Builder.() -> Unit): MangasPage {
-        val url = "$baseUrl/browse".toHttpUrl().newBuilder().apply {
+        val url = "$baseUrl/api/browse".toHttpUrl().newBuilder().apply {
             params()
             applyContentPreferences()
             // The site's pages count from 0
             if (page > 1) addQueryParameter("page", (page - 1).toString())
         }.build()
-        // A slow catalogue query comes back empty and is ready later; the site asks again after 8 s
-        val result = fetchBrowse(url)
-            ?: run {
-                delay(8.seconds)
-                fetchBrowse(url)
-            }
-            ?: throw Exception("The site is not answering right now, try again")
-        return MangasPage(result.items.map { it.toSManga(baseUrl, englishCovers) }, result.hasNextPage)
-    }
-
-    private suspend fun fetchBrowse(url: HttpUrl): BrowseResultDto? {
-        val data = fetchRsc(url).extractNextJs<BrowseDto> { it is JsonObject && "filters" in it && "result" in it }
-            ?: throw Exception("The site didn't return its catalogue, try again")
-        return data.result
+        val result = client.get(url, Fetch.XHR.from("/browse")).parseAs<MangaListDto>()
+        return MangasPage(result.items.map { it.toSManga(imageUrl, englishCovers) }, result.hasNextPage)
     }
 
     private fun HttpUrl.Builder.applyContentPreferences() {
@@ -135,6 +126,7 @@ abstract class Toonkotsu :
         val id = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val mangaId = when (url.pathSegments.first()) {
             "manga" -> id
+            // Chapter ids start with the series id
             "read" -> id.substringBefore("~")
             "title" -> resolveOldId("/title/$id")
             else -> return null
@@ -149,8 +141,11 @@ abstract class Toonkotsu :
 
     private suspend fun mangaId(manga: SManga): String = storedId(manga).let { if (it.startsWith("/title/")) resolveOldId(it) else it }
 
-    private suspend fun resolveOldId(path: String): String = client.head("$baseUrl$path").use { response ->
-        val segments = response.request.url.pathSegments
+    private val redirectClient by lazy { client.newBuilder().followRedirects(false).build() }
+
+    private suspend fun resolveOldId(path: String): String = redirectClient.head("$baseUrl$path", ensureSuccess = false).use { response ->
+        if (!response.isSuccessful && !response.isRedirect) throw HttpException(response.code)
+        val segments = response.header("Location")?.let(response.request.url::resolve)?.pathSegments.orEmpty()
         segments.getOrNull(1)?.takeIf { segments.first() == "manga" } ?: throw Exception("This title is no longer on the site, migrate it")
     }
 
@@ -174,19 +169,19 @@ abstract class Toonkotsu :
         )
     }
 
-    private suspend fun fetchMangaPage(id: String): String = fetchRsc("$baseUrl/manga/$id".toHttpUrl()).body.string()
-
     private suspend fun mangaDetails(id: String): SManga {
-        val rsc = fetchMangaPage(id)
-        val card = rsc.mangaPage().manga
-        val synopsis = rsc.extractNextJsRsc<DescriptionDto> { it is JsonObject && it.keys == setOf("text") }
-        val tags = rsc.extractNextJsRsc<TagListDto> { it is JsonObject && ((it["tags"] as? JsonArray)?.firstOrNull() as? JsonObject)?.containsKey("spoiler") == true }
-        val ldJson = rsc.extractNextJsRsc<LdScriptDto> { it is JsonObject && it["type"]?.stringOrNull == "application/ld+json" }
-            ?.content?.json?.parseAs<LdJsonDto>()
-        val trackers = rsc.extractNextJsRsc<JsonObject> { it is JsonObject && it["data-links"]?.stringOrNull == "trackers" }
-        val cover = rsc.extractNextJsRsc<CoverDto> { it is JsonObject && it["mangaId"]?.stringOrNull == id && it["editions"] is JsonObject }
+        val titlesUrl = "$baseUrl/api/titles".toHttpUrl().newBuilder().addQueryParameter("ids", id).build()
+        val card = client.get(titlesUrl, Fetch.XHR.from("/manga/$id")).parseAs<MangaListDto>().items.firstOrNull()
+            ?: throw Exception("This title is no longer on the site, migrate it")
+        // Synopsis, tags, tracker links and alt titles are only on the series page
+        val page = client.get("$baseUrl/manga/$id", Fetch.DOCUMENT).asJsoup()
+        if (page.select("script").none { "self.__next_f" in it.data() }) throw Exception("The site didn't return this title, try again")
+        val synopsis = page.extractNextJs<DescriptionDto> { it is JsonObject && it.keys == setOf("text") }
+        val tags = page.extractNextJs<TagListDto> { it is JsonObject && ((it["tags"] as? JsonArray)?.firstOrNull() as? JsonObject)?.containsKey("spoiler") == true }
+        val trackers = page.extractNextJs<JsonObject> { it is JsonObject && it["data-links"]?.stringOrNull == "trackers" }
+        val ldJson = page.selectFirst("script[type=application/ld+json]")?.data()?.parseAs<LdJsonDto>()
         val showSpoilers = preferences.getBoolean(PREF_SPOILER_TAGS, false)
-        return card.toSManga(baseUrl, englishCovers, cover?.editions).apply {
+        return card.toSManga(imageUrl, englishCovers).apply {
             genres = (card.genres() + tags?.tags.orEmpty().filter { showSpoilers || !it.spoiler }.map { it.name })
                 .distinctBy { it.lowercase() }
             description = MarkdownDescription.Builder().apply {
@@ -199,10 +194,6 @@ abstract class Toonkotsu :
         }
     }
 
-    // The site answers its error and not-found pages with 200
-    private fun String.mangaPage() = extractNextJsRsc<MangaPageDto> { it is JsonObject && "manga" in it && "collections" in it && "groups" in it }
-        ?: throw Exception("The site didn't return this title, try again")
-
     // Tracker buttons: the site's label on a wrapper whose child is the link element ["$", "a", key, props]
     private fun JsonElement.findLinks(): List<Pair<String, String?>> = when (this) {
         is JsonObject -> {
@@ -214,26 +205,29 @@ abstract class Toonkotsu :
         else -> emptyList()
     }
 
+    private suspend fun fetchChapters(id: String): ChaptersDto = client.get("$baseUrl/api/chapters/$id", Fetch.XHR.from("/manga/$id")).parseAs()
+
     // One entry per group and chapter, like the site's list
     private suspend fun chapterList(id: String): List<SChapter> {
-        val data = client.get("$baseUrl/api/chapters/$id", Fetch.XHR.from("/manga/$id")).parseAs<ChaptersDto>()
+        val data = fetchChapters(id)
         val hiddenGroups = commaList(PREF_HIDDEN_GROUPS)
-        val shown = data.chapters.filterNot { chapter -> hiddenGroups.any(chapter::isFromGroup) }
+        val uploads = data.chapters.filterNot { chapter -> hiddenGroups.any(chapter::isFromGroup) }
+        val listed = uploads.filterNot(ChapterDto::alt)
         val list = when (preferences.getString(PREF_CHAPTER_LIST, ONE_PER_GROUP)) {
             ONE_PER_CHAPTER -> {
                 val preferredGroups = commaList(PREF_PREFERRED_GROUPS, DEFAULT_PREFERRED_GROUPS)
                 // Likes only break ties, the site ignores a failed request too
                 val likes = client.get("$baseUrl/api/chapter-likes/$id", Fetch.XHR.from("/manga/$id"), ensureSuccess = false)
                     .use { if (it.isSuccessful) it.parseAs<ChapterLikesDto>().likes else emptyMap() }
-                shown.groupBy { it.key(data.numbersReset) }.values.map { same ->
+                listed.groupBy { it.key(data.numbersReset) }.values.map { same ->
                     same.sortedWith(
                         compareBy<ChapterDto> { chapter -> preferredGroups.indexOfFirst(chapter::isFromGroup).takeIf { it >= 0 } ?: preferredGroups.size }
                             .thenByDescending { likes[it.id] ?: 0 },
                     ).first()
                 }
             }
-            ALL_UPLOADS -> return shown.reversed().flatMap { listOf(it.toSChapter()) + it.otherUploads() }
-            else -> shown
+            ALL_UPLOADS -> uploads
+            else -> listed
         }
         return list.reversed().map { it.toSChapter() }
     }
@@ -242,17 +236,17 @@ abstract class Toonkotsu :
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/read/${chapter.url}"
 
-    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(mangaId(manga)).mangaPage()
-        .groups.flatMap { it.items }.map { it.manga.toSManga(baseUrl, englishCovers) }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        val id = mangaId(manga)
+        return client.get("$baseUrl/api/similar/$id", Fetch.XHR.from("/manga/$id")).parseAs<MangaListDto>().items.map { it.toSManga(imageUrl, englishCovers) }
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         if (chapter.url.startsWith("/")) throw Exception("Refresh the chapter list")
         val pages = chapter.memo["pages"]?.intOrNull
-            ?: fetchRsc("$baseUrl/read/${chapter.url}".toHttpUrl())
-                .extractNextJs<ReaderChapterDto> { it is JsonObject && it["id"]?.stringOrNull == chapter.url && "pages" in it }
-                ?.pages
+            ?: fetchChapters(chapter.url.substringBefore("~")).chapters.find { it.id == chapter.url }?.pages
             ?: throw Exception("This upload is no longer available")
-        return List(pages) { index -> Page(index, imageUrl = "$baseUrl/api/page/${chapter.url}/data/$index") }
+        return List(pages) { index -> Page(index, imageUrl = "$imageUrl/api/page/${chapter.url}/data/$index") }
     }
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/api/tags", Fetch.XHR).parseAs<TagsDto>().toJsonElement()

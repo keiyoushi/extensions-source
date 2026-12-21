@@ -271,6 +271,10 @@ keiyoushi {
 | `host("example.com")` | A hostname to match. Call multiple times to register multiple hosts. If omitted, the host is derived from `baseUrl` automatically.                                                                                                                                           |
 | `path("/manga/..*")`  | A path pattern in Android [`pathPattern`](https://developer.android.com/guide/topics/manifest/data-element#path) syntax. Call multiple times to match multiple paths. At least one `path()` call is required; a `deeplink {}` block with no paths produces no intent filter. |
 
+In a `pathPattern`, `.*` stops at the first occurrence of the character that follows it and never backtracks, so
+`/..*-chapter-..*` misses every title with a hyphen. Match a fixed prefix such as `/manga/..*`, or `/..*`, and sort
+the links out in `getMangaByUrl`.
+
 Multiple `deeplink {}` blocks create independent intent filters, which is useful when different hosts or path groups must be handled separately:
 
 ```kotlin
@@ -292,7 +296,7 @@ If the extension uses a theme (via `theme = "<theme_name>"`), deeplinks defined 
 Once deeplinks are declared, implement URL handling. When a deeplink is opened on the device, the app fires a
 search with the full URL as the query.
 
-On `KeiSource`, simply implement `getMangaByUrl`:
+On `KeiSource`, simply implement `getMangaByUrl`, returning the full details so the app doesn't fetch them again:
 
 ```kotlin
 import keiyoushi.source.model.SManga
@@ -302,10 +306,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
     if (url.host != baseUrl.toHttpUrl().host) return null
     val id = url.pathSegments.getOrNull(1) ?: return null
-    return SManga(
-        url = id,
-        title = ...,
-    )
+    return getMangaUpdate(SManga(url = id, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
 }
 ```
 

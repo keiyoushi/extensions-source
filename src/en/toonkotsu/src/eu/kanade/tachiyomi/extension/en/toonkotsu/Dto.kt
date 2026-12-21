@@ -2,28 +2,29 @@ package eu.kanade.tachiyomi.extension.en.toonkotsu
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
+import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 
-@Serializable
-class BrowseDto(val result: BrowseResultDto?)
+private val DATE_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE
+
+// The site serves the first 250 pages of a listing
+private const val MAX_PAGES = 250
 
 @Serializable
-class BrowseResultDto(
+class MangaListDto(
     val items: List<MangaDto>,
     private val page: Int,
     private val pages: Int,
 ) {
     // `page` counts from 0
-    val hasNextPage get() = page + 1 < pages
+    val hasNextPage get() = page + 1 < minOf(pages, MAX_PAGES)
 }
 
 @Serializable
@@ -40,26 +41,21 @@ class MangaDto(
     private val artists: List<String> = emptyList(),
     private val demographic: String?,
     private val tagNames: List<String> = emptyList(),
-    // An object on listing cards, a reference to the cover's on the series page
-    private val editions: JsonElement?,
+    private val editions: EditionsDto?,
 ) {
     fun genres() = listOfNotNull(demographic?.replaceFirstChar(Char::uppercase)) + tagNames
 
     // The site's covers setting: English edition by default, else the original's
-    private fun coverFile(english: Boolean, editions: EditionsDto?): String? {
-        val englishEdition = editions?.e?.let { "ed-e-$it.webp" }
-        val originalEdition = editions?.o?.let { "ed-o-$it.webp" }
+    private fun coverFile(english: Boolean): String? {
+        val englishEdition = editions?.english?.let { "ed-e-$it.webp" }
+        val originalEdition = editions?.original?.let { "ed-o-$it.webp" }
         return (if (english) englishEdition ?: originalEdition else originalEdition ?: englishEdition) ?: cover
     }
 
-    fun toSManga(
-        baseUrl: String,
-        englishCovers: Boolean,
-        editions: EditionsDto? = (this.editions as? JsonObject)?.parseAs(),
-    ) = SManga(
+    fun toSManga(imageUrl: String, englishCovers: Boolean) = SManga(
         url = id,
         title = title,
-        thumbnailUrl = coverFile(englishCovers, editions)?.let { "$baseUrl/api/cover/$id/$it" },
+        thumbnailUrl = coverFile(englishCovers)?.let { "$imageUrl/api/cover/$id/$it" },
         author = authors.joinToString().ifEmpty { null },
         artist = artists.joinToString().ifEmpty { null },
         genres = genres(),
@@ -74,22 +70,10 @@ class MangaDto(
 }
 
 @Serializable
-class EditionsDto(val e: String?, val o: String?)
-
-@Serializable
-class CoverDto(val editions: EditionsDto?)
-
-@Serializable
-class MangaPageDto(
-    val manga: MangaDto,
-    val groups: List<RelatedGroupDto> = emptyList(),
+class EditionsDto(
+    @SerialName("e") val english: String?,
+    @SerialName("o") val original: String?,
 )
-
-@Serializable
-class RelatedGroupDto(val items: List<RelatedItemDto>)
-
-@Serializable
-class RelatedItemDto(val manga: MangaDto)
 
 @Serializable
 class DescriptionDto(val text: String)
@@ -99,12 +83,6 @@ class TagListDto(val tags: List<TagDto>)
 
 @Serializable
 class TagDto(val name: String, val spoiler: Boolean)
-
-@Serializable
-class LdScriptDto(@SerialName("dangerouslySetInnerHTML") val content: LdContentDto)
-
-@Serializable
-class LdContentDto(@SerialName("__html") val json: String)
 
 @Serializable
 class LdJsonDto(val alternateName: List<String> = emptyList())
@@ -124,10 +102,11 @@ class ChapterDto(
     private val volume: JsonPrimitive?,
     val number: String?,
     private val title: String?,
-    private val pages: Int,
+    val pages: Int,
     private val date: String?,
     private val groups: List<String> = emptyList(),
-    private val also: List<String> = emptyList(),
+    // Uploads the site's list leaves out
+    val alt: Boolean = false,
 ) {
     // The site's key for one chapter: volume and number when numbering restarts, a number, else the title or id
     fun key(numbersReset: Boolean): String = when {
@@ -148,23 +127,11 @@ class ChapterDto(
         name = name,
         chapterNumber = number?.toFloatOrNull() ?: -1f,
         scanlators = groups,
-        dateUpload = Instant.tryParse(date),
+        // A timestamp, or a plain date on some uploads
+        dateUpload = if (date?.length == 10) DATE_FORMAT.tryParseDate(date) else Instant.tryParse(date),
         memo = buildJsonObject { put("pages", pages) },
     )
-
-    // Uploads the site's list and reader leave out; their group and page count come from their own reader page
-    fun otherUploads() = also.map { id ->
-        SChapter(
-            url = id,
-            name = name,
-            chapterNumber = number?.toFloatOrNull() ?: -1f,
-            scanlators = listOf("Another upload"),
-        )
-    }
 }
-
-@Serializable
-class ReaderChapterDto(val pages: Int)
 
 @Serializable
 class TagsDto(val tags: List<FilterTagDto>)
