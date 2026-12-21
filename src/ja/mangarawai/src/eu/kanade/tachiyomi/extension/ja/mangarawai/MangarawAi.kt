@@ -31,6 +31,7 @@ import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Source
 abstract class MangarawAi : KeiSource() {
@@ -149,6 +150,6 @@ abstract class MangarawAi : KeiSource() {
         private const val MEMO_MANGA_ID = "manga_id"
         private const val MEMO_MANGA_SLUG = "manga_slug"
 
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy年MM月dd日")
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy年MM月dd日", Locale.ROOT)
     }
 }
