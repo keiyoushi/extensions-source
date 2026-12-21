@@ -5,11 +5,13 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import okio.ByteString.Companion.decodeHex
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.PrivateKey
 
-// Decrypts the images ImageToken hands out with a `cpx` parameter.
+private val JPEG_SIGNATURE = "ffd8ff".decodeHex()
+
 class ImageInterceptor(private val privateKey: PrivateKey) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -17,6 +19,12 @@ class ImageInterceptor(private val privateKey: PrivateKey) : Interceptor {
         val url = response.request.url
         val cpx = url.queryParameter("cpx") ?: return response
         if (!response.isSuccessful) return response
+        // Original quality can return a plain JPEG even when the URL contains cpx.
+        val type = response.body.contentType()
+        if (type?.type == "image" && type.subtype == "jpeg" && response.body.source().rangeEquals(0, JPEG_SIGNATURE)) {
+            return response
+        }
+
         val ts = url.queryParameter("ts")?.toLong(16) ?: throw IOException("Image url without ts")
         val encrypted = Buffer()
         response.body.source().use { it.readAll(encrypted) }
