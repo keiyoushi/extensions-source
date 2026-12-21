@@ -6,6 +6,8 @@ import keiyoushi.source.internal.AppSupport
 import keiyoushi.utils.MarkdownDescription
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.absoluteValue
+import kotlin.math.truncate
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
@@ -118,7 +120,10 @@ internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.url = url
     val locked = contentAccess is SChapter.ContentAccess.Locked || contentAccess is SChapter.ContentAccess.Scheduled
     it.name = (if (locked && !AppSupport.contentAccess) "🔒 " else "") + name + (if (hasMusic && !AppSupport.chapterMusic) " ♫" else "")
+    // Still the only number apps without tachiyomix 1.7 have, and the one they order by
     it.chapter_number = chapterNumber
+    if (AppSupport.chapterNumber) it.number = number?.toLibNumber()
+    if (AppSupport.chapterVolume) it.volume = volume?.toString()
     if (AppSupport.scanlators) {
         it.scanlators = scanlators
     } else {
@@ -126,22 +131,41 @@ internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     }
     it.date_upload = dateUpload
     it.memo = memo
+    if (AppSupport.chapterLanguage) it.language = language
     if (AppSupport.chapterThumbnail) it.thumbnail = thumbnail?.toLib()
     if (AppSupport.contentAccess) it.contentAccess = contentAccess.toLib()
+    if (AppSupport.chapterNote) it.note = note
+    if (AppSupport.chapterStats) it.stats = LibSChapter.Stats(stats.views, stats.likes)
     if (AppSupport.chapterMusic) it.hasMusic = hasMusic
 }
 
 internal fun LibSChapter.toCore(): SChapter = SChapter(
     url = url,
     name = name,
-    chapterNumber = chapter_number,
+    volume = if (AppSupport.chapterVolume) volume?.toCoreVolume() else null,
+    number = if (AppSupport.chapterNumber) number?.toCoreNumber() else chapter_number.toCoreNumber(),
     scanlators = if (AppSupport.scanlators) scanlators else scanlator.splitList(),
     dateUpload = date_upload,
+    language = if (AppSupport.chapterLanguage) language else null,
     thumbnail = if (AppSupport.chapterThumbnail) thumbnail?.toCore() else null,
     contentAccess = if (AppSupport.contentAccess) contentAccess.toCore() else SChapter.ContentAccess.Open,
-    hasMusic = AppSupport.chapterMusic && hasMusic,
+    note = if (AppSupport.chapterNote) note else null,
+    stats = if (AppSupport.chapterStats) SChapter.Stats(stats.views, stats.likes) else SChapter.Stats(),
     memo = memo,
+    hasMusic = AppSupport.chapterMusic && hasMusic,
 )
+
+/** The lib's chapter number format: a whole number without a decimal part, `"nan"` for an unknown one. */
+internal fun Double.toLibNumber(): String = when {
+    !isFinite() -> "nan"
+    this == truncate(this) && absoluteValue < 1e15 -> toLong().toString()
+    else -> toString()
+}
+
+// A trailing letter ("1a") has no place in a Double; "nan" and anything unreadable stay unknown
+internal fun String.toCoreNumber(): Double = trimEnd { it.isLetter() }.toDoubleOrNull() ?: Double.NaN
+
+internal fun String.toCoreVolume(): Int? = toCoreNumber().takeIf { it.isFinite() }?.toInt()
 
 // The (index, url, imageUrl, uri) constructor and index are the ones every app has
 @Suppress("DEPRECATION")

@@ -11,7 +11,12 @@ import eu.kanade.tachiyomi.source.model.SMangaUpdate as LibSMangaUpdate
  */
 internal object AppSupport {
     var chapterThumbnail = LibSChapter::class.java.has("getThumbnail")
+    var chapterNumber = LibSChapter::class.java.has("getNumber")
+    var chapterVolume = LibSChapter::class.java.has("getVolume")
+    var chapterLanguage = LibSChapter::class.java.has("getLanguage")
     var contentAccess = LibSChapter::class.java.has("getContentAccess")
+    var chapterNote = LibSChapter::class.java.has("getNote")
+    var chapterStats = LibSChapter::class.java.has("getStats")
     var chapterMusic = LibSChapter::class.java.has("getHasMusic")
     var pageMusic = LibPage::class.java.has("getMusicKey")
     var altTitles = LibSManga::class.java.has("getAltTitles")

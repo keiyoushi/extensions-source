@@ -308,8 +308,16 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 
 #### Chapter
 
-- Keep the site's chapter names as they are. Set `SChapter.chapterNumber` only from a number the site gives, not
-  from a position in the list; left at `-1`, the app parses it from the name.
+- Keep the site's chapter names as they are. Set `SChapter.number` only from a number the site gives, not from a
+  position in the list; left at its `Double.NaN` default, the app reads the number off the name. Set it to `null`
+  only for a chapter the site leaves unnumbered, which stops the app looking. Set `SChapter.volume` when the site
+  groups chapters into volumes; it stays `null` when the site doesn't say ([older apps](#apps-without-tachiyomix-17)).
+
+- In a source with `lang = "all"`, set `SChapter.language` to the chapter's language as an IETF BCP 47 tag; other
+  sources leave it `null` ([older apps](#apps-without-tachiyomix-17)).
+
+- Set `SChapter.note` to a short piece of text the site shows next to the chapter, such as when a locked chapter
+  unlocks. Set `SChapter.stats` to the chapter's view and like counts ([older apps](#apps-without-tachiyomix-17)).
 
 - `SChapter.dateUpload` is the [UNIX Epoch time](https://en.wikipedia.org/wiki/Unix_time)
   **expressed in milliseconds**.
@@ -371,6 +379,8 @@ Set these regardless of the app. Apps built on an older tachiyomix handle them a
 | `SManga.altTitles`, `externalLinks`                       | In the description, under English headings.                         |
 | `SManga.rating`, `stats`, `extraInfo`                     | In the description.                                                 |
 | `SManga.language`, `originalLanguage`                     | Ignored; keep any language or type genre tags.                      |
+| `SChapter.number`                                         | Sent as the old `chapter_number`; `NaN` as `-1`, `null` as `-2`.    |
+| `SChapter.volume`, `language`, `note`, `stats`            | Ignored; the chapter name is left as the source wrote it.           |
 | `SChapter.thumbnail`                                      | Not shown.                                                          |
 | `SChapter.hasMusic`, `Page.musicKey`                      | No music; ` ♫` is appended to the chapter name.                     |
 | `supportsRelatedMangas`, `getRelatedMangaList`            | Not called, except on Komikku.                                      |
