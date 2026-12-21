@@ -30,6 +30,7 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.net.URLEncoder
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -39,6 +40,7 @@ import kotlin.uuid.Uuid
 abstract class CrunchyrollManga : KeiSource() {
     private val preferences by getPreferencesLazy()
     private val apiUrl get() = "https://$API_HOST/api_web/v2"
+    private val loginCookie get() = client.cookieJar.loadForRequest(baseUrl.toHttpUrl()).firstOrNull { it.name == "etp_rt" }?.value
     private val uuid: String by lazy {
         preferences.getString(UUID_PREF, null)
             ?: Uuid.random().toString().also { preferences.edit().putString(UUID_PREF, it).apply() }
@@ -46,21 +48,7 @@ abstract class CrunchyrollManga : KeiSource() {
 
     private var token = ""
     private var tokenExpiry = Instant.DISTANT_PAST
-    private val tokenRequest by lazy {
-        val body = FormBody.Builder()
-            .add("grant_type", "etp_rt_cookie")
-            .add("device_id", uuid)
-            .add("device_type", "Chrome on Android")
-            .build()
-
-        Request.Builder()
-            .url("$baseUrl/auth/v1/token")
-            .headers(headers)
-            .header("Authorization", Credentials.basic(CLIENT_ID, ""))
-            .post(body)
-            .fetch(Fetch.XHR.from("$baseUrl/manga"))
-            .build()
-    }
+    private var tokenCookie: String? = null
 
     override fun getHomeUrl() = "$baseUrl/manga"
 
@@ -117,7 +105,9 @@ abstract class CrunchyrollManga : KeiSource() {
             .build()
 
         val titleInfo = client.get(url, Fetch.XHR.from(getMangaUrl(manga))).parseAs<ApiResponse<TitleDetailResult>>().result.titleInfo
-        return SMangaUpdate(titleInfo.toSManga(), titleInfo.toSChapters())
+        val tokenPayload = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(accessToken().split(".")[1])
+        val locked = !tokenPayload.decodeToString().parseAs<TokenPayload>().hasMangaAccess
+        return SMangaUpdate(titleInfo.toSManga(), titleInfo.toSChapters(locked))
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/reader/${chapter.memo.getString("title_id")}/${chapter.url}"
@@ -129,7 +119,7 @@ abstract class CrunchyrollManga : KeiSource() {
             .build()
 
         val response = client.get(url, Fetch.XHR.from(getChapterUrl(chapter))).parseAs<ApiResponse<JsonElement>>()
-        if (response.status != "success") throw IOException("Subscribe to Crunchyroll Manga to read this chapter.")
+        if (response.status != "success") throw IOException("Log in via WebView and subscribe to Crunchyroll Manga.")
         val info = response.result.parseAs<PrepareReadingResult>().info
         val meta = client.get("${info.contentUrl}viewer-meta.json${info.s}", Fetch.XHR.from(getChapterUrl(chapter))).parseAs<ViewerMeta>()
         return meta.pages.mapIndexed { index, page ->
@@ -180,23 +170,42 @@ abstract class CrunchyrollManga : KeiSource() {
 
     @Synchronized
     private fun accessToken(): String {
-        if (Clock.System.now() >= tokenExpiry) {
-            val result = client.newCall(tokenRequest).execute().use { response ->
-                if (!response.isSuccessful) throw IOException("Log in via WebView.")
-                response.parseAs<Token>()
-            }
+        val cookie = loginCookie
+        if (Clock.System.now() < tokenExpiry && cookie == tokenCookie) return token
 
-            token = result.accessToken
-            tokenExpiry = Clock.System.now() + (result.expiresIn - 30).seconds
-        }
+        val result = cookie?.let { fetchToken("etp_rt_cookie", CLIENT_ID) }
+            ?: fetchToken("client_id", ANONYMOUS_CLIENT_ID)
+            ?: throw IOException("Failed to get a Crunchyroll token")
 
+        token = result.accessToken
+        tokenExpiry = Clock.System.now() + (result.expiresIn - 30).seconds
+        tokenCookie = loginCookie
         return token
+    }
+
+    private fun fetchToken(grantType: String, clientId: String): Token? {
+        val body = FormBody.Builder()
+            .add("grant_type", grantType)
+            .add("device_id", uuid)
+            .add("device_type", "Chrome on Android")
+            .build()
+
+        val request = Request.Builder()
+            .url("$baseUrl/auth/v1/token")
+            .headers(headers)
+            .header("Authorization", Credentials.basic(clientId, ""))
+            .post(body)
+            .fetch(Fetch.XHR.from("$baseUrl/manga"))
+            .build()
+
+        return client.newCall(request).execute().use { if (it.isSuccessful) it.parseAs<Token>() else null }
     }
 
     companion object {
         private const val API_SALT = "s@!p96xu}0Y0"
         private const val API_SECRET = """>%<]($"!=)\&~[|#"""
         private const val CLIENT_ID = "fqulsd7faq9vicnd95jc"
+        private const val ANONYMOUS_CLIENT_ID = "cr_web"
         private const val PAGE_SIZE = 100
         private const val UUID_PREF = "uuid"
     }

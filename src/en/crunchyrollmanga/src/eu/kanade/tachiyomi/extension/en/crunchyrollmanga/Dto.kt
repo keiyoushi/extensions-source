@@ -19,6 +19,17 @@ class Token(
 )
 
 @Serializable
+class TokenPayload(
+    private val benefits: List<String>?,
+) {
+    val hasMangaAccess: Boolean
+        get() {
+            val benefits = benefits.orEmpty()
+            return "cr_premium_plus" in benefits || ("cr_manga" in benefits && ("cr_fan_pack" in benefits || "cr_premium" in benefits))
+        }
+}
+
+@Serializable
 class ApiResponse<T>(
     val status: String,
     val result: T,
@@ -93,7 +104,7 @@ class TitleInfo(
             .build(),
     )
 
-    fun toSChapters() = contentsList.map { it.toSChapter(titleId) }
+    fun toSChapters(locked: Boolean) = contentsList.map { it.toSChapter(titleId, locked) }
 }
 
 @Serializable
@@ -113,9 +124,9 @@ class Content(
     @SerialName("chapter_no") private val chapterNo: String?,
     @SerialName("open_dt") private val openDate: String?,
 ) {
-    fun toSChapter(titleId: String) = SChapter(
+    fun toSChapter(titleId: String, locked: Boolean) = SChapter(
         url = contentId,
-        name = contentName,
+        name = if (locked) "🔒 $contentName" else contentName,
         chapterNumber = chapterNo?.toFloatOrNull() ?: -1f,
         dateUpload = dateFormat.tryParseDate(openDate),
         memo = buildJsonObject {
