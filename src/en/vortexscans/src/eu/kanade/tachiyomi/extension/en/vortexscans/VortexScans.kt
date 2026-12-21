@@ -6,4 +6,5 @@ import keiyoushi.annotation.Source
 @Source
 abstract class VortexScans : Iken() {
     override val hideNovelsListedAsComics = true
+    override val chapterPagesFromHtml = true
 }

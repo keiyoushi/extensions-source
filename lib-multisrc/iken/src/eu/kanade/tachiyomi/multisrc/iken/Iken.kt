@@ -343,7 +343,7 @@ abstract class Iken :
         val id = chapter.memo["id"]?.int ?: throw Exception("Refresh Chapter List")
         if (chapterPagesFromHtml) {
             val urls = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-                .select("img[data-reader-page-image]")
+                .select("img[data-reader-page-image], .comic-images-wrapper img")
                 .map { it.absUrl("src") }
             updateViews(null, id)
             return urls.mapIndexed { idx, url -> Page(idx, imageUrl = url) }
