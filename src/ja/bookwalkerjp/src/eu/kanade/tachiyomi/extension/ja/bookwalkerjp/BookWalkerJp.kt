@@ -276,7 +276,8 @@ abstract class BookWalkerJp :
         client.get(refreshUrl, Fetch.XHR).parseAs<PublusContent>().authInfo?.toAuth(bid = "0")
     }
 
-    override fun getChapterUrl(chapter: SChapter): String = chapter.memo[VIEWER_URL]?.string ?: throw Exception("チャプターリストを更新してください。")
+    override fun getChapterUrl(chapter: SChapter): String = chapter.memo[VIEWER_URL]?.string?.toBrowserViewerUrl(chapter.url)
+        ?: throw Exception("チャプターリストを更新してください。")
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = client.get(getChapterUrl(chapter), Fetch.DOCUMENT, ensureSuccess = false).use { it.request.url }
