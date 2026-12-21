@@ -8,7 +8,6 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
-import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -19,12 +18,17 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
-import okhttp3.CacheControl
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 @Source
 abstract class Coolmic :
@@ -37,7 +41,7 @@ abstract class Coolmic :
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addCookie("is_mature" to "true")
-        addInterceptor(ImageInterceptor())
+        addInterceptor(::resignExpiredPage)
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 3 }))
@@ -55,7 +59,7 @@ abstract class Coolmic :
             .addQueryParameter("search_field", "all")
             .addQueryParameter("sort", sort)
             .apply {
-                if (!status.isNullOrEmpty()) {
+                if (status != null) {
                     val (name, number) = status.split(":")
                     addQueryParameter("status_filters[0][field]", name)
                     addQueryParameter("status_filters[0][value]", number)
@@ -68,12 +72,20 @@ abstract class Coolmic :
         return MangasPage(mangas, hasNextPage)
     }
 
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != domain || url.pathSegments.firstOrNull() != "titles") return null
+        val id = url.pathSegments.getOrNull(1)?.toIntOrNull()?.toString() ?: return null
+        return fetchTitlePage(id).title.toSManga(id).apply { initialized = true }
+    }
+
     override fun getFilterList(data: JsonElement?) = FilterList(
         SortFilter(),
         StatusFilter(),
     )
 
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/titles/${manga.url}"
+    override fun getMangaUrl(manga: SManga): String = titleUrl(manga.url)
+
+    private fun titleUrl(titleId: String) = "$baseUrl/titles/$titleId"
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -81,7 +93,7 @@ abstract class Coolmic :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val result = client.get(getMangaUrl(manga), Fetch.DOCUMENT).parsePageObjects()
+        val result = fetchTitlePage(manga.url)
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
         val updatedChapters = result.episodes
@@ -89,64 +101,58 @@ abstract class Coolmic :
             .map { it.toSChapter() }
             .reversed()
 
-        return SMangaUpdate(
-            result.title.toSManga().apply { url = manga.url },
-            updatedChapters,
-        )
+        return SMangaUpdate(result.title.toSManga(manga.url), updatedChapters)
     }
 
-    private fun Response.parsePageObjects(): DetailsResponse = asJsoup().selectFirst("title-page")!!.attr(":page-objects").parseAs()
+    private suspend fun fetchTitlePage(titleId: String): DetailsResponse = client.get(titleUrl(titleId), Fetch.DOCUMENT).asJsoup()
+        .selectFirst("title-page")!!
+        .attr(":page-objects")
+        .parseAs()
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/episodes/${chapter.url}"
+    override fun getChapterUrl(chapter: SChapter): String = episodeUrl(chapter.url)
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val result = client.get("$apiUrl/viewer/comic/secure_episodes/${chapter.url}", Fetch.XHR).parseAs<ViewerResponse>()
-        if (result.imageData.isNullOrEmpty()) throw Exception("Log in via WebView and purchase this chapter to read.")
-        return result.imageData.map {
-            Page(it.num - 1, it.path)
+    private fun episodeUrl(episodeId: String) = "$baseUrl/episodes/$episodeId"
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = fetchImageUrls(chapter.url).mapIndexed { index, url ->
+        Page(index, imageUrl = url.newBuilder().fragment(chapter.url).build().toString())
+    }
+
+    private suspend fun fetchImageUrls(episodeId: String): List<HttpUrl> = client.get("$apiUrl/viewer/comic/episodes/$episodeId", Fetch.XHR.from(episodeUrl(episodeId)))
+        .parseAs<ViewerResponse>()
+        .imageData
+        ?.map { it.path.toHttpUrl() }
+        ?: throw Exception("Log in via WebView and purchase this chapter to read.")
+
+    // Page links are signed for 20 minutes; the fragment holds the episode id
+    private fun resignExpiredPage(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val episodeId = request.url.fragment ?: return chain.proceed(request)
+        val response = chain.proceed(request)
+        if (response.code != 403) return response
+        response.close()
+
+        val url = resignedPages(episodeId).firstOrNull { it.encodedPath == request.url.encodedPath }
+            ?: throw IOException("Page not found in episode $episodeId")
+        return chain.proceed(request.newBuilder().url(url).build())
+    }
+
+    // Last re-signed episode, so its other expired pages need no further request
+    private var resigned: ResignedPages? = null
+
+    @Synchronized
+    private fun resignedPages(episodeId: String): List<HttpUrl> {
+        val now = Clock.System.now()
+        resigned?.let { if (it.episodeId == episodeId && now - it.fetchedAt < RESIGNED_TTL) return it.urls }
+        val urls = try {
+            runBlocking { fetchImageUrls(episodeId) }
+        } catch (e: Exception) {
+            throw e as? IOException ?: IOException(e.message, e)
         }
+        resigned = ResignedPages(episodeId, now, urls)
+        return urls
     }
 
-    override suspend fun getImageUrl(page: Page): String {
-        val response = client.get(page.url, Fetch.XHR)
-        val url = response.request.url
-        val result = response.parseAs<PageResponse>()
-        val key = fetchKey(result.kmsEncryptedDataKey, result.fileName)
-        return url.newBuilder().fragment("key=$key").build().toString()
-    }
-
-    private suspend fun fetchKey(encryptedKey: String, fileName: String): String {
-        var response = requestKey(encryptedKey, fileName, csrfToken())
-        if (!response.isSuccessful) {
-            response.close()
-            response = requestKey(encryptedKey, fileName, csrfToken(refresh = true))
-        }
-        return response.parseAs<KeyResponse>().decryptedKey
-    }
-
-    private suspend fun requestKey(encryptedKey: String, fileName: String, token: String): Response {
-        val newHeaders = headers.newBuilder()
-            .set("X-CSRF-TOKEN", token)
-            .set("X-Requested-With", "XMLHttpRequest")
-            .build()
-        return client.post(
-            "$apiUrl/decryption_keys",
-            newHeaders,
-            Fetch.XHR,
-            KeyRequestBody(encryptedKey, fileName).toJsonRequestBody(),
-            ensureSuccess = false,
-        )
-    }
-
-    private var cachedCsrfToken: String? = null
-
-    private suspend fun csrfToken(refresh: Boolean = false): String {
-        if (refresh) cachedCsrfToken = null
-        return cachedCsrfToken ?: client.get(baseUrl, Fetch.DOCUMENT, CacheControl.FORCE_NETWORK).asJsoup()
-            .selectFirst("meta[name=csrf-token]")!!
-            .attr("content")
-            .also { cachedCsrfToken = it }
-    }
+    private class ResignedPages(val episodeId: String, val fetchedAt: Instant, val urls: List<HttpUrl>)
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
@@ -159,5 +165,6 @@ abstract class Coolmic :
     companion object {
         private const val HIDE_LOCKED_PREF_KEY = "hide_locked"
         private const val SEARCH_SIZE = 20
+        private val RESIGNED_TTL = 15.minutes
     }
 }
