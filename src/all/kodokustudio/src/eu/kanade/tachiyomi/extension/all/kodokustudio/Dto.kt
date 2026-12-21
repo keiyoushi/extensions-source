@@ -14,13 +14,13 @@ class SeriesDto(
     private val description: String?,
     private val coverUrl: String?,
 ) {
-    fun toSManga(languageCode: String) = SManga.create().apply {
-        url = "$slug/$languageCode"
-        title = "${this@SeriesDto.title} [${languageCode.uppercase()}]"
-        thumbnailUrl = coverUrl
-        description = this@SeriesDto.description
-        status = SManga.Status.ONGOING
-    }
+    fun toSManga(languageCode: String) = SManga(
+        url = "$slug/$languageCode",
+        title = "$title [${languageCode.uppercase()}]",
+        thumbnailUrl = coverUrl,
+        description = description,
+        status = SManga.Status.UNKNOWN,
+    )
 }
 
 @Serializable
@@ -31,12 +31,12 @@ class ChapterEntryDto(
     private val uploadedAt: String?,
     private val availableAt: String?,
 ) {
-    fun toSChapter() = SChapter.create().apply {
-        url = "${this@ChapterEntryDto.chapterNumber}/$languageCode"
-        name = "${if (available) "" else "🔒 "}Chapter ${this@ChapterEntryDto.chapterNumber}"
-        chapterNumber = this@ChapterEntryDto.chapterNumber.toFloatOrNull() ?: 0f
-        dateUpload = Instant.tryParse(availableAt ?: uploadedAt ?: "")
-    }
+    fun toSChapter() = SChapter(
+        url = "$chapterNumber/$languageCode",
+        name = "${if (available) "" else "🔒 "}Chapter $chapterNumber",
+        chapterNumber = chapterNumber.toFloatOrNull() ?: -1f,
+        dateUpload = Instant.tryParse(availableAt ?: uploadedAt ?: ""),
+    )
 }
 
 @Serializable
