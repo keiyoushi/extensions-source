@@ -191,7 +191,7 @@ abstract class OniSaga : KeiSource() {
 
     // A chapter is a link (a row with its release when it's in other languages too), or a list of versions when
     // several groups have it
-    private fun Element.toSChapters(slug: String, language: String?): List<SChapter> {
+    private fun Element.toSChapters(slug: String, unitLanguage: String?): List<SChapter> {
         val row = selectFirst("> summary") ?: this
         val label = row.selectFirst("> span:has(> [data-read-text])")!!.ownText()
         val title = row.selectFirst("> span[dir=auto]")?.text()
@@ -207,7 +207,7 @@ abstract class OniSaga : KeiSource() {
                 setName(label, title)
                 dateUpload = Instant.tryParse(version.selectFirst("time[datetime]")?.attr("datetime"))
                 val group = version.select("a[href^=/group/]").joinToString { it.text() }.ifEmpty { null }
-                scanlators = listOfNotNull(listOfNotNull(language?.uppercase(), group).joinToString(" - ").ifEmpty { null })
+                scanlators = listOfNotNull(listOfNotNull(unitLanguage?.uppercase(), group).joinToString(" - ").ifEmpty { null })
             }
         }
     }

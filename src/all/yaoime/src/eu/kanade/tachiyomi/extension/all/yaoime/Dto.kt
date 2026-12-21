@@ -48,10 +48,10 @@ class ChapterListDto(
         }
     }
 
-    private fun VariantDto.toSChapter(label: String, number: Float, date: Long, names: Map<String, String>) = SChapter.create().apply {
+    private fun VariantDto.toSChapter(label: String, chapterNo: Double, date: Long, names: Map<String, String>) = SChapter.create().apply {
         url = id.toString()
         name = label
-        chapterNumber = number
+        number = chapterNo
         dateUpload = date
         scanlators = listOfNotNull(names[s.toString()] ?: sources[s.toString()])
         memo = buildJsonObject { put(MEMO_SOURCE, s) }
@@ -61,9 +61,9 @@ class ChapterListDto(
 @Serializable
 class ChapterGroupDto(
     val label: String,
-    val num: Float? = null,
+    val num: Double? = null,
     private val numReal: Int,
-    val vol: Float? = null,
+    val vol: Double? = null,
     val createdAt: Long,
     private val extra: Boolean = false,
     val variants: List<VariantDto>,
@@ -72,7 +72,7 @@ class ChapterGroupDto(
 
     val wholeNumber get() = floor(num!!)
 
-    val number get() = num?.takeIf { numReal == 1 } ?: -1f
+    val number get() = num?.takeIf { numReal == 1 } ?: Double.NaN
 }
 
 @Serializable

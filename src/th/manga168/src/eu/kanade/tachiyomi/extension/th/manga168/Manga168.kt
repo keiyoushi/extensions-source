@@ -133,16 +133,16 @@ abstract class Manga168 : KeiSource() {
         }
 
         val chapterList = series.chapters.mapNotNull { ch ->
-            val number = ch.number ?: return@mapNotNull null
+            val chapterNo = ch.number ?: return@mapNotNull null
             if (ch.id.isEmpty()) return@mapNotNull null
             SChapter.create().apply {
                 url = "/manga/$slug/chapter/${ch.id}"
-                name = ch.title?.ifEmpty { null } ?: "Chapter ${number.toDisplayString()}"
-                chapterNumber = number.toFloat()
+                name = ch.title?.ifEmpty { null } ?: "Chapter ${chapterNo.toDisplayString()}"
+                number = chapterNo
                 dateUpload = ch.updatedAt.toEpochMillis()
                 memo = buildJsonObject {
                     put("mangaId", JsonPrimitive(series.id))
-                    put("number", JsonPrimitive(number))
+                    put("number", JsonPrimitive(chapterNo))
                 }
             }
         }.sortedByDescending { it.chapterNumber }

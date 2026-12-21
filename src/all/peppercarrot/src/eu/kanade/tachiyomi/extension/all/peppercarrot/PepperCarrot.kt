@@ -126,7 +126,7 @@ abstract class PepperCarrot :
             .let { (it.size downTo 1) zip it }
             .filter { it.second.hasClass("translated") }
 
-        return translatedChapters.map { (number, it) ->
+        return translatedChapters.map { (chapterNo, it) ->
             SChapter.create().apply {
                 url = it.selectFirst(Evaluator.Tag("a"))!!.attr("href").removePrefix(baseUrl)
                 name = it.selectFirst(Evaluator.Tag("img"))!!.attr("title").run {
@@ -139,7 +139,7 @@ abstract class PepperCarrot :
                 dateUpload = it.selectFirst(Evaluator.Tag("figcaption"))?.text()?.let { text ->
                     dateRegex.find(text)?.value?.let { date -> dateFormat.tryParseDate(date, ZoneOffset.UTC) }
                 } ?: 0L
-                chapterNumber = number.toFloat()
+                number = chapterNo.toDouble()
             }
         }
     }
