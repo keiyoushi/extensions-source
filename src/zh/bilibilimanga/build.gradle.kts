@@ -13,7 +13,7 @@ dependencies {
 
 keiyoushi {
     name = "BILIBILI MANGA"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
 
     source {
