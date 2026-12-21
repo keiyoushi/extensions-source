@@ -2,13 +2,13 @@ package eu.kanade.tachiyomi.extension.es.codearc
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.time.Instant
-
-private const val CDN_HOST = "https://cdn.codearctraducciones.com"
 
 @Serializable
 class SearchResponseDto(
@@ -19,15 +19,13 @@ class SearchResponseDto(
 class SearchItemDto(
     private val slug: String,
     private val titulo: String,
-    private val portada: String? = null,
+    private val portada: String?,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = "/$slug"
-        title = titulo
-        thumbnailUrl = portada?.let {
-            if (it.startsWith("http")) it else "$baseUrl$it"
-        }
-    }
+    fun toSManga() = SManga(
+        url = "/$slug",
+        title = titulo,
+        thumbnailUrl = portada,
+    )
 }
 
 @Serializable
@@ -36,11 +34,11 @@ class RelatedItemDto(
     private val portada: String,
     private val titulo: String,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = href.toHttpUrl().encodedPath
-        title = titulo
-        thumbnailUrl = portada
-    }
+    fun toSManga() = SManga(
+        url = href.toHttpUrl().encodedPath,
+        title = titulo,
+        thumbnailUrl = portada,
+    )
 }
 
 @Serializable
@@ -66,29 +64,42 @@ class DetailsResponseDto(
     private val sipnosis: String,
     private val chapters: List<ChapterDto>,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = titulo
-        description = sipnosis
-        thumbnailUrl = "$CDN_HOST${portadaUrl.removePrefix("/uploads")}"
-        genres = tagsData.map { it.name }
-
-        artist = artistaData.joinToString { it.name }.ifEmpty { null }
-        author = artistaData.joinToString { it.name }.ifEmpty { null }
-
-        status = when (estadoKey) {
-            "FINALIZADO" -> SManga.Status.COMPLETED
-            "EN_EMISION" -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
-        }
+    fun toSManga(url: String, baseUrl: String): SManga {
+        val domain = baseUrl.toHttpUrl().topPrivateDomain()!!
+        val artists = artistaData.joinToString { it.name }.ifEmpty { null }
+        return SManga(
+            url = url,
+            title = titulo,
+            thumbnailUrl = HttpUrl.Builder()
+                .scheme("https")
+                .apply {
+                    if (portadaUrl.startsWith("r2://data/")) {
+                        host("data.$domain").addPathSegments(portadaUrl.removePrefix("r2://data/"))
+                    } else {
+                        host("cdn.$domain").addPathSegments(portadaUrl.removePrefix("/uploads/"))
+                    }
+                }
+                .build()
+                .toString(),
+            artist = artists,
+            author = artists,
+            status = when (estadoKey) {
+                "FINALIZADO" -> SManga.Status.COMPLETED
+                "EN_EMISION" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder().description(sipnosis).build(),
+            genres = tagsData.map { it.name },
+        )
     }
 
     fun toSChapterList() = chapters.map { chapter ->
-        SChapter.create().apply {
-            url = "/reader/$mangaSlugValue/${chapter.numero}/cascade"
-            name = chapter.titulo?.takeUnless { it == titulo } ?: "Capítulo ${chapter.numero}"
-            chapterNumber = chapter.numero.toFloatOrNull() ?: -1f
-            dateUpload = Instant.tryParse(chapter.createdAt)
-        }
+        SChapter(
+            url = "/reader/$mangaSlugValue/${chapter.numero}/cascade",
+            name = chapter.titulo?.takeUnless { it == titulo } ?: "Capítulo ${chapter.numero}",
+            chapterNumber = chapter.numero.toFloatOrNull() ?: -1f,
+            dateUpload = Instant.tryParse(chapter.createdAt),
+        )
     }
 }
 
@@ -98,6 +109,6 @@ class NameDto(val name: String)
 @Serializable
 class ChapterDto(
     val numero: String,
-    val titulo: String? = null,
+    val titulo: String?,
     @SerialName("created_at") val createdAt: String,
 )
