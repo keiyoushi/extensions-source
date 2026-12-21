@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.ar.dilar
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,16 +14,21 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import okhttp3.CacheControl
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Response
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Dilar : KeiSource() {
 
-    // Popular
+    private val crypto = ResponseCrypto()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val response = client.get("$baseUrl/api/rankings", Fetch.XHR)
@@ -33,8 +39,6 @@ abstract class Dilar : KeiSource() {
         return MangasPage(entries, false)
     }
 
-    // Latest
-
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val response = client.get("$baseUrl/api/series?page=$page", Fetch.XHR)
         val data = response.parseAs<SeriesListDto>()
@@ -43,8 +47,6 @@ abstract class Dilar : KeiSource() {
             .map { it.toSManga() }
         return MangasPage(entries, data.hasNextPage)
     }
-
-    // Search
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val type = filters.firstInstanceOrNull<TypeFilter>()
@@ -68,8 +70,6 @@ abstract class Dilar : KeiSource() {
         return MangasPage(data.rows.map { it.toSManga() }, data.hasNextPage)
     }
 
-    // Filters
-
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData() = client.get("$baseUrl/api/categories", Fetch.XHR)
@@ -88,9 +88,14 @@ abstract class Dilar : KeiSource() {
         },
     )
 
-    // Details & Chapters
-
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() !in SERIES_PATHS) return null
+        val id = url.pathSegments.getOrNull(1)?.toIntOrNull() ?: return null
+        val series = fetchSeries(id.toString()).takeUnless { it.isNovel() } ?: return null
+        return series.toSManga().apply { initialized = true }
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -100,20 +105,18 @@ abstract class Dilar : KeiSource() {
     ): SMangaUpdate = SMangaUpdate(
         manga = manga@{
             if (!fetchDetails) return@manga manga
-            client.get("$baseUrl/api/series/${manga.getMangaId()}", Fetch.XHR)
-                .parseAs<SeriesDto>()
-                .toSManga()
+            fetchSeries(manga.getMangaId()).toSManga()
         },
         chapters = chapters@{
             if (!fetchChapters) return@chapters chapters
-            val response = client.get("$baseUrl/api/series/${manga.getMangaId()}/chapters", Fetch.XHR)
-            response.parseAs<ChapterListDto>().chapters.flatMap { chapter ->
-                chapter.releases.map { it.toSChapter(chapter, manga.url) }
-            }.sortedByDescending { it.chapterNumber }
+            client.get("$baseUrl/api/series/${manga.getMangaId()}/chapters", Fetch.XHR)
+                .parseAs<ChapterListDto>().chapters
+                .flatMap { chapter -> chapter.releases.map { it.toSChapter(chapter, manga.url) } }
         },
     )
 
-    // Pages
+    private suspend fun fetchSeries(id: String): SeriesDto = client.get("$baseUrl/api/series/$id", Fetch.XHR)
+        .parseAs<SeriesDto>()
 
     override fun getChapterUrl(chapter: SChapter): String = baseUrl.toHttpUrl().newBuilder()
         .addPathSegment("reader")
@@ -123,25 +126,72 @@ abstract class Dilar : KeiSource() {
         .toString()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        // Decryption keeps rotating, so let the reader render and read back the image URLs it sets
-        var previous = -1
-        val images = runWebView<List<String>> {
-            domStorageEnabled = true
-            blockImages = true
-            userAgent = headers["User-Agent"]!!
-            poll {
-                evaluateJs(RENDERED_PAGES_SCRIPT) { value ->
-                    val urls = value.parseAs<List<String>>()
-                    if (urls.isNotEmpty() && urls.size == previous) resolve(urls)
-                    previous = urls.size
-                }
+        val releaseId = chapter.url.substringAfterLast("#")
+        val fetch = Fetch.XHR.from(getChapterUrl(chapter))
+        val freeUnlock = client.post("$baseUrl/api/chapters/$releaseId/unlock/free", fetch, EMPTY_BODY, ensureSuccess = false)
+
+        val (release, assets) = when {
+            // Locked behind the uploader's shortener link
+            freeUnlock.code == 409 -> {
+                freeUnlock.close()
+                val release = fetchRelease(releaseId, "X-Unlock-Token", unlockByLink(releaseId, fetch), fetch)
+                release to AssetsDto(release.pages!!, release.storageKey!!)
             }
-            loadUrl(getChapterUrl(chapter))
+            !freeUnlock.isSuccessful -> freeUnlock.throwUnlockError()
+            else -> {
+                val token = freeUnlock.parseAs<UnlockDto>().token
+                val release = fetchRelease(releaseId, "X-Unlock-Free-Chapter", token, fetch)
+                release to crypto.decryptAssets(release.assetsEnc!!, token, release.mediaToken).parseAs<AssetsDto>()
+            }
         }
-        return images.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
+
+        val imageBaseUrl = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegments("uploads/releases/${assets.storageKey}/hq")
+            .build()
+        return assets.pages.sortedBy { it.order }.mapIndexed { index, page ->
+            val imageUrl = imageBaseUrl.newBuilder()
+                .addPathSegment(page.url)
+                .addQueryParameter("t", release.mediaToken)
+                .build()
+            Page(index, imageUrl = imageUrl.toString())
+        }
     }
 
-    // common
+    // The uploader's shortener link: the site accepts the claim once its hop time has passed
+    private suspend fun unlockByLink(releaseId: String, fetch: Fetch): String {
+        val start = client.post("$baseUrl/api/chapters/$releaseId/unlock/start", fetch, EMPTY_BODY, ensureSuccess = false)
+            .also { if (!it.isSuccessful) it.throwUnlockError() }
+            .parseAs<LinkUnlockStartDto>()
+        val ref = SHORTENER_REF_REGEX.find(start.shortenerUrl)!!.groupValues[1]
+        delay(LINK_HOP_TIME)
+        return client.post("$baseUrl/api/chapters/$releaseId/unlock/claim", fetch, LinkUnlockClaimDto(start.grant, ref).toJsonRequestBody(), ensureSuccess = false)
+            .also { if (!it.isSuccessful) it.throwUnlockError() }
+            .parseAs<UnlockDto>().token
+    }
+
+    private fun Response.throwUnlockError(): Nothing {
+        if (header("Content-Type")?.startsWith("application/json") != true) {
+            close()
+            throw HttpException(code)
+        }
+        throw when (val error = parseAs<ApiErrorDto>().code) {
+            null -> HttpException(code)
+            "RATE_LIMITED" -> Exception("طلبات كثيرة، انتظر قليلًا ثم أعد المحاولة")
+            else -> Exception("تعذّر فتح الفصل ($error)، افتحه في WebView")
+        }
+    }
+
+    private suspend fun fetchRelease(releaseId: String, unlockHeader: String, unlockToken: String, fetch: Fetch): ReleaseContentDto {
+        val releaseHeaders = headersBuilder()
+            .set("X-DH-Pub", crypto.publicKey)
+            .set(unlockHeader, unlockToken)
+            .build()
+        // Encrypted to this instance's key pair
+        return client.get("$baseUrl/api/chapters/$releaseId", releaseHeaders, fetch, CacheControl.FORCE_NETWORK)
+            .parseAs<EnvelopeDto>()
+            .let(crypto::decrypt)
+            .parseAs<ReleaseContentDto>()
+    }
 
     private fun SManga.getMangaId(): String = this.url.substringBeforeLast("/")
 
@@ -152,7 +202,10 @@ abstract class Dilar : KeiSource() {
     }
 
     companion object {
-        private const val RENDERED_PAGES_SCRIPT = "Array.from(document.querySelectorAll('img[src*=\"/uploads/releases/\"]'), img => img.src)"
-        private const val NOVEL_TYPE = "99"
+        const val NOVEL_TYPE = "99"
+        private val SERIES_PATHS = setOf("series", "reader")
+        private val EMPTY_BODY = JsonObject(emptyMap()).toJsonRequestBody()
+        private val LINK_HOP_TIME = 6.seconds
+        private val SHORTENER_REF_REGEX = Regex("""/r/\d+\?ref=([\w-]+)""")
     }
 }
