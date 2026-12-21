@@ -115,7 +115,7 @@ class Input(
     val display: String?,
     val page: Int,
     @SerialName("items_per_page")
-    val itemsPerPage: Int? = null,
+    val itemsPerPage: Int?,
     val filters: List<Filter>,
 )
 
