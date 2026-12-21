@@ -88,6 +88,57 @@ class LibConversionsTest {
     }
 
     @Test
+    fun `chapter numbers take the lib's format`() {
+        assertEquals("12", 12.0.toLibNumber())
+        assertEquals("12.5", 12.5.toLibNumber())
+        assertEquals("-1", (-1.0).toLibNumber())
+        assertEquals("nan", Double.NaN.toLibNumber())
+    }
+
+    @Test
+    fun `chapter numbers read back from the lib's format`() {
+        assertEquals(12.0, "12".toCoreNumber(), 0.0)
+        assertEquals(12.5, "12.5".toCoreNumber(), 0.0)
+        assertEquals(1.0, "1a".toCoreNumber(), 0.0)
+        assertEquals(true, "nan".toCoreNumber().isNaN())
+        assertEquals(true, "".toCoreNumber().isNaN())
+        assertEquals(2, "2".toCoreVolume())
+        assertEquals(null, "nan".toCoreVolume())
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `chapterNumber reads and writes number`() {
+        val chapter = SChapter("/a", "Chapter 5")
+        assertEquals(true, chapter.number!!.isNaN())
+        assertEquals(-1.0f, chapter.chapterNumber)
+        chapter.chapterNumber = 5f
+        assertEquals(5.0, chapter.number)
+        chapter.chapterNumber = -1f
+        assertEquals(true, chapter.number!!.isNaN())
+        assertEquals(-1.0f, chapter.chapterNumber)
+        chapter.chapterNumber = -2f
+        assertEquals(null, chapter.number)
+        assertEquals(-2.0f, chapter.chapterNumber)
+        assertEquals(3.5, SChapter("/a", "Chapter 3.5", chapterNumber = 3.5f).number)
+    }
+
+    @Test
+    fun `an unset number is read off the name, a null number is unnumbered, an unset volume is none`() {
+        assertEquals("nan", SChapter("/a", "Chapter 5").number!!.toLibNumber())
+        assertEquals(null, SChapter("/a", "Extra", number = null).number)
+        assertEquals(null, SChapter("/a", "Chapter 5").volume)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `chapterNumber keeps the float's shortest decimal`() {
+        val chapter = SChapter("/a", "Chapter 1.1", chapterNumber = 1.1f)
+        assertEquals(1.1, chapter.number)
+        assertEquals("1.1", chapter.number!!.toLibNumber())
+    }
+
+    @Test
     fun `nothing to add keeps the description`() {
         AppSupport.altTitles = false
         AppSupport.rating = false
