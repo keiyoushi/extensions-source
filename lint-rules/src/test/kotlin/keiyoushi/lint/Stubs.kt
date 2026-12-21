@@ -166,6 +166,21 @@ object Stubs {
         class Page(val index: Int, val url: String = "", var imageUrl: String? = null)
         fun getUrlWithoutDomain(orig: String): String = orig
         class MangasPage(val mangas: List<SManga>, val hasNextPage: Boolean)
+        class SMangaUpdate(val manga: suspend () -> SManga, val chapters: suspend () -> List<SChapter>) {
+            constructor(manga: SManga, chapters: List<SChapter>) : this({ manga }, { chapters })
+            constructor(manga: SManga, chapters: suspend () -> List<SChapter>) : this({ manga }, chapters)
+        }
+        """,
+    ).indented()
+
+    val coroutines: TestFile = kotlin(
+        """
+        package kotlinx.coroutines
+
+        interface CoroutineScope
+        interface Deferred<T> { suspend fun await(): T }
+        suspend fun <R> coroutineScope(block: suspend CoroutineScope.() -> R): R = TODO()
+        fun <T> CoroutineScope.async(block: suspend CoroutineScope.() -> T): Deferred<T> = TODO()
         """,
     ).indented()
 
@@ -243,5 +258,5 @@ object Stubs {
         """,
     ).indented()
 
-    val all = arrayOf(androidExtra, androidContext, injekt, okhttp, jsoup, jsoupElements, jsoupParser, serialization, jsonElement, json, model, coreModel, source, keiSource, network, android)
+    val all = arrayOf(androidExtra, androidContext, injekt, okhttp, jsoup, jsoupElements, jsoupParser, serialization, jsonElement, json, model, coreModel, source, keiSource, network, android, coroutines)
 }

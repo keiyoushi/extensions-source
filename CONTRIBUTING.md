@@ -148,7 +148,6 @@ A `@Source` class that extends `HttpSource` directly fails the build.
 | `SourceFactory`    | **Obsolete.** Used to expose multiple `Source`s manually. With `source {}` blocks, this is generated automatically.                                                                             |
 | `KeiSource`        | **The base class for all online sources**. A suspend-based API. Use this directly or extend a `KeiSource`-based theme base class. See [KeiSource](docs/keisource.md).                           |
 | `HttpSource`       | Superclass of `KeiSource`. Do not extend it directly; `@Source` classes that do fail the build.                                                                                                 |
-| `ParsedHttpSource` | Deprecated, use `KeiSource` instead.                                                                                                                                                            |
 
 #### Main class key variables
 
@@ -206,8 +205,8 @@ a.k.a. the Browse source entry point in the app (invoked by tapping on the sourc
 - The app calls `getPopularMangaList` which should return a `MangasPage` containing the first batch of
   found `SManga` entries.
   - This method supports pagination. When user scrolls the manga list and more results must be fetched,
-      the app calls it again with increasing `page` values (starting with `page=1`). This continues while
-      `MangasPage.hasNextPage` is passed as `true` and `MangasPage.mangas` is not empty.
+      the app calls it again with increasing `page` values (starting with `page=1`) while `MangasPage.hasNextPage`
+      is `true`. Set it to `false` on the last page: an empty page shows a "No results found" error.
 - To show the list properly, the app needs `url`, `title` and `thumbnailUrl`. You **must** set them
   here. The rest of the fields could be filled later (refer to Manga Details below).
 
@@ -293,6 +292,9 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 
 #### Chapter
 
+- Keep the site's chapter names as they are. Set `SChapter.chapterNumber` only from a number the site gives, not
+  from a position in the list; left at `-1`, the app parses it from the name.
+
 - `SChapter.dateUpload` is the [UNIX Epoch time](https://en.wikipedia.org/wiki/Unix_time)
   **expressed in milliseconds**.
   - If you do not pass `SChapter.dateUpload` and leave it at zero, the app will use the default date
@@ -360,7 +362,8 @@ The notes below go beyond what lint checks.
   `SChapter.url`, and any other data the source needs later in their `memo: JsonObject`, not in a URL fragment.
   Fragments belong only on a page's URLs, for data the image request needs: on `Page.imageUrl` when an interceptor
   reads it, on `Page.url` when `getImageUrl` or `getImageRequest` does. OkHttp doesn't send them, so nothing needs
-  stripping.
+  stripping. In an existing source, keep the `url` form already stored, trailing slash included, and put new data in
+  `memo`: a changed chapter `url` brings every stored chapter back as new.
 
   ```kotlin
   import keiyoushi.utils.stringOrNull
@@ -405,31 +408,21 @@ The notes below go beyond what lint checks.
 - **When to bump `source { versionId = ... }`:** The `versionId` field in the `source {}` block dictates how the source's ID is auto-computed. **Only bump it if the source's URL structure fundamentally changes** (e.g., old manga URLs no longer work and there is no way to create a redirect). Bumping this forces all users to re-migrate their bookmarks.
 - **Self-hosted sources:** If you are adding a source for a self-hosted server (e.g., StashApp, Komga, Suwayomi), implement the `UnmeteredSource` interface in your class. This tells the app not to apply standard rate-limiting to the user's local server.
 - **Preference listeners:** When implementing `ConfigurableSource`, you do not need to manually save values inside `setOnPreferenceChangeListener`. The Android preference framework saves the value to `SharedPreferences` automatically.
-- **Update Strategy:** For gallery sources or sources where entries are completed upon upload, set `updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE` to prevent unnecessary update checks.
+- **Update Strategy:** For gallery sources or sources where entries are completed upon upload, set `SManga.updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE` so library updates skip them. The default is `ALWAYS_UPDATE`.
 - **Preserving Source ID:** If you change a source's `name` or `lang`, its auto-generated `id` changes, disconnecting existing users' libraries. To prevent this, set `id` explicitly to the old value (found in `index.json`) in the `source {}` block in `build.gradle.kts`. Do NOT override `id` in your source class, as doing so throws a fatal KSP compiler error. See [Renaming existing sources](docs/extension-module.md#renaming-existing-sources).
 - **Empty lists:** when the site lists no chapters or a chapter has no pages (locked, empty), return an empty list
   from `getMangaUpdate` or `getPageList` rather than throwing; the app shows a localized error.
+- **Fallbacks:** parse what the site sends. Don't add a fallback selector, field or request, or a blank check, for a
+  case you haven't seen on it.
+- **Login:** users log in through WebView, whose cookies `client` shares; when a request needs a session, the error
+  tells them so. If the source must log in itself, do it in the request that needs it or in an interceptor, not from a
+  preference listener.
 - **Comments:** short and in English; no comments restating obvious code.
 
 #### Configurable Sources and Preferences
 
 - **Base URL and Mirrors:** Custom base URLs and mirror selectors are generated automatically by the `baseUrl { mirrors(...) }` and `baseUrl { custom(...) }` DSL blocks in `build.gradle.kts`. **Do not** implement these manually using `SharedPreferences` or `ListPreference`, as the KSP codegen handles preference migration, index coercion, and property overriding automatically.
 - **Other preferences:** For other custom settings (like image quality or language), implement the `ConfigurableSource` interface and use the `getPreferences()` or `getPreferencesLazy()` helpers to manage your settings.
-
-#### Update strategy
-
-In some cases, titles in a source always have the same chapter list (i.e., they are immutable).
-These do not need inclusion in global app updates. Excluding them saves network requests
-and prevents unnecessary load on source servers. To change the update strategy of a `SManga`,
-use the `updateStrategy` field. Description of the current possible values follows:
-
-- `UpdateStrategy.ALWAYS_UPDATE`: Titles marked as always update will be included in the library
-  update unless excluded by additional restrictions.
-- `UpdateStrategy.ONLY_FETCH_ONCE`: Titles marked as only fetch once are automatically skipped
-  during library updates. This is useful for cases where the series is known to be finished and has
-  only a single chapter, for example.
-
-If not set, it defaults to `ALWAYS_UPDATE`.
 
 ## Submitting the changes
 
