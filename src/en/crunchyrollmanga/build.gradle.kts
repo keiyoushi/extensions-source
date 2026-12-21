@@ -7,7 +7,7 @@ plugins {
 keiyoushi {
     name = "Crunchyroll Manga"
     versionCode = 0
-    contentWarning = ContentWarning.SAFE
+    contentWarning = ContentWarning.MIXED
 
     source {
         lang = "en"
