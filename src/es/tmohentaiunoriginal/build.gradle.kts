@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "TMOHentai (unoriginal)"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
 
     source {
