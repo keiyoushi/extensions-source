@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.parser.Parser
 import java.time.Instant
 import java.time.ZoneOffset
@@ -69,36 +70,35 @@ class TitleBrowsePagerData(
 
 @Serializable
 class TitleBrowseNode(
-    val id: String?,
-    val data: TitleBrowseItem?,
+    val id: String,
+    val data: TitleBrowseItem,
 ) {
-    fun toSManga(baseUrl: String, cleanTitle: (String) -> String): SManga? {
-        val titleId = id?.takeIf { it.isNotBlank() } ?: return null
-        return SManga(
-            url = titleId,
-            title = cleanTitle(data?.title.orEmpty()).unescapeHtml().ifBlank { titleId },
-            thumbnailUrl = (data?.coverLocalUrl ?: data?.coverUrl)?.toAbsoluteUrl(baseUrl),
-            memo = buildJsonObject { put(MANGA_TITLE_ID_MEMO, titleId) },
-        )
-    }
+    fun toSManga(baseUrl: String, cleanTitle: (String) -> String): SManga = SManga(
+        url = id,
+        title = cleanTitle(data.title).ifBlank { data.title }.unescapeHtml(),
+        thumbnailUrl = (data.coverLocalUrl ?: data.coverUrl)?.toAbsoluteUrl(baseUrl),
+        memo = buildJsonObject { put(MANGA_TITLE_ID_MEMO, id) },
+    )
 }
 
 @Serializable
 class TitleBrowseItem(
-    val title: String?,
+    val title: String,
     // Full size; cover_url is a 250 px thumbnail
     @SerialName("cover_local_url") val coverLocalUrl: String?,
     @SerialName("cover_url") val coverUrl: String?,
 )
 
 @Serializable
-class ComicProbeEnvelope(
-    @SerialName("get_comicNode")
-    val response: XComicData<ComicProbeData?>?,
+class Category(
+    val text: String,
+    val type: String,
+    val sort: Int,
 )
 
 @Serializable
-class ComicProbeData(
+class EditionData(
+    val id: String,
     val subName: String?,
     val dbStatus: String?,
     val isPublic: Boolean?,
@@ -110,15 +110,9 @@ class ComicProbeData(
 }
 
 @Serializable
-class TitleNodeEnvelope(
-    @SerialName("get_title_titleNode")
-    val response: XComicData<TitleNodeData?>?,
-)
-
-@Serializable
 class TitleNodeData(
-    val id: String?,
-    val title: String?,
+    val id: String,
+    val title: String,
     @SerialName("alt_titles") val altTitles: List<String?>?,
     @SerialName("native_title") val nativeTitle: String?,
     @SerialName("romanized_title") val romanizedTitle: String?,
@@ -144,7 +138,6 @@ class TitleNodeData(
     @SerialName("vote_avg") val voteAvg: Float?,
     @SerialName("vote_users") val voteUsers: Int?,
     @SerialName("vote_val") val voteVal: Float?,
-    @SerialName("chap_last_public_at") val chapLastPublicAt: Long?,
     @SerialName("is_merged") val isMerged: Boolean?,
     @SerialName("merged_to") val mergedTo: String?,
     @SerialName("comic_ids") val comicIds: List<String>?,
@@ -158,7 +151,6 @@ class TitleNodeData(
 
 @Serializable
 class ComicNode(
-    private val name: String,
     private val altNames: List<String>?,
     private val originalLanguage: String?,
     private val translatedLanguage: String?,
@@ -183,19 +175,20 @@ class ComicNode(
     @SerialName("score_val") private val scoreVal: Float?,
     @SerialName("chaps_normal") private val chapsNormal: Int?,
     private val urlCover: String?,
-    @SerialName("title_titleNode") private val titleNodeWrapper: XComicData<TitleNodeData?>?,
+    @SerialName("title_titleNode") private val titleNode: IdNode?,
 ) {
-    val titleNode: TitleNodeData?
-        get() = titleNodeWrapper?.data
+    val titleId: String?
+        get() = titleNode?.id
 
     fun toSManga(
         url: String,
         baseUrl: String,
         cleanTitle: (String) -> String,
         work: TitleNodeData,
+        lastPublicAt: Long?,
         uploaders: List<String>,
     ): SManga {
-        val displayTitle = cleanTitle(work.title ?: name).unescapeHtml()
+        val displayTitle = cleanTitle(work.title).ifBlank { work.title }.unescapeHtml()
         val trackingSites = work.trackingSites
         return SManga(
             url = url,
@@ -233,11 +226,11 @@ class ComicNode(
                 shikimori = trackingSites?.shikimori,
                 animePlanet = trackingSites?.animePlanet,
             ),
-            description = description(work, displayTitle, uploaders),
+            description = description(work, displayTitle, lastPublicAt, uploaders),
         )
     }
 
-    private fun description(work: TitleNodeData, displayTitle: String, uploaders: List<String>): String? {
+    private fun description(work: TitleNodeData, displayTitle: String, lastPublicAt: Long?, uploaders: List<String>): String? {
         val translated = work.translatedLanguages?.filterNotNull()?.takeIf { it.isNotEmpty() }
             ?: listOfNotNull(translatedLanguage)
         val alternatives = buildList {
@@ -277,7 +270,7 @@ class ComicNode(
                     else -> readDirection
                 },
             )
-            .field("Updated", work.chapLastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() })
+            .field("Updated", lastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() })
             .field("Follows", (work.totalFollows ?: follows)?.takeIf { it > 0 }?.toString())
             .field("Reviews", (work.totalReviews ?: reviews)?.takeIf { it > 0 }?.toString())
             .field("Comments", (work.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.toString())
@@ -311,12 +304,17 @@ private fun parseStatus(status: String?, uploadStatus: String?): SManga.Status {
 
 internal fun String.unescapeHtml(): String = Parser.unescapeEntities(this, false)
 
-internal fun String.toAbsoluteUrl(baseUrl: String): String = if (startsWith("http")) this else "$baseUrl$this"
+internal fun String.toAbsoluteUrl(baseUrl: String): String? = baseUrl.toHttpUrl().resolve(this)?.toString()
 
 @Serializable
 class ComicNodeData(
     @SerialName("get_comicNode")
-    val response: XComicData<ComicNode>,
+    val response: XComicData<ComicNode?>,
+)
+
+@Serializable
+class IdNode(
+    val id: String,
 )
 
 @Serializable
@@ -368,7 +366,7 @@ class ChapterData(
     private val id: String,
     private val serial: Float?,
     @SerialName("dname")
-    private val displayName: String = "",
+    private val displayName: String,
     private val title: String?,
     private val urlPath: String?,
     private val dateCreate: Long?,

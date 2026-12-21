@@ -32,46 +32,26 @@ abstract class TriStateGroupFilter(
         get() = state.filter { it.isExcluded() }.map { it.value }
 }
 
-class SortFilter(
-    options: List<Pair<String, String>> = sortOptions,
-    defaultIndex: Int = 0,
-) : SelectFilter(name = "Order by", options = options, default = defaultIndex)
+class SortFilter(defaultIndex: Int = 0) : SelectFilter(name = "Order by", options = sortOptions, default = defaultIndex)
 
-class OriginalStatusFilter(
-    options: List<Pair<String, String>> = uploadStatus,
-) : CheckboxGroupFilter(name = "Original Work Status", options = options)
+class OriginalStatusFilter : CheckboxGroupFilter(name = "Original Work Status", options = uploadStatus)
 
 class MinChapterFilter : Filter.Text("Minimum Chapter Count")
 class MaxChapterFilter : Filter.Text("Maximum Chapter Count")
 
-class OriginalLanguageFilter(
-    options: List<Pair<String, String>> = languages,
-) : CheckboxGroupFilter(name = "Original Work Language", options = options)
+class OriginalLanguageFilter : CheckboxGroupFilter(name = "Original Work Language", options = languages)
 
-class TranslationLanguageFilter(
-    options: List<Pair<String, String>> = languages,
-) : CheckboxGroupFilter(name = "Translated Language", options = options)
+class TranslationLanguageFilter : CheckboxGroupFilter(name = "Translated Language", options = languages)
 
-class ContentRatingFilter(
-    options: List<Pair<String, String>> = emptyList(),
-) : CheckboxGroupFilter(name = "Content Rating", options = options)
+class ContentRatingFilter(options: List<Pair<String, String>>) : CheckboxGroupFilter(name = "Content Rating", options = options)
 
-class TypeFilter(
-    options: List<Pair<String, String>> = emptyList(),
-) : CheckboxGroupFilter(name = "Types", options = options)
+class TypeFilter(options: List<Pair<String, String>>) : CheckboxGroupFilter(name = "Types", options = options)
 
-class DemographicFilter(
-    options: List<Pair<String, String>> = emptyList(),
-) : CheckboxGroupFilter(name = "Demographics", options = options)
+class DemographicFilter(options: List<Pair<String, String>>) : CheckboxGroupFilter(name = "Demographics", options = options)
 
-class FormatFilter(
-    options: List<Pair<String, String>> = formatOptions,
-) : TriStateGroupFilter(name = "Formats", options = options)
+class FormatFilter(options: List<Pair<String, String>>) : TriStateGroupFilter(name = "Formats", options = options)
 
-class GenreGroupFilter(
-    name: String = "Genres",
-    options: List<Pair<String, String>> = emptyList(),
-) : TriStateGroupFilter(name, options)
+class GenreGroupFilter(options: List<Pair<String, String>>) : TriStateGroupFilter(name = "Genres", options = options)
 
 class GenreInModeFilter : SelectFilter(name = "Include Mode", options = listOf("AND" to "and", "OR" to "or"), default = 0)
 
@@ -79,7 +59,6 @@ class GenreExModeFilter : SelectFilter(name = "Exclude Mode", options = listOf("
 
 class YearFilter : Filter.Text("Year (e.g. 2015 or 1901-2027)")
 
-// --- Hardcoded Constants ---
 val languages = listOf(
     "English" to "en",
     "French" to "fr",
@@ -157,38 +136,6 @@ val languages = listOf(
     "Vietnamese" to "vi",
     "Zulu" to "zu",
     "Other" to "_t",
-)
-
-val formatOptions = listOf(
-    "1-Koma" to "1_koma",
-    "2-Koma" to "2_koma",
-    "3-Koma" to "3_koma",
-    "4-Koma" to "4_koma",
-    "Adaptation" to "adaptation",
-    "Anthology" to "anthology",
-    "Artbook" to "artbook",
-    "Award Winning" to "award_winning",
-    "Doujinshi" to "doujinshi",
-    "Fan Colored" to "fan_colored",
-    "Fanbook" to "fanbook",
-    "Fanwork" to "fanwork",
-    "Full Color" to "full_color",
-    "Guidebook" to "guidebook",
-    "Illustbook" to "illustbook",
-    "Illustration Book" to "illustration_book",
-    "Japanese Novel" to "japanese_novel",
-    "Light Novel" to "light_novel",
-    "Long Strip" to "long_strip",
-    "Longstrip" to "longstrip",
-    "Novels" to "novels",
-    "Official Colored" to "official_colored",
-    "Oneshot" to "oneshot",
-    "Original Doujinshi" to "original_doujinshi",
-    "Partially Colored" to "partially_colored",
-    "Partially Colored Webtoon" to "partially_colored_webtoon",
-    "Web Comic" to "web_comic",
-    "Web Novel" to "web_novel",
-    "Webtoon" to "webtoon",
 )
 
 val uploadStatus = listOf(

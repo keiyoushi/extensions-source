@@ -6,11 +6,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 class ApiTitleBrowseVariables(
     val word: String = "",
-    val page: Int?,
-    val size: Int?,
-    val init: Int?,
+    val page: Int,
+    val size: Int,
+    val init: Int,
     val sortby: String?,
-    val where: String?,
+    val where: String,
     val releaseYearMin: Int?,
     val releaseYearMax: Int?,
     val incTypes: List<String> = emptyList(),
@@ -25,29 +25,20 @@ class ApiTitleBrowseVariables(
     val origStatus: List<String> = emptyList(),
     val chapCount: String?,
     val ignoreGlobalGenres: Boolean = false,
-    val ignoreGlobalULangs: Boolean = false,
-    val ignoreGlobalBlocks: Boolean = false,
 )
 
 @Serializable
 class ApiTitleBrowseWrapper(val select: ApiTitleBrowseVariables)
 
 @Serializable
-class ApiTitleNodeVariables(val id: String)
-
-@Serializable
-class ApiComicNodeVariables(val id: String)
-
-@Serializable
-class ApiChapterNodeVariables(val id: String)
+class ApiIdVariables(val id: String)
 
 @Serializable
 class ApiChapterListSelect(
     @SerialName("comic_id")
     val comicId: String,
-    val page: Int?,
-    val size: Int?,
-    val sortby: String = "chapter_desc",
+    val page: Int,
+    val size: Int,
 )
 
 @Serializable
@@ -75,60 +66,10 @@ val TITLE_BROWSE_PAGER_QUERY = $$"""
     }
 """
 
-val TITLE_NODE_QUERY = $$"""
-    query get_title_titleNode($id: ID!) {
-        get_title_titleNode(id: $id) {
-            data {
-                id
-                title
-                alt_titles
-                native_title
-                romanized_title
-                original_language
-                translated_languages
-                authors
-                artists
-                year
-                type
-                status
-                description
-                cover_local_url
-                cover_url
-                total_chapters
-                total_follows
-                total_reviews
-                total_comments
-                vote_avg
-                vote_users
-                vote_val
-                chap_last_public_at
-                is_merged
-                merged_to
-                comic_ids
-                content_rating_id
-                type_id
-                demographic_ids
-                genre_ids
-                format_ids
-                tracking_sites {
-                    anilist
-                    myanimelist
-                    mangaupdates
-                    kitsu
-                    animeplanet
-                    shikimori
-                    mangabaka
-                }
-            }
-        }
-    }
-"""
-
 val COMIC_NODE_QUERY = $$"""
     query get_comicNode($id: ID!) {
         get_comicNode(id: $id) {
             data {
-                name
                 altNames
                 originalLanguage
                 translatedLanguage
@@ -158,48 +99,7 @@ val COMIC_NODE_QUERY = $$"""
                 readDirection
                 urlCover
                 title_titleNode {
-                    data {
-                        id
-                        title
-                        alt_titles
-                        native_title
-                        romanized_title
-                        original_language
-                        translated_languages
-                        authors
-                        artists
-                        content_rating_id
-                        type_id
-                        demographic_ids
-                        genre_ids
-                        format_ids
-                        year
-                        type
-                        status
-                        description
-                        cover_local_url
-                        cover_url
-                        total_chapters
-                        total_follows
-                        total_reviews
-                        total_comments
-                        vote_avg
-                        vote_users
-                        vote_val
-                        chap_last_public_at
-                        is_merged
-                        merged_to
-                        comic_ids
-                        tracking_sites {
-                            anilist
-                            myanimelist
-                            mangaupdates
-                            kitsu
-                            animeplanet
-                            shikimori
-                            mangabaka
-                        }
-                    }
+                    id
                 }
             }
         }
@@ -261,26 +161,6 @@ val CHAPTER_PAGES_QUERY = $$"""
         get_chapterNode(id: $id) {
             data {
                 imageUrls
-            }
-        }
-    }
-"""
-
-val COMIC_PROBE_QUERY = $$"""
-    query get_comicNode($id: ID!) {
-        get_comicNode(id: $id) {
-            id
-            data {
-                subName
-                dbStatus
-                isPublic
-                translatedLanguage
-                chaps_normal
-                chapterNode_up_to {
-                    data {
-                        datePublic
-                    }
-                }
             }
         }
     }
