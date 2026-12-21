@@ -6,12 +6,16 @@ plugins {
 
 keiyoushi {
     name = "Monte Tai"
-    versionCode = 5
+    versionCode = 71
     contentWarning = ContentWarning.SAFE
-    theme = "madara"
 
     source {
         lang = "pt-BR"
         baseUrl = "https://montetaiscanlator.xyz"
+    }
+
+    deeplink {
+        path("/obra/..*")
+        path("/manga/..*")
     }
 }
