@@ -11,8 +11,8 @@ import kotlin.time.Instant
 class SeriesDto(
     val slug: String,
     private val title: String,
-    private val description: String? = null,
-    private val coverUrl: String? = null,
+    private val description: String?,
+    private val coverUrl: String?,
 ) {
     fun toSManga(languageCode: String) = SManga.create().apply {
         url = "$slug/$languageCode"
@@ -28,8 +28,8 @@ class ChapterEntryDto(
     val chapterNumber: String,
     val languageCode: String,
     val available: Boolean = false,
-    private val uploadedAt: String? = null,
-    private val availableAt: String? = null,
+    private val uploadedAt: String?,
+    private val availableAt: String?,
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = "${this@ChapterEntryDto.chapterNumber}/$languageCode"
