@@ -152,19 +152,20 @@ abstract class Pam :
             artist = info.artist.joinToString().ifEmpty { null }
             genres = (serie.types + info.genres).distinct()
             status = when (info.status) {
-                "ongoing", "upcoming" -> SManga.Status.ONGOING
+                "ongoing" -> SManga.Status.ONGOING
+                "upcoming" -> SManga.Status.UPCOMING
                 "finished" -> SManga.Status.COMPLETED
-                "dropped" -> SManga.Status.CANCELLED
+                "dropped" -> SManga.Status.DROPPED
                 "onhold" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             }
-            description = MarkdownDescription.Builder().apply {
-                rating(serie.rating?.substringBefore("/")?.toFloatOrNull())
-                info(info.year?.let { "${intl["release_year"]}: $it" })
-                description(synopsis)
-                field(intl["translated_by"], serie.teams)
-                altTitles(info.altTitles, intl["alternative_names"])
-            }.build()
+            altTitles = info.altTitles
+            rating = SManga.Rating.of(serie.rating?.substringBefore("/")?.toFloatOrNull()?.takeIf { it > 0 }, max = 10)
+            description = MarkdownDescription.Builder().description(synopsis).build()
+            extraInfo = listOf(
+                SManga.ExtraInfo(intl["release_year"], info.year),
+                SManga.ExtraInfo(intl["translated_by"], serie.teams),
+            )
         }
         if (!withChapters) return SMangaUpdate(details, known)
 
