@@ -86,8 +86,6 @@ abstract class InitManga :
 
     protected open val allGenresLabel = "Tümü"
 
-    protected open val altTitleLabel = "Alternatif Başlık"
-
     protected open val siteZone: ZoneId = ZoneId.of("Europe/Istanbul")
 
     protected fun OkHttpClient.Builder.addImageDecryptInterceptor(): OkHttpClient.Builder = addInterceptor(::decryptImage)
@@ -177,8 +175,8 @@ abstract class InitManga :
             status = parseStatus(this),
             description = MarkdownDescription.Builder()
                 .description(selectFirst("div#manga-description"))
-                .altTitles(selectFirst("span#comic-othername")?.text()?.split("; ", ", ", " | ", " / ").orEmpty(), altTitleLabel)
                 .build(),
+            altTitles = selectFirst("span#comic-othername")?.text()?.split("; ", ", ", " | ", " / ").orEmpty(),
             genres = select("div#genre-tags a:not(.uk-disabled)").map { it.text() },
         ).apply { memo = buildJsonObject { put(POST_ID_MEMO, postId) } }
     }
@@ -213,7 +211,7 @@ abstract class InitManga :
             "ongoing", "caught_up" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "season_end", "source_hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -231,20 +229,19 @@ abstract class InitManga :
             val isLocked = chapter.lockType != "none" && !chapter.isPurchased
             if (hideLocked && isLocked) return@mapNotNull null
 
+            val title = chapter.title?.trim().orEmpty()
             SChapter.create().apply {
                 setUrlWithoutDomain("$mangaPath/${chapter.slug.trim('/')}/")
-                chapterNumber = chapter.number
-                val title = chapter.title?.trim().orEmpty()
-                name = buildString {
-                    if (isLocked) append("🔒 ")
-                    val lowercaseTitle = title.lowercase()
-                    if (lowercaseTitle.startsWith("bölüm") || lowercaseTitle.startsWith("chapter")) {
-                        append(title)
-                    } else {
+                number = chapter.number
+                name = if (title.lowercase().let { it.startsWith("bölüm") || it.startsWith("chapter") }) {
+                    title
+                } else {
+                    buildString {
                         append("$chapterPrefix ${chapter.number.toString().removeSuffix(".0")}")
                         if (title.isNotEmpty()) append(" - $title")
                     }
                 }
+                contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 dateUpload = chapterDateFormat.tryParseDateTime(chapter.createdAt, siteZone)
             }
         }
