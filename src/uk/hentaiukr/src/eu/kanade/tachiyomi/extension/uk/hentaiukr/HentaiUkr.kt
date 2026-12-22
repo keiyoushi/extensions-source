@@ -116,7 +116,7 @@ abstract class HentaiUkr : KeiSource() {
         // If chapter have ` [Р18+]` it might be parsed as chapter number.
         val title = document.selectFirst(".info .names #name-ukr")!!.text().replace(" [Р18+]", "")
         val cleanTitle = TITLE_SUFFIX_REGEX.replace(title, "")
-        val firstNumber = findNumber(title)
+        val chapterNumber = findNumber(title)
         val anyNumber = checkNumber(title)
 
         val newManga = SManga(
@@ -144,15 +144,23 @@ abstract class HentaiUkr : KeiSource() {
             add(
                 SChapter(
                     url = manga.url,
-                    name = if (firstNumber != -1f && anyNumber) {
-                        "Розділ ${firstNumber.toString().removeSuffix(".0")}"
+                    name = if (chapterNumber != -1f) {
+                        "Розділ ${chapterNumber.toString().removeSuffix(".0")}"
                     } else {
-                        "Розділ 1"
+                        if (!anyNumber) {
+                            "Розділ 1"
+                        } else {
+                            title
+                        }
                     },
-                    chapterNumber = if (firstNumber != -1f && anyNumber) {
-                        firstNumber
+                    chapterNumber = if (chapterNumber != -1f) {
+                        chapterNumber
                     } else {
-                        1f
+                        if (!anyNumber) {
+                            1f
+                        } else {
+                            -1f
+                        }
                     },
                     scanlators = listOfNotNull(translator),
                 ),
