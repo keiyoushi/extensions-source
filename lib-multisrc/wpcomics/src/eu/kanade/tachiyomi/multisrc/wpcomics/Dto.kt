@@ -18,12 +18,12 @@ class ChapterDto(
     @SerialName("chapter_name") private val chapterName: String,
     @SerialName("chapter_slug") val chapterSlug: String,
     @SerialName("updated_at") private val updatedAt: String,
-    @SerialName("chapter_num") private val chapterNum: Float = -1f,
+    @SerialName("chapter_num") private val chapterNum: Double = Double.NaN,
 ) {
-    fun toSChapter(url: String, dateFormat: DateTimeFormatter, zone: ZoneId) = SChapter.create().apply {
-        this.url = url
-        name = chapterName
-        dateUpload = dateFormat.tryParseDateTime(updatedAt, zone)
-        chapterNumber = chapterNum
-    }
+    fun toSChapter(url: String, dateFormat: DateTimeFormatter, zone: ZoneId) = SChapter(
+        url = url,
+        name = chapterName,
+        number = chapterNum,
+        dateUpload = dateFormat.tryParseDateTime(updatedAt, zone),
+    )
 }

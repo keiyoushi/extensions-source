@@ -168,8 +168,8 @@ abstract class WPComics : KeiSource() {
                 info.select("div.detail-content div.shortened > *")
                     .ifEmpty { info.select("div.detail-content p") }
                     .forEach { description(it) }
-                field(intl["OTHER_NAME"], info.selectFirst("h2.other-name")?.text())
             }.build()
+            altTitles = listOfNotNull(info.selectFirst("h2.other-name")?.text())
         }
     }
 
