@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.multisrc.iken
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.toMarkdown
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
@@ -87,7 +89,9 @@ class Manga(
         author = this@Manga.author?.takeUnless { it.isEmpty() }
         artist = this@Manga.artist?.takeUnless { it.isEmpty() }
         description = getDescription(postContent)
+        altTitles = listOfNotNull(alternativeTitles)
         genres = getGenres()
+        originalLanguage = comicTypeLanguage(seriesType)
         status = getStatus()
         memo = buildJsonObject {
             put("id", id)
@@ -95,21 +99,16 @@ class Manga(
         }
     }
 
-    fun getDescription(postContent: String?) = buildString {
-        postContent?.takeUnless { it.isEmpty() }?.let { desc ->
-            append(Jsoup.parse(desc.replace("\n", "<br>")).text())
-        }
-        alternativeTitles?.takeUnless { it.isEmpty() }?.let { altName ->
-            append("\n\n")
-            append("Alternative Names: ")
-            append(altName)
-        }
-    }.trim()
+    fun getDescription(postContent: String?) = postContent?.takeUnless { it.isEmpty() }
+        ?.let { Jsoup.parse(it.replace("\n", "<br>")).toMarkdown() }
+        .orEmpty()
 
     private fun getStatus() = when (seriesStatus) {
-        "ONGOING", "COMING_SOON", "MASS_RELEASED" -> SManga.Status.ONGOING
+        "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
+        "COMING_SOON" -> SManga.Status.UPCOMING
         "COMPLETED" -> SManga.Status.COMPLETED
-        "CANCELLED", "DROPPED" -> SManga.Status.CANCELLED
+        "CANCELLED" -> SManga.Status.CANCELLED
+        "DROPPED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
