@@ -52,6 +52,12 @@ class SeriesDetailsDto(
         author = authors.filter { it.role != "artist" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null }
         genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDetailsDto.genres.map { it.name })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDetailsDto.status) {
             "releasing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

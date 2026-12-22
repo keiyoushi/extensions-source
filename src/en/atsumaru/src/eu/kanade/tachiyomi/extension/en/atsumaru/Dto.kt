@@ -101,6 +101,12 @@ class MangaPageDto(
             this@MangaPageDto.genres.mapTo(this) { it.name }
             tags.mapTo(this) { it.name }
         }.distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa", "manwha" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaPageDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

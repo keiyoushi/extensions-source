@@ -153,6 +153,12 @@ abstract class Webnex :
                     val tags = document.extractNextJs<TagsDto> { it is JsonObject && "genres" in it && "tags" in it }!!
                     genres = (document.select(".series-badges a[href*=kind=], .series-badges a[href*=demographic=]").map { it.text() } + tags.genres + tags.tags)
                         .distinct()
+                    originalLanguage = when (document.selectFirst(".series-badges a[href*=kind=]")?.text()?.lowercase()) {
+                        "manga" -> "ja"
+                        "manhwa" -> "ko"
+                        "manhua" -> "zh"
+                        else -> null
+                    }
                     status = when (document.selectFirst(".series-badges li:has(.dot)")?.text()?.lowercase()) {
                         "ongoing" -> SManga.Status.ONGOING
                         "completed" -> SManga.Status.COMPLETED

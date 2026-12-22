@@ -89,6 +89,12 @@ abstract class ManhuaTop : KeiSource() {
         artist = document.metadata("Artist").joinToString().ifEmpty { null }
         genres = (document.metadata("Type") + document.select(".genre-chips a, .tags-chips a").eachText())
             .distinctBy(String::lowercase)
+        originalLanguage = when (document.metadata("Type").firstOrNull()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.selectFirst(".detail-stats .status-badge")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

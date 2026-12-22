@@ -35,6 +35,12 @@ class SeriesDto(
         author = tax.filter { it.type == "author" }.joinToString { it.name }.ifEmpty { null }
         artist = tax.filter { it.type == "artist" }.joinToString { it.name }.ifEmpty { null }
         genres = (listOfNotNull(type) + tax.filter { it.type == "genre" }.map { it.name })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = synopsis
         altTitles = listOfNotNull(alter)
         status = when (this@SeriesDto.status) {

@@ -90,6 +90,7 @@ class Manga(
         thumbnailUrl = poster?.from(baseUrl),
         genres = getGenres(),
         contentRating = parseContentRating(),
+        originalLanguage = originalLanguage?.ifEmpty { null },
         trackers = SManga.Trackers(
             aniList = trackerId("al"),
             mangaBaka = trackerId("mb"),

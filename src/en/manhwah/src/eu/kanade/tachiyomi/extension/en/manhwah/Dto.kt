@@ -70,6 +70,12 @@ class ComicDetailDto(
         author = this@ComicDetailDto.author?.takeUnless { it == PLACEHOLDER_CREATOR }
         artist = this@ComicDetailDto.artist?.takeUnless { it == PLACEHOLDER_CREATOR }
         genres = genreOf(type, this@ComicDetailDto.genres)
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = parseStatus(this@ComicDetailDto.status)
         description = MarkdownDescription.Builder()
             .info(releaseYear)

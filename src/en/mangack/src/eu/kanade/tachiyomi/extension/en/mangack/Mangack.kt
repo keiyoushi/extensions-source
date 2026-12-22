@@ -134,6 +134,12 @@ abstract class Mangack : KeiSource() {
 
             genres = (genreNames + listOfNotNull(typeName))
                 .filter { it.isNotEmpty() }
+            originalLanguage = when (typeName?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
 
             status = parseStatus(statusSlug)
 

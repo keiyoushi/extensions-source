@@ -57,6 +57,12 @@ internal class ComicDto(
         altTitles = this@ComicDto.altTitles.orEmpty()
         genres = (listOfNotNull(type?.lowercase()) + this@ComicDto.genres.orEmpty().map { it.name })
             .map { it.toTitleCase() }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = parseStatus(seriesStatus)
     }
 

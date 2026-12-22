@@ -88,6 +88,12 @@ class MangaDetailsDto(
         val parsedTags = tags?.parseAs<List<String>>() ?: emptyList()
         val typeName = type?.replaceFirstChar { it.uppercase() }
         genres = (listOfNotNull(typeName) + parsedGenres + parsedTags).filter { it.isNotEmpty() }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

@@ -99,6 +99,12 @@ class TitleDto(
         description = summary.joinToString("\n").takeIf { it.isNotEmpty() }
         this.genres = (listOfNotNull(styleOrigin?.replace('-', ' ')?.replaceFirstChar { it.uppercase() }) + genres)
             .filter { it.isNotBlank() }
+        originalLanguage = when (styleOrigin?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (releaseStatus?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

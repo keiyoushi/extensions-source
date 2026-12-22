@@ -59,6 +59,12 @@ class SeriesDetailsDto(
         artist = artist,
         status = statusOf(status),
         genres = (listOf(type.lowercase().replaceFirstChar(Char::titlecase)) + genres.map { it.name }).distinct(),
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         description = MarkdownDescription.Builder()
             .description(description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
             .build(),

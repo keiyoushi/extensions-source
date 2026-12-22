@@ -66,6 +66,12 @@ class MangaDetails(
         author = mangakas.joinToString().ifEmpty { null }
         thumbnailUrl = coverUrl
         genres = (listOfNotNull(type, demographic) + this@MangaDetails.genres).distinct()
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = parseStatus(this@MangaDetails.status)
         description = buildString {
             if (hasAnimeAdaptation) append("Has anime", "\n\n")

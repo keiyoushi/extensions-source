@@ -57,6 +57,12 @@ class SeriesDetailsDto(
         title = this@SeriesDetailsDto.title
         thumbnailUrl = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         genres = this@SeriesDetailsDto.genres.map { it.name }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .description(this@SeriesDetailsDto.description)
             .field("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase))

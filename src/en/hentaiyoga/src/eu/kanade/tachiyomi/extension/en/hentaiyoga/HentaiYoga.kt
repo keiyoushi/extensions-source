@@ -77,6 +77,12 @@ abstract class HentaiYoga : KeiSource() {
         author = document.info("author")
         artist = document.info("artist")
         genres = document.select("dl.manhwa-info dd.manhwa-genres a").eachText()
+        originalLanguage = when (document.info("Type")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.info("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

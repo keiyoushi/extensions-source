@@ -60,6 +60,12 @@ class SeriesDto(
         rating = SManga.Rating.of(rating, max = 10, votes = votes),
         extraInfo = listOf(SManga.ExtraInfo("Publishers", publishers)),
         genres = (listOfNotNull(typeLabel(type)) + genres + tags).distinctBy { it.lowercase() },
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
     )
 }
 
