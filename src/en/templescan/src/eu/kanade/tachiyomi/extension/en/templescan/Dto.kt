@@ -23,6 +23,9 @@ class PageStatus(
     val error: String?,
 )
 
+@Serializable
+class TurnstileToken(private val token: String)
+
 /** What `catalog.js` read: the comics page's cards per status, and the site search's results for a query. */
 @Serializable
 class CatalogPage(val cards: List<String>, val results: String?)
