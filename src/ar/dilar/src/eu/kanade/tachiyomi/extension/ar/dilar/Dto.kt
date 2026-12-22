@@ -50,8 +50,6 @@ class SeriesDto(
 ) {
     fun isNovel() = seriesType?.id == Dilar.NOVEL_TYPE
 
-    private fun altTitles() = synonyms.orEmpty().values.flatten().filterNot { it.trim().equals(title.trim(), ignoreCase = true) }
-
     context(source: Dilar)
     fun toSManga() = SManga(
         url = "$id/$title",
@@ -60,10 +58,10 @@ class SeriesDto(
         author = staff.filter { it.staff?.role == "Author" }.joinToString { it.name }.ifEmpty { null },
         artist = staff.filter { it.staff?.role == "Artist" }.joinToString { it.name }.ifEmpty { null },
         description = MarkdownDescription.Builder()
-            .rating(rating?.toDoubleOrNull(), votes = ratesCount)
             .description(summary)
-            .altTitles(altTitles(), "أسماء أخرى")
             .build(),
+        altTitles = synonyms.orEmpty().values.flatten(),
+        rating = SManga.Rating.of(rating?.toDoubleOrNull(), max = 10, votes = ratesCount),
         genres = categories.map { it.name },
         status = when (translationStatus) {
             "ongoing" -> SManga.Status.ONGOING

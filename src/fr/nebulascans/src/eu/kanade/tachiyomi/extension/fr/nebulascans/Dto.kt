@@ -65,11 +65,19 @@ class SeriesDto(
     fun toDetailedSManga(teams: List<String>) = toSManga().apply {
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .rating(note?.takeIf { (noteCount ?: 0) > 0 }, max = 5, votes = noteCount)
-            .field("Type", type.replaceFirstChar { it.uppercase() })
-            .field("Année", annee?.toString())
-            .field("Équipe", teams)
             .build()
+        rating = note?.takeIf { (noteCount ?: 0) > 0 }?.let { SManga.Rating.of(it, max = 5, votes = noteCount) }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Type", type.replaceFirstChar { it.uppercase() }),
+            SManga.ExtraInfo("Année", annee?.toString()),
+            SManga.ExtraInfo("Équipe", teams),
+        )
+        originalLanguage = when (type) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         genres = this@SeriesDto.genres.orEmpty().map { it.nom }
         status = when (statut) {
             "en_cours" -> SManga.Status.ONGOING

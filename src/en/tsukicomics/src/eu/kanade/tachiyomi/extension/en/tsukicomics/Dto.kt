@@ -56,11 +56,19 @@ class SeriesDto(
         },
         description = MarkdownDescription.Builder()
             .description(description)
-            .field("Publisher", publisher)
-            .field("Staff", staff)
-            .field("Updates", updateSchedule)
-            .altTitles(alternativeTitles.splitList())
             .build(),
+        altTitles = alternativeTitles.splitList(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Staff", staff),
+            SManga.ExtraInfo("Updates", updateSchedule),
+        ),
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         genres = listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + genre.splitList() + tags.splitList(),
     )
 

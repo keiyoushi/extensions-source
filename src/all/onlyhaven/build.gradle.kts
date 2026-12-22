@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "OnlyHaven"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.NSFW
 
     source {

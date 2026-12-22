@@ -97,12 +97,13 @@ abstract class MonteTai : KeiSource() {
         thumbnailUrl = document.selectFirst("img.mtv-work-cover")?.absUrl("src"),
         status = document.selectFirst(".mtv-work-copy .mtv-status")?.text().toStatus(),
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("[data-work-rating-average]")?.text()?.substringBefore('/')?.replace(',', '.')?.toDoubleOrNull(),
-                votes = document.selectFirst("[data-work-rating-count]")?.text()?.substringBefore(' ')?.toIntOrNull(),
-            )
             .description(document.selectFirst(".mtv-work-synopsis-copy"))
             .build(),
+        rating = SManga.Rating.of(
+            document.selectFirst("[data-work-rating-average]")?.text()?.substringBefore('/')?.replace(',', '.')?.toDoubleOrNull(),
+            max = 10,
+            votes = document.selectFirst("[data-work-rating-count]")?.text()?.substringBefore(' ')?.toIntOrNull(),
+        ),
     )
 
     private suspend fun getChapterList(seriesPage: Document): List<SChapter> {

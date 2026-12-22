@@ -23,8 +23,8 @@ import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.graphQLGet
-import keiyoushi.utils.parseAs
 import keiyoushi.utils.languageTag
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async

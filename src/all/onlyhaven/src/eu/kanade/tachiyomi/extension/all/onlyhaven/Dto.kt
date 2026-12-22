@@ -70,11 +70,13 @@ class CreatorProfile(
         genres = communityTags.map { it.label },
         description = MarkdownDescription.Builder()
             .info(serviceLabel(service), gender?.replace('_', ' '))
-            .field("Posts", postCount?.toString())
-            .field("Media", mediaSummary())
-            .field("Bookmarks", bookmarked.takeIf { it > 0 }?.toString())
-            .field("Last updated", (contentUpdated.takeIf { it > 0 } ?: updated).toDate())
             .build(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Posts", postCount?.toString()),
+            SManga.ExtraInfo("Media", mediaSummary()),
+            SManga.ExtraInfo("Last updated", (contentUpdated.takeIf { it > 0 } ?: updated).toDate()),
+        ),
+        stats = SManga.Stats(followers = bookmarked.takeIf { it > 0 }),
         memo = buildJsonObject { put(MEMO_SERVICE, service) },
     )
 

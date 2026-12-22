@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangoLibreria"
-    versionCode = 7
+    versionCode = 8
     contentWarning = ContentWarning.MIXED
 
     source {
