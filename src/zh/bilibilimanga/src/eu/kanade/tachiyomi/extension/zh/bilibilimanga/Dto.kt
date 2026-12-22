@@ -92,9 +92,9 @@ class ComicDto(
             .info(renewalTime.takeIf { isFinish != 1 })
             .description(introduction)
             .description(classicLines)
-            .altTitles(comicAlias, "别名")
             .links(seriesInfo.comics.filter { it.comicId != id }.map { it.title to "$baseUrl/detail/mc${it.comicId}" }, "系列作品")
             .build()
+        altTitles = comicAlias
     }
 }
 
@@ -126,8 +126,8 @@ class EpisodeDto(
         val short = shortTitle.trim()
         val episodeTitle = title.trim()
         val label = if (NUMBERED.matches(short)) "第${short}话" else short
+        contentAccess = if (isPaywalled) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         name = buildString {
-            if (isPaywalled) append("🔒 ")
             when {
                 episodeTitle.isEmpty() || episodeTitle == short -> append(label)
                 episodeTitle.startsWith(label) -> append(episodeTitle)

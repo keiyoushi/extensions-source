@@ -77,9 +77,9 @@ class Manga(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .info("👁️ ${"%,d".format(views)}", "❤️ ${"%,d".format(likes)}")
             .description(intro)
             .build(),
+        stats = SManga.Stats(views = views.toLong(), likes = likes.toLong()),
         initialized = true,
     )
 

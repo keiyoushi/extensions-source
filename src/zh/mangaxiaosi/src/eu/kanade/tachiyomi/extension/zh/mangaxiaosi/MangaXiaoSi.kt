@@ -131,8 +131,8 @@ abstract class MangaXiaoSi : KeiSource() {
         val altTitle = info.selectFirst(".subtitle:contains(别名)")?.text()?.substringAfter("：")?.trim()
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".content")?.text())
-            .altTitles(listOfNotNull(altTitle).filter { it != title }, "别名")
             .build()
+        altTitles = listOfNotNull(altTitle).filter { it != title }
         thumbnailUrl = document.selectFirst(".banner_detail_form .cover img")?.absUrl("src")
     }
 
