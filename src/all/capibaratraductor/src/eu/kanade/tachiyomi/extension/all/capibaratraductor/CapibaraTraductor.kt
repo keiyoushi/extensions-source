@@ -85,15 +85,17 @@ abstract class CapibaraTraductor :
 
         filters.forEach { filter ->
             when (filter) {
-                is SortByFilter -> url.setQueryParameter("order", filter.toUriPart())
-                is TypeFilter -> url.setQueryParameter("type", filter.toUriPart())
-                is StatusFilter -> if (filter.state != 0) url.setQueryParameter("status", filter.toUriPart())
-                is DemographyFilter -> if (filter.state != 0) url.setQueryParameter("demography", filter.toUriPart())
-                is GenreFilter -> {
-                    if (filter.included.isNotEmpty()) url.setQueryParameter("genre", filter.included.joinToString(","))
-                    if (filter.excluded.isNotEmpty()) url.setQueryParameter("excludeGenre", filter.excluded.joinToString(","))
+                is QueryFilter -> filter.selected?.let { url.setQueryParameter(filter.parameter, it) }
+                is QueryCheckBox -> if (filter.state) url.addQueryParameter(filter.parameter, filter.value)
+                is SortFilter -> {
+                    url.addQueryParameter("order", filter.order)
+                    url.addQueryParameter("dir", filter.direction)
                 }
-                is ScanlatorFilter -> if (filter.state != 0) headers["x-organization"] = filter.toUriPart()
+                is ScanlatorFilter -> filter.selected?.let { headers["x-organization"] = it }
+                is GenreFilter -> {
+                    if (filter.included.isNotEmpty()) url.addQueryParameter("genre", filter.included.joinToString(","))
+                    if (filter.excluded.isNotEmpty()) url.addQueryParameter("excludeGenre", filter.excluded.joinToString(","))
+                }
                 else -> {}
             }
         }
@@ -106,7 +108,7 @@ abstract class CapibaraTraductor :
     private fun mangaListUrl(page: Int) = "$baseUrl/api/manga-custom".toHttpUrl().newBuilder()
         .addQueryParameter("page", page.toString())
         .addQueryParameter("limit", PAGE_LIMIT.toString())
-        .addQueryParameter("type", COMIC_TYPES)
+        .addQueryParameter("type", COMIC_TYPE_CODES)
 
     private suspend fun parseMangaList(url: HttpUrl, page: Int, headers: Headers): MangasPage {
         val result = client.get(url, headers, Fetch.XHR).parseAs<Data<SeriesListDto>>()
@@ -222,7 +224,7 @@ abstract class CapibaraTraductor :
         val ids = fetchSeries(manga).usersAlsoReadMangaCustomIds ?: return emptyList()
         val url = "$baseUrl/api/manga-custom".toHttpUrl().newBuilder()
             .addQueryParameter("ids", ids)
-            .addQueryParameter("type", COMIC_TYPES)
+            .addQueryParameter("type", COMIC_TYPE_CODES)
             .build()
 
         return client.get(url, Fetch.XHR).parseAs<Data<SeriesListDto>>().data.items.map { it.toSManga() }
@@ -233,7 +235,7 @@ abstract class CapibaraTraductor :
     override suspend fun fetchFilterData(): JsonElement = coroutineScope {
         val sfwScans = async { fetchAllScans(includeNsfw = false) }
         val nsfwScans = async { fetchAllScans(includeNsfw = true) }
-        val genres = async { client.get("$baseUrl/api/genre", Fetch.XHR).parseAs<Data<List<FilterOptionDto>>>().data }
+        val genres = async { client.get("$baseUrl/api/genre", Fetch.XHR).parseAs<Data<List<NameDto>>>().data }
         val demographies = async { client.get("$baseUrl/api/demography", Fetch.XHR).parseAs<Data<List<FilterOptionDto>>>().data }
 
         val scans = (sfwScans.await() + nsfwScans.await())
@@ -241,50 +243,74 @@ abstract class CapibaraTraductor :
             .sortedBy { it.first }
 
         FilterData(
-            scans = listOf("Todos" to "") + scans,
-            genres = genres.await().map { it.name to it.slug },
-            demographies = listOf("Todas" to "") + demographies.await().map { it.name to it.slug },
+            scans = scans,
+            genres = genres.await().map { it.name },
+            demographies = demographies.await().map { it.name to it.slug },
         ).toJsonElement()
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
-        val filters = mutableListOf<Filter<*>>()
+        val all = "Todos" to null
         val filterData = data?.parseAs<FilterData>()
 
-        filterData?.let { filters.add(ScanlatorFilter("Scanlator", it.scans.toTypedArray())) }
-        filters.add(TypeFilter("Tipo", getTypeList()))
-        filters.add(StatusFilter("Estado", getStatusList()))
-        filterData?.let {
-            filters.add(DemographyFilter("Demografía", it.demographies.toTypedArray()))
-            filters.add(GenreFilter("Géneros", it.genres))
-        }
-        filters.add(SortByFilter("Ordenar por", getSortList()))
-
-        return FilterList(filters)
+        return FilterList(
+            listOfNotNull<Filter<*>>(
+                filterData?.let { ScanlatorFilter("Scanlator", listOf(all) + it.scans) },
+                QueryFilter("Tipo", "type", listOf(all) + COMIC_TYPES),
+                QueryFilter(
+                    "Estado",
+                    "status",
+                    listOf(all) + listOf(
+                        "En curso" to "ongoing",
+                        "Finalizado" to "completed",
+                        "En pausa" to "hiatus",
+                        "Cancelado" to "cancelled",
+                    ),
+                ),
+                QueryFilter(
+                    "Contenido",
+                    "nsfw",
+                    listOf(all, "Sin contenido adulto" to "false", "Solo adulto" to "true"),
+                ),
+                QueryFilter(
+                    "Actividad",
+                    "active",
+                    listOf(all, "Últimos 7 días" to "7", "Últimos 30 días" to "30"),
+                ),
+                QueryFilter(
+                    "Capítulos",
+                    "minChapters",
+                    listOf(all, "10+" to "10", "50+" to "50", "100+" to "100"),
+                ),
+                QueryCheckBox("One-shot", "isOneShot", "true"),
+                QueryCheckBox("Tiene anime", "anime", "1"),
+                QueryCheckBox("Proyectos joint", "joints", "1"),
+                filterData?.let {
+                    QueryFilter(
+                        "Demografía",
+                        "demography",
+                        listOf(all) + it.demographies,
+                    )
+                },
+                filterData?.let {
+                    GenreFilter(
+                        "Géneros",
+                        it.genres.map { name -> GenreOption(name, name) },
+                    )
+                },
+                SortFilter(
+                    "Ordenar por",
+                    listOf(
+                        "Popularidad" to "popular",
+                        "Recientes" to "latest",
+                        "Nuevos" to "newest",
+                        "Más capítulos" to "most_chapters",
+                        "Título" to "alphabetical",
+                    ),
+                ),
+            ),
+        )
     }
-
-    private fun getSortList() = arrayOf(
-        "Popularidad" to "popular",
-        "Recientes" to "latest",
-        "Nuevos" to "newest",
-        "Más capítulos" to "most_chapters",
-        "A-Z" to "alphabetical",
-    )
-
-    private fun getStatusList() = arrayOf(
-        "Todos" to "",
-        "En curso" to "ongoing",
-        "Finalizado" to "completed",
-        "En pausa" to "hiatus",
-        "Cancelado" to "cancelled",
-    )
-
-    private fun getTypeList() = arrayOf(
-        "Todos" to COMIC_TYPES,
-        "Manga" to "manga",
-        "Manhwa" to "manhwa",
-        "Manhua" to "manhua",
-    )
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
@@ -346,6 +372,13 @@ abstract class CapibaraTraductor :
     companion object {
         private const val PAGE_LIMIT = 36
         private const val SHOW_LOCKED_PREF = "show_locked_chapters"
-        private const val COMIC_TYPES = "manga,manhwa,manhua"
+        private val COMIC_TYPES = listOf(
+            "Manga" to "manga",
+            "Manhwa" to "manhwa",
+            "Manhua" to "manhua",
+            "Cómic" to "comic",
+            "Doujin" to "doujin",
+        )
+        private val COMIC_TYPE_CODES = COMIC_TYPES.joinToString(",") { it.second }
     }
 }

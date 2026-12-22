@@ -281,7 +281,7 @@ class FilterOptionDto(
 @Serializable
 class FilterData(
     val scans: List<Pair<String, String>>,
-    val genres: List<Pair<String, String>>,
+    val genres: List<String>,
     val demographies: List<Pair<String, String>>,
 )
 

@@ -2,23 +2,24 @@ package eu.kanade.tachiyomi.extension.all.capibaratraductor
 
 import eu.kanade.tachiyomi.source.model.Filter
 
-class SortByFilter(title: String, list: Array<Pair<String, String>>) : UriPartFilter(title, list)
+class QueryFilter(title: String, val parameter: String, options: List<Pair<String, String?>>) : SelectFilter(title, options)
 
-class TypeFilter(title: String, list: Array<Pair<String, String>>) : UriPartFilter(title, list)
+class ScanlatorFilter(title: String, options: List<Pair<String, String?>>) : SelectFilter(title, options)
 
-class StatusFilter(title: String, list: Array<Pair<String, String>>) : UriPartFilter(title, list)
+class QueryCheckBox(title: String, val parameter: String, val value: String) : Filter.CheckBox(title)
 
-class DemographyFilter(title: String, list: Array<Pair<String, String>>) : UriPartFilter(title, list)
+class GenreOption(title: String, val value: String) : Filter.TriState(title)
 
-class GenreOption(name: String, val slug: String) : Filter.TriState(name)
-
-class GenreFilter(title: String, genres: List<Pair<String, String>>) : Filter.Group<GenreOption>(title, genres.map { GenreOption(it.first, it.second) }) {
-    val included get() = state.filter { it.isIncluded() }.map { it.slug }
-    val excluded get() = state.filter { it.isExcluded() }.map { it.slug }
+class GenreFilter(title: String, genres: List<GenreOption>) : Filter.Group<GenreOption>(title, genres) {
+    val included get() = state.filter { it.isIncluded() }.map { it.value }
+    val excluded get() = state.filter { it.isExcluded() }.map { it.value }
 }
 
-class ScanlatorFilter(title: String, list: Array<Pair<String, String>>) : UriPartFilter(title, list)
+class SortFilter(title: String, private val options: List<Pair<String, String>>) : Filter.Sort(title, options.map { it.first }.toTypedArray(), Selection(0, false)) {
+    val order get() = options[state!!.index].second
+    val direction get() = if (state!!.ascending) "asc" else "desc"
+}
 
-open class UriPartFilter(displayName: String, val vals: Array<Pair<String, String>>) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray()) {
-    fun toUriPart() = vals[state].second
+abstract class SelectFilter(title: String, private val options: List<Pair<String, String?>>) : Filter.Select<String>(title, options.map { it.first }.toTypedArray()) {
+    val selected get() = options[state].second
 }
