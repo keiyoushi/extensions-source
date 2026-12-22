@@ -20,7 +20,7 @@ class ChapterListDto(
 
 @Serializable
 class ChapterDto(
-    val number: Float,
+    val number: Double,
     val slug: String,
     val title: String?,
     val publishedAt: String,

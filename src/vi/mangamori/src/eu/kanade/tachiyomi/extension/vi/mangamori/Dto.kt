@@ -43,15 +43,15 @@ class ChapterDto(
     private val title: String? = null,
     private val createdAt: String? = null,
 ) {
-    fun toSChapter(slug: String, language: String, raw: Boolean = false) = SChapter.create().apply {
+    fun toSChapter(slug: String, chapterLanguage: String, raw: Boolean = false) = SChapter.create().apply {
         val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         url = "$slug/$number${if (raw) "?mode=raw" else ""}"
         name = buildString {
-            append("Ch. ", number, " (", language, ")")
+            append("Ch. ", number, " (", chapterLanguage, ")")
             title?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
         chapterNumber = this@ChapterDto.chapterNumber
-        scanlators = listOf(language)
+        scanlators = listOf(chapterLanguage)
         dateUpload = Instant.tryParse(createdAt)
     }
 }

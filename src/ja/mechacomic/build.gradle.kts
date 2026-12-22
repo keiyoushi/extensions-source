@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Mecha Comic"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.MIXED
 
     source {

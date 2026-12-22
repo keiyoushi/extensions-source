@@ -87,11 +87,11 @@ abstract class HentaiFC : KeiSource() {
             .map { it.substringBefore("#").substringBefore("?") }
             .distinct()
             .mapNotNull { href ->
-                val number = href.substringAfterLast("/c").toFloatOrNull() ?: return@mapNotNull null
+                val chapterNo = href.substringAfterLast("/c").toDoubleOrNull() ?: return@mapNotNull null
                 SChapter.create().apply {
                     url = href.toHttpUrl().encodedPath.removePrefix("/")
-                    name = "Chapter ${number.toInt()}"
-                    chapterNumber = number
+                    name = "Chapter ${chapterNo.toInt()}"
+                    number = chapterNo
                     dateUpload = date
                 }
             }

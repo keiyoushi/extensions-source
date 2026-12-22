@@ -110,6 +110,8 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 | Next.js page data               | `extractNextJs`, `extractNextJsRsc`                                                                 | [`utils/NextJs.kt`](core/src/main/kotlin/keiyoushi/utils/NextJs.kt)                                   |
 | Dates                           | `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime`                     | [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt)                                       |
 | Descriptions (Markdown)         | `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars`                        | [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt)                               |
+| Manga language tags             | `languageTag`, `toMangaLanguage`                                                                    | [`utils/Language.kt`](core/src/main/kotlin/keiyoushi/utils/Language.kt)                               |
+| View, like and follower counts  | `parseCount`                                                                                        | [`utils/Count.kt`](core/src/main/kotlin/keiyoushi/utils/Count.kt)                                     |
 | Legacy stored paths             | `getUrlWithoutDomain`                                                                               | [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt) |
 | Filters                         | `firstInstance`, `firstInstanceOrNull`                                                              | [`utils/Collections.kt`](core/src/main/kotlin/keiyoushi/utils/Collections.kt)                         |
 | Preferences                     | `getPreferences`, `getPreferencesLazy`                                                              | [`utils/Preferences.kt`](core/src/main/kotlin/keiyoushi/utils/Preferences.kt)                         |
@@ -271,7 +273,21 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - `SManga.genres` is a list with one entry per genre or tag (`elements.map { it.text() }`, no `joinToString`).
   - `SManga.description` is Markdown: build it with `MarkdownDescription.Builder` or `toMarkdown`, and pass plain text
     through `escapeMarkdown`.
-  - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default.
+  - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default. A manga the site (often a
+    scanlator) stopped releasing is `DROPPED`, one whose publication ended early is `CANCELLED`, and one not started
+    yet is `UPCOMING` ([older apps](#apps-without-tachiyomix-17)).
+  - Set `SManga.altTitles` to the other titles the source lists for the manga, not in the description ([older apps](#apps-without-tachiyomix-17)).
+  - If the source rates the manga, set `SManga.rating` with `SManga.Rating.of(value, max, votes)`, `max` being the top
+    of the site's scale. Leave it `null` for an unrated manga, not `0` ([older apps](#apps-without-tachiyomix-17)).
+  - If the source counts views, likes or followers (subscribers, bookmarks) of the manga, set `SManga.stats`
+    (`SManga.Stats(views = 1200)`), leaving out counts it doesn't give ([older apps](#apps-without-tachiyomix-17)).
+  - Set `SManga.externalLinks` to the source's links to other sites about the manga (official site, stores, raw
+    source) as `SManga.ExternalLink(label, url)` ([older apps](#apps-without-tachiyomix-17)).
+  - Labelled facts with no member of their own (publisher, year, characters, parodies) go in `SManga.extraInfo` as
+    `SManga.ExtraInfo(label, value)` or `SManga.ExtraInfo(label, values)`, the label in the source's language ([older apps](#apps-without-tachiyomix-17)).
+  - In a source with `lang = "all"`, set `SManga.language` to the manga's language as an IETF BCP 47 tag (`en`,
+    `pt-BR`); other sources leave it `null`. Set `SManga.originalLanguage` when the source says what language the
+    manga first came out in; a type of Manga, Manhwa or Manhua gives `ja`, `ko` or `zh` ([older apps](#apps-without-tachiyomix-17)).
   - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`) and keep
     any rating genre tags ([older apps](#apps-without-tachiyomix-17)).
   - If the source links the manga to trackers, set `SManga.trackers` to each tracker's id for it
@@ -292,8 +308,16 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 
 #### Chapter
 
-- Keep the site's chapter names as they are. Set `SChapter.chapterNumber` only from a number the site gives, not
-  from a position in the list; left at `-1`, the app parses it from the name.
+- Keep the site's chapter names as they are. Set `SChapter.number` only from a number the site gives, not from a
+  position in the list; left at its `Double.NaN` default, the app reads the number off the name. Set it to `null`
+  only for a chapter the site leaves unnumbered, which stops the app looking. Set `SChapter.volume` when the site
+  groups chapters into volumes; it stays `null` when the site doesn't say ([older apps](#apps-without-tachiyomix-17)).
+
+- In a source with `lang = "all"`, set `SChapter.language` to the chapter's language as an IETF BCP 47 tag; other
+  sources leave it `null` ([older apps](#apps-without-tachiyomix-17)).
+
+- Set `SChapter.note` to a short piece of text the site shows next to the chapter, such as when a locked chapter
+  unlocks. Set `SChapter.stats` to the chapter's view and like counts ([older apps](#apps-without-tachiyomix-17)).
 
 - `SChapter.dateUpload` is the [UNIX Epoch time](https://en.wikipedia.org/wiki/Unix_time)
   **expressed in milliseconds**.
@@ -313,6 +337,11 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 - If the source has a thumbnail image per chapter, set `SChapter.thumbnail` to
   `SChapter.Thumbnail(url, aspectRatio)`, where `aspectRatio` is the image's width divided by its height
   (defaults to `1.0`) ([older apps](#apps-without-tachiyomix-17)).
+
+- If a chapter needs unlocking before it can be read (payment, waiting, login), set `SChapter.contentAccess` to
+  `Locked`, or `Scheduled(unlockAt)` when it unlocks on its own at a known time; `Unlocked` for one the user has
+  unlocked. Don't add 🔒 to the name: [older apps](#apps-without-tachiyomix-17) show `🔒 ` before the chapter name
+  instead.
 
 - `getChapterUrl` backs "Open in WebView" in the reader; override it like `getMangaUrl`.
 
@@ -346,6 +375,12 @@ Set these regardless of the app. Apps built on an older tachiyomix handle them a
 | `SManga.trackers`                                         | Ignored.                                                            |
 | `SManga.banner`                                           | Not shown.                                                          |
 | `SManga.readingMode`                                      | Ignored.                                                            |
+| `SManga.Status.DROPPED`, `UPCOMING`                       | Sent as `CANCELLED` and `UNKNOWN`.                                  |
+| `SManga.altTitles`, `externalLinks`                       | In the description, under English headings.                         |
+| `SManga.rating`, `stats`, `extraInfo`                     | In the description.                                                 |
+| `SManga.language`, `originalLanguage`                     | Ignored; keep any language or type genre tags.                      |
+| `SChapter.number`                                         | Sent as the old `chapter_number`; `NaN` as `-1`, `null` as `-2`.    |
+| `SChapter.volume`, `language`, `note`, `stats`            | Ignored; the chapter name is left as the source wrote it.           |
 | `SChapter.thumbnail`                                      | Not shown.                                                          |
 | `SChapter.hasMusic`, `Page.musicKey`                      | No music; ` ♫` is appended to the chapter name.                     |
 | `supportsRelatedMangas`, `getRelatedMangaList`            | Not called, except on Komikku.                                      |

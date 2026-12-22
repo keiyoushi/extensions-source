@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Calendar
 
 const val CHAPTER_ID_MEMO = "chapterId"
@@ -87,6 +88,13 @@ class Manga(
         status = parseStatus(),
         thumbnailUrl = poster?.from(baseUrl),
         genres = getGenres(),
+        contentRating = parseContentRating(),
+        trackers = SManga.Trackers(
+            aniList = trackerId("al"),
+            mangaBaka = trackerId("mb"),
+            mangaUpdates = trackerId("mu")?.toLongOrNull(36)?.toString(),
+            myAnimeList = trackerId("mal"),
+        ),
     )
 
     fun toBasicSManga(baseUrl: HttpUrl) = SManga(
@@ -103,6 +111,16 @@ class Manga(
         "discontinued" -> SManga.Status.CANCELLED
         else -> SManga.Status.UNKNOWN
     }
+
+    private fun parseContentRating() = when (contentRating) {
+        "safe" -> SManga.ContentRating.Everyone
+        "suggestive" -> SManga.ContentRating.Teen
+        "erotica" -> SManga.ContentRating.Mature
+        "pornographic" -> SManga.ContentRating.Adults
+        else -> null
+    }
+
+    private fun trackerId(site: String) = links?.get(site)?.toHttpUrlOrNull()?.pathSegments?.last()
 
     private fun getTrackerLinks(): List<Pair<String, String?>> {
         val linkMap = links ?: return emptyList()
