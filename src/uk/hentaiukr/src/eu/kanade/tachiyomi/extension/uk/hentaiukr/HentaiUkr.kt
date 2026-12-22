@@ -141,7 +141,7 @@ abstract class HentaiUkr : KeiSource() {
             add(
                 SChapter(
                     url = manga.url,
-                    name = if (chapterNumber != -1f) {
+                    name = if (!chapterNumber.isNaN()) {
                         "Розділ ${chapterNumber.toString().removeSuffix(".0")}"
                     } else {
                         if (!anyNumber) {
@@ -150,13 +150,13 @@ abstract class HentaiUkr : KeiSource() {
                             title
                         }
                     },
-                    chapterNumber = if (chapterNumber != -1f) {
+                    number = if (!chapterNumber.isNaN()) {
                         chapterNumber
                     } else {
                         if (!anyNumber) {
-                            1f
+                            1.0
                         } else {
-                            -1f
+                            Double.NaN
                         }
                     },
                     scanlators = listOfNotNull(translator),
@@ -172,7 +172,7 @@ abstract class HentaiUkr : KeiSource() {
                 add(
                     SChapter(
                         url = urlPath,
-                        name = if (chapterNumber != -1f) {
+                        name = if (!chapterNumber.isNaN()) {
                             "Розділ ${chapterNumber.toString().removeSuffix(".0")}"
                         } else {
                             if (!anyNumber) {
@@ -181,25 +181,25 @@ abstract class HentaiUkr : KeiSource() {
                                 chapterTitle
                             }
                         },
-                        chapterNumber = if (chapterNumber != -1f) {
+                        number = if (!chapterNumber.isNaN()) {
                             chapterNumber
                         } else {
                             if (!anyNumber) {
-                                1f
+                                1.0
                             } else {
-                                -1f
+                                Double.NaN
                             }
                         },
                         scanlators = listOfNotNull(translator),
                     ),
                 )
             }
-        }.sortedByDescending { it.chapterNumber }
+        }.sortedByDescending { it.number }
 
         return SMangaUpdate(newManga, newChapters)
     }
 
-    private fun findNumber(text: String) = NUMBER_REGEX.findAll(text).lastOrNull()?.value?.replace(",", ".")?.toFloatOrNull() ?: -1f
+    private fun findNumber(text: String) = NUMBER_REGEX.findAll(text).lastOrNull()?.value?.replace(",", ".")?.toDoubleOrNull() ?: Double.NaN
     private fun checkNumber(text: String) = NUMBER_REGEX.find(text) != null
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}vertical_reader.html"
@@ -231,7 +231,6 @@ abstract class HentaiUkr : KeiSource() {
     }
 
     companion object {
-        private const val PAGINATION = 30
         private val NUMBER_REGEX = """\b\d+(?:[.,]\d+)?\b""".toRegex()
         private val TITLE_SUFFIX_REGEX = """[-:,.]?\s+[-–—(\[|,\s]*(?:розділ|роз\.|додаток|номер|епізод|глава|день|том|частина|ч\.)?\s*[\d.,]+[])]?$""".toRegex(RegexOption.IGNORE_CASE)
     }
