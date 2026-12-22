@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.randomscan
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -67,17 +68,22 @@ class MangaDetail(
             "Em Lançamento" -> SManga.Status.ONGOING
             "Finalizado" -> SManga.Status.COMPLETED
             "Hiato" -> SManga.Status.ON_HIATUS
-            "Dropado", "Cancelada" -> SManga.Status.CANCELLED
+            "Cancelada" -> SManga.Status.CANCELLED
+            "Dropado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .info(tipo, rank?.let { "$it° rank" }, ano?.toString())
+            .info(tipo, rank?.let { "$it° rank" })
             .description(sinopse)
-            .field("Estúdio", estudio)
-            .field("Dia de lançamento", dia?.takeUnless { it == "Não Definido" })
-            .altTitles(alternativo?.split(", ").orEmpty(), "Alternativo")
             .build(),
+        altTitles = alternativo?.split(", ").orEmpty(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Ano", ano?.toString()),
+            SManga.ExtraInfo("Estúdio", estudio),
+            SManga.ExtraInfo("Dia de lançamento", dia?.takeUnless { it == "Não Definido" }),
+        ),
         genres = (listOf(tipo) + generos.map { it.name }),
+        originalLanguage = comicTypeLanguage(tipo),
     )
 }
 
@@ -95,7 +101,7 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String) = SChapter(
         url = slug,
         name = "Capítulo ${num.toString().removeSuffix(".0")}",
-        chapterNumber = num.toFloat(),
+        number = num,
         dateUpload = Instant.tryParse(data),
         memo = buildJsonObject { put("mangaSlug", mangaSlug) },
     )

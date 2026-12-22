@@ -15,7 +15,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
-import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -24,7 +23,6 @@ import okhttp3.HttpUrl
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Source
 abstract class HentaiTecaNet :
@@ -75,21 +73,12 @@ abstract class HentaiTecaNet :
             .filter(String::isNotEmpty).distinctBy(String::lowercase)
 
         val votes = document.selectFirst("#countrate")?.text()?.substringBefore(' ')?.toIntOrNull()?.takeIf { it > 0 }
-        val rating = document.selectFirst("#averagerate")?.text()?.toDoubleOrNull()?.takeIf { votes != null }?.let {
-            val stars = it.roundToInt().coerceIn(0, 5)
-            "${"★".repeat(stars)}${"☆".repeat(5 - stars)} $it ($votes votos)"
-        }
-        val year = document.selectFirst("div.post-status a[href*=/ano/]")?.textOrNull()
+        rating = votes?.let { SManga.Rating.of(document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(), max = 5, votes = it) }
+        extraInfo = listOf(SManga.ExtraInfo("Lançamento", document.selectFirst("div.post-status a[href*=/ano/]")?.textOrNull()))
         // Titles with a synopsis open with a generated summary paragraph, then a "<title> – Sinopse" heading
         val summary = document.selectFirst("div.summary__content")
-        val synopsis = (summary?.selectFirst("> h3")?.nextElementSiblings() ?: summary?.children())
+        description = (summary?.selectFirst("> h3")?.nextElementSiblings() ?: summary?.children())
             ?.eachText()?.filter(String::isNotBlank)?.joinToString("\n\n")?.ifEmpty { null }
-        val altNames = document.selectFirst(altNameSelector)?.ownTextOrNull()?.takeUnless(::isUpdating)
-        description = listOfNotNull(
-            listOfNotNull(rating, year).joinToString(" · ").ifEmpty { null },
-            synopsis,
-            altNames?.let { "${intl["alt_names_heading"]} $it" },
-        ).joinToString("\n\n").ifEmpty { null }
     }
 
     override suspend fun fetchChapters(mangaPath: String, id: String, mangaPage: Document?): List<SChapter> {

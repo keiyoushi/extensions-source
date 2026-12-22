@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Leitura Manga"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
 
     source {

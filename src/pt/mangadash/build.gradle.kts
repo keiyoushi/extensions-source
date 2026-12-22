@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaDash"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
 
     source {

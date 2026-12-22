@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.mangastop
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -79,15 +80,10 @@ internal class ObraDto(
         thumbnailUrl = capaUrl?.takeIf { it.isNotEmpty() }
         author = mangaAutor.joinToString { it.nome }.ifEmpty { autor }?.takeIf { it.isNotBlank() }
         artist = mangaArtista.joinToString { it.nome }.ifEmpty { artista }?.takeIf { it.isNotBlank() }
-        description = buildString {
-            sinopse?.let { append(Jsoup.parseBodyFragment(it).wholeText().trim()) }
-            if (!alternativo.isNullOrBlank()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Títulos alternativos: ")
-                append(alternativo)
-            }
-        }.ifEmpty { null }
+        description = sinopse?.let { Jsoup.parseBodyFragment(it).wholeText().trim() }
+        altTitles = listOfNotNull(alternativo)
         genres = (generos.map { it.nome } + listOfNotNull(tipo))
+        originalLanguage = comicTypeLanguage(tipo)
         status = when (this@ObraDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -98,7 +94,7 @@ internal class ObraDto(
         initialized = true
     }
 
-    fun toSChapterList() = capitulos.map { it.toSChapter() }.sortedByDescending { it.chapterNumber }
+    fun toSChapterList() = capitulos.map { it.toSChapter() }.sortedByDescending { it.number?.takeIf { n -> n.isFinite() } ?: Double.NEGATIVE_INFINITY }
 }
 
 @Serializable
@@ -114,10 +110,10 @@ internal class CapituloDto(
     @SerialName("data_publicacao") private val dataPublicacao: String? = null,
 ) {
     fun toSChapter() = SChapter.create().apply {
-        val number = numero?.replace(',', '.')?.toFloatOrNull()
+        val parsed = numero?.replace(',', '.')?.toDoubleOrNull()
         url = id.toString()
-        name = number?.let { "Capítulo ${it.toString().removeSuffix(".0")}" } ?: tituloPost
-        chapterNumber = number ?: -1f
+        name = parsed?.let { "Capítulo ${it.toString().removeSuffix(".0")}" } ?: tituloPost
+        number = parsed ?: Double.NaN
         dateUpload = DATE_FORMAT.tryParseDate(dataPublicacao, SAO_PAULO)
     }
 }

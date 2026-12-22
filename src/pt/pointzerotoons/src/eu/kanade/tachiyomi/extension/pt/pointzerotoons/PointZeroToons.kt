@@ -13,6 +13,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
@@ -80,7 +81,7 @@ abstract class PointZeroToons : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(item.selectFirst("a.inkra-chapter-item__link")!!.absUrl("href"))
                 name = item.selectFirst(".inkra-chapter-item__label")!!.text()
-                chapterNumber = item.attr("data-number").toFloatOrNull() ?: -1f
+                number = item.attr("data-number").toDoubleOrNull() ?: Double.NaN
             }
         }
 
@@ -99,11 +100,13 @@ abstract class PointZeroToons : KeiSource() {
             description = document.selectFirst(".inkra-series-synopsis")?.textOrNull()
             author = detail("Autor")
             genres = listOfNotNull(detail("Tipo")?.replaceFirstChar { it.uppercase() })
+            originalLanguage = comicTypeLanguage(detail("Tipo"))
             status = when (detail("Status")?.lowercase()) {
                 "ongoing", "on-going" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS
-                "dropped", "canceled" -> SManga.Status.CANCELLED
+                "canceled" -> SManga.Status.CANCELLED
+                "dropped" -> SManga.Status.DROPPED
                 else -> SManga.Status.UNKNOWN
             }
         }
