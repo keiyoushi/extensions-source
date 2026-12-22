@@ -275,8 +275,6 @@ abstract class MangaThemesia : KeiSource() {
 
     open val seriesThumbnailSelector = ".infomanga > div[itemprop=image] img, .thumb img"
 
-    open val altNamePrefix = "${intl["alt_names_heading"]} "
-
     open suspend fun getMangaDetails(manga: SManga) = mangaDetailsParse(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
 
     protected open fun mangaDetailsParse(document: Document) = SManga.create().apply {
@@ -286,15 +284,17 @@ abstract class MangaThemesia : KeiSource() {
             artist = seriesDetails.selectFirst(seriesArtistSelector)?.ownText().removeEmptyPlaceholder()
             author = seriesDetails.selectFirst(seriesAuthorSelector)?.ownText().removeEmptyPlaceholder()
             description = seriesDetails.selectFirst(seriesDescriptionSelector)?.textOrNull()
-            // Add alternative name to manga description
-            val altName = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()
-            if (!altName.isNullOrBlank()) {
-                val names = altName.split(ALT_NAME_SEPARATOR).joinToString("\n") { "- ${it.trim()}" }
-                description = description?.let { "$it\n\n" }.orEmpty() + "$altNamePrefix\n$names".trim()
-            }
+            altTitles = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()?.split(ALT_NAME_SEPARATOR).orEmpty()
             val genres = seriesDetails.select(seriesGenreSelector).map { it.text() }.toMutableList()
             // Add series type (manga/manhwa/manhua/other) to genre
-            seriesDetails.selectFirst(seriesTypeSelector)?.ownText().takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }
+            val type = seriesDetails.selectFirst(seriesTypeSelector)?.ownText()
+            type.takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }
+            originalLanguage = when (type?.trim()?.lowercase()) {
+                "manga", "mangá", "มังงะ", "مانجا", "مانغا" -> "ja"
+                "manhwa", "มังฮวา", "مانهوا" -> "ko"
+                "manhua", "มังฮัว", "مانها" -> "zh"
+                else -> null
+            }
             this.genres = genres.map { genre ->
                 genre.lowercase(Locale.forLanguageTag(lang)).replaceFirstChar { char ->
                     if (char.isLowerCase()) {
@@ -330,8 +330,11 @@ abstract class MangaThemesia : KeiSource() {
             "bitti", "tamat", "completado", "concluído", "完結", "concluido", "已完结", "bitmiş",
         ).any { this.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
 
-        listOf("canceled", "cancelled", "cancelado", "cancellato", "cancelados", "dropped", "discontinued", "abandonné")
+        listOf("canceled", "cancelled", "cancelado", "cancellato", "cancelados", "discontinued")
             .any { this.contains(it, ignoreCase = true) } -> SManga.Status.CANCELLED
+
+        listOf("dropped", "abandonné")
+            .any { this.contains(it, ignoreCase = true) } -> SManga.Status.DROPPED
 
         listOf("hiatus", "on hold", "season end", "pausado", "en espera", "en pause", "en attente", "hiato")
             .any { this.contains(it, ignoreCase = true) } -> SManga.Status.ON_HIATUS

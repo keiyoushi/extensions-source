@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Lelmanga : MangaThemesia() {
-    override val altNamePrefix = "Nom alternatif: "
     override val seriesAuthorSelector = ".imptdt:contains(Auteur) i"
     override val seriesArtistSelector = ".imptdt:contains(Artiste) i"
 }
