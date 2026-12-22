@@ -9,13 +9,11 @@ class OtherChapterDto(
     @SerialName("NumCap") private val number: String,
     private val title: String?,
 ) {
-    fun toSChapter(mangaId: Int) = SChapter.create().apply {
-        url = "/manga/$mangaId/capitulo/${this@OtherChapterDto.number}"
+    fun toSChapter(mangaId: Int) = SChapter(
+        url = "/manga/$mangaId/capitulo/$number",
         name = buildString {
-            append("Capítulo ", this@OtherChapterDto.number)
+            append("Capítulo ", number)
             if (!title.isNullOrBlank()) append(": ", title)
-        }
-    }
+        },
+    )
 }
-
-fun coverUrl(id: Int) = "https://static.kumanga.com/manga/${(id + 2499) / 2500}/$id.jpg"
