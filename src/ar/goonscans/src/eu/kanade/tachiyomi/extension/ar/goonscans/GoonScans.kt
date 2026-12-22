@@ -90,9 +90,9 @@ abstract class GoonScans : MangaThemesia() {
     override val seriesStatusSelector = ".cover-status-badge"
 
     override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
+        altTitles = listOfNotNull(document.selectFirst(".webtoon-alternate-names")?.attrOrNull("data-full-text"))
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(seriesDescriptionSelector))
-            .altTitles(listOfNotNull(document.selectFirst(".webtoon-alternate-names")?.attrOrNull("data-full-text")))
             .build()
     }
 

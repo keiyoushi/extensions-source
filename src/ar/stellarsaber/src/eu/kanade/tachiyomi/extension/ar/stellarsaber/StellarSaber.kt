@@ -150,14 +150,11 @@ abstract class StellarSaber : KeiSource() {
             artist = meta["الرسّام"],
             status = parseStatus(meta["الحالة"]),
             genres = (listOfNotNull(type) + genres),
+            altTitles = element.selectFirst(".detail-info__alt-title")?.text()?.split(", ").orEmpty(),
+            rating = SManga.Rating.of(element.selectFirst(".detail-rating__score")?.text()?.toDoubleOrNull(), max = 10),
+            extraInfo = listOf(SManga.ExtraInfo("سنة الإصدار", meta["سنة الإصدار"])),
             description = MarkdownDescription.Builder()
-                .rating(element.selectFirst(".detail-rating__score")?.text()?.toDoubleOrNull())
                 .description(element.selectFirst("#detail-desc"))
-                .field("سنة الإصدار", meta["سنة الإصدار"])
-                .altTitles(
-                    element.selectFirst(".detail-info__alt-title")?.text()?.split(", ").orEmpty(),
-                    label = "أسماء أخرى",
-                )
                 .build(),
         )
     }

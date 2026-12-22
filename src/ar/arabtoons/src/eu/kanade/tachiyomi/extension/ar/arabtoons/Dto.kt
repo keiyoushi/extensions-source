@@ -59,10 +59,8 @@ class MangaDetailsDto(
         thumbnailUrl = cover?.let { coverUrl(baseUrl, it) }
         author = this@MangaDetailsDto.author
         artist = this@MangaDetailsDto.artist
-        description = listOfNotNull(
-            this@MangaDetailsDto.description,
-            alternativeTitle?.let { "Alternative Names: $it" },
-        ).joinToString("\n\n").ifEmpty { null }
+        description = this@MangaDetailsDto.description
+        altTitles = listOfNotNull(alternativeTitle)
         genres = this@MangaDetailsDto.genres.map { it.name }
         status = when (this@MangaDetailsDto.status) {
             1 -> SManga.Status.ONGOING
@@ -83,7 +81,7 @@ class ChapterListDto(val items: List<ChapterDto>)
 @Serializable
 class ChapterDto(
     private val slug: String,
-    private val number: Float,
+    private val number: Double,
     private val title: String?,
     private val date: String?,
 ) {
@@ -94,7 +92,7 @@ class ChapterDto(
             append(this@ChapterDto.number.toString().removeSuffix(".0"))
             title?.let { append(" - ", it) }
         }
-        chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(date)
     }
 }

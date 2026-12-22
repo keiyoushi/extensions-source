@@ -59,16 +59,17 @@ class SeriesDto(
         thumbnailUrl = cover?.let { source.createThumbnail(id, it) },
         author = staff.filter { it.staff?.role == "Author" }.joinToString { it.name }.ifEmpty { null },
         artist = staff.filter { it.staff?.role == "Artist" }.joinToString { it.name }.ifEmpty { null },
+        rating = SManga.Rating.of(rating?.toDoubleOrNull(), max = 10, votes = ratesCount),
         description = MarkdownDescription.Builder()
-            .rating(rating?.toDoubleOrNull(), votes = ratesCount)
             .description(summary)
-            .altTitles(altTitles(), "أسماء أخرى")
             .build(),
+        altTitles = altTitles(),
         genres = categories.map { it.name },
         status = when (translationStatus) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             "licensed" -> SManga.Status.LICENSED
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
@@ -156,7 +157,7 @@ class ReleaseDto(
         return SChapter(
             url = "$mangaUrl/$number#$id",
             name = if (chapter.title.isNullOrEmpty()) number else "$number - ${chapter.title}",
-            chapterNumber = chapter.chapter.toFloatOrNull() ?: -1F,
+            number = chapter.chapter.toDoubleOrNull() ?: Double.NaN,
             scanlators = teams.map { it.name },
             dateUpload = Instant.tryParse(createdAt),
             thumbnail = thumbnailMeta?.let {

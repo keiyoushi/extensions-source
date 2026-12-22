@@ -25,7 +25,7 @@ abstract class Onma : MMRCMS() {
                 in detailStatus -> status = when (element.selectFirst("div.text")?.text()) {
                     in detailStatusComplete -> SManga.Status.COMPLETED
                     in detailStatusOngoing -> SManga.Status.ONGOING
-                    in detailStatusDropped -> SManga.Status.CANCELLED
+                    in detailStatusDropped -> SManga.Status.DROPPED
                     else -> SManga.Status.UNKNOWN
                 }
             }
