@@ -15,8 +15,12 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
+import keiyoushi.utils.aesCbc
+import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.decodeHex
+import keiyoushi.utils.evpBytesToKey
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
@@ -40,7 +44,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.MonthDay
@@ -49,9 +52,6 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.cancellation.CancellationException
 
 abstract class MadaraBase : KeiSource() {
@@ -492,9 +492,9 @@ abstract class MadaraBase : KeiSource() {
             .build()
         val request = Request.Builder()
             .url("$baseUrl/wp-admin/admin-ajax.php")
-            .headers(headersBuilder().set("Referer", document.location()).build())
+            .headers(headers)
             .post(body)
-            .fetch(Fetch.XHR)
+            .fetch(Fetch.XHR.from(document.location()))
             .build()
         client.newCall(request).enqueue(
             object : Callback {
@@ -519,34 +519,19 @@ abstract class MadaraBase : KeiSource() {
             return pages
         }
         val script = protector.attr("src").takeIf { it.startsWith("data:text/javascript;base64,") }
-            ?.substringAfter(',')?.let { Base64.decode(it, Base64.DEFAULT).toString(Charsets.UTF_8) } ?: protector.html()
+            ?.substringAfter(',')?.let { Base64.decode(it, Base64.DEFAULT).decodeToString() } ?: protector.html()
         val password = script.substringAfter("wpmangaprotectornonce='").substringBefore("';")
         val encrypted = script.substringAfter("chapter_data='").substringBefore("';").replace("\\/", "/")
         val objectData = encrypted.parseAs<ChapterProtectorData>()
         val raw = decryptChapterData(objectData, password)
         return raw.parseAs<String>().parseAs<List<String>>().mapIndexed { index, image ->
-            Page(index, document.location(), image)
+            Page(index, document.location(), imageUrl = image)
         }
     }
 
     private fun decryptChapterData(data: ChapterProtectorData, password: String): String {
-        val salt = data.salt.hexBytes()
-        val passwordBytes = password.toByteArray()
-        val digest = MessageDigest.getInstance("MD5")
-        val keyAndIv = buildList {
-            var previous = ByteArray(0)
-            while (sumOf(ByteArray::size) < 48) {
-                previous = digest.digest(previous + passwordBytes + salt)
-                add(previous)
-            }
-        }.reduce(ByteArray::plus)
-        val cipher = Cipher.getInstance("AES/CBC/PKCS7Padding")
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            SecretKeySpec(keyAndIv.copyOfRange(0, 32), "AES"),
-            IvParameterSpec(keyAndIv.copyOfRange(32, 48)),
-        )
-        return cipher.doFinal(Base64.decode(data.ciphertext, Base64.DEFAULT)).toString(Charsets.UTF_8)
+        val (key, iv) = evpBytesToKey(password.encodeToByteArray(), data.salt.decodeHex())
+        return Base64.decode(data.ciphertext, Base64.DEFAULT).aesDecrypt(aesCbc(key, iv)).decodeToString()
     }
 
     override fun getImageRequest(page: Page) = super.getImageRequest(page).newBuilder().header("Referer", page.url).build()
@@ -761,7 +746,5 @@ abstract class MadaraBase : KeiSource() {
             "شهرين" to "2 أشهر",
             "سنتين" to "2 سنوات",
         )
-
-        private fun String.hexBytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     }
 }
