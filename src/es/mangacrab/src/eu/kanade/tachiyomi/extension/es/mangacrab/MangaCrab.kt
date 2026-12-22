@@ -22,8 +22,6 @@ import keiyoushi.utils.long
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -85,14 +83,13 @@ abstract class MangaCrab :
         if (!force && cached != null && cached.client == mvClient && cached.issuedAt.elapsedNow() < cached.ttl / 2) {
             return cached.value
         }
-        val siteKey = preferences.getString(PREF_SITEKEY, null) ?: DEFAULT_SITEKEY
-        val turnstile = getTurnstileToken(baseUrl, siteKey)
+        val turnstile = getTurnstileToken(baseUrl, SITEKEY)
         val headers = headersBuilder()
             .set(mvClient.substringBefore(':'), mvClient.substringAfter(':'))
             .set(CF_HEADER, turnstile)
             .build()
         val dto = client.get("$baseUrl$TOKEN_PATH".toHttpUrl(), headers, Fetch.XHR).parseAs<TokenDto>()
-        val ttl = (dto.expiresIn?.seconds ?: DEFAULT_TOKEN_TTL).coerceAtLeast(30.seconds)
+        val ttl = dto.expiresIn.seconds.coerceAtLeast(30.seconds)
         tokenState = TokenState(mvClient, dto.token, TimeSource.Monotonic.markNow(), ttl)
         dto.token
     }
@@ -111,9 +108,6 @@ abstract class MangaCrab :
         var headerFunction: String? = null
         for (scriptUrl in scriptUrls) {
             val script = client.get(scriptUrl, Fetch.SCRIPT).body.string()
-            SITEKEY_REGEX.find(script)?.let {
-                preferences.edit().putString(PREF_SITEKEY, it.groupValues[1]).apply()
-            }
             headerFunction = headerFunction ?: SPREAD_REGEX.find(script)?.groupValues?.get(1)
             val match = headerFunction?.let { headerRegex(it).find(script) } ?: continue
             val mvClient = "${match.groupValues[1]}:${match.groupValues[2]}"
@@ -280,23 +274,14 @@ abstract class MangaCrab :
         const val PER_PAGE = 24
         const val CHAPTERS_PER_PAGE = 5000
         const val PREF_MV_CLIENT = "pref_mv_header"
-        const val PREF_SITEKEY = "pref_mv_sitekey"
-        const val DEFAULT_SITEKEY = "0x4AAAAAAG3zWUqUIcQtYn2x"
+        const val SITEKEY = "0x4AAAAAAG3zWUqUIcQtYn2x"
         const val TOKEN_PATH = "/api/mv/token"
         const val TOKEN_HEADER = "x-mv-token"
         const val CF_HEADER = "x-mv-cf"
-        val DEFAULT_TOKEN_TTL = 5.minutes
         val RESCAN_COOLDOWN = 2.minutes
-        val SITEKEY_REGEX = Regex("""sitekey\s*:\s*[`"']?(0x[A-Za-z0-9_-]{10,})[`"']?""")
         val SPREAD_REGEX = Regex("""\.\.\.([\w$]+)\(\)\s*,\s*["'`]x-mv-cf["'`]""")
         const val MAX_SCRIPTS = 25
         const val PREF_SHOW_LOCKED = "pref_show_locked"
         val UNLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT)
     }
 }
-
-@Serializable
-private class TokenDto(
-    val token: String,
-    @SerialName("expires_in") val expiresIn: Long? = null,
-)
