@@ -181,7 +181,6 @@ abstract class FMReader : KeiSource() {
     open val mangaDetailsSelectorThumbnail = "img.thumbnail"
 
     open val altNameSelector = "li:contains(Other names)"
-    open val altName = "Alternative Name" // the alt name already contains ": " eg. ": alt name1, alt name2"
 
     open fun mangaDetailsParse(document: Document): SManga {
         val infoElement = document.select(infoElementSelector).first()!!
@@ -194,16 +193,11 @@ abstract class FMReader : KeiSource() {
             status = parseStatus(infoElement.select(mangaDetailsSelectorStatus).first()?.text())
             description = document.select(mangaDetailsSelectorDescription).text().trim()
             thumbnailUrl = infoElement.select(mangaDetailsSelectorThumbnail).imgAttr()
-
-            // add alternative name to manga description
-            infoElement.select(altNameSelector).firstOrNull()?.ownText()?.let {
-                if (it.isBlank().not() && it.contains("Updating", true).not()) {
-                    description = when {
-                        description.isNullOrBlank() -> altName + it
-                        else -> description + "\n\n$altName" + it
-                    }
-                }
-            }
+            altTitles = infoElement.selectFirst(altNameSelector)?.ownText()
+                ?.takeUnless { it.contains("Updating", true) }
+                ?.removePrefix(":")
+                ?.split(",")
+                .orEmpty()
         }
     }
 
