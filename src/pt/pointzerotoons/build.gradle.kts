@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Point Zero Toons"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
     source {

@@ -338,7 +338,7 @@ abstract class OneReader :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_LOCKED_PREF
             title = "Mostrar capítulos bloqueados"
-            summary = "Lista com 🔒 os capítulos de acesso antecipado ou premium, que não abrem sem acesso no site"
+            summary = "Lista os capítulos de acesso antecipado ou premium, marcados como bloqueados, que não abrem sem acesso no site"
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

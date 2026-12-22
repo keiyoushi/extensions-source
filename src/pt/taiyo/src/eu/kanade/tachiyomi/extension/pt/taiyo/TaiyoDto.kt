@@ -98,7 +98,7 @@ class MediaStaffDto(
 @Serializable
 class ChapterDto(
     val id: String,
-    val number: Float,
+    val number: Double,
     val volume: String? = null,
     val title: String? = null,
     val language: String = "pt_br",

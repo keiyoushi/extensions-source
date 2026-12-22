@@ -4,12 +4,12 @@ import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -130,6 +130,7 @@ internal fun SeriesDetail.toSManga(): SManga = SManga.create().apply {
     author = authors.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
     artist = artists.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
     genres = this@toSManga.genres.takeIf(List<Genre>::isNotEmpty)?.map { it.name }.orEmpty()
+    originalLanguage = comicTypeLanguage(type)
     description = buildString {
         synopsis?.takeIf(String::isNotBlank)?.let { append(it) }
         type?.takeIf(String::isNotBlank)?.let {
@@ -148,10 +149,10 @@ internal fun SeriesDetail.toSManga(): SManga = SManga.create().apply {
 }
 
 internal fun ChapterSummary.toSChapter(): SChapter = SChapter.create().apply {
-    val chapterNumber = this@toSChapter.number.jsonPrimitive.floatOrNull ?: -1f
+    val chapterNumber = numberText.toDoubleOrNull() ?: Double.NaN
 
     url = identifier
-    this.chapterNumber = chapterNumber
+    number = chapterNumber
     name = "Capitulo $numberText"
     dateUpload = parseDate(publishedAt)
 }
@@ -162,7 +163,7 @@ private fun parseStatus(status: String?): SManga.Status = when (status?.lowercas
     "ongoing" -> SManga.Status.ONGOING
     "finished" -> SManga.Status.COMPLETED
     "hiatus" -> SManga.Status.ON_HIATUS
-    "dropped" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 

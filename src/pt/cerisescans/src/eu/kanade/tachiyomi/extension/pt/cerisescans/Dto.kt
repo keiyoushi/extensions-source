@@ -40,7 +40,8 @@ class ComicDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped", "cancelled" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -56,7 +57,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = id
         name = title.ifBlank { "Capítulo ${this@ChapterDto.number.removeSuffix(".0")}" }
-        chapterNumber = this@ChapterDto.number.toFloat()
+        number = this@ChapterDto.number.toDouble()
         dateUpload = Instant.tryParse(createdAt)
     }
 }

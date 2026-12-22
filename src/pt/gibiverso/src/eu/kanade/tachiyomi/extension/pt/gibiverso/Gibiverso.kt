@@ -180,7 +180,7 @@ abstract class Gibiverso :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_LOCKED_PREF
             title = "Mostrar capítulos bloqueados"
-            summary = "Lista os capítulos fora do seu plano, marcados com 🔒."
+            summary = "Lista os capítulos fora do seu plano, marcados como bloqueados."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

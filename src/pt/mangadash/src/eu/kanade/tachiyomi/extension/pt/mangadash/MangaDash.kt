@@ -172,12 +172,12 @@ abstract class MangaDash :
                 else -> SManga.Status.UNKNOWN
             },
             description = MarkdownDescription.Builder()
-                .rating(document.selectFirst("#mangaRatingValue")?.text()?.toFloatOrNull()?.takeIf { it > 0 }, max = 5)
-                .field("Ano", stat("Ano de Lançamento"))
                 .separator()
                 .description(document.selectFirst(".manga-description"))
-                .altTitles(document.selectFirst(".alt-title")?.text()?.split(" | ").orEmpty().filter { it != title }, label = "Títulos alternativos")
                 .build(),
+            altTitles = document.selectFirst(".alt-title")?.text()?.split(" | ").orEmpty().filter { it != title },
+            rating = SManga.Rating.of(document.selectFirst("#mangaRatingValue")?.text()?.toFloatOrNull()?.takeIf { it > 0 }, max = 5),
+            extraInfo = listOf(SManga.ExtraInfo("Ano", stat("Ano de Lançamento"))),
         )
     }
 
@@ -185,7 +185,7 @@ abstract class MangaDash :
         SChapter(
             url = element.attr("href"),
             name = element.selectFirst(".chapter-title-group h4")!!.text(),
-            chapterNumber = element.attr("data-chapter-number").toFloatOrNull() ?: -1f,
+            number = element.attr("data-chapter-number").toDoubleOrNull() ?: Double.NaN,
             dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-meta-info:has(.fa-calendar)")?.text(), zone),
         )
     }

@@ -78,6 +78,7 @@ class MangaDetailsDto(
         title = nome
         thumbnailUrl = coverUrl(id, imagem)
         description = descriptionMarkdown()
+        altTitles = parseAltTitles(alternativeTitles)
         genres = tags.map { it.nome }
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
             "em_lancamento" -> SManga.Status.ONGOING
@@ -90,10 +91,9 @@ class MangaDetailsDto(
 
     fun descriptionMarkdown() = MarkdownDescription.Builder()
         .description(descricao)
-        .altTitles(parseAltTitles(alternativeTitles), "Nomes alternativos")
         .build()
 
-    fun toChapterList() = capitulos.map(ChapterDto::toSChapter).sortedByDescending(SChapter::chapterNumber)
+    fun toChapterList() = capitulos.map(ChapterDto::toSChapter).sortedByDescending { it.number!! }
 
     @Serializable
     class TagDto(
@@ -104,14 +104,14 @@ class MangaDetailsDto(
     class ChapterDto(
         @SerialName("cap_id") private val id: Int,
         @SerialName("cap_nome") private val nome: String,
-        @SerialName("cap_num") private val num: Float,
+        @SerialName("cap_num") private val num: Double,
         @SerialName("cap_lancado_em") private val lancadoEm: String? = null,
         @SerialName("cap_criado_em") private val criadoEm: String? = null,
     ) {
         fun toSChapter() = SChapter.create().apply {
             url = "/capitulo/$id"
             name = nome
-            chapterNumber = num
+            number = num
             dateUpload = Instant.tryParse(lancadoEm ?: criadoEm)
         }
     }

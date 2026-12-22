@@ -161,9 +161,9 @@ abstract class PandaSuki : KeiSource() {
             }
             description = MarkdownDescription.Builder()
                 .description(post.selectFirst(".elementor-widget-text-editor"))
-                .field("Ano de lançamento", infos.valueOf("Ano de Lançamento"))
-                .altTitles(altTitles, "Títulos alternativos")
                 .build()
+            this.altTitles = altTitles
+            extraInfo = listOf(SManga.ExtraInfo("Ano de lançamento", infos.valueOf("Ano de Lançamento")))
         }
     }
 

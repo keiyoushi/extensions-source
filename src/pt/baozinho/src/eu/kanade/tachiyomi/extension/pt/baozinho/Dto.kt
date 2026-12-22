@@ -96,7 +96,6 @@ class WorkDto(
 ) {
     fun descriptionMarkdown() = MarkdownDescription.Builder()
         .description(synopsis)
-        .altTitles(alternativeTitles.orEmpty().split("|"), "Nomes alternativos")
         .build()
 
     fun genres() = (listOfNotNull(format) + tags).map { it.name }
@@ -108,6 +107,7 @@ class WorkDto(
         author = authorInfo?.name
         artist = artistName
         description = descriptionMarkdown()
+        altTitles = alternativeTitles.orEmpty().split("|")
         genres = genres()
         status = parseStatus(statusText)
         // Chapters are listed by this numeric id, so keep it instead of refetching the details.
@@ -118,14 +118,12 @@ class WorkDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    @SerialName("numero") private val number: Float,
+    @SerialName("numero") private val number: Double,
     @SerialName("nome") private val chapterTitle: String,
     @SerialName("lancadoEm") private val releasedAt: String? = null,
     @SerialName("gratuito") private val free: Boolean = false,
 ) {
     fun isLockedFor(unlocked: Set<Int>) = !free && id !in unlocked
-
-    fun displayName(unlocked: Set<Int> = emptySet()) = if (isLockedFor(unlocked)) "🔒 $chapterTitle" else chapterTitle
 
     val uploadDate get() = Instant.tryParse(releasedAt)
 
@@ -133,8 +131,9 @@ class ChapterDto(
 
     fun toSChapter(slug: String, unlocked: Set<Int> = emptySet()) = SChapter.create().apply {
         url = path(slug)
-        name = displayName(unlocked)
-        chapterNumber = this@ChapterDto.number
+        name = chapterTitle
+        contentAccess = if (isLockedFor(unlocked)) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
+        number = this@ChapterDto.number
         dateUpload = uploadDate
         memo = buildJsonObject { put("id", id.toString()) }
     }
