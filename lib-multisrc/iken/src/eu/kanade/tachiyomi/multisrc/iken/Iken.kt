@@ -17,6 +17,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
@@ -75,6 +76,7 @@ abstract class Iken :
      * using the novel ids from `api/posts`.
      */
     protected open val hideNovelsListedAsComics = false
+    protected open val chapterPagesFromHtml = false
 
     // ============================== Popular ==============================
 
@@ -339,6 +341,13 @@ abstract class Iken :
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val id = chapter.memo["id"]?.int ?: throw Exception("Refresh Chapter List")
+        if (chapterPagesFromHtml) {
+            val urls = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+                .select("img[data-reader-page-image], .comic-images-wrapper img")
+                .map { it.absUrl("src") }
+            updateViews(null, id)
+            return urls.mapIndexed { idx, url -> Page(idx, imageUrl = url) }
+        }
         val response = client.get("$apiUrl/api/chapter?chapterId=$id", Fetch.XHR)
 
         val data = response.parseAs<PageResponse>().chapter

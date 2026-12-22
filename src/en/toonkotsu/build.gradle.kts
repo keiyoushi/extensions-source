@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Toonkotsu"
-    versionCode = 9
+    versionCode = 10
     contentWarning = ContentWarning.MIXED
 
     source {

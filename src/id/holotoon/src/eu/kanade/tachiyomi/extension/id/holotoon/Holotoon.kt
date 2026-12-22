@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -87,8 +88,12 @@ abstract class Holotoon : KeiSource() {
 
     private fun releaseGuard(chain: Interceptor.Chain, request: Request) {
         val release = request.newBuilder().url("$baseUrl$GUARD_PATH").fetch(Fetch.XHR.from(request.url))
-        val challenge = chain.proceed(release.get().build()).parseAs<ChallengeDto>().challenge
-        val answer = GuardRelease(challenge, solveChallenge(challenge.seed, challenge.difficulty))
+        val guard = chain.proceed(release.get().build()).use {
+            if (it.code == 429) throw IOException("Terlalu banyak permintaan, coba lagi nanti")
+            it.parseAs<ChallengeDto>()
+        }
+        val challenge = guard.challenge
+        val answer = GuardRelease(challenge, solveChallenge(challenge.seed, challenge.difficulty), guard.puzzle.solve())
         chain.proceed(release.post(answer.toJsonRequestBody()).build()).use {
             if (!it.isSuccessful) throw IOException("Verifikasi browser gagal, coba lagi")
         }
@@ -264,16 +269,19 @@ abstract class Holotoon : KeiSource() {
         val rowNames = document.selectFirst("[data-chapter-row-cls]")!!
         val numberAttr = rowNames.attr("data-row-search-attr")
 
-        return document.getElementsByClass(rowNames.attr("data-chapter-row-cls")).map { row ->
-            SChapter.create().apply {
-                setUrlWithoutDomain(row.absUrl("href"))
-                name = row.child(0).select("span").map { it.text().removePrefix("—").trim() }
-                    .filter(String::isNotBlank)
-                    .joinToString(" - ")
-                chapterNumber = CHAPTER_NUMBER_REGEX.find(row.attr(numberAttr))?.value?.toFloatOrNull() ?: -1f
-                dateUpload = parseRelativeDate(row.select("span").last()?.text())
+        // A fake newest chapter with a dead link hides in an inert template
+        return document.getElementsByClass(rowNames.attr("data-chapter-row-cls"))
+            .filter { it.closest("template") == null }
+            .map { row ->
+                SChapter(
+                    url = getUrlWithoutDomain(row.absUrl("href")),
+                    name = row.child(0).select("span").map { it.text().removePrefix("—").trim() }
+                        .filter(String::isNotBlank)
+                        .joinToString(" - "),
+                    chapterNumber = CHAPTER_NUMBER_REGEX.find(row.attr(numberAttr))?.value?.toFloatOrNull() ?: -1f,
+                    dateUpload = parseRelativeDate(row.select("span").last()?.text()),
+                )
             }
-        }
     }
 
     private var passToken: String? = null
@@ -295,6 +303,7 @@ abstract class Holotoon : KeiSource() {
                     chapterId = chapterId,
                     challenge = challenge,
                     nonce = solveChallenge(challenge.seed, challenge.difficulty),
+                    proof = response.puzzle!!.solve(),
                 ),
             )
         }
