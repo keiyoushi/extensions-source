@@ -74,8 +74,6 @@ abstract class FsiComics : KeiSource() {
         return MangasPage(mangas, currentPage < totalPages)
     }
 
-    // ============================== Search ==============================
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val segments = url.pathSegments.filter { it.isNotEmpty() }
@@ -88,11 +86,11 @@ abstract class FsiComics : KeiSource() {
         }
         val document = response.asJsoup()
         val pageTitle = document.selectFirst("h1.s-title")?.text() ?: return null
-        return SManga.create().apply {
-            this.url = url.encodedPath
-            title = pageTitle
-            thumbnailUrl = document.selectFirst("meta[property=\"og:image\"]")?.attr("content")
-        }
+        return SManga(
+            url = url.encodedPath,
+            title = pageTitle,
+            thumbnailUrl = document.selectFirst("meta[property=\"og:image\"]")?.attr("content"),
+        )
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -100,7 +98,7 @@ abstract class FsiComics : KeiSource() {
         val tagQuery = filters.firstInstanceOrNull<TagFilter>()?.state?.takeIf { it.isNotBlank() }
         val tag = tagQuery?.let {
             val key = it.trim().lowercase()
-            tagIdCache[key] ?: runCatching { resolveTagId(it) }.getOrNull()?.also { id -> tagIdCache.put(key, id) }
+            tagIdCache[key] ?: resolveTagId(it)?.also { id -> tagIdCache.put(key, id) }
         }
         if (tagQuery != null && tag == null) return MangasPage(emptyList(), false)
         val sort = filters.firstInstanceOrNull<SortFilter>()?.state ?: 0
@@ -154,8 +152,6 @@ abstract class FsiComics : KeiSource() {
             ?.id?.toString()
     }
 
-    // ============================== Details ==============================
-
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
@@ -165,27 +161,25 @@ abstract class FsiComics : KeiSource() {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val mangaTitle = document.selectFirst("h1.s-title")?.text() ?: throw Exception("Title is mandatory")
 
-        val updatedManga = SManga.create().apply {
-            url = manga.url
-            title = mangaTitle
+        val updatedManga = SManga(
+            url = manga.url,
+            title = mangaTitle,
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("div.fsi-cc-summary"))
-                .build()
-            genres = document.select("a[rel=tag]").map { it.text() }
-            status = SManga.Status.COMPLETED
-            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        }
+                .build(),
+            genres = document.select("a[rel=tag]").map { it.text() },
+            status = SManga.Status.COMPLETED,
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+        )
 
-        val chapter = SChapter.create().apply {
-            url = manga.url
-            name = "Chapter"
-            dateUpload = Instant.tryParse(document.selectFirst("time.published")?.attr("datetime"))
-        }
+        val chapter = SChapter(
+            url = manga.url,
+            name = "Chapter",
+            dateUpload = Instant.tryParse(document.selectFirst("time.published")?.attr("datetime")),
+        )
 
         return SMangaUpdate(updatedManga, listOf(chapter))
     }
-
-    // ============================== Pages ==============================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         .select(".entry-content .wp-block-gallery img")
@@ -194,8 +188,6 @@ abstract class FsiComics : KeiSource() {
         .map { scaledSuffix.replace(it, "$1") }
         .distinct()
         .mapIndexed { i, url -> Page(i, imageUrl = url) }
-
-    // ============================== Filters ==============================
 
     override val supportsFilterFetching = true
 
