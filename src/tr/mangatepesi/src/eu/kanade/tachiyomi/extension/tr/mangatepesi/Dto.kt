@@ -31,6 +31,12 @@ class MangaDto(
     fun toSMangaDetails() = toSManga().apply {
         genres = (listOfNotNull(mangaType) + mangaCategories.orEmpty().split(","))
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        originalLanguage = when (mangaType?.trim()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (mangaStatus?.trim()) {
             "Devam Ediyor", "Güncel" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED

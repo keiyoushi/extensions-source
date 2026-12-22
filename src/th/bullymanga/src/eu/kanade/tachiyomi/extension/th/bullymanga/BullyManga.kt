@@ -127,6 +127,12 @@ abstract class BullyManga : KeiSource() {
             selectFirst("a.d-type")?.text(),
             selectFirst("dl.facts div:has(dt:containsOwn(แนว)) dd")?.text(),
         )
+        originalLanguage = when (selectFirst("a.d-type")?.text()) {
+            "มังงะ" -> "ja"
+            "มังงะเกาหลี" -> "ko"
+            "มังงะจีน" -> "zh"
+            else -> null
+        }
     }
 
     // #ch-list holds the newest episodes newest first, details.ch-rest the rest oldest first

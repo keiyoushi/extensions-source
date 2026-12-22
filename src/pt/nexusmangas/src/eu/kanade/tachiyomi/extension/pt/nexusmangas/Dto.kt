@@ -44,6 +44,12 @@ class WorkDto(
             demographic?.takeIf { it != "NONE" }?.let(::add)
             workGenres.mapNotNullTo(this) { it.genres?.name }
         }.map(::humanize).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@WorkDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

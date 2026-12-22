@@ -57,6 +57,12 @@ class SeriesDto(
         artist = creators.names("artist")
         genres = (listOfNotNull(TYPES[contentType]) + this@SeriesDto.genres.map { it.name } + tags.map { it.name })
             .distinct()
+        originalLanguage = when (contentType?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (publicationStatus) {
             "current", "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

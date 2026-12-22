@@ -85,6 +85,12 @@ class WorkDetails(
             )?.imageUrl
         status = publicationStatus.toStatus()
         this.genres = (listOf(type.name) + genres.map { it.name } + workContentWarnings.map { it.name }).distinct()
+        originalLanguage = when (type.code) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .info(type.name)
             .description(synopsis)

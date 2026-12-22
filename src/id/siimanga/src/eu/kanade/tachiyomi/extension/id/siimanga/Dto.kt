@@ -52,6 +52,12 @@ class ComicDto(
         title = this@ComicDto.title
         thumbnailUrl = coverUrl?.toHttpUrl()?.newBuilder()?.fragment(slug)?.build()?.toString()
         genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + this@ComicDto.genres).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

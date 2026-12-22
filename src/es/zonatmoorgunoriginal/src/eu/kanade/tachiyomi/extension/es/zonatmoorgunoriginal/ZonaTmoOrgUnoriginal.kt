@@ -219,6 +219,12 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
         genres = document.select(".zt-hd__kicker > :not(.zt-hd__state), a.zt-hd__genre")
             .map { element -> element.text().replaceFirstChar { it.uppercase() } }
             .distinct()
+        originalLanguage = when (document.selectFirst(".zt-hd__kicker > a[href*=type=]")?.text()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when {
             document.selectFirst(".zt-hd__state--publishing") != null -> SManga.Status.ONGOING
             document.selectFirst(".zt-hd__state--ended") != null -> SManga.Status.COMPLETED

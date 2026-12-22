@@ -218,6 +218,12 @@ abstract class ComX :
             add(parseCategory(document.selectLast(".speedbar a")?.text().orEmpty()))
             addAll(document.select("div.page__tags a").eachText())
         }
+        originalLanguage = when (document.selectLast(".speedbar a")?.text()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         status = parseStatus(document.getPageListItem("Статус"))
 

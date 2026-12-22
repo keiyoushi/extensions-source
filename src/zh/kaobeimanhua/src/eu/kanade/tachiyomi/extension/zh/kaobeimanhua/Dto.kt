@@ -63,6 +63,12 @@ class ComicDto(
         thumbnailUrl = cover?.replace(COVER_SIZE, "")
         author = this@ComicDto.author.joinToString { it.name }.ifEmpty { null }
         genres = (theme + females + males).map { it.name }
+        originalLanguage = when (region?.display) {
+            "日本" -> "ja"
+            "韓國", "韩国" -> "ko"
+            "中國", "中国" -> "zh"
+            else -> null
+        }
         status = when (this@ComicDto.status?.value) {
             0 -> SManga.Status.ONGOING
             1 -> SManga.Status.COMPLETED

@@ -49,6 +49,12 @@ class Manga(
             .description(this@Manga.description)
             .build()
         genres = getGenres()
+        originalLanguage = when (type) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = getStatus()
         initialized = true
     }

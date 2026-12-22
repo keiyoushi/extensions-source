@@ -73,6 +73,12 @@ class MangaDetailDto(
         artist = artist,
         status = status.toStatus(),
         genres = genre.orEmpty(),
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         rating = SManga.Rating.of(rating?.toDoubleOrNull(), max = 10),
         description = MarkdownDescription.Builder()
             .info(type, published, serialization)

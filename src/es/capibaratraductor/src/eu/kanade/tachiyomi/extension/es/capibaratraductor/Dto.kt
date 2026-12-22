@@ -80,6 +80,12 @@ class SeriesDto(
         )
         genres = (listOfNotNull(manga.bookType, manga.demography) + this@SeriesDto.genres.orEmpty())
             .map { it.name }
+        originalLanguage = when (manga.bookType?.name?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         author = manga.authors?.joinToString { it.name }
         artist = if (!members.isNullOrEmpty()) members.joinToString { it.organization.name } else organization!!.name
     }

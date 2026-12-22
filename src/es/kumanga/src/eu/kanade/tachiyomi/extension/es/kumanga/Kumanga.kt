@@ -114,6 +114,12 @@ abstract class Kumanga : KeiSource() {
             .build(),
         extraInfo = listOf(SManga.ExtraInfo("Año de lanzamiento", document.infoValue("Año de lanzamiento"))),
         genres = listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() },
+        originalLanguage = when (document.infoValue("Tipo")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         status = when (document.infoValue("Estado")?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED

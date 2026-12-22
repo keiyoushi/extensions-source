@@ -47,6 +47,12 @@ class MangaDto(
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         genres = (listOfNotNull(type) + this@MangaDto.genres.map { it.name })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = this@MangaDto.status.orEmpty().lowercase().let {
             when {
                 "curso" in it -> SManga.Status.ONGOING

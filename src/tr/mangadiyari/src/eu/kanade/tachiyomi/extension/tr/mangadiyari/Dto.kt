@@ -51,6 +51,12 @@ class SeriesDto(
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             addAll(this@SeriesDto.genres)
         }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = this@SeriesDto.description?.let {
             Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim()
         }

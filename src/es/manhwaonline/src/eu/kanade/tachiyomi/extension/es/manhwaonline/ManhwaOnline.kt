@@ -91,6 +91,12 @@ abstract class ManhwaOnline : KeiSource() {
         artist = document.select(".hero-by a[href*=/manga-artist/]").eachText().joinToString().ifEmpty { null }
         genres = (document.select(".hero-meta span[title=Tipo]").eachText() + document.select(".manga-genres a").eachText())
             .distinctBy(String::lowercase)
+        originalLanguage = when (document.selectFirst(".hero-meta span[title=Tipo]")?.text()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.selectFirst(".hero-status")?.ownText()?.substringBefore("·")?.trim()?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "completo" -> SManga.Status.COMPLETED

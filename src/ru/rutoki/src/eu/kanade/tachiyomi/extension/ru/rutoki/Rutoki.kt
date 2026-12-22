@@ -204,6 +204,12 @@ abstract class Rutoki :
                 listOfNotNull(info.selectFirst(".c-c-mm-manga-type-badge span")?.text()) +
                     info.select(".c-c-m-lu-m-i-genres > div").map { it.text() }
                 ),
+            originalLanguage = when (info.selectFirst(".c-c-mm-manga-type-badge span")?.text()) {
+                "Манга" -> "ja"
+                "Манхва" -> "ko"
+                "Маньхуа" -> "zh"
+                else -> null
+            },
             altTitles = (names.drop(1) + scriptNames()).distinct(),
             rating = SManga.Rating.of(info.selectFirst("#c-c-mm-i-r-r-score")?.text()?.toDoubleOrNull(), max = 10, votes = votes?.toIntOrNull()),
             description = MarkdownDescription.Builder()

@@ -86,6 +86,13 @@ class ContentDto(
                 meta.tags?.let { addAll(it) }
             }
         }
+        originalLanguage = when (metadata?.origin ?: type) {
+            "japanese", "manga" -> "ja"
+            "korean", "manhwa" -> "ko"
+            "chinese", "manhua" -> "zh"
+            "english" -> "en"
+            else -> null
+        }
         status = when (progress?.trim()) {
             "مستمر" -> SManga.Status.ONGOING
             "مكتمل" -> SManga.Status.COMPLETED

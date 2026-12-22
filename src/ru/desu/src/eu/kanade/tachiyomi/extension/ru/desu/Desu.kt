@@ -78,6 +78,12 @@ abstract class Desu :
             manga.altTitles = listOf(if (isEng.equals("rus")) name else russian) + synonyms.orEmpty()
             manga.rating = SManga.Rating.of(score?.value, max = 10, votes = score?.votes)
             manga.genres = listOf(category, rawAgeStop).filter { it.isNotEmpty() } + genres?.map { it.name }.orEmpty()
+            manga.originalLanguage = when (kind) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
             manga.status = when (trans_status) {
                 "continued" -> SManga.Status.ONGOING
 

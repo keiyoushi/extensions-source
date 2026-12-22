@@ -30,6 +30,12 @@ class SeriesDto(
             else -> SManga.Status.UNKNOWN
         }
         genres = this@SeriesDto.genres
+        originalLanguage = when (manga.url.substringAfter('/').substringBefore('/')) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         author = owner?.username
         initialized = true
     }

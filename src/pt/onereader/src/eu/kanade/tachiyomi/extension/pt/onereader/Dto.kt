@@ -65,6 +65,12 @@ internal class WorkDto(
         author = this@WorkDto.author?.takeIf(String::isNotBlank)
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
         genres = (listOfNotNull(format) + this@WorkDto.genres.orEmpty()).distinct()
+        originalLanguage = when (format?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = this@WorkDto.status.toStatus()
         description = synopsis
         altTitles = listOfNotNull(originalName, englishTitle, nativeTitle)

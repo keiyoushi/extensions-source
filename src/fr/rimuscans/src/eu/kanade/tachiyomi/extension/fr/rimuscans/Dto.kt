@@ -78,6 +78,12 @@ class ComicSeriesLd(
             else -> SManga.Status.UNKNOWN
         }
         genres = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre)
+        originalLanguage = when (typeLabel?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
     }
 
     private fun String?.toTypeLabel(): String? = when (this?.lowercase()) {

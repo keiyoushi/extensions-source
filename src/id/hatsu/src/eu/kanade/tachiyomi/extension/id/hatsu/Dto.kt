@@ -59,6 +59,12 @@ class MangaDetailDto(
         author = metadata?.author?.joinToString { it.name }
         artist = metadata?.artist?.joinToString { it.name }
         genres = metadata?.genre?.map { it.name }.orEmpty()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@MangaDetailDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

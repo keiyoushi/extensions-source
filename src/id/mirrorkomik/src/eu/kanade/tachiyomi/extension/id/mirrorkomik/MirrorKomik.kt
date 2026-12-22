@@ -137,6 +137,12 @@ abstract class MirrorKomik : KeiSource() {
             document.select(".mgen a").mapTo(this) { it.text() }
             document.selectFirst(".tsinfo .imptdt:contains(Type) a")?.textOrNull()?.let(::add)
         }
+        originalLanguage = when (document.selectFirst(".tsinfo .imptdt:contains(Type) a")?.text()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.selectFirst(".tsinfo .imptdt:contains(Status) i")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

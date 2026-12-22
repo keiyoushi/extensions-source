@@ -82,6 +82,12 @@ internal class ObraDto(
         description = sinopse?.let { Jsoup.parseBodyFragment(it).wholeText().trim() }
         altTitles = listOfNotNull(alternativo)
         genres = (generos.map { it.nome } + listOfNotNull(tipo))
+        originalLanguage = when (tipo?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@ObraDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -43,6 +43,13 @@ class MangaDto(
         altTitles = attributes.altTitles.map { it.preferred() }
         thumbnailUrl = coverFileName(apiUrl, id)
         genres = attributes.tags.mapNotNull { it.attributes.name["en"] ?: it.attributes.name["vi"] }
+        originalLanguage = when (val code = attributes.originalLanguage) {
+            null, "" -> null
+            "zh-hk" -> "zh-HK"
+            "pt-br" -> "pt-BR"
+            "es-la" -> "es-419"
+            else -> code
+        }
         author = relationships.names("author")
         artist = relationships.names("artist")
         status = when (attributes.status) {
@@ -73,6 +80,7 @@ class MangaAttributes(
     val altTitles: List<Map<String, String>> = emptyList(),
     val description: Map<String, String>? = null,
     val status: String? = null,
+    val originalLanguage: String?,
     val tags: List<TagDto> = emptyList(),
 )
 

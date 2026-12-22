@@ -78,6 +78,12 @@ class Manga(
             }
             this@Manga.genres.forEach { add(it.name) }
         }
+        originalLanguage = when (this@Manga.country) {
+            "JP" -> "ja"
+            "CN" -> "zh"
+            "KR" -> "ko"
+            else -> null
+        }
 
         description = MarkdownDescription.Builder()
             .description(this@Manga.synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)

@@ -148,6 +148,12 @@ abstract class Comicaso :
         val (statuses, types) = select(".detail-capsules span").map { it.text() }.partition { it.lowercase() in STATUSES }
         status = STATUSES[statuses.firstOrNull()?.lowercase()] ?: SManga.Status.UNKNOWN
         genres = (types + select(".detail-genres a").map { it.text() })
+        originalLanguage = when (types.firstOrNull()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         altTitles = selectFirst(".detail-alternative")?.wholeText()?.lines().orEmpty()
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.synopsis"), keepNewlines = true)

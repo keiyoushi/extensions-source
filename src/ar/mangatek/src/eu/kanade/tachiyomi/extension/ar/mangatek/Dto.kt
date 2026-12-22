@@ -77,6 +77,12 @@ class MangaData(
             .description(this@MangaData.description)
             .build()
         genres = tags.map { it.name }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         thumbnailUrl = cover
         status = when (this@MangaData.status) {
             "ongoing" -> SManga.Status.ONGOING

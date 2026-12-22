@@ -90,6 +90,12 @@ class SeriesDto(
         author = creators.filter { it.role == "writer" }.map { it.name }.distinct().joinToString().ifEmpty { null }
         artist = creators.filter { it.role == "artist" }.map { it.name }.distinct().joinToString().ifEmpty { null }
         genres = (listOfNotNull(categoryName) + this@SeriesDto.genres).distinct()
+        originalLanguage = when (categoryName?.lowercase()) {
+            "mangás" -> "ja"
+            "manhwas" -> "ko"
+            "manhuas" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .description(synopsis)
             .build()

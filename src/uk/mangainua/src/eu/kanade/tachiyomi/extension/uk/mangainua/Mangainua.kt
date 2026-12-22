@@ -146,6 +146,12 @@ abstract class Mangainua :
                             document.selectFirst(".mt-tag--type")?.text()?.let(::add)
                             addAll(document.select(".mt-genres a").eachText())
                         }
+                        originalLanguage = when (document.selectFirst(".mt-tag--type")?.text()) {
+                            "Манґа" -> "ja"
+                            "Манхва", "Вебманхва" -> "ko"
+                            "Маньхва", "Вебманьхва" -> "zh"
+                            else -> null
+                        }
                         memo = buildJsonObject {
                             put("id", mangaId)
                         }

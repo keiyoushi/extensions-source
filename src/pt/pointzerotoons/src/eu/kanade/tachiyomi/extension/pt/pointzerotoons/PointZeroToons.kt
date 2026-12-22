@@ -99,6 +99,12 @@ abstract class PointZeroToons : KeiSource() {
             description = document.selectFirst(".inkra-series-synopsis")?.textOrNull()
             author = detail("Autor")
             genres = listOfNotNull(detail("Tipo")?.replaceFirstChar { it.uppercase() })
+            originalLanguage = when (detail("Tipo")?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
             status = when (detail("Status")?.lowercase()) {
                 "ongoing", "on-going" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

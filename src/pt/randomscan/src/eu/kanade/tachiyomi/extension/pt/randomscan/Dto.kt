@@ -82,6 +82,12 @@ class MangaDetail(
             SManga.ExtraInfo("Dia de lançamento", dia?.takeUnless { it == "Não Definido" }),
         ),
         genres = (listOf(tipo) + generos.map { it.name }),
+        originalLanguage = when (tipo.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
     )
 }
 
