@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Kodoku Studio"
-    versionCode = 58
+    versionCode = 59
     contentWarning = ContentWarning.MIXED
 
     source {
         lang = "all"
-        baseUrl = "https://kodokueasyaccess.com"
+        baseUrl = "https://kodokustudio.com"
         versionId = 2
     }
 

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.luscious
 
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -36,6 +37,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
+import java.io.IOException
 import kotlin.time.Duration.Companion.minutes
 
 @Source
@@ -55,8 +57,10 @@ abstract class Luscious :
 
     private val apiBaseUrl: String get() = "$baseUrl/graphql/nobatch/"
     private val cdnHost get() = "ah-img." + baseUrl.toHttpUrl().topPrivateDomain()
+    private val oldVideoHost get() = "cdnio." + baseUrl.toHttpUrl().topPrivateDomain()
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(videoGifInterceptor)
+        .addInterceptor(videoWebpInterceptor)
         .addNetworkInterceptor(rewriteOctetStream)
         .rateLimit(60, 1.minutes) { it.pathSegments.firstOrNull() in API_PATHS }
 
@@ -80,11 +84,24 @@ abstract class Luscious :
         response
     }
 
+    private val videoWebpInterceptor = Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || response.body.contentType()?.type != "video") return@Interceptor response
+        val webp = try {
+            videoToAnimatedWebp(response.body.bytes())
+        } catch (e: RuntimeException) {
+            throw IOException("Couldn't read the video", e)
+        }
+        response.newBuilder()
+            .body(webp.asResponseBody(WEBP_MEDIA_TYPE, webp.size))
+            .build()
+    }
+
     private val rewriteOctetStream: Interceptor = Interceptor { chain ->
         val originalResponse: Response = chain.proceed(chain.request())
         if (originalResponse.header("Content-Type") == "application/octet-stream" && originalResponse.request.url.encodedPath.endsWith(".webp")) {
             val orgBody = originalResponse.body.source()
-            val newBody = orgBody.asResponseBody("image/webp".toMediaType())
+            val newBody = orgBody.asResponseBody(WEBP_MEDIA_TYPE)
             originalResponse.newBuilder()
                 .body(newBody)
                 .build()
@@ -125,6 +142,7 @@ abstract class Luscious :
             Input(
                 display = sortByFilter.selected,
                 page = page,
+                itemsPerPage = null,
                 filters = mutableListOf<Filter>().apply {
                     if (contentTypeFilter.selected != FILTER_VALUE_IGNORE) {
                         add(contentTypeFilter.toJsonObject("content_id"))
@@ -442,27 +460,28 @@ abstract class Luscious :
 
     override fun getChapterUrl(chapter: SChapter): String = baseUrl.toHttpUrl().resolve(chapter.url)!!.newBuilder().query(null).build().toString()
 
-    private fun getPictureUrl(picture: Picture): String = when {
-        // gif of a video, unsigned on the image host
-        picture.urlToVideo != null -> {
-            val video = picture.urlToVideo.resolved()
-            val still = picture.thumbnails.largest()?.url?.resolved()
-            video.newBuilder()
-                .host(cdnHost)
-                .query(null)
-                .setPathSegment(video.pathSize - 1, video.pathSegments.last().removeSuffix(".mp4") + ".gif")
-                .fragment(still?.toString())
-                .build()
-        }
+    private fun getPictureUrl(picture: Picture): String {
+        val video = picture.urlToVideo?.resolved()
+        return when {
+            // older videos have their gif on the image host
+            video?.host == oldVideoHost -> {
+                val still = picture.thumbnails.largest()?.url?.resolved()
+                video.newBuilder()
+                    .host(cdnHost)
+                    .query(null)
+                    .setPathSegment(video.pathSize - 1, video.pathSegments.last().removeSuffix(".mp4") + ".gif")
+                    .fragment(still?.toString())
+                    .build()
+            }
 
-        picture.urlToOriginal != null -> {
-            picture.urlToOriginal.resolved()
-        }
+            // other videos have no gif and are read as animated WebP
+            video != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> video
 
-        else -> {
-            picture.thumbnails.largest()!!.url.resolved()
-        }
-    }.toString()
+            picture.urlToOriginal != null -> picture.urlToOriginal.resolved()
+
+            else -> picture.thumbnails.largest()!!.url.resolved()
+        }.toString()
+    }
 
     private fun List<Cover>.largest(): Cover? = maxByOrNull { it.height * it.width }
 
@@ -507,5 +526,6 @@ abstract class Luscious :
         private val ORDER_VALUES = arrayOf(OLDEST, NEWEST, "rating_all_time")
         private val API_PATHS = setOf("graphql", "api")
         private const val PICTURE_CHAPTER_FIELDS = "title url created"
+        private val WEBP_MEDIA_TYPE = "image/webp".toMediaType()
     }
 }

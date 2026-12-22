@@ -11,7 +11,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.extractNextJs
+import keiyoushi.utils.extractNextJsRsc
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -28,7 +28,7 @@ abstract class CodeArc : KeiSource() {
         .readTimeout(30.seconds)
         .addInterceptor(ReaderPageRefresh(::client, ::headers, ::baseUrl))
 
-    private val rscHeaders get() = headers.newBuilder().add("RSC", "1").build()
+    private val rscHeaders get() = headersBuilder().set("RSC", "1").build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/ranking".toHttpUrl().newBuilder()
@@ -62,7 +62,7 @@ abstract class CodeArc : KeiSource() {
                 .addQueryParameter("q", query)
                 .addQueryParameter("limit", "50")
                 .build()
-            val mangas = client.get(searchUrl, Fetch.XHR).parseAs<SearchResponseDto>().items.map { it.toSManga(baseUrl) }
+            val mangas = client.get(searchUrl, Fetch.XHR).parseAs<SearchResponseDto>().items.map { it.toSManga() }
             return MangasPage(mangas, false)
         }
 
@@ -73,18 +73,7 @@ abstract class CodeArc : KeiSource() {
             }
             filters.forEach { filter ->
                 when (filter) {
-                    is ContentTypeFilter -> {
-                        val part = filter.toUriPart()
-                        if (part.isNotEmpty()) addQueryParameter("tipo", part)
-                    }
-                    is FormatFilter -> {
-                        val part = filter.toUriPart()
-                        if (part != "both") addQueryParameter("formato", part)
-                    }
-                    is SortFilter -> {
-                        val part = filter.toUriPart()
-                        if (part != "latest") addQueryParameter("sort", part)
-                    }
+                    is UriPartFilter -> filter.toUriPart()?.let { addQueryParameter(filter.queryName, it) }
                     is GenreGroup -> {
                         val genres = filter.state
                             .filter { it.state }
@@ -106,11 +95,11 @@ abstract class CodeArc : KeiSource() {
         return MangasPage(mangas, document.hasNextPage())
     }
 
-    private fun Element.mangaFromElement(titleSelector: String) = SManga.create().apply {
-        setUrlWithoutDomain(absUrl("href"))
-        title = selectFirst(titleSelector)!!.text()
-        thumbnailUrl = selectFirst("img")?.absUrl("src")
-    }
+    private fun Element.mangaFromElement(titleSelector: String) = SManga(
+        url = absUrl("href").toHttpUrl().encodedPath,
+        title = selectFirst(titleSelector)!!.text(),
+        thumbnailUrl = selectFirst("img")?.absUrl("src"),
+    )
 
     private fun Document.hasNextPage() = selectFirst("*[aria-label=Pagina siguiente]:not([disabled])") != null
 
@@ -122,10 +111,9 @@ abstract class CodeArc : KeiSource() {
             segments.size == 1 -> segments[0]
             else -> null
         }?.takeIf { it.isNotEmpty() } ?: return null
-        val mangaUrl = "$baseUrl/$slug"
+        val mangaUrl = "/$slug"
 
-        return client.get(mangaUrl, rscHeaders, Fetch.XHR).extractNextJs<DetailsResponseDto>()?.toSManga()?.apply {
-            setUrlWithoutDomain(mangaUrl)
+        return getSeriesRsc(baseUrl.toHttpUrl().resolve(mangaUrl)!!.toString()).extractNextJsRsc<DetailsResponseDto>()?.toSManga(mangaUrl, baseUrl)?.apply {
             initialized = true
         }
     }
@@ -135,33 +123,40 @@ abstract class CodeArc : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = client.get(getMangaUrl(manga), rscHeaders, Fetch.XHR).extractNextJs<DetailsResponseDto>()!!.let { details ->
-        SMangaUpdate(details.toSManga(), details.toSChapterList())
+    ): SMangaUpdate {
+        val details = getSeriesRsc(getMangaUrl(manga)).extractNextJsRsc<DetailsResponseDto>() ?: error("Serie no encontrada, búscala de nuevo")
+        return SMangaUpdate(details.toSManga(manga.url, baseUrl), details.toSChapterList())
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter).toHttpUrl()
         val pages = fetchReaderPages(client, headers, chapterUrl.toString(), readerPagesUrl(chapterUrl))
 
-        return pages.mapIndexed { index, page ->
-            Page(
-                index,
-                imageUrl = page.imagenUrl.toHttpUrl().newBuilder()
-                    .addQueryParameter("reader_slug", chapterUrl.pathSegments[1])
-                    .addQueryParameter("reader_chapter", chapterUrl.pathSegments[2])
-                    .addQueryParameter("reader_page", page.orden.toString())
-                    .build()
-                    .toString(),
-            )
-        }
+        return pages.mapIndexed { index, page -> Page(index, imageUrl = page.imagenUrl) }
     }
 
     override val supportsRelatedMangas = true
 
-    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), rscHeaders, Fetch.XHR)
-        .extractNextJs<List<RelatedItemDto>>()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getSeriesRsc(getMangaUrl(manga))
+        .extractNextJsRsc<List<RelatedItemDto>>()
         ?.map { it.toSManga() }
         .orEmpty()
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
+
+    // Slug urls answer with a redirect to the series' id url
+    private suspend fun getSeriesRsc(url: String): String {
+        val rsc = fetchRsc(url)
+        val redirectUrl = NEXT_REDIRECT_REGEX.find(rsc)?.groupValues?.get(1) ?: return rsc
+        return fetchRsc(redirectUrl)
+    }
+
+    private suspend fun fetchRsc(url: String): String {
+        val rscUrl = url.toHttpUrl().newBuilder().addQueryParameter("_rsc", null).build()
+        return client.get(rscUrl, rscHeaders, Fetch.XHR).body.string()
+    }
+
+    companion object {
+        private val NEXT_REDIRECT_REGEX = Regex(""""digest":"NEXT_REDIRECT;[a-z]+;([^;"]+);""")
+    }
 }

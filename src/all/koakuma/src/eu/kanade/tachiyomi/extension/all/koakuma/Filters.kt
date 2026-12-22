@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.all.koakuma
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
+import okhttp3.HttpUrl
 
 class SortFilter(state: Int = 0) :
     Filter.Select<String>(
@@ -45,6 +46,8 @@ class KeywordFilter(name: String, private val keyword: String, private val quote
     }
 }
 
+class SaveSearchFilter : Filter.Text("Save as entry named")
+
 fun String.commaList() = split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
 fun getFilters(languages: Set<String>) = FilterList(
@@ -68,7 +71,29 @@ fun getFilters(languages: Set<String>) = FilterList(
     KeywordFilter("Pages (e.g. >20)", "pages", quoted = false),
     KeywordFilter("Rating (e.g. >=4)", "rating", quoted = false),
     KeywordFilter("Uploaded (e.g. <7d)", "uploaded", quoted = false),
+    Filter.Separator(),
+    Filter.Header("Fill in to save this search as one entry: its galleries become chapters, in the order of the sort (Oldest or Title A–Z suits series)"),
+    SaveSearchFilter(),
 )
+
+/** The filters a saved search's url holds, under the names they have in the filter list. */
+fun HttpUrl.searchFields(): List<Pair<String, Collection<String>>> {
+    val sort = if (pathSegments.first() == "popular") "popular:" + queryParameter("window").orEmpty() else queryParameter("sort")
+    return listOf(
+        "Search" to listOfNotNull(queryParameter("q")),
+        "Sort by" to listOfNotNull(SORTS.firstOrNull { it.second == sort }?.first),
+        "Category" to CATEGORIES.bitmaskNames(queryParameter("cat")),
+        "Partition" to PARTITIONS.bitmaskNames(queryParameter("part")),
+        "Language" to LANGUAGES.names(queryParameter("lang")?.commaList().orEmpty()),
+    )
+}
+
+private fun List<Pair<String, String>>.names(values: Collection<String>) = filter { it.second in values }.map { it.first }
+
+private fun List<Pair<String, String>>.bitmaskNames(value: String?): List<String> {
+    val mask = value?.toIntOrNull() ?: return emptyList()
+    return filter { it.second.toInt() and mask != 0 }.map { it.first }
+}
 
 // "best" is the site's default, which orders by newest without a query
 private val SORTS = listOf(
