@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.es.colorcitoscan
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -88,7 +89,8 @@ class ProjectDetailsDto(
             "en emision", "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
             "en pausa" -> SManga.Status.ON_HIATUS
-            "cancelado", "abandonado" -> SManga.Status.CANCELLED
+            "cancelado" -> SManga.Status.CANCELLED
+            "abandonado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         genres = (
@@ -96,6 +98,7 @@ class ProjectDetailsDto(
                 genders.mapNotNull { it.gender?.name }
             )
             .distinct()
+        originalLanguage = comicTypeLanguage(origins.firstNotNullOfOrNull { it.origin?.name }?.substringBefore(" "))
         author = autors.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
         artist = artists.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
     }

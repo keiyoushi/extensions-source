@@ -120,9 +120,9 @@ abstract class Rncalation :
                 }
             } ?: SManga.Status.UNKNOWN,
             description = MarkdownDescription.Builder()
-                .rating(document.selectFirst("#global-rating-badge")?.text()?.removeSurrounding("(", ")")?.toDoubleOrNull())
                 .description(document.selectFirst("#comic-description"))
                 .build(),
+            rating = SManga.Rating.of(document.selectFirst("#global-rating-badge")?.text()?.removeSurrounding("(", ")")?.toDoubleOrNull(), max = 10),
             genres = document.select("span.inline-flex.items-center.rounded").map { it.text() }.filter { it != statusText } +
                 info["Géneros"]?.split(",")?.map { it.trim() }.orEmpty(),
         )
@@ -160,8 +160,9 @@ abstract class Rncalation :
                     } else {
                         row.absUrl("href").toHttpUrl().encodedPath
                     },
-                    name = if (locked) "🔒 $label" else label,
-                    chapterNumber = row.attr("data-chapter-num").toFloatOrNull() ?: -1f,
+                    name = label,
+                    number = row.attr("data-chapter-num").toDoubleOrNull() ?: Double.NaN,
+                    contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
                     scanlators = listOfNotNull(versionRow?.selectFirst("[data-cl-group]")?.text()),
                     dateUpload = Instant.tryParse((versionRow ?: row).selectFirst("[data-ts]")?.attr("data-ts")),
                 )

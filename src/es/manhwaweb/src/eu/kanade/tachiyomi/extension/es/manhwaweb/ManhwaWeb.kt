@@ -106,7 +106,7 @@ abstract class ManhwaWeb : KeiSource() {
 
     private fun parseChapterList(comic: ComicDetailsDto) = comic.chapters
         .flatMap { chapter -> chapter.versions.mapNotNull { it.toSChapter(chapter.number, comic.id, comic.slug) } }
-        .sortedByDescending { it.chapterNumber }
+        .sortedByDescending { it.number }
 
     private fun ChapterVersionDto.toSChapter(chapterNo: Double, id: String, realId: String): SChapter? {
         // Unreleased chapters have no date

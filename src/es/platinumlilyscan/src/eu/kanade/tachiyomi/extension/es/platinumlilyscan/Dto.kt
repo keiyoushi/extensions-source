@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.es.platinumlilyscan
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,6 +37,7 @@ class SeriesDto(
         this.author = this@SeriesDto.author
         this.artist = this@SeriesDto.artist
         this.genres = this@SeriesDto.genres?.mapNotNull { it.genre?.name }.orEmpty()
+        this.originalLanguage = comicTypeLanguage(type)
         this.status = when (this@SeriesDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -80,14 +82,14 @@ class CountDto(
 @Serializable
 class ChapterDto(
     val id: String = "",
-    private val number: Float = -1f,
+    private val number: Double = -1.0,
     private val title: String? = null,
     private val publishedAt: String? = null,
     val pages: List<PageDto>? = emptyList(),
 ) {
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
         this.url = "$seriesSlug#$id" // store only slug#chapterId
-        this.chapterNumber = this@ChapterDto.number
+        this.number = this@ChapterDto.number.takeIf { it >= 0 } ?: Double.NaN
         this.dateUpload = Instant.tryParse(this@ChapterDto.publishedAt)
         this.name = buildString {
             append("Capítulo ")

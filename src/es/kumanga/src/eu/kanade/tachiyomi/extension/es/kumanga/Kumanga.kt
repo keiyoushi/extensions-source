@@ -17,6 +17,7 @@ import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
@@ -103,20 +104,22 @@ abstract class Kumanga : KeiSource() {
         url = url,
         title = document.selectFirst("h1.media-name__main")!!.ownText(),
         thumbnailUrl = document.selectFirst("img.lazy-loaded")?.absUrl("data-src"),
+        altTitles = document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(),
+        rating = SManga.Rating.of(
+            document.selectFirst("meta[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull()?.takeIf { it > 0 },
+            max = 10,
+            votes = document.selectFirst("meta[itemprop=ratingCount]")?.attr("content")?.toIntOrNull(),
+        ),
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("meta[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull()?.takeIf { it > 0 },
-                votes = document.selectFirst("meta[itemprop=ratingCount]")?.attr("content")?.toIntOrNull(),
-            )
-            .field("Año de lanzamiento", document.infoValue("Año de lanzamiento"))
             .description(document.selectFirst("#idesc")?.textOrNull()?.takeIf { it != "Sin descripción." })
-            .altTitles(document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(), "Nombres alternativos")
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Año de lanzamiento", document.infoValue("Año de lanzamiento"))),
         genres = listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() },
+        originalLanguage = comicTypeLanguage(document.infoValue("Tipo")),
         status = when (document.infoValue("Estado")?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
-            "abandonado" -> SManga.Status.CANCELLED
+            "abandonado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         },
     )

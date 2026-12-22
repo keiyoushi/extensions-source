@@ -106,7 +106,7 @@ abstract class ManhwaShot :
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_LOCKED
             title = "Mostrar capítulos bloqueados"
-            summary = "Muestra con 🔒 los capítulos para usuarios registrados o VIP. Se abren tras iniciar sesión en WebView con una cuenta que pueda leerlos."
+            summary = "Muestra los capítulos para usuarios registrados o VIP. Se abren tras iniciar sesión en WebView con una cuenta que pueda leerlos."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

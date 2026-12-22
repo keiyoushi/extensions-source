@@ -14,6 +14,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
@@ -219,6 +220,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
         genres = document.select(".zt-hd__kicker > :not(.zt-hd__state), a.zt-hd__genre")
             .map { element -> element.text().replaceFirstChar { it.uppercase() } }
             .distinct()
+        originalLanguage = comicTypeLanguage(document.selectFirst(".zt-hd__kicker > a[href*=type=]")?.text())
         status = when {
             document.selectFirst(".zt-hd__state--publishing") != null -> SManga.Status.ONGOING
             document.selectFirst(".zt-hd__state--ended") != null -> SManga.Status.COMPLETED
@@ -230,8 +232,8 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
             document.select("details.zt-hd__alts summary span, details.zt-hd__alts li").eachText()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#manga-synopsis"))
-            .altTitles(altTitles.distinct().filter { it != title }, "Títulos alternativos")
             .build()
+        this.altTitles = altTitles.distinct().filter { it != title }
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document

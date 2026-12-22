@@ -82,7 +82,7 @@ abstract class MangasIn : MMRCMS() {
         status = when (document.selectFirst("div.manga-name span.label")?.text()?.lowercase()) {
             in detailStatusComplete -> SManga.Status.COMPLETED
             in detailStatusOngoing -> SManga.Status.ONGOING
-            in detailStatusDropped -> SManga.Status.CANCELLED
+            in detailStatusDropped -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -138,7 +138,7 @@ abstract class MangasIn : MMRCMS() {
                     "Capítulo ${it.number}: ${it.name}"
                 }
 
-                chapterNumber = it.number.toFloatOrNull() ?: -1f
+                number = it.number.toDoubleOrNull() ?: Double.NaN
                 dateUpload = dateFormat.tryParseDateTime(it.createdAt)
 
                 setUrlWithoutDomain("$mangaUrl/${it.slug}")
