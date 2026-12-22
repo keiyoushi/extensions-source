@@ -63,8 +63,6 @@ class KemonoCreatorDto(
             .distinct()
 
         description = MarkdownDescription.Builder()
-            .field("Service", service.serviceName())
-            .field("Handle", publicId?.takeIf { !it.equals(name, ignoreCase = true) })
             .links(
                 links.map { "${it.name} (${it.service.serviceName()})" to "$baseUrl/${it.service}/user/${it.id}" },
                 label = "Linked Accounts",
@@ -78,6 +76,10 @@ class KemonoCreatorDto(
             .separator()
             .description(Kemono.PROMPT)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Service", service.serviceName()),
+            SManga.ExtraInfo("Handle", publicId?.takeIf { !it.equals(name, ignoreCase = true) }),
+        )
     }
 
     companion object {
