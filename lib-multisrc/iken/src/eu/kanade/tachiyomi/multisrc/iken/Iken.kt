@@ -36,7 +36,6 @@ import okhttp3.Response
 import okhttp3.internal.closeQuietly
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.hours
 
 abstract class Iken :
@@ -47,21 +46,22 @@ abstract class Iken :
         get() = baseUrl.replace("https://", "https://api.")
 
     // The site's shield rejects requests that have no cookie of it with a 403, while a browser's
-    // first visit gets a challenge that sets one. Load the home page once and retry.
-    private val shieldCookieLoaded = AtomicBoolean(false)
+    // first visit gets a challenge that sets one. Load the home page to get the cookie, then retry.
+    private fun HttpUrl.hasShieldCookie() = client.cookieJar.loadForRequest(this)
+        .any { it.name.contains(SHIELD_COOKIE) }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { chain ->
         val request = chain.request()
         val response = chain.proceed(request)
 
-        if (response.code == 403 && shieldCookieLoaded.compareAndSet(false, true)) {
+        if (response.code == 403 && !request.url.hasShieldCookie()) {
             response.close()
             val homeRequest = Request.Builder()
                 .url(baseUrl)
                 .headers(headers)
                 .fetch(Fetch.DOCUMENT)
                 .build()
-            client.newCall(homeRequest).execute().close()
+            chain.proceed(homeRequest).close()
             return@addInterceptor chain.proceed(request)
         }
         response
@@ -441,6 +441,7 @@ abstract class Iken :
     companion object {
         const val SHOW_LOCKED_CHAPTER_PREF_KEY = "pref_show_locked_chapters"
         const val USE_CHAPTERS_API_PREF_KEY = "pref_use_chapters_api"
+        private const val SHIELD_COOKIE = "vShield"
         val NUMBER_REGEX = Regex("\\d+")
     }
 }
