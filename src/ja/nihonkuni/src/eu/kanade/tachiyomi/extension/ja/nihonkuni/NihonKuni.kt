@@ -25,7 +25,6 @@ abstract class NihonKuni : FMReader() {
     override val mangaDetailsSelectorDescription = ".description-text-content"
     override val mangaDetailsSelectorThumbnail = "img.manga-cover-image"
     override val altNameSelector = "li:has(.fa-clone) .info-field-value"
-    override val altName = "Alternative Name: "
 
     // h1 title is base64 and uppercased, the breadcrumb keeps the list casing
     override fun parseMangaTitle(document: Document): String? = document.selectFirst(".breadcrumb-item.active")?.text()
