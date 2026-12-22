@@ -143,8 +143,8 @@ abstract class OniSaga : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .markdown(selectFirst("p#synopsis")?.wholeText())
-            .altTitles(series.alternateName)
             .build()
+        altTitles = series.alternateName
     }
 
     private suspend fun Document.chapterList(): List<SChapter> {

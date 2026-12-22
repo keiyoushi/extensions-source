@@ -441,9 +441,9 @@ class MangaDex(
             description = MarkdownDescription.Builder()
                 // unescaped, text like <Twilight> is dropped as an html tag
                 .markdown((attr.description[dexLang] ?: attr.description["en"])?.removeEntities()?.replace(htmlTagRegex, "\\\\<"))
-                .altTitles(altTitles, intl["alternative_titles"])
-                .field(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter))
                 .build()
+            this.altTitles = altTitles
+            extraInfo = listOf(SManga.ExtraInfo(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter)))
             author = relationships.names(AUTHOR)
             artist = relationships.names(ARTIST)
             status = getPublicationStatus(attr, volumes)

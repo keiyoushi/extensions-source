@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "OniSaga"
-    versionCode = 8
+    versionCode = 9
     contentWarning = ContentWarning.MIXED
 
     listOf("all", "en", "fr", "ja", "pt-BR", "pt", "es-419", "es").forEach {

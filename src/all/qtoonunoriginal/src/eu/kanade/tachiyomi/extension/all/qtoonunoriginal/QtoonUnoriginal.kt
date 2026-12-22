@@ -119,8 +119,8 @@ abstract class QtoonUnoriginal : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn-clamp"))
-            .altTitles(document.selectFirst("#alt-titles")?.textNodes().orEmpty().map { it.text().trim() }.filter { it.isNotEmpty() })
             .build()
+        altTitles = document.selectFirst("#alt-titles")?.textNodes().orEmpty().map { it.text() }
     }
 
     private fun parseChapters(document: Document) = document.select("#episode-list > li[data-ep-num]").mapNotNull { row ->

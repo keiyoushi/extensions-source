@@ -110,13 +110,15 @@ abstract class HentaiRun : KeiSource() {
         artist = artists.joinToString().ifEmpty { null }
         genres = info("Tags")
         description = MarkdownDescription.Builder()
-            .field("Parodies", info("Parodies"))
-            .field("Characters", info("Characters"))
-            .field("Groups", info("Groups"))
             .field("Languages", info("Languages"))
             .field("Category", info("Category"))
-            .field("Pages", select("span:containsOwn(Pages:) + span").text())
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parodies", info("Parodies")),
+            SManga.ExtraInfo("Characters", info("Characters")),
+            SManga.ExtraInfo("Groups", info("Groups")),
+            SManga.ExtraInfo("Pages", select("span:containsOwn(Pages:) + span").text()),
+        )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Lunar Manga"
-    versionCode = 17
+    versionCode = 18
     contentWarning = ContentWarning.MIXED
 
     val languages = listOf(

@@ -61,10 +61,10 @@ class ProjectDetailsDto(
         thumbnailUrl = cover?.let { "$baseUrl/storage/$it" }
         author = creator
         description = MarkdownDescription.Builder()
-            .rating(this@ProjectDetailsDto.rating?.takeIf { (reviewsCount ?: 0) > 0 }, max = 5, votes = reviewsCount)
             .description(this@ProjectDetailsDto.description)
-            .field("Publisher", user?.name?.takeIf { it != creator })
             .build()
+        rating = SManga.Rating.of(this@ProjectDetailsDto.rating?.takeIf { (reviewsCount ?: 0) > 0 }, max = 5, votes = reviewsCount)
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", user?.name?.takeIf { it != creator }))
         genres = (listOf(CATEGORIES[category] ?: category) + this@ProjectDetailsDto.genre.orEmpty().split(","))
             .filter { it.isNotBlank() }
         status = when (this@ProjectDetailsDto.status) {

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Qtoon (unoriginal)"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
 
     listOf("en", "es", "fr", "pt-BR").forEach { language ->

@@ -98,12 +98,12 @@ class MangaDetailsDto(
             else -> null
         },
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { (it.count ?: 0) > 0 }?.average, votes = rating?.count)
             .info(year?.toString())
             .description(synopsisHtml?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(altTitles.orEmpty())
-            .links(links.orEmpty().map { it.name to it.url })
             .build(),
+        rating = rating?.takeIf { (it.count ?: 0) > 0 }?.let { SManga.Rating.of(it.average, max = 10, votes = it.count) },
+        altTitles = altTitles.orEmpty(),
+        externalLinks = links.orEmpty().map { SManga.ExternalLink(it.name, it.url) },
         genres = buildList {
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
             genres?.forEach { add(it.name) }

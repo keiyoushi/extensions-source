@@ -139,8 +139,8 @@ abstract class SayManhwa : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series-v72-description"))
-            .altTitles(altTitles.orEmpty())
             .build()
+        this.altTitles = altTitles.orEmpty()
     }
 
     private fun Element.creators(): String? = select("a")

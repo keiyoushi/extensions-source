@@ -50,14 +50,16 @@ class BookDto(
         author = artist ?: tags("group").joinToString().ifEmpty { null }
         genres = tags("tag")
         description = MarkdownDescription.Builder()
-            .field("Parodies", tags("parody"))
-            .field("Characters", tags("character"))
-            .field("Groups", tags("group"))
             .field("Languages", tags("language"))
             .field("Categories", tags("category"))
-            .field("Pages", numPages.toString())
-            .altTitles(this@BookDto.title.others)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parodies", tags("parody")),
+            SManga.ExtraInfo("Characters", tags("character")),
+            SManga.ExtraInfo("Groups", tags("group")),
+            SManga.ExtraInfo("Pages", numPages.toString()),
+        )
+        altTitles = this@BookDto.title.others
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

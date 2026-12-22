@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Cin.blue"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
 
     listOf("all", "en", "ja", "zh").forEach { language ->

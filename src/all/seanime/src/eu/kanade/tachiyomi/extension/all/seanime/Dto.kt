@@ -147,7 +147,6 @@ class MediaDto(
         val manga = toSManga()
         val formatName = format?.let { FORMATS[it] }
         manga.description = MarkdownDescription.Builder()
-            .rating(meanScore?.div(10.0))
             .info(
                 formatName,
                 countryOfOrigin?.let { COUNTRIES[it] },
@@ -156,14 +155,13 @@ class MediaDto(
                 volumes?.let { "$it volumes" },
             )
             .description(description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(titles.filter { it != manga.title })
-            .links(
-                listOf(
-                    "AniList" to siteUrl,
-                    "MyAnimeList" to idMal?.let { "https://myanimelist.net/manga/$it" },
-                ),
-            )
             .build()
+        manga.rating = SManga.Rating.of(meanScore?.div(10.0), max = 10)
+        manga.altTitles = titles.filter { it != manga.title }
+        manga.externalLinks = listOf(
+            SManga.ExternalLink("AniList", siteUrl),
+            SManga.ExternalLink("MyAnimeList", idMal?.let { "https://myanimelist.net/manga/$it" }),
+        )
         manga.genres = (listOfNotNull(formatName) + genres.orEmpty())
         manga.status = when (status) {
             "RELEASING" -> SManga.Status.ONGOING

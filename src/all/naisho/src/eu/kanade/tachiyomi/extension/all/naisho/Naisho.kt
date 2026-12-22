@@ -165,9 +165,9 @@ abstract class Naisho : KeiSource() {
             description = MarkdownDescription.Builder()
                 .field("Category", tags["Category"].orEmpty())
                 .field("Language", tags["Language"].orEmpty())
-                .field("Pages", article.selectFirst("section span:containsOwn(Pages) + span")?.text())
-                .altTitles(listOfNotNull(article.selectFirst("header span")?.text()).filter { it != galleryTitle })
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("Pages", article.selectFirst("section span:containsOwn(Pages) + span")?.text()))
+            altTitles = listOfNotNull(article.selectFirst("header span")?.text()).filter { it != galleryTitle }
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

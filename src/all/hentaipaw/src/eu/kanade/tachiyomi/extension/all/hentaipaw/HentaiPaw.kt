@@ -83,12 +83,14 @@ abstract class HentaiPaw : KeiSource() {
             artist = author
             genres = tags["Tags"].orEmpty()
             description = MarkdownDescription.Builder()
-                .field("Parodies", tags["Parodies"].orEmpty())
-                .field("Characters", tags["Characters"].orEmpty())
-                .field("Groups", tags["Groups"].orEmpty())
                 .field("Language", tags["Language"].orEmpty())
                 .field("Category", tags["Category"].orEmpty())
                 .build()
+            extraInfo = listOf(
+                SManga.ExtraInfo("Parodies", tags["Parodies"].orEmpty()),
+                SManga.ExtraInfo("Characters", tags["Characters"].orEmpty()),
+                SManga.ExtraInfo("Groups", tags["Groups"].orEmpty()),
+            )
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

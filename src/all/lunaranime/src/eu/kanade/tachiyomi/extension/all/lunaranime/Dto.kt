@@ -50,8 +50,8 @@ class LunarMangaDto(
         description = MarkdownDescription.Builder()
             .info(this@LunarMangaDto.rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
             .description(this@LunarMangaDto.description)
-            .altTitles(alternativeTitles?.parseAs<List<String>>().orEmpty())
             .build()
+        altTitles = alternativeTitles?.parseAs<List<String>>().orEmpty()
 
         status = when (publicationStatus?.lowercase(Locale.ROOT)) {
             "ongoing" -> SManga.Status.ONGOING
