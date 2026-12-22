@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.mangademon
 
+import android.util.LruCache
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -12,6 +13,8 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -151,6 +154,35 @@ abstract class MangaDemon : KeiSource() {
             Page(i, imageUrl = element.attr("abs:src"))
         }
     }
+
+    private val discussionIds = LruCache<String, String>(20)
+
+    // Read by apps that show comments, which look these two up by name and exchange JSON with them.
+    @Suppress("unused")
+    fun getCommentFeeds(): String = listOf(
+        CommentFeed("comments", "Comments", listOf("manga", "chapter"), lazyReplies = true),
+    ).toJsonString()
+
+    @Suppress("unused")
+    suspend fun getComments(request: String): String {
+        val query = request.parseAs<CommentRequest>()
+        val url = "$baseUrl/comments_api.php".toHttpUrl().newBuilder().apply {
+            addQueryParameter("chapterid", getDiscussionId((query.chapter ?: query.manga).url))
+            addQueryParameter("offset", query.cursor ?: "0")
+            if (query.parent == null) {
+                addQueryParameter("sort", "newest")
+            } else {
+                addQueryParameter("thread", query.parent)
+            }
+        }.build()
+
+        return client.get(url, Fetch.XHR).parseAs<DiscussionDto>().toCommentPage(baseUrl).toJsonString()
+    }
+
+    private suspend fun getDiscussionId(path: String): String = discussionIds[path]
+        ?: client.get("$baseUrl$path", Fetch.DOCUMENT).asJsoup()
+            .selectFirst("#cw-comments")!!.attr("data-chapter")
+            .also { discussionIds.put(path, it) }
 
     private fun Element.encodedAttr(attribute: String) = URLEncoder.encode(attr(attribute), "UTF-8")
 
