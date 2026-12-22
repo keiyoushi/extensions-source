@@ -12,7 +12,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.long
 import keiyoushi.utils.parseAs
@@ -128,17 +127,14 @@ abstract class HentaiUkr : KeiSource() {
             url = manga.url,
             thumbnailUrl = document.selectFirst(".cover img#img")?.absUrl("src"),
             genres = document.select(".tags a .name").map { it.text() },
-            description = MarkdownDescription.Builder()
-                .description(document.selectFirst(".info #about")?.text())
-                .field("Рік виходу", document.selectFirst(".info #year")?.ownText())
-                .field("Джерело", document.selectFirst(".info #sourse")?.ownText())
-                .altTitles(
-                    titles = document.selectFirst(".info .names #names-other")?.text()?.split("/").orEmpty(),
-                    label = "Альтернативні назви",
-                )
-                .build(),
+            description = document.selectFirst(".info #about")?.text(),
             contentRating = SManga.ContentRating.Adults,
             author = document.selectFirst(".info #author")?.ownText(),
+            altTitles = document.selectFirst(".info .names #names-other")?.text()?.split("/").orEmpty(),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Рік виходу", document.selectFirst(".info #year")?.ownText()),
+                SManga.ExtraInfo("Джерело", document.selectFirst(".info #sourse")?.ownText()),
+            ),
         )
 
         val translator = document.selectFirst(".info #team a")?.text()
