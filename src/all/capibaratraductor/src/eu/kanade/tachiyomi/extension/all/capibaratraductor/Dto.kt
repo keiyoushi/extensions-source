@@ -6,8 +6,10 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.math.round
 import kotlin.time.Instant
 
 @Serializable
@@ -15,6 +17,7 @@ class Data<T>(
     @SerialName("data") private val _data: T?,
     private val status: Boolean = true,
     private val message: String?,
+    @SerialName("bloqueo") val lock: JsonElement?,
 ) {
     val data get() = if (status) _data!! else throw Exception(message)
 }
@@ -57,6 +60,7 @@ class SeriesDto(
     private val hasAnime: Boolean = false,
     private val isOneShot: Boolean = false,
     private val isNSFW: Boolean = false,
+    private val requireLogin: Boolean = false,
     private val views: Long?,
     private val reviewStats: ReviewStatsDto?,
     private val chapterLabelMode: String?,
@@ -73,7 +77,6 @@ class SeriesDto(
         thumbnailUrl = imageUrl,
         banner = bannerUrl,
         author = manga.authors?.joinToString { it.name },
-        artist = members?.takeIf { it.isNotEmpty() }?.joinToString { it.organization.name } ?: organization?.name,
         status = parseStatus(),
         originalLanguage = when (manga.bookType?.code) {
             "manga" -> "ja"
@@ -109,9 +112,23 @@ class SeriesDto(
         memo = jointMemo(jointSlug),
     )
 
-    fun toSChapters(mangaUrl: String, jointSlug: String?) = chapters.orEmpty()
-        .filter { !it.isUnreleased }
-        .map { it.toSChapter(mangaUrl, chapterLabelMode, jointSlug) }
+    fun toSChapters(mangaUrl: String, jointSlug: String?, showLocked: Boolean, isLoggedIn: Boolean): List<SChapter> {
+        val allChapters = chapters.orEmpty()
+        // Hidden chapters keep their position in the volume
+        val volumes = allChapters.groupBy { it.volumeNumber }
+
+        return allChapters
+            .filter { !it.isUnreleased && (showLocked || !it.isLocked) }
+            .map { chapter ->
+                chapter.toSChapter(
+                    mangaUrl = mangaUrl,
+                    label = chapter.label(chapterLabelMode, volumes[chapter.volumeNumber]!!),
+                    organizationName = organization?.name,
+                    needsLogin = requireLogin && !isLoggedIn,
+                    jointSlug = jointSlug,
+                )
+            }
+    }
 
     fun leaderSlug() = members!!.first { it.role == "LEADER" }.organization.slug
 
@@ -187,27 +204,54 @@ class ChapterDto(
     private val title: String,
     private val number: Double,
     private val displayNumber: Double?,
-    private val volumeNumber: Double?,
+    val volumeNumber: Double?,
+    private val isExtra: Boolean = false,
     private val releasedAt: String?,
     val isUnreleased: Boolean = false,
+    private val views: Long?,
     private val jointId: Int?,
+    private val uploadedByOrganization: OrganizationDto?,
+    private val workedByOrganizations: List<OrganizationDto> = emptyList(),
+    @SerialName("subs") private val subscription: SubscriptionDto?,
 ) {
-    fun toSChapter(mangaUrl: String, labelMode: String?, jointSlug: String?): SChapter {
-        val shownNumber = displayNumber ?: number
+    val isLocked get() = subscription?.isLocked == true
+
+    // Extras are numbered from 100000, rounded to drop floating point noise
+    private val shownNumber get() = if (isExtra) round((number - EXTRA_OFFSET) * 1000) / 1000 else displayNumber ?: number
+
+    // The label on the site's series page, which counts the chapters inside each volume
+    fun label(mode: String?, volumeChapters: List<ChapterDto>): String {
         val chapterLabel = "Capítulo ${shownNumber.label()}"
-        val label = when {
-            labelMode == "volume" -> "Tomo ${(volumeNumber ?: shownNumber).label()}"
-            labelMode == "both" && volumeNumber != null -> "Tomo ${volumeNumber.label()} · $chapterLabel"
+        return when {
+            isExtra -> "Extra ${shownNumber.label()}"
+            volumeNumber == null -> chapterLabel
+            mode == "both" -> "Tomo ${volumeNumber.label()} · $chapterLabel"
+            mode == "volume" -> {
+                val position = volumeChapters.count { it.number <= number }
+                "Tomo ${volumeNumber.label()}" + if (volumeChapters.size > 1) " - $position" else ""
+            }
             else -> chapterLabel
         }
+    }
+
+    fun toSChapter(mangaUrl: String, label: String, organizationName: String?, needsLogin: Boolean, jointSlug: String?): SChapter {
         val trimmedTitle = title.trim()
         val titleNumber = CHAPTER_TITLE_REGEX.matchEntire(trimmedTitle)?.groupValues?.get(1)?.toDoubleOrNull()
 
         return SChapter(
             url = "$number/$mangaUrl",
             name = if (trimmedTitle.isEmpty() || titleNumber == shownNumber || trimmedTitle.equals(label, ignoreCase = true)) label else "$label - $trimmedTitle",
-            number = shownNumber,
+            volume = volumeNumber?.toInt(),
+            number = shownNumber.takeUnless { isExtra },
+            scanlators = workedByOrganizations.map { it.name }
+                .ifEmpty { listOfNotNull(uploadedByOrganization?.name ?: organizationName) },
             dateUpload = Instant.tryParse(releasedAt),
+            contentAccess = when {
+                isLocked -> subscription!!.contentAccess()
+                needsLogin -> SChapter.ContentAccess.Locked
+                else -> SChapter.ContentAccess.Open
+            },
+            stats = SChapter.Stats(views = views),
             memo = buildJsonObject {
                 jointId?.let {
                     put("jointId", it)
@@ -218,6 +262,14 @@ class ChapterDto(
     }
 
     private fun Double.label() = toString().removeSuffix(".0")
+}
+
+@Serializable
+class SubscriptionDto(
+    @SerialName("bloqueado") val isLocked: Boolean = false,
+    @SerialName("cambiaEn") private val unlocksAt: Instant?,
+) {
+    fun contentAccess() = unlocksAt?.let { SChapter.ContentAccess.Scheduled(it) } ?: SChapter.ContentAccess.Locked
 }
 
 @Serializable
@@ -248,4 +300,6 @@ class ScanDto(
     val name: String,
 )
 
-private val CHAPTER_TITLE_REGEX = Regex("""cap[ií]tulo\s+([\d.]+)""", RegexOption.IGNORE_CASE)
+private const val EXTRA_OFFSET = 100_000
+
+private val CHAPTER_TITLE_REGEX = Regex("""(?:(?:cap[ií]tulo|chapter)\s+)?([\d.]+)""", RegexOption.IGNORE_CASE)

@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.extension.all.capibaratraductor
 
 import android.webkit.WebResourceResponse
+import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -15,6 +18,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
+import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.stringOrNull
@@ -35,9 +39,13 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 @Source
-abstract class CapibaraTraductor : KeiSource() {
+abstract class CapibaraTraductor :
+    KeiSource(),
+    ConfigurableSource {
 
     private val baseUrlHost get() = baseUrl.toHttpUrl().host
+
+    private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(3) { it.host == baseUrlHost }
@@ -149,7 +157,9 @@ abstract class CapibaraTraductor : KeiSource() {
         }
         val jointSlug = details.jointSlug()
 
-        return SMangaUpdate(details, series.toSChapters(manga.url, jointSlug))
+        val showLocked = preferences.getBoolean(SHOW_LOCKED_PREF, false)
+
+        return SMangaUpdate(details, series.toSChapters(manga.url, jointSlug, showLocked, sessionToken != null))
     }
 
     override fun getChapterUrl(chapter: SChapter): String {
@@ -169,8 +179,9 @@ abstract class CapibaraTraductor : KeiSource() {
         val (chapterSlug, seriesSlug, organizationSlug) = chapter.url.split("/", limit = 3)
         val seriesPath = chapter.jointSlug()?.let { "joint/$it" } ?: "manga-custom/$seriesSlug"
 
-        // Surfaces login errors and empty chapters, which the reader only shows on screen
+        // Surfaces login errors, previews and empty chapters, which the reader only shows on screen
         val result = getApi<JsonArray>("$seriesPath/chapter/$chapterSlug/pages", getScanHeaders(organizationSlug))
+        if (result.lock != null) throw Exception("Capítulo anticipado para suscriptores. Inicia sesión en WebView con una cuenta suscrita")
         if (result.data.isEmpty()) return emptyList()
 
         val script = javaClass.getResource("/assets/page_list.js")!!.readText()
@@ -275,6 +286,15 @@ abstract class CapibaraTraductor : KeiSource() {
         "Manhua" to "manhua",
     )
 
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        SwitchPreferenceCompat(screen.context).apply {
+            key = SHOW_LOCKED_PREF
+            title = "Mostrar capítulos anticipados"
+            summary = "Capítulos que solo los suscriptores pueden leer completos"
+            setDefaultValue(false)
+        }.also(screen::addPreference)
+    }
+
     private suspend fun fetchAllScans(includeNsfw: Boolean): List<Pair<String, String>> {
         val scans = mutableListOf<Pair<String, String>>()
         var page = 1
@@ -325,6 +345,7 @@ abstract class CapibaraTraductor : KeiSource() {
 
     companion object {
         private const val PAGE_LIMIT = 36
+        private const val SHOW_LOCKED_PREF = "show_locked_chapters"
         private const val COMIC_TYPES = "manga,manhwa,manhua"
     }
 }
