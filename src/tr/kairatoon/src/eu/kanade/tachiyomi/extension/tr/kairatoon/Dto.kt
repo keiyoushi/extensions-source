@@ -45,10 +45,10 @@ class WebtoonDto(
             "hiatus", "season_end" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
+        altTitles = (listOfNotNull(titleEn) + alternativeTitles + titleAliases).filter { it.isNotBlank() && it != title }.distinct()
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
             .description(synopsis)
-            .altTitles((listOfNotNull(titleEn) + alternativeTitles + titleAliases).filter { it.isNotBlank() && it != title }.distinct())
             .build()
     }
 }

@@ -58,12 +58,10 @@ class EntryDto(
         val arabicStart = ARABIC_REGEX.find(names)?.range?.first ?: names.length
         val chaptersLink = document.selectFirst("a[href*=/search/label/]")?.text()
         val story = text.substringAfter(STORY_HEADING, "").let { story -> chaptersLink?.let(story::substringBefore) ?: story }
+        altTitles = listOf(names.take(arabicStart).trim(), names.drop(arabicStart).trim().trimEnd('.'))
+            .filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
             .description(story.trim().ifEmpty { null })
-            .altTitles(
-                listOf(names.take(arabicStart).trim(), names.drop(arabicStart).trim().trimEnd('.'))
-                    .filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) },
-            )
             .build()
         thumbnailUrl = document.selectFirst("img")?.absUrl("src")?.toOriginalSize() ?: thumbnailUrl
     }

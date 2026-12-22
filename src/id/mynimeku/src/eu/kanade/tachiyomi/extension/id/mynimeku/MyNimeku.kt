@@ -117,9 +117,9 @@ abstract class MyNimeku : KeiSource() {
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOf("Japanese", "English", "Synonyms").mapNotNull { document.tableValue(it) }.distinct().filter { it != title }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".komik-series-entry"))
-            .altTitles(listOf("Japanese", "English", "Synonyms").mapNotNull { document.tableValue(it) }.distinct().filter { it != title })
             .build()
     }
 

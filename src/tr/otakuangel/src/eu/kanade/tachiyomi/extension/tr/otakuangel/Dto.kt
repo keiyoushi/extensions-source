@@ -143,10 +143,10 @@ class MangaDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = altNames
+        extraInfo = listOf(SManga.ExtraInfo("Yayın yılı", releaseYear?.toString()))
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .field("Yayın yılı", releaseYear?.toString())
-            .altTitles(altNames, "Alternatif isimler")
             .build()
     }
 }

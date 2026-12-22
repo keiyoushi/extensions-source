@@ -74,10 +74,10 @@ class SeriesDto(
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = info.alternateName
+        extraInfo = listOf(SManga.ExtraInfo("Translator", translator))
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .field("Translator", translator)
-            .altTitles(info.alternateName)
             .build()
     }
 

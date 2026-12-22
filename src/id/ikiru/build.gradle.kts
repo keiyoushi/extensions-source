@@ -7,7 +7,7 @@ plugins {
 keiyoushi {
     name = "Ikiru"
     pkgName = "id.mangatale"
-    versionCode = 66
+    versionCode = 67
     contentWarning = ContentWarning.MIXED
 
     source {

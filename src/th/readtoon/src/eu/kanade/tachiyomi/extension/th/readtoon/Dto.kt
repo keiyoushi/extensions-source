@@ -102,9 +102,9 @@ class ContentPageDto(
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = attribute("alternative_title")?.split(", ")?.filter { it != "-" }.orEmpty()
         description = MarkdownDescription.Builder()
             .description(this@ContentPageDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(attribute("alternative_title")?.split(", ")?.filter { it != "-" }.orEmpty())
             .build()
     }
 

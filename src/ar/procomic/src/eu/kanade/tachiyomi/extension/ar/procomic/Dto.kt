@@ -73,9 +73,9 @@ class ContentDto(
         banner = metadata?.coverBackdrop.toImageUrl(siteHost)
         author = metadata?.author
         artist = metadata?.artist
+        altTitles = listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty()
         description = MarkdownDescription.Builder()
             .description(this@ContentDto.description)
-            .altTitles(listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty(), "عناوين بديلة")
             .build()
         genres = buildList {
             add(type.replaceFirstChar(Char::titlecase))

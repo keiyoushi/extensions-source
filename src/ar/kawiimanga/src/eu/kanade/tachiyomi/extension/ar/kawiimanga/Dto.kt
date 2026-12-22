@@ -43,10 +43,10 @@ class Manga(
         thumbnailUrl = coverUrl
         author = this@Manga.author.takeIfValid()
         artist = this@Manga.artist.takeIfValid()
+        rating = SManga.Rating.of(this@Manga.rating?.takeIf { it > 0 }, max = 5)
+        altTitles = (listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
-            .rating(this@Manga.rating?.takeIf { it > 0 }, max = 5)
             .description(this@Manga.description)
-            .altTitles((listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) })
             .build()
         genres = getGenres()
         status = getStatus()

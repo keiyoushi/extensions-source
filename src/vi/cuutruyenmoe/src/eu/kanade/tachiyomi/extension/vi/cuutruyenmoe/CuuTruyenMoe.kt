@@ -134,8 +134,8 @@ abstract class CuuTruyenMoe :
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("div.mg-plot")?.apply { selectFirst("> p.font-semibold")?.remove() })
             .field("Tên khác", document.infoRow("Tên khác:")?.selectFirst("> span:not(.font-semibold)")?.text())
-            .field("Nhóm dịch", document.infoRow("Nhóm dịch:")?.select("a")?.joinTextOrNull())
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Nhóm dịch", document.infoRow("Nhóm dịch:")?.select("a")?.joinTextOrNull())),
         status = when (document.infoRow("Tình trạng:")?.selectFirst("a")?.text()) {
             "Đã hoàn thành" -> SManga.Status.COMPLETED
             "Đang tiến hành" -> SManga.Status.ONGOING

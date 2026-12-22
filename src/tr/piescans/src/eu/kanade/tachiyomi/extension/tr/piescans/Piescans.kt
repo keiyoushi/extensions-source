@@ -106,9 +106,9 @@ abstract class Piescans : KeiSource() {
                     else -> null
                 }
             } ?: SManga.Status.UNKNOWN,
+            altTitles = listOfNotNull(document.selectFirst(".kmk-alt")?.text()),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#kmk-summary-text"))
-                .altTitles(listOfNotNull(document.selectFirst(".kmk-alt")?.text()))
                 .build(),
         )
     }

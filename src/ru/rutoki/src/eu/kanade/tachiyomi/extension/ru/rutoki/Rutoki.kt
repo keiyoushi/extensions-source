@@ -204,11 +204,11 @@ abstract class Rutoki :
                 listOfNotNull(info.selectFirst(".c-c-mm-manga-type-badge span")?.text()) +
                     info.select(".c-c-m-lu-m-i-genres > div").map { it.text() }
                 ),
+            altTitles = (names.drop(1) + scriptNames()).distinct(),
+            rating = SManga.Rating.of(info.selectFirst("#c-c-mm-i-r-r-score")?.text()?.toDoubleOrNull(), max = 10, votes = votes?.toIntOrNull()),
             description = MarkdownDescription.Builder()
-                .rating(info.selectFirst("#c-c-mm-i-r-r-score")?.text()?.toDoubleOrNull(), votes = votes?.toIntOrNull())
                 .info(info.infoRow("Выпуск:"))
                 .description(selectFirst("#c-c-mm-d-desc"))
-                .altTitles((names.drop(1) + scriptNames()).distinct(), "Другие названия")
                 .build(),
         )
     }

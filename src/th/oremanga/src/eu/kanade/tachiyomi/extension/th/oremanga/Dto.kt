@@ -52,9 +52,9 @@ class SeriesDto(
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(titleEn, titleOriginal).filter { it != titleTh }
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(listOfNotNull(titleEn, titleOriginal).filter { it != titleTh }, "ชื่ออื่น")
             .build()
     }
 }

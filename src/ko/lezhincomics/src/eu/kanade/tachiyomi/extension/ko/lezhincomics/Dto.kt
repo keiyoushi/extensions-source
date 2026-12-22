@@ -79,6 +79,11 @@ class ComicPageDto(
         artist = content.artists.painters()
         genres = content.properties.tags
         status = parseStatus(content.state)
+        extraInfo = listOf(
+            SManga.ExtraInfo("공지", content.display.notice),
+            SManga.ExtraInfo("출판사", content.artists.filter { it.role == "publisher" }.map { it.name }),
+            SManga.ExtraInfo("저작권", content.metadata.copyright),
+        )
         description = MarkdownDescription.Builder()
             .info(
                 content.display.schedule,
@@ -86,9 +91,6 @@ class ComicPageDto(
                 content.properties.subscriptions?.let { "구독 ${it.grouped()}" },
             )
             .description(content.display.synopsis)
-            .field("공지", content.display.notice)
-            .field("출판사", content.artists.filter { it.role == "publisher" }.map { it.name })
-            .field("저작권", content.metadata.copyright)
             .build()
     }
 }

@@ -83,10 +83,10 @@ class MangaDetailsDto(
             "ملغي" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(titleEn)
         description = MarkdownDescription.Builder()
             .info(year?.toString())
             .description(this@MangaDetailsDto.description)
-            .altTitles(listOfNotNull(titleEn))
             .build()
     }
 }

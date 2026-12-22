@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Com-X"
-    versionCode = 45
+    versionCode = 46
     contentWarning = ContentWarning.SAFE
 
     source {

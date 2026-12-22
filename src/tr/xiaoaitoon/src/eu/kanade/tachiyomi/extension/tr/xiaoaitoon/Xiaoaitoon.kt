@@ -97,9 +97,9 @@ abstract class Xiaoaitoon : KeiSource() {
             "Tamamlandı" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = document.selectFirst(".series-alt")?.text()?.split(",")?.map { it.trim() }.orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series-summary .summary-text"))
-            .altTitles(document.selectFirst(".series-alt")?.text()?.split(",")?.map { it.trim() }.orEmpty())
             .build()
     }
 

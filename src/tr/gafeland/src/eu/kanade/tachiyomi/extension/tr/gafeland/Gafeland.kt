@@ -88,9 +88,9 @@ abstract class Gafeland : KeiSource() {
             artist = info?.infoValue("Çizer"),
             status = parseStatus(document.selectFirst(".ymk-qm-item:has(.ymk-qm-label:contains(Durum)) .ymk-qm-value")?.text()),
             genres = document.select(".ymk-series-genre-pill span").map { it.text() },
+            altTitles = listOfNotNull(alternative),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".ymk-series-synopsis-content"))
-                .altTitles(listOfNotNull(alternative), "Alternatif isim")
                 .build(),
         )
     }

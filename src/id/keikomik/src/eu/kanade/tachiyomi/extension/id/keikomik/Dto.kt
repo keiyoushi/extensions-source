@@ -63,11 +63,11 @@ class SeriesDto(
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(rate, max = 10)
+        altTitles = name2?.split(",").orEmpty()
         description = MarkdownDescription.Builder()
-            .rating(rate)
             .info(type, rilis)
             .description(this@SeriesDto.description)
-            .altTitles(name2?.split(",").orEmpty())
             .build()
     }
 }

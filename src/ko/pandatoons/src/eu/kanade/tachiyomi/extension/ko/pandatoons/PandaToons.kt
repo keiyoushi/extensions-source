@@ -114,10 +114,10 @@ abstract class PandaToons : KeiSource() {
             "중단" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(detail.selectFirst(".alt-title")?.textOrNull())
         description = MarkdownDescription.Builder()
             .info(detail.fact("유형")?.text(), detail.fact("등급")?.text())
             .description(detail.selectFirst(".synopsis"), keepNewlines = true)
-            .altTitles(listOfNotNull(detail.selectFirst(".alt-title")?.textOrNull()), "다른 제목")
             .build()
     }
 

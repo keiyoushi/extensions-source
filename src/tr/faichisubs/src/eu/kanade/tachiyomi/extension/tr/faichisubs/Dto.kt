@@ -85,10 +85,10 @@ class SeriesDetailsDto(
             "CANCELLED" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(score, max = 100)
+        altTitles = (listOfNotNull(this@SeriesDetailsDto.title, titleTr) + synonyms).filter { it != shown }
         description = MarkdownDescription.Builder()
-            .rating(score, max = 100)
             .description(this@SeriesDetailsDto.description)
-            .altTitles((listOfNotNull(this@SeriesDetailsDto.title, titleTr) + synonyms).filter { it != shown })
             .build()
     }
 

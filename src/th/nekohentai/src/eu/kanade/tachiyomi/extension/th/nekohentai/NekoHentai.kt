@@ -14,7 +14,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -176,9 +175,8 @@ abstract class NekoHentai : KeiSource() {
         artist = info["ศิลปิน"]?.map { it.text() }?.filterNot { it in PLACEHOLDER_ARTISTS }?.joinToString()?.ifEmpty { null }
         author = artist
         genres = (info["หมวดหมู่"].orEmpty() + info["ประเภท"].orEmpty()).map { it.text() }.distinct()
-        description = MarkdownDescription.Builder()
-            .field("เผยแพร่ครั้งแรกปี", info["เผยแพร่ครั้งแรกปี"]?.text()?.takeUnless { it == "0" })
-            .build()
+        description = null
+        extraInfo = listOf(SManga.ExtraInfo("เผยแพร่ครั้งแรกปี", info["เผยแพร่ครั้งแรกปี"]?.text()?.takeUnless { it == "0" }))
     }
 
     private fun chapterFromRow(row: Element) = SChapter.create().apply {

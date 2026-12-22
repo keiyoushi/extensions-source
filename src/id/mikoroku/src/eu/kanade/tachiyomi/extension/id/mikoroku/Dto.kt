@@ -69,16 +69,18 @@ class MangaDto(
             "dropped" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(this@MangaDto.rating?.takeIf { it > 0 }, max = 10)
+        altTitles = altTitle.orEmpty().split(';')
+        extraInfo = listOf(
+            SManga.ExtraInfo("Serialization", serialization),
+            SManga.ExtraInfo("Circle", circle),
+            SManga.ExtraInfo("Group", group),
+            SManga.ExtraInfo("Series", series),
+            SManga.ExtraInfo("Characters", characters.orEmpty()),
+        )
         description = MarkdownDescription.Builder()
-            .rating(this@MangaDto.rating?.takeIf { it > 0 })
             .info(type?.toTypeName(), publication)
             .description(desc?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("Serialization", serialization)
-            .field("Circle", circle)
-            .field("Group", group)
-            .field("Series", series)
-            .field("Characters", characters.orEmpty())
-            .altTitles(altTitle.orEmpty().split(';'))
             .build()
         initialized = true
     }
