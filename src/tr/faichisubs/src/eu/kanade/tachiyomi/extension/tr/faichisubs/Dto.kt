@@ -85,10 +85,10 @@ class SeriesDetailsDto(
             "CANCELLED" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(score, max = 100)
+        altTitles = (listOfNotNull(this@SeriesDetailsDto.title, titleTr) + synonyms).filter { it != shown }
         description = MarkdownDescription.Builder()
-            .rating(score, max = 100)
             .description(this@SeriesDetailsDto.description)
-            .altTitles((listOfNotNull(this@SeriesDetailsDto.title, titleTr) + synonyms).filter { it != shown })
             .build()
     }
 
@@ -103,10 +103,10 @@ class EpisodeDto(
     private val createdAt: String? = null,
 ) {
     fun toSChapter(pathKey: String) = SChapter.create().apply {
-        val number = episodeNum.toString().removeSuffix(".0")
-        url = "/oku/$pathKey/$number"
-        name = title ?: "Bölüm $number"
-        chapterNumber = episodeNum.toFloat()
+        val numberString = episodeNum.toString().removeSuffix(".0")
+        url = "/oku/$pathKey/$numberString"
+        name = title ?: "Bölüm $numberString"
+        number = episodeNum
         scanlators = listOfNotNull(translator)
         dateUpload = Instant.tryParse(createdAt)
     }

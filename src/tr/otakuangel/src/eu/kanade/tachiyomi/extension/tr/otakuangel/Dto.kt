@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.float
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Response
@@ -143,10 +143,10 @@ class MangaDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = altNames
+        extraInfo = listOf(SManga.ExtraInfo("Yayın yılı", releaseYear?.toString()))
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .field("Yayın yılı", releaseYear?.toString())
-            .altTitles(altNames, "Alternatif isimler")
             .build()
     }
 }
@@ -160,14 +160,14 @@ class ChapterDto(
     private val versions: List<VersionDto>,
 ) {
     fun toSChapters(mangaId: String): List<SChapter> {
-        val number = chapterNumber.content
-        val path = "$mangaId/$number-$chapterSlug"
+        val numberString = chapterNumber.content
+        val path = "$mangaId/$numberString-$chapterSlug"
         return versions.mapIndexed { index, version ->
             SChapter.create().apply {
                 // The reader opens the first version unless the URL names another one
                 url = if (index == 0) path else "$path?version=${version.id}"
-                name = if (chapterTitle.isNullOrBlank()) "Bölüm $number" else "Bölüm $number: $chapterTitle"
-                chapterNumber = this@ChapterDto.chapterNumber.float
+                name = if (chapterTitle.isNullOrBlank()) "Bölüm $numberString" else "Bölüm $numberString: $chapterTitle"
+                number = this@ChapterDto.chapterNumber.double
                 scanlators = listOfNotNull(version.user?.username)
                 dateUpload = Instant.tryParse(createdAt)
             }

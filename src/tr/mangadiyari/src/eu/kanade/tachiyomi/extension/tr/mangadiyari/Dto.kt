@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.tr.mangadiyari
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -51,16 +52,11 @@ class SeriesDto(
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             addAll(this@SeriesDto.genres)
         }
-        description = buildString {
-            this@SeriesDto.description?.let {
-                append(Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim())
-            }
-            if (!altNames.isNullOrBlank()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternatif isimler: ")
-                append(altNames)
-            }
-        }.ifBlank { null }
+        originalLanguage = comicTypeLanguage(type)
+        description = this@SeriesDto.description?.let {
+            Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim()
+        }
+        altTitles = listOfNotNull(altNames)
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -74,21 +70,21 @@ class SeriesDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    @SerialName("chapter_number") val chapterNumber: Float,
+    @SerialName("chapter_number") val chapterNumber: Double,
     private val title: String? = null,
     @SerialName("publish_at") private val publishAt: String? = null,
     @SerialName("created_at") private val createdAt: String? = null,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
+        val numberString = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
 
         url = id.toString()
         memo = buildJsonObject {
             put("slug", slug)
-            put("number", number)
+            put("number", numberString)
         }
-        name = title?.takeIf { it.isNotBlank() } ?: "Bölüm $number"
-        chapterNumber = this@ChapterDto.chapterNumber
+        name = title?.takeIf { it.isNotBlank() } ?: "Bölüm $numberString"
+        number = this@ChapterDto.chapterNumber
         dateUpload = Instant.tryParse(publishAt ?: createdAt)
     }
 }

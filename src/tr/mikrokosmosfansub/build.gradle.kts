@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Mikrokosmos Fansub"
-    versionCode = 19
+    versionCode = 20
     contentWarning = ContentWarning.NSFW
 
     source {

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.tr.sacguzellik
 import eu.kanade.tachiyomi.multisrc.madara.Madara
 import keiyoushi.annotation.Source
 import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
@@ -26,17 +27,16 @@ abstract class SacGuzellik : Madara() {
     override fun processThumbnail(url: String?, fromSearch: Boolean) = url?.withoutWordPressSize()
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?) = super.parseDetails(document, id, preserveUrl).apply {
-        val altTitles = document.selectFirst(".mgcr-modern-manga__alternative")?.text()
+        altTitles = document.selectFirst(".mgcr-modern-manga__alternative")?.text()
             ?.takeIf { it != title }?.split(", ").orEmpty()
+        rating = SManga.Rating.of(
+            document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
+            max = 5,
+            votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
+        )
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
-            )
             .info(document.selectFirst(".mgcr-modern-card__fact:has(span:containsOwn(Yayın Tarihi)) strong")?.text())
             .description(document.selectFirst(mangaDetailsSelectorDescription))
-            .altTitles(altTitles)
             .build()
     }
 
