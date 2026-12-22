@@ -116,7 +116,7 @@ abstract class ImperioManhwa :
     ): SMangaUpdate {
         val props = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().inertiaPage<SeriesProps>().props
         // A labelled tag row holds something else, like the series' groups
-        props.series.applyTo(manga, intl["alt_names"], withTags = props.tagsLabel == null)
+        props.series.applyTo(manga, withTags = props.tagsLabel == null)
         if (!fetchChapters) return SMangaUpdate(manga, chapters)
 
         // Dates from the series page, the rest from the full chapter list
