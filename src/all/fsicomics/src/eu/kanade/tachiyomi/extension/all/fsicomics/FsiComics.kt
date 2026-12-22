@@ -81,10 +81,16 @@ abstract class FsiComics : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (segments.size != 1) return null
 
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
+        val response = client.get(url, Fetch.DOCUMENT, ensureSuccess = false)
+        if (!response.isSuccessful) {
+            response.close()
+            return null
+        }
+        val document = response.asJsoup()
+        val pageTitle = document.selectFirst("h1.s-title")?.text() ?: return null
         return SManga.create().apply {
             this.url = url.encodedPath
-            title = document.selectFirst("h1.s-title")?.text() ?: throw Exception("Title is mandatory")
+            title = pageTitle
             thumbnailUrl = document.selectFirst("meta[property=\"og:image\"]")?.attr("content")
         }
     }
