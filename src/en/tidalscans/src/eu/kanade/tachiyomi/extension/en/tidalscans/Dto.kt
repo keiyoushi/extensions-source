@@ -83,7 +83,7 @@ class SeriesDetailsDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             "licensed" -> SManga.Status.LICENSED
             else -> SManga.Status.UNKNOWN
         }

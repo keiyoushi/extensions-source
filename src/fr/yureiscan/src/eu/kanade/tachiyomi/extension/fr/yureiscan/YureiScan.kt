@@ -109,7 +109,7 @@ abstract class YureiScan : KeiSource() {
         status = when (info["Statut"]?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED
-            "abandonné" -> SManga.Status.CANCELLED
+            "abandonné" -> SManga.Status.DROPPED
             "en pause" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

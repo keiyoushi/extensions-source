@@ -66,7 +66,7 @@ class MangaDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         rating = SManga.Rating.of(this@MangaDto.rating?.takeIf { it > 0 }, max = 10)

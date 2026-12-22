@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Team X"
-    versionCode = 37
+    versionCode = 38
     contentWarning = ContentWarning.SAFE
 
     source {

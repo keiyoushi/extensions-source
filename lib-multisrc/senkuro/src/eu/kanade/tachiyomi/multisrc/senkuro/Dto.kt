@@ -156,7 +156,8 @@ class TachiyomiSearchFiltersDto(val labels: List<LabelDto>)
 
 private fun parseStatus(status: String?): SManga.Status = when (status) {
     "FINISHED" -> SManga.Status.COMPLETED
-    "ONGOING", "ANNOUNCE" -> SManga.Status.ONGOING
+    "ONGOING" -> SManga.Status.ONGOING
+    "ANNOUNCE" -> SManga.Status.UPCOMING
     "HIATUS" -> SManga.Status.ON_HIATUS
     "CANCELLED" -> SManga.Status.CANCELLED
     else -> SManga.Status.UNKNOWN

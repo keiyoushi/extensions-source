@@ -138,7 +138,7 @@ abstract class Mangainua :
                         status = when (document.selectFirst(".mt-status a")?.text()) {
                             "Триває" -> SManga.Status.ONGOING
                             "Заморожено" -> SManga.Status.ON_HIATUS
-                            "Покинуто" -> SManga.Status.CANCELLED
+                            "Покинуто" -> SManga.Status.DROPPED
                             "Закінчений" -> SManga.Status.COMPLETED
                             else -> SManga.Status.UNKNOWN
                         }

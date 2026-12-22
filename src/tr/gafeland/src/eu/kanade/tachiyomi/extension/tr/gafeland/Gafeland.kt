@@ -103,7 +103,7 @@ abstract class Gafeland : KeiSource() {
         "Devam Ediyor", "Yeni Başladı", "Güncel" -> SManga.Status.ONGOING
         "Tamamlandı" -> SManga.Status.COMPLETED
         "Ara Verildi", "Sezon Finali" -> SManga.Status.ON_HIATUS
-        "Bırakıldı" -> SManga.Status.CANCELLED
+        "Bırakıldı" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

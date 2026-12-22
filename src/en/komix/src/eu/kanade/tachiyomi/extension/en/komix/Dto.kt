@@ -82,7 +82,8 @@ class MangaDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = coverImage?.let { baseUrl.resolve(it)?.toString() }

@@ -67,7 +67,7 @@ class MangaDto(
             "curso", "ongoing" -> SManga.Status.ONGOING
             "pausado" -> SManga.Status.ON_HIATUS
             "terminado" -> SManga.Status.COMPLETED
-            "abandonado" -> SManga.Status.CANCELLED
+            "abandonado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

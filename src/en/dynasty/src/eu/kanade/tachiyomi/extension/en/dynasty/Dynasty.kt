@@ -418,7 +418,10 @@ abstract class Dynasty :
 
                 publishingStatus.contains("Licensed") -> SManga.Status.LICENSED
 
-                listOf("Dropped", "Cancelled", "Not Updated", "Abandoned", "Removed")
+                listOf("Dropped", "Abandoned")
+                    .any { publishingStatus.contains(it) } -> SManga.Status.DROPPED
+
+                listOf("Cancelled", "Not Updated", "Removed")
                     .any { publishingStatus.contains(it) } -> SManga.Status.CANCELLED
 
                 else -> SManga.Status.UNKNOWN

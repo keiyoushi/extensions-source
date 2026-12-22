@@ -330,8 +330,11 @@ abstract class MangaThemesia : KeiSource() {
             "bitti", "tamat", "completado", "concluído", "完結", "concluido", "已完结", "bitmiş",
         ).any { this.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
 
-        listOf("canceled", "cancelled", "cancelado", "cancellato", "cancelados", "dropped", "discontinued", "abandonné")
+        listOf("canceled", "cancelled", "cancelado", "cancellato", "cancelados", "discontinued")
             .any { this.contains(it, ignoreCase = true) } -> SManga.Status.CANCELLED
+
+        listOf("dropped", "abandonné")
+            .any { this.contains(it, ignoreCase = true) } -> SManga.Status.DROPPED
 
         listOf("hiatus", "on hold", "season end", "pausado", "en espera", "en pause", "en attente", "hiato")
             .any { this.contains(it, ignoreCase = true) } -> SManga.Status.ON_HIATUS

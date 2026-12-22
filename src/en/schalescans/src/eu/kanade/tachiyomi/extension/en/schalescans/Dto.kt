@@ -85,7 +85,7 @@ class SeriesDetailsDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed", "oneshot" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         description = this@SeriesDetailsDto.description?.trim()

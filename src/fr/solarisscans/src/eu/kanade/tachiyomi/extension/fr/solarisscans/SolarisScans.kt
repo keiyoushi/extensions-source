@@ -164,7 +164,8 @@ abstract class SolarisScans :
             "en cours" in value -> SManga.Status.ONGOING
             "termin" in value || "achev" in value -> SManga.Status.COMPLETED
             "pause" in value -> SManga.Status.ON_HIATUS
-            "abandon" in value || "annul" in value -> SManga.Status.CANCELLED
+            "abandon" in value -> SManga.Status.DROPPED
+            "annul" in value -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
     }

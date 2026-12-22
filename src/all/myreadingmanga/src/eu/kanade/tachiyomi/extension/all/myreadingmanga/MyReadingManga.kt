@@ -168,7 +168,8 @@ abstract class MyReadingManga : KeiSource() {
             "Completed" -> SManga.Status.COMPLETED
             "Licensed" -> SManga.Status.LICENSED
             "Hiatus" -> SManga.Status.ON_HIATUS
-            "Dropped", "Discontinued" -> SManga.Status.CANCELLED
+            "Discontinued" -> SManga.Status.CANCELLED
+            "Dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()

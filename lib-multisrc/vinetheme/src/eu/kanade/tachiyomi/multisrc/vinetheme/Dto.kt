@@ -313,10 +313,10 @@ private fun String.toSMangaStatus(): SManga.Status = when (this) {
     "ONGOING" -> SManga.Status.ONGOING
     "COMPLETED" -> SManga.Status.COMPLETED
     "HIATUS" -> SManga.Status.ON_HIATUS
-    "DROPPED" -> SManga.Status.CANCELLED
+    "DROPPED" -> SManga.Status.DROPPED
     "CANCELLED" -> SManga.Status.CANCELLED
     "DISCONTINUED" -> SManga.Status.CANCELLED
-    "UPCOMING" -> SManga.Status.ONGOING
+    "UPCOMING" -> SManga.Status.UPCOMING
     else -> SManga.Status.UNKNOWN
 }
 

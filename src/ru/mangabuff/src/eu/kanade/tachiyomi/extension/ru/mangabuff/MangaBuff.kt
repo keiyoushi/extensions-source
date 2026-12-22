@@ -374,7 +374,7 @@ abstract class MangaBuff :
         "завершен" -> SManga.Status.COMPLETED
         "продолжается" -> SManga.Status.ONGOING
         "заморожен" -> SManga.Status.ON_HIATUS
-        "заброшен" -> SManga.Status.CANCELLED
+        "заброшен" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

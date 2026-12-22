@@ -106,7 +106,7 @@ abstract class NinkoComics :
             "Ongoing" in badges -> SManga.Status.ONGOING
             "Completed" in badges -> SManga.Status.COMPLETED
             "Hiatus" in badges -> SManga.Status.ON_HIATUS
-            "Dropped" in badges -> SManga.Status.CANCELLED
+            "Dropped" in badges -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         val details = series.toSManga(

@@ -86,8 +86,6 @@ abstract class InitManga :
 
     protected open val allGenresLabel = "Tümü"
 
-    protected open val altTitleLabel = "Alternatif Başlık"
-
     protected open val siteZone: ZoneId = ZoneId.of("Europe/Istanbul")
 
     protected fun OkHttpClient.Builder.addImageDecryptInterceptor(): OkHttpClient.Builder = addInterceptor(::decryptImage)
@@ -213,7 +211,7 @@ abstract class InitManga :
             "ongoing", "caught_up" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "season_end", "source_hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

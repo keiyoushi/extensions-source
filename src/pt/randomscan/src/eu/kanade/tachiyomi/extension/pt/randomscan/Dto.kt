@@ -67,7 +67,8 @@ class MangaDetail(
             "Em Lançamento" -> SManga.Status.ONGOING
             "Finalizado" -> SManga.Status.COMPLETED
             "Hiato" -> SManga.Status.ON_HIATUS
-            "Dropado", "Cancelada" -> SManga.Status.CANCELLED
+            "Cancelada" -> SManga.Status.CANCELLED
+            "Dropado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()

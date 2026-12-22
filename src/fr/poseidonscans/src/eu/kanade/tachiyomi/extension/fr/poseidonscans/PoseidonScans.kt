@@ -118,7 +118,8 @@ abstract class PoseidonScans :
         "en cours" -> SManga.Status.ONGOING
         "terminé" -> SManga.Status.COMPLETED
         "en pause", "hiatus" -> SManga.Status.ON_HIATUS
-        "annulé", "abandonné" -> SManga.Status.CANCELLED
+        "annulé" -> SManga.Status.CANCELLED
+        "abandonné" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

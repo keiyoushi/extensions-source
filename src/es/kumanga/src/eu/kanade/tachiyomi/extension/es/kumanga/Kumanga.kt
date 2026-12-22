@@ -117,7 +117,7 @@ abstract class Kumanga : KeiSource() {
         status = when (document.infoValue("Estado")?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
-            "abandonado" -> SManga.Status.CANCELLED
+            "abandonado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         },
     )

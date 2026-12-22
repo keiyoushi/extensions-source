@@ -37,7 +37,7 @@ class SeriesDto(
             "đang ra" -> SManga.Status.ONGOING
             "hoàn thành" -> SManga.Status.COMPLETED
             "tạm ngưng" -> SManga.Status.ON_HIATUS
-            "drop", "đã drop" -> SManga.Status.CANCELLED
+            "drop", "đã drop" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

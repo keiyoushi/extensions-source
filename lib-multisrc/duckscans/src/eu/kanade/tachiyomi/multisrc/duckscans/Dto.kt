@@ -55,7 +55,7 @@ class SeriesDto(
             "devam ediyor", "güncel", "ongoing" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
             "durduruldu" -> SManga.Status.ON_HIATUS
-            "bırakıldı" -> SManga.Status.CANCELLED
+            "bırakıldı" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()

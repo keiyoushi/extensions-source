@@ -47,7 +47,7 @@ class MangaAttributes(
         status = when (this@MangaAttributes.status) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
-            "Dropped" -> SManga.Status.CANCELLED
+            "Dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
 

@@ -47,7 +47,7 @@ internal class SeriesDto(
         )
         status = when (this@SeriesDto.status) {
             "Finalizado" -> SManga.Status.COMPLETED
-            "Próximamente" -> SManga.Status.UNKNOWN
+            "Próximamente" -> SManga.Status.UPCOMING
             else -> SManga.Status.ONGOING
         }
         if (type == "oneshot") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

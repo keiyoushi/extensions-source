@@ -227,7 +227,7 @@ private fun String.toAbsoluteThumbnailUrl(cdnUrl: String, coverPath: String): St
 fun String.toStatus(): SManga.Status = when (this) {
     "Ongoing" -> SManga.Status.ONGOING
     "Hiatus" -> SManga.Status.ON_HIATUS
-    "Dropped" -> SManga.Status.CANCELLED
+    "Dropped" -> SManga.Status.DROPPED
     "Completed", "Finished" -> SManga.Status.COMPLETED
     else -> SManga.Status.UNKNOWN
 }

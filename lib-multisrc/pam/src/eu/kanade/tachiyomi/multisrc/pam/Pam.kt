@@ -152,9 +152,10 @@ abstract class Pam :
             artist = info.artist.joinToString().ifEmpty { null }
             genres = (serie.types + info.genres).distinct()
             status = when (info.status) {
-                "ongoing", "upcoming" -> SManga.Status.ONGOING
+                "ongoing" -> SManga.Status.ONGOING
+                "upcoming" -> SManga.Status.UPCOMING
                 "finished" -> SManga.Status.COMPLETED
-                "dropped" -> SManga.Status.CANCELLED
+                "dropped" -> SManga.Status.DROPPED
                 "onhold" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             }

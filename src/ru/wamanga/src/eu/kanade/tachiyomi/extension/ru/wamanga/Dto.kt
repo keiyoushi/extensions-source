@@ -198,7 +198,8 @@ class MangaDetailsDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "paused", "on hiatus", "hiatus" -> SManga.Status.ON_HIATUS
-            "discontinued", "cancelled", "abandoned" -> SManga.Status.CANCELLED
+            "discontinued", "cancelled" -> SManga.Status.CANCELLED
+            "abandoned" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         description = this@MangaDetailsDto.description

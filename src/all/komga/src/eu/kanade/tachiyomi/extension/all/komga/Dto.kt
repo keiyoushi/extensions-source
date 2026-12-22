@@ -47,7 +47,7 @@ class SeriesDto(
             metadata.status == "ENDED" && metadata.totalBookCount != null && booksCount < metadata.totalBookCount -> SManga.Status.PUBLISHING_FINISHED
             metadata.status == "ENDED" -> SManga.Status.COMPLETED
             metadata.status == "ONGOING" -> SManga.Status.ONGOING
-            metadata.status == "ABANDONED" -> SManga.Status.CANCELLED
+            metadata.status == "ABANDONED" -> SManga.Status.DROPPED
             metadata.status == "HIATUS" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

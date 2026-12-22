@@ -149,6 +149,7 @@ private fun parseStatus(statusText: String?): SManga.Status = when (statusText?.
     "ongoing", "đang ra" -> SManga.Status.ONGOING
     "completed", "hoàn thành", "full" -> SManga.Status.COMPLETED
     "hiatus", "tạm ngưng" -> SManga.Status.ON_HIATUS
-    "cancelled", "dropped", "drop" -> SManga.Status.CANCELLED
+    "cancelled" -> SManga.Status.CANCELLED
+    "dropped", "drop" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }

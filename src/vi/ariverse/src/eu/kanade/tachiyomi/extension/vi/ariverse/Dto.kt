@@ -131,6 +131,7 @@ private fun parseStatus(status: String?): SManga.Status = when (status?.lowercas
     "ongoing" -> SManga.Status.ONGOING
     "completed" -> SManga.Status.COMPLETED
     "hiatus" -> SManga.Status.ON_HIATUS
-    "cancelled", "dropped" -> SManga.Status.CANCELLED
+    "cancelled" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }

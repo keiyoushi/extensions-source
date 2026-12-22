@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Manga-TR"
-    versionCode = 30
+    versionCode = 31
     contentWarning = ContentWarning.MIXED
 
     deeplink {

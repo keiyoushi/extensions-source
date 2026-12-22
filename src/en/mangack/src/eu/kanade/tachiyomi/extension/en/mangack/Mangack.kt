@@ -233,7 +233,8 @@ abstract class Mangack : KeiSource() {
         "ongoing", "publishing", "updating" -> SManga.Status.ONGOING
         "completed", "complete", "finished" -> SManga.Status.COMPLETED
         "hiatus", "on-hiatus", "on-hold" -> SManga.Status.ON_HIATUS
-        "cancelled", "canceled", "dropped" -> SManga.Status.CANCELLED
+        "cancelled", "canceled" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

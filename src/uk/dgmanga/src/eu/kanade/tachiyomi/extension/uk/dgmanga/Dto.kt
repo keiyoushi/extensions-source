@@ -75,7 +75,7 @@ class SMangaDto(
             tags?.map { it }?.let { addAll(it) }
         }
         status = when (translationStatus) {
-            "Покинуто" -> SManga.Status.CANCELLED
+            "Покинуто" -> SManga.Status.DROPPED
             "Завершено" -> SManga.Status.COMPLETED
             "Перекладається" -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN

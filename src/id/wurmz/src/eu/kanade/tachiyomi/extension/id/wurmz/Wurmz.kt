@@ -155,7 +155,7 @@ abstract class Wurmz : KeiSource() {
         "ongoing" -> SManga.Status.ONGOING
         "tamat", "completed" -> SManga.Status.COMPLETED
         "hiatus" -> SManga.Status.ONGOING
-        "drop" -> SManga.Status.CANCELLED
+        "drop" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

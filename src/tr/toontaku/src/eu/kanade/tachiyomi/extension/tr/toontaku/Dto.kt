@@ -64,7 +64,7 @@ class SeriesDetailsDto(
             "DEVAM_EDIYOR" -> SManga.Status.ONGOING
             "TAMAMLANDI", "SONLANDI" -> SManga.Status.COMPLETED
             "DURAKLADI" -> SManga.Status.ON_HIATUS
-            "BIRAKILDI" -> SManga.Status.CANCELLED
+            "BIRAKILDI" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

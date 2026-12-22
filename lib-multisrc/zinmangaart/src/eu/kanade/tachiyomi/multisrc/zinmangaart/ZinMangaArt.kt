@@ -178,7 +178,7 @@ abstract class ZinMangaArt : KeiSource() {
         status = when (document.selectFirst(".post-status .post-content_item:has(.summary-heading h5:containsOwn(Status)) .summary-content")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
-            "drop" -> SManga.Status.CANCELLED
+            "drop" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         val mainPlot = document.selectFirst(".description-summary .summary__content h3:containsOwn(Main Plot)")

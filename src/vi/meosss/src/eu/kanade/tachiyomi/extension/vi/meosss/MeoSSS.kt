@@ -33,8 +33,6 @@ abstract class MeoSSS : InitManga() {
 
     override val chapterPrefix = "Chương"
 
-    override val altTitleLabel = "Tên khác"
-
     override val siteZone: ZoneId = ZoneOffset.ofHours(7)
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addImageDecryptInterceptor().rateLimit(3)

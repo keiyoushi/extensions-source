@@ -57,7 +57,7 @@ data class EZManhwaSeriesDto(
         status = when (this@EZManhwaSeriesDto.status) {
             "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
-            "DROPPED" -> SManga.Status.CANCELLED
+            "DROPPED" -> SManga.Status.DROPPED
             "HIATUS" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

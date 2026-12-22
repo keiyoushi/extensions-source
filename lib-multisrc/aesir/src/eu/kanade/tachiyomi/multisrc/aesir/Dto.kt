@@ -59,7 +59,7 @@ class ComicDto(
             "ONGOING" -> SManga.Status.ONGOING
             "END" -> SManga.Status.COMPLETED
             "END_SEASON" -> SManga.Status.ON_HIATUS
-            "DROP" -> SManga.Status.CANCELLED
+            "DROP" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

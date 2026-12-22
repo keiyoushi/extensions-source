@@ -25,7 +25,7 @@ import org.jsoup.nodes.TextNode
 abstract class Zazamanga : MadaraNoAjax() {
     override val mangaDetailsSelectorStatus = "div.summary-heading:contains(Status) + div"
     override val mangaDetailsSelectorGenre = "div.post-content div.tags a"
-    override val cancelledStatus = super.cancelledStatus + "drop"
+    override val droppedStatus = super.droppedStatus + "drop"
 
     override val statusFilterOptions = listOf(
         intl["status_filter_ongoing"] to "ongoing",

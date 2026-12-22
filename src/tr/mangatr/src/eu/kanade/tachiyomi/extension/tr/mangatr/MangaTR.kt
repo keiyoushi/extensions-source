@@ -180,7 +180,8 @@ abstract class MangaTR : KeiSource() {
                 statusText == null -> SManga.Status.UNKNOWN
                 statusText.contains("devam") -> SManga.Status.ONGOING
                 statusText.contains("tamamlan") -> SManga.Status.COMPLETED
-                statusText.contains("bırak") || statusText.contains("iptal") -> SManga.Status.CANCELLED
+                statusText.contains("bırak") -> SManga.Status.DROPPED
+                statusText.contains("iptal") -> SManga.Status.CANCELLED
                 statusText.contains("askı") -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             },

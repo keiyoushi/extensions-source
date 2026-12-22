@@ -37,8 +37,6 @@ abstract class SangChanhTeam : InitManga() {
 
     override val chapterPrefix = "Chương"
 
-    override val altTitleLabel = "Tên khác"
-
     override val siteZone: ZoneId = ZoneOffset.ofHours(7)
 
     private val thumbnailFallbackInterceptor = Interceptor { chain ->

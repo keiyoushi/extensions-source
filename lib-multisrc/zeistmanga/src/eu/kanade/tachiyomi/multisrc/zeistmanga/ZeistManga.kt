@@ -512,10 +512,13 @@ abstract class ZeistManga : KeiSource() {
 
     protected open val statusCancelledList = listOf(
         "cancelled",
+        "cancelado",
+    )
+
+    protected open val statusDroppedList = listOf(
         "dropped",
         "dropado",
         "abandonado",
-        "cancelado",
     )
 
     // Utils
@@ -531,6 +534,7 @@ abstract class ZeistManga : KeiSource() {
         in statusCompletedList -> SManga.Status.COMPLETED
         in statusHiatusList -> SManga.Status.ON_HIATUS
         in statusCancelledList -> SManga.Status.CANCELLED
+        in statusDroppedList -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

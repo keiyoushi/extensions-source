@@ -73,7 +73,8 @@ class MangaDetailsDto(
         this.title = this@MangaDetailsDto.title
         this.thumbnailUrl = this@MangaDetailsDto.thumbnail
         this.status = when (this@MangaDetailsDto.status.lowercase()) {
-            "active", "up_to_date", "coming_soon" -> SManga.Status.ONGOING
+            "active", "up_to_date" -> SManga.Status.ONGOING
+            "coming_soon" -> SManga.Status.UPCOMING
             "hiatus" -> SManga.Status.ON_HIATUS
             "finished" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN

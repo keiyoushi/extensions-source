@@ -206,7 +206,8 @@ abstract class Origines : KeiSource() {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED
             "en pause" -> SManga.Status.ON_HIATUS
-            "abandonné", "annulé" -> SManga.Status.CANCELLED
+            "annulé" -> SManga.Status.CANCELLED
+            "abandonné" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
