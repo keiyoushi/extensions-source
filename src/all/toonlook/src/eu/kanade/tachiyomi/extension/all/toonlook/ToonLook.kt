@@ -17,6 +17,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -145,6 +146,10 @@ abstract class ToonLook : KeiSource() {
             "hiatus" -> SManga.Status.ON_HIATUS
             "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
+        }
+
+        if (lang == "all") {
+            language = document.select("a.chapter-item").flatMap { it.attr("data-langs").split(" ") }.filter { it.isNotEmpty() }.toMangaLanguage()
         }
 
         val relatedMangas = document.select("#relatedMangaSection .manga-item")

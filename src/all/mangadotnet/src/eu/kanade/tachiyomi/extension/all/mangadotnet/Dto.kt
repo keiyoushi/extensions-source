@@ -213,6 +213,13 @@ class Manga(
         artist = artists?.let { it ->
             runCatching { it.parseAs<List<String>>().joinToString() }.getOrNull()?.let { "\u200B\u200B$it" }
         }
+        originalLanguage = when (this@Manga.origin) {
+            "JP" -> "ja"
+            "KR" -> "ko"
+            "CN" -> "zh"
+            "EN" -> "en"
+            else -> null
+        }
         genres = buildList {
             when (this@Manga.origin) {
                 "JP" -> add("Manga")

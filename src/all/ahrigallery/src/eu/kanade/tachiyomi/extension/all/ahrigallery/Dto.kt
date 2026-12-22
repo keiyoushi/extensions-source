@@ -4,6 +4,8 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -28,7 +30,7 @@ class ComicData(
     // Listings show the Japanese title when the gallery has one
     val title get() = Parser.unescapeEntities(japaneseTitle ?: englishTitle, false)
 
-    fun toSManga(manga: SManga, cover: String?) = manga.apply {
+    fun toSManga(manga: SManga, cover: String?, lang: String) = manga.apply {
         val tagNames = tags.groupBy({ it.type }, { it.name }).mapValues { it.value.distinct() }
         val votes = turnout?.toIntOrNull() ?: 0
         title = this@ComicData.title
@@ -40,6 +42,9 @@ class ComicData(
             .field("Favorites", favorites)
             .build()
         rating = SManga.Rating.of(score?.toDoubleOrNull()?.takeIf { votes > 0 }, max = 10, votes = votes)
+        if (lang == "all") {
+            language = this@ComicData.language.mapNotNull { languageTag(it.name) }.toMangaLanguage()
+        }
         extraInfo = listOf(
             SManga.ExtraInfo("Parodies", tagNames["parody"].orEmpty()),
             SManga.ExtraInfo("Characters", tagNames["character"].orEmpty()),

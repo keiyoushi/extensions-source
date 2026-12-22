@@ -15,6 +15,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -85,6 +86,9 @@ abstract class NhentaiYaoi : MadaraNoAjax() {
         if (document.location() == "$baseUrl/") throw HttpException(404)
         return super.parseDetails(document, id, preserveUrl).apply {
             if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+            language = document.select("$seriesTypeSelector a[href*=/manga-author/]")
+                .mapNotNull { LANGUAGE_TAGS[it.absUrl("href").toHttpUrl().pathSegments[1]] }
+                .toMangaLanguage()
         }
     }
 
@@ -119,5 +123,20 @@ abstract class NhentaiYaoi : MadaraNoAjax() {
 
     companion object {
         private val LIST_DIRECTORIES = setOf("manga-genre", "manga-tag", "manga-author", "manga-artist")
+
+        // The site's language pages, as BCP 47 tags
+        private val LANGUAGE_TAGS = mapOf(
+            "english" to "en",
+            "espanol" to "es",
+            "francais" to "fr",
+            "italiano" to "it",
+            "portugues" to "pt",
+            "tieng-viet" to "vi",
+            "русский" to "ru",
+            "ไทย" to "th",
+            "中文" to "zh",
+            "日本" to "ja",
+            "한국인" to "ko",
+        )
     }
 }

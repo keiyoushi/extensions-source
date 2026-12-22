@@ -22,7 +22,9 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
@@ -240,6 +242,7 @@ abstract class Akuma :
         val males = document.select(".male~.value").map { "${it.text()} ♂" }
         val females = document.select(".female~.value").map { "${it.text()} ♀" }
         val others = document.select(".other~.value").map { "${it.text()} ◊" }
+        val languages = document.select(".language~.value").eachText()
 
         return SManga(
             url = url,
@@ -249,10 +252,15 @@ abstract class Akuma :
             artist = document.select(".artist~.value").eachText().joinToString().ifEmpty { null },
             genres = (males + females + others),
             description = MarkdownDescription.Builder()
-                .field("Language", document.select(".language~.value").eachText())
+                .field("Language", languages)
                 .field("Category", document.selectFirst(".info-list .value")?.text())
                 .build(),
             altTitles = listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()),
+            language = if (lang == "all") {
+                languages.mapNotNull { languageTag(it) }.toMangaLanguage()
+            } else {
+                null
+            },
             extraInfo = listOf(
                 SManga.ExtraInfo("Pages", document.selectFirst(".pages .value")?.text()),
                 SManga.ExtraInfo("Upload Date", document.selectFirst(".date .value > time")?.text()?.let { "$it UTC" }),

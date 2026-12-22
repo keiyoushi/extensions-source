@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.all.internetarchive
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonTransformingSerializer
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.Jsoup
+import java.util.Locale
 
 @Serializable
 class SearchDto(
@@ -65,6 +67,10 @@ class ItemDto(
             .links(listOf("License" to metadata.licenseurl))
             .build()
         rating = SManga.Rating.of(stars.average(), max = 5, votes = stars.size)
+        language = metadata.language
+            .flatMap { it.split(';', ',') }
+            .mapNotNull { LANGUAGE_TAGS[it.trim().lowercase()] }
+            .toMangaLanguage()
         extraInfo = listOf(
             SManga.ExtraInfo("Publisher", metadata.publisher),
             SManga.ExtraInfo("Contributor", metadata.contributor),
@@ -198,6 +204,13 @@ private val NUMBER_REGEX = Regex("""\d+""")
 
 /** Sort key comparing the numbers in a file name as numbers (Volume 2 before Volume 10). */
 fun naturalKey(name: String) = NUMBER_REGEX.replace(name.lowercase()) { it.value.padStart(20, '0') }
+
+// Item languages are ISO 639 codes ("eng", "en") or English names, as BCP 47 tags
+private val LANGUAGE_TAGS = Locale.getISOLanguages().flatMap { code ->
+    val locale = Locale.forLanguageTag(code)
+    val tag = locale.toLanguageTag()
+    listOf(tag to tag, locale.isO3Language to tag, locale.getDisplayLanguage(Locale.ENGLISH).lowercase() to tag)
+}.toMap()
 
 private val ARCHIVE_FORMATS = setOf("Comic Book ZIP", "Comic Book RAR", "ZIP")
 private val IMAGE_FORMATS = setOf("JPEG", "PNG", "Animated GIF")

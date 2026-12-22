@@ -5,6 +5,7 @@ package eu.kanade.tachiyomi.multisrc.hentaihand
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -110,7 +111,7 @@ class MangaDto(
         manga.thumbnailUrl = image_url
     }
 
-    fun toSMangaDetails() = toSManga().also { manga ->
+    fun toSMangaDetails(lang: String) = toSManga().also { manga ->
         manga.artist = artists?.toNames()
         manga.author = authors?.toNames() ?: manga.artist
         manga.genres = listOfNotNull(tags, relationships).flatten().map { it.name }
@@ -131,6 +132,7 @@ class MangaDto(
             Pair("Parodies", parodies?.toNames()),
             Pair("Characters", characters?.toNames()),
         ).filter { !it.second.isNullOrEmpty() }.joinToString("\n\n") { "${it.first}: ${it.second}" }
+        if (lang == "all") manga.language = language?.name?.lowercase()?.let { languageTag(it) }
     }
 }
 

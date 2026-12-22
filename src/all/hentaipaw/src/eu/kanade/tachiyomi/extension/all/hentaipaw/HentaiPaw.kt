@@ -15,6 +15,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -86,6 +87,7 @@ abstract class HentaiPaw : KeiSource() {
                 .field("Language", tags["Language"].orEmpty())
                 .field("Category", tags["Category"].orEmpty())
                 .build()
+            language = tags["Language"].orEmpty().mapNotNull { LANGUAGE_TAGS[it] }.toMangaLanguage()
             extraInfo = listOf(
                 SManga.ExtraInfo("Parodies", tags["Parodies"].orEmpty()),
                 SManga.ExtraInfo("Characters", tags["Characters"].orEmpty()),
@@ -110,5 +112,21 @@ abstract class HentaiPaw : KeiSource() {
     companion object {
         private val LISTING_PATHS = setOf("tags", "artists", "parodies", "characters", "groups", "categories")
         private val ARTICLE_LISTINGS = setOf("search", "rank")
+
+        // The site's languages, named in themselves, as BCP 47 tags
+        private val LANGUAGE_TAGS = mapOf(
+            "日本語" to "ja",
+            "English" to "en",
+            "中文" to "zh",
+            "한국어" to "ko",
+            "Español" to "es",
+            "Русский" to "ru",
+            "Português" to "pt",
+            "Français" to "fr",
+            "ไทย" to "th",
+            "Tiếng Việt" to "vi",
+            "Italiano" to "it",
+            "Deutsch" to "de",
+        )
     }
 }

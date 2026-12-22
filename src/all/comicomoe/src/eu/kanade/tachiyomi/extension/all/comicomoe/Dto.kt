@@ -63,6 +63,7 @@ class MangaDto(
             )
             .description(metadata?.description?.takeIf(String::isNotBlank) ?: this@MangaDto.description)
             .build()
+        originalLanguage = this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() } ?: FORMAT_LANGUAGES[format]
         rating = SManga.Rating.of(metadata?.rating?.takeIf { (metadata.ratingCount ?: 0) > 0 }, max = 10, votes = metadata?.ratingCount)
         altTitles = this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title }
         // The site merges both link lists, one per host
@@ -78,6 +79,8 @@ class MangaDto(
             "hiatus" to SManga.Status.ON_HIATUS,
             "cancelled" to SManga.Status.CANCELLED,
         )
+
+        private val FORMAT_LANGUAGES = mapOf("manga" to "ja", "manhwa" to "ko", "manhua" to "zh")
 
         // Covers on the site's own host come from its resizing proxy (256 px by default)
         private fun coverUrl(baseUrl: String, path: String): String {

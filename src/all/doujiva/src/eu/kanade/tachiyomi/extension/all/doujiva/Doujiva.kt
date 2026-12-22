@@ -137,6 +137,7 @@ abstract class Doujiva : KeiSource() {
             title = this@toSMangaOrNull.title
             thumbnailUrl = coverUrl?.takeIf { it.isNotBlank() }
             description = buildDescription()
+            language = this@toSMangaOrNull.language?.takeIf { it.isNotBlank() }
             genres = tags
                 .filter { it.category == "TAG" || it.category == "PARODY" }
                 .map { it.name.trim() }

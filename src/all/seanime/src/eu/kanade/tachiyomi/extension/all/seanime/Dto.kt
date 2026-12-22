@@ -157,6 +157,13 @@ class MediaDto(
             .description(description?.let { Jsoup.parseBodyFragment(it).body() })
             .build()
         manga.rating = SManga.Rating.of(meanScore?.div(10.0), max = 10)
+        manga.originalLanguage = when (countryOfOrigin) {
+            "JP" -> "ja"
+            "KR" -> "ko"
+            "CN" -> "zh"
+            "TW" -> "zh-Hant"
+            else -> null
+        }
         manga.altTitles = titles.filter { it != manga.title }
         manga.externalLinks = listOf(
             SManga.ExternalLink("AniList", siteUrl),

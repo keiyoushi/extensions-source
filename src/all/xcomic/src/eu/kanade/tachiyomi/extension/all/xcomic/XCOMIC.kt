@@ -25,6 +25,7 @@ import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.string
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -38,6 +39,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
+import java.util.Locale
 
 @Source
 abstract class XCOMIC :
@@ -185,7 +187,7 @@ abstract class XCOMIC :
         }
 
         val uploaders = chapterList.mapNotNull { it.uploader() }.distinct()
-        val details = comicNode?.await()?.toSManga(manga.url, baseUrl, ::cleanTitleIfNeeded, title, editions.lastPublicAt, uploaders) ?: manga
+        val details = comicNode?.await()?.toDetails(manga.url, title, editions, uploaders) ?: manga
 
         val chapterMemo = if (fetchChapters && !chaptersCurrent && editions.sources.isNotEmpty()) {
             buildChapterMemo(manga.memo, editionFingerprint, editionFilter, deduplicate)
@@ -214,7 +216,7 @@ abstract class XCOMIC :
     private suspend fun resolveIdLookup(id: String): SManga? {
         val (title, editions) = resolveStoredTitle(id) ?: return null
         val manga = title.toBrowseNode().toSManga(baseUrl, ::cleanTitleIfNeeded)
-        val details = fetchDetailsNode(title, editions)?.toSManga(manga.url, baseUrl, ::cleanTitleIfNeeded, title, editions.lastPublicAt, emptyList()) ?: manga
+        val details = fetchDetailsNode(title, editions)?.toDetails(manga.url, title, editions, emptyList()) ?: manga
         return details.apply {
             memo = buildTitleMemo(memo, title)
             initialized = true
@@ -225,6 +227,20 @@ abstract class XCOMIC :
     private suspend fun fetchDetailsNode(title: TitleNodeData, editions: TitleEditions): ComicNode? {
         val comicId = editions.bestComicId ?: title.comicIds.orEmpty().firstOrNull() ?: return null
         return fetchComicNode(comicId)
+    }
+
+    private fun ComicNode.toDetails(url: String, title: TitleNodeData, editions: TitleEditions, uploaders: List<String>): SManga = toSManga(url, baseUrl, ::cleanTitleIfNeeded, title, editions.lastPublicAt, uploaders).apply {
+        originalLanguage = title.originalLanguage?.let(::languageTag)
+        if (lang == "all") {
+            language = editions.sources.mapNotNull { edition -> edition.translatedLanguage?.let(::languageTag) }.toMangaLanguage()
+        }
+    }
+
+    // The site's language codes ("pt_br", "zh_hk", "_t" for other) as BCP 47 tags
+    private fun languageTag(code: String): String? = when (code) {
+        "", "_t" -> null
+        "zh_hk" -> "zh-Hant"
+        else -> Locale.forLanguageTag(code.replace('_', '-')).toLanguageTag()
     }
 
     private suspend fun fetchComicNode(id: String): ComicNode? {

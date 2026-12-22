@@ -18,6 +18,7 @@ class SeriesDto(
         url = "$slug/$languageCode",
         title = "$title [${languageCode.uppercase()}]",
         thumbnailUrl = coverUrl,
+        language = languageCode,
         description = description,
         status = SManga.Status.UNKNOWN,
     )

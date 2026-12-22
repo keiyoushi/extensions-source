@@ -19,6 +19,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -269,6 +271,9 @@ abstract class Hentai3 :
                 altTitles(listOfNotNull(fullTitle.takeIf { it != title }), label = "Full Title")
             }.build()
             genres = getTags(document)
+            if (lang == "all") {
+                language = document.tagNames("language").mapNotNull { languageTag(it) }.toMangaLanguage()
+            }
 
             thumbnailUrl = document.selectFirst("#main-info img")?.getImage()
             status = SManga.Status.COMPLETED
