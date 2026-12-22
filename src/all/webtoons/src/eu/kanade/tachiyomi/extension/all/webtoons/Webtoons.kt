@@ -29,6 +29,7 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonString
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -446,6 +447,41 @@ abstract class Webtoons :
             .mapIndexed { i, entry ->
                 Page(i, imageUrl = motionToonPath + entry.value)
             }
+    }
+
+    // Read by apps that show comments, which look these two up by name and exchange JSON with them.
+    @Suppress("unused")
+    fun getCommentFeeds(): String = listOf(
+        CommentFeed("comments", "Comments", listOf("chapter"), lazyReplies = true),
+    ).toJsonString()
+
+    @Suppress("unused")
+    suspend fun getComments(request: String): String {
+        val query = request.parseAs<CommentRequest>()
+        val url = "$baseUrl/p/api/community/v2".toHttpUrl().newBuilder().apply {
+            if (query.parent == null) {
+                val viewer = "$baseUrl${query.chapter.url}".toHttpUrl()
+                val type = if ("canvas" in viewer.pathSegments) "c" else "w"
+                val titleNo = viewer.queryParameter("title_no")
+                val episodeNo = viewer.queryParameter("episode_no")
+                addPathSegment("posts")
+                addQueryParameter("pageId", "${type}_${titleNo}_$episodeNo")
+            } else {
+                addPathSegment("post")
+                addPathSegment(query.parent)
+                addPathSegment("child-posts")
+            }
+            addQueryParameter("pinRepresentation", "distinct")
+            addQueryParameter("displayBlindCommentAsService", "false")
+            addQueryParameter("prevSize", "0")
+            addQueryParameter("nextSize", "30")
+            query.cursor?.let { addQueryParameter("cursor", it) }
+        }.build()
+        val commentHeaders = headersBuilder().set("Service-Ticket-Id", "epicom").build()
+
+        return client.get(url, commentHeaders, Fetch.XHR).parseAs<ResultDto<PostsDto>>().result
+            .toCommentPage(isFirstPage = query.cursor == null)
+            .toJsonString()
     }
 
     private fun showAuthorsNotesPref() = preferences.getBoolean(SHOW_AUTHORS_NOTES_KEY, false)
