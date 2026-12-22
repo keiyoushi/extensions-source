@@ -137,6 +137,7 @@ abstract class Doujiva : KeiSource() {
             title = this@toSMangaOrNull.title
             thumbnailUrl = coverUrl?.takeIf { it.isNotBlank() }
             description = buildDescription()
+            language = this@toSMangaOrNull.language?.takeIf { it.isNotBlank() }
             genres = tags
                 .filter { it.category == "TAG" || it.category == "PARODY" }
                 .map { it.name.trim() }
@@ -181,7 +182,7 @@ abstract class Doujiva : KeiSource() {
                 append("Chapter ${chapter.number.toString().removeSuffix(".0")}")
                 chapter.title?.takeIf { it.isNotBlank() }?.let { append(" - $it") }
             }
-            chapterNumber = chapter.number
+            number = chapter.number
             dateUpload = chapter.createdAt?.let { createdAt ->
                 runCatching {
                     Instant.parse(createdAt).toEpochMilliseconds()

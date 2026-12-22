@@ -36,7 +36,6 @@ import kotlin.time.Instant
 abstract class Danbooru :
     KeiSource(),
     ConfigurableSource {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(4) { it.host == baseUrl.toHttpUrl().host }
         .rateLimit(30, 15.seconds) { it.encodedPath.startsWith("/original/") }
 
@@ -185,11 +184,11 @@ abstract class Danbooru :
         author = title
         artist = title
         description = MarkdownDescription.Builder()
-            .altTitles(document.select("a.artist-other-name:not([href*=group_name])").map { it.text() })
-            .field("Group", document.selectFirst("strong:containsOwn(Group) ~ a")?.text())
             .description(document.selectFirst(".artist-wiki"))
             .links(document.select("h6:containsOwn(URLs) + ul a:last-child:not(.inactive-artist-url)").map { it.text() to it.absUrl("href") })
             .build()
+        altTitles = document.select("a.artist-other-name:not([href*=group_name])").map { it.text() }
+        extraInfo = listOf(SManga.ExtraInfo("Group", document.selectFirst("strong:containsOwn(Group) ~ a")?.text()))
         thumbnailUrl = document.selectFirst("article.post-preview")?.previewUrl()
     }
 
@@ -200,10 +199,16 @@ abstract class Danbooru :
         author = document.select("ul.artist-tag-list a.search-tag").joinToString { it.text() }.ifEmpty { null }
         artist = author
         genres = document.select("#tag-list ul:not(.artist-tag-list) a.search-tag").map { it.text() }
-        description = MarkdownDescription.Builder()
-            .field("Rating", document.selectFirst("#post-info-rating")?.ownText()?.substringAfter(": "))
-            .links(listOfNotNull(source?.let { it.text() to it.absUrl("href") }), label = "Source")
-            .build()
+        val ageRating = document.selectFirst("#post-info-rating")?.ownText()?.substringAfter(": ")
+        extraInfo = listOf(SManga.ExtraInfo("Rating", ageRating))
+        contentRating = when (ageRating) {
+            "General" -> SManga.ContentRating.Everyone
+            "Sensitive" -> SManga.ContentRating.Teen
+            "Questionable" -> SManga.ContentRating.Mature
+            "Explicit" -> SManga.ContentRating.Adults
+            else -> null
+        }
+        externalLinks = listOfNotNull(source?.let { SManga.ExternalLink(it.text(), it.absUrl("href")) })
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

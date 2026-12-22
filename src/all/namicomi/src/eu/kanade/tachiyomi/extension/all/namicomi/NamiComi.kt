@@ -179,6 +179,8 @@ abstract class NamiComi :
                     ?.also { add(it) }
             }
 
+            originalLanguage = attr.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() }
+
             attributes.title.let { titleMap ->
                 title = titleMap[extLang] ?: titleMap["en"] ?: titleMap.values.first()
             }
@@ -361,9 +363,6 @@ abstract class NamiComi :
             SChapter.create().apply {
                 url = it.id
                 name = buildString {
-                    if (!isAccessible) {
-                        append("🔒 ")
-                    }
                     attr.volume?.takeIf(String::isNotBlank)?.also { vol ->
                         append("Vol.", vol)
                     }
@@ -381,7 +380,9 @@ abstract class NamiComi :
                     }
                 }
                 dateUpload = Instant.tryParse(attr.publishAt)
+                volume = attr.volume?.toIntOrNull()
                 if (!isAccessible) {
+                    contentAccess = SChapter.ContentAccess.Locked
                     memo = buildJsonObject {
                         put("needs_auth", true)
                     }

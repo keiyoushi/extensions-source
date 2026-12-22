@@ -106,7 +106,7 @@ abstract class AchyManga : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.selectFirst("span")!!.text()
-                chapterNumber = link.attr("data-num").toFloatOrNull() ?: -1f
+                number = link.attr("data-num").toDoubleOrNull() ?: Double.NaN
                 dateUpload = parseRelativeDate(link.selectFirst("span.muted")?.text())
             }
         }
@@ -127,8 +127,8 @@ abstract class AchyManga : KeiSource() {
         thumbnailUrl = document.selectFirst("main img")?.absUrl("src")
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#sinopsis"))
-            .altTitles(document.selectFirst("h1 ~ p[title]")?.text()?.split(" · ").orEmpty().filterNot { it.equals(title, ignoreCase = true) })
             .build()
+        altTitles = document.selectFirst("h1 ~ p[title]")?.text()?.split(" · ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }
     }
 
     private fun Document.isNovel() = selectFirst(".chip-active")!!.siblingElements().any { it.text().startsWith("Novel") }

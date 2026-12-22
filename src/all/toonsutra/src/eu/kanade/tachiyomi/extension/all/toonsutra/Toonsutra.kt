@@ -51,7 +51,6 @@ import kotlin.uuid.Uuid
 abstract class Toonsutra :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val intl = Intl(
@@ -149,13 +148,13 @@ abstract class Toonsutra :
         comic.toSManga().apply {
             val full = details.await()
             description = MarkdownDescription.Builder()
-                .rating(comic.rating?.toDoubleOrNull()?.takeIf { it > 0 }, max = 5)
                 .info(intl.format("episodes", comic.episodes), full.paidEpisodes.takeIf { it > 0 }?.let { intl.format("paid_episodes", it) })
                 .description(full.description)
-                .field(intl["publisher"], comic.publisher)
-                .altTitles(listOfNotNull(comic.englishAlias?.takeIf { it != title }), intl["alt_titles"])
                 .links(editions.await().map { it.language to baseUrl.toHttpUrl().newBuilder().encodedPath(comicPath(it.languageId, comic.englishAlias ?: comic.name, it.comicId)).build().toString() }, intl["editions"])
                 .build()
+            rating = SManga.Rating.of(comic.rating?.toDoubleOrNull()?.takeIf { it > 0 }, max = 5)
+            extraInfo = listOf(SManga.ExtraInfo(intl["publisher"], comic.publisher))
+            altTitles = listOfNotNull(comic.englishAlias?.takeIf { it != title })
         }
     }
 

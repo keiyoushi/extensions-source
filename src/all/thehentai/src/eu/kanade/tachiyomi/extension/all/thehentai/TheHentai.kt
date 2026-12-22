@@ -120,15 +120,11 @@ abstract class TheHentai : KeiSource() {
         genres = select(".tdCategory a, .tdTag a").map { it.tagText() }
             .filter { it.isNotEmpty() }
             .distinct()
-        description = MarkdownDescription.Builder()
-            .description(selectFirst(".description"))
-            .apply {
-                // Series, parody, characters, group, translator and cosplayer, under the site's own labels
-                select(".postInfo :is(.tdSerie, .tdParody, .tdCharacter, .tdGroup, .tdTranslator, .tdCosplayer)").forEach { values ->
-                    field(values.previousElementSibling()!!.text(), values.select("a").map { it.tagText() })
-                }
-            }
-            .build()
+        description = MarkdownDescription.Builder().description(selectFirst(".description")).build()
+        // Series, parody, characters, group, translator and cosplayer, under the site's own labels
+        extraInfo = select(".postInfo :is(.tdSerie, .tdParody, .tdCharacter, .tdGroup, .tdTranslator, .tdCosplayer)").map { values ->
+            SManga.ExtraInfo(values.previousElementSibling()!!.text(), values.select("a").map { it.tagText() })
+        }
     }
 
     // Each image has its own page: the thumbnails don't tell a JPEG from a PNG or a video

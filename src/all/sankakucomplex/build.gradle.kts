@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Sankaku Complex"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.NSFW
 
     source {

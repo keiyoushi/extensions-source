@@ -13,6 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -21,6 +22,7 @@ import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -119,8 +121,10 @@ abstract class QtoonUnoriginal : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn-clamp"))
-            .altTitles(document.selectFirst("#alt-titles")?.textNodes().orEmpty().map { it.text().trim() }.filter { it.isNotEmpty() })
             .build()
+        altTitles = document.selectFirst("#alt-titles")?.textNodes().orEmpty().map { it.text() }
+        // The series' path starts with its type
+        originalLanguage = comicTypeLanguage(document.selectFirst("link[rel=canonical]")?.absUrl("href")?.toHttpUrlOrNull()?.pathSegments?.firstOrNull())
     }
 
     private fun parseChapters(document: Document) = document.select("#episode-list > li[data-ep-num]").mapNotNull { row ->
@@ -128,7 +132,7 @@ abstract class QtoonUnoriginal : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = row.selectFirst("h3.name")!!.text()
-            chapterNumber = row.attr("data-ep-num").toFloatOrNull() ?: -1f
+            number = row.attr("data-ep-num").toDoubleOrNull() ?: Double.NaN
             dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(row.selectFirst("p.time")?.text())
         }
     }

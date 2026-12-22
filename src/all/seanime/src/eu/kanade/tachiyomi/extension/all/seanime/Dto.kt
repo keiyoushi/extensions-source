@@ -147,7 +147,6 @@ class MediaDto(
         val manga = toSManga()
         val formatName = format?.let { FORMATS[it] }
         manga.description = MarkdownDescription.Builder()
-            .rating(meanScore?.div(10.0))
             .info(
                 formatName,
                 countryOfOrigin?.let { COUNTRIES[it] },
@@ -156,14 +155,20 @@ class MediaDto(
                 volumes?.let { "$it volumes" },
             )
             .description(description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(titles.filter { it != manga.title })
-            .links(
-                listOf(
-                    "AniList" to siteUrl,
-                    "MyAnimeList" to idMal?.let { "https://myanimelist.net/manga/$it" },
-                ),
-            )
             .build()
+        manga.rating = SManga.Rating.of(meanScore?.div(10.0), max = 10)
+        manga.originalLanguage = when (countryOfOrigin) {
+            "JP" -> "ja"
+            "KR" -> "ko"
+            "CN" -> "zh"
+            "TW" -> "zh-Hant"
+            else -> null
+        }
+        manga.altTitles = titles.filter { it != manga.title }
+        manga.externalLinks = listOf(
+            SManga.ExternalLink("AniList", siteUrl),
+            SManga.ExternalLink("MyAnimeList", idMal?.let { "https://myanimelist.net/manga/$it" }),
+        )
         manga.genres = (listOfNotNull(formatName) + genres.orEmpty())
         manga.status = when (status) {
             "RELEASING" -> SManga.Status.ONGOING
@@ -246,7 +251,7 @@ class ChapterDto(
         url = id,
         // The site shows the number next to the title, which some providers leave without one
         name = if (chapter.isEmpty() || title.any(Char::isDigit)) title else listOf("Chapter $chapter", title).filter { it.isNotEmpty() }.joinToString(" - "),
-        chapterNumber = chapter.toFloatOrNull() ?: -1f,
+        number = chapter.toDoubleOrNull() ?: Double.NaN,
         scanlators = listOfNotNull(label),
         dateUpload = when {
             updatedAt == null -> 0L

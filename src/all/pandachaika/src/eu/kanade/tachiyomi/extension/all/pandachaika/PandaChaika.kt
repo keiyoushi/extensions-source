@@ -115,7 +115,7 @@ abstract class PandaChaika : KeiSource() {
     }
 
     private suspend fun searchFirstArchive(url: String): MangasPage {
-        val archive = client.get(url, Fetch.XHR).parseAs<ArchiveResponse>().archives.getOrNull(0)?.toSManga() ?: throw Exception("Not Found")
+        val archive = client.get(url, Fetch.XHR).parseAs<ArchiveResponse>().archives.getOrNull(0)?.toSManga(lang) ?: throw Exception("Not Found")
         return MangasPage(listOf(archive), false)
     }
 
@@ -130,7 +130,7 @@ abstract class PandaChaika : KeiSource() {
             .find {
                 it.id == id
             }
-            ?.toSManga()
+            ?.toSManga(lang)
             ?: throw Exception("Invalid ID")
 
         return MangasPage(listOf(archive), false)
@@ -139,7 +139,7 @@ abstract class PandaChaika : KeiSource() {
     private fun parseSearch(response: Response): MangasPage {
         val library = response.parseAs<ArchiveResponse>()
 
-        val mangas = library.archives.map(LongArchive::toSManga)
+        val mangas = library.archives.map { it.toSManga(lang) }
 
         val hasNextPage = library.hasNext
 

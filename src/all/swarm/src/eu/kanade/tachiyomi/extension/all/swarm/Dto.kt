@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.all.swarm
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -90,6 +91,7 @@ class ComicDto(
         author = authors?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.author?.takeIf { it.isNotBlank() }
         artist = artists?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.artist?.takeIf { it.isNotBlank() }
         val typeName = type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
+        originalLanguage = comicTypeLanguage(type)
         // Also holds numbers and the type ("1", "MANHWA")
         val demographicName = demographic?.takeIf { it.lowercase() in DEMOGRAPHICS }?.replaceFirstChar { it.uppercase() }
         genres = (listOfNotNull(typeName, demographicName) + this@ComicDto.genres.orEmpty() + tags.orEmpty())
@@ -105,12 +107,14 @@ class ComicDto(
         }
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
-            .field("Year", year?.takeIf { it > 0 }?.toString())
-            .field("Publishers", publishers.orEmpty())
-            .field("Anime", anime?.let { listOfNotNull(it.start, it.end).joinToString(" to ") })
-            .altTitles(this@ComicDto.altTitles.orEmpty().filter { it.trim() != title })
-            .links(urls.orEmpty().mapNotNull(::parseLink).distinctBy { it.second })
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.takeIf { it > 0 }?.toString()),
+            SManga.ExtraInfo("Publishers", publishers.orEmpty()),
+            SManga.ExtraInfo("Anime", anime?.let { listOfNotNull(it.start, it.end).joinToString(" to ") }),
+        )
+        altTitles = this@ComicDto.altTitles.orEmpty().filter { it.trim() != title }
+        externalLinks = urls.orEmpty().mapNotNull(::parseLink).distinctBy { it.second }.map { SManga.ExternalLink(it.first, it.second) }
     }
 }
 

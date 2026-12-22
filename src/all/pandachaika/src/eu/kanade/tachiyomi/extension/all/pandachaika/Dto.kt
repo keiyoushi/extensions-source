@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.all.pandachaika
 
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -46,7 +48,7 @@ class LongArchive(
     @SerialName("title_jpn") private val titleJpn: String?,
     private val uploader: String? = null,
 ) {
-    fun toSManga() = SManga.create().apply {
+    fun toSManga(lang: String): SManga {
         val groups = filterTags("group", tags = tags)
         val artists = filterTags("artist", tags = tags)
         val publishers = filterTags("publisher", tags = tags)
@@ -55,49 +57,30 @@ class LongArchive(
         val female = filterTagList("female", tags = tags)
         val others = filterTagList(exclude = listOf("female", "male", "artist", "publisher", "group", "parody"), tags = tags)
         val parodies = filterTags("parody", tags = tags)
-        var appended = false
 
-        url = id.toString()
-        title = this@LongArchive.title
-        thumbnailUrl = thumbnail
-        author = groups ?: artists
-        artist = artists
-        genres = male + female + others
-        description = buildString {
-            append("Uploader: ", uploader?.ifEmpty { null } ?: "Anonymous", "\n")
-            publishers?.let {
-                append("Publishers: ", it, "\n")
-            }
-            append("\n")
-
-            parodies?.let {
-                append("Parodies: ", it, "\n")
-                appended = true
-            }
-            characters?.let {
-                append("Characters: ", it, "\n")
-                appended = true
-            }
-            if (appended) append("\n")
-
-            if (male.isNotEmpty()) append("Male tags: ", male.joinToString(), "\n\n")
-            if (female.isNotEmpty()) append("Female tags: ", female.joinToString(), "\n\n")
-            if (others.isNotEmpty()) append("Other tags: ", others.joinToString(), "\n\n")
-
-            titleJpn?.takeIf { it.isNotEmpty() }?.let { append("Japanese Title: ", it, "\n") }
-            append("Pages: ", filecount, "\n")
-            append("File Size: ", getReadableSize(filesize), "\n")
-
-            publicDate?.let {
-                append("Public Date: ", dateReformat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())), "\n")
-            }
-            posted?.let {
-                append("Posted: ", dateReformat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())), "\n")
-            }
-        }
-        status = SManga.Status.COMPLETED
-        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        initialized = true
+        return SManga(
+            url = id.toString(),
+            title = this@LongArchive.title,
+            thumbnailUrl = thumbnail,
+            author = groups ?: artists,
+            artist = artists,
+            genres = male + female + others,
+            altTitles = listOfNotNull(titleJpn),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Uploader", uploader?.ifEmpty { null } ?: "Anonymous"),
+                SManga.ExtraInfo("Publishers", publishers),
+                SManga.ExtraInfo("Parodies", parodies),
+                SManga.ExtraInfo("Characters", characters),
+                SManga.ExtraInfo("Pages", filecount.toString()),
+                SManga.ExtraInfo("File Size", getReadableSize(filesize)),
+                SManga.ExtraInfo("Public Date", publicDate?.let { dateReformat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())) }),
+                SManga.ExtraInfo("Posted", posted?.let { dateReformat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())) }),
+            ),
+            language = if (lang == "all") filterTagList("language", tags = tags).mapNotNull { languageTag(it.substringAfter(':')) }.toMangaLanguage() else null,
+            status = SManga.Status.COMPLETED,
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+            initialized = true,
+        )
     }
 }
 

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaMachina"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.MIXED
 
     listOf("en", "es").forEach { language ->
