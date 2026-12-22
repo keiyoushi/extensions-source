@@ -274,12 +274,9 @@ abstract class Seikowo : KeiSource() {
             title = decodeHtmlEntities(metadata.title),
             author = metadata.author?.let(::decodeHtmlEntities),
             artist = metadata.artist?.let(::decodeHtmlEntities),
+            altTitles = metadata.alternativeTitles.orEmpty().map(::decodeHtmlEntities),
             description = MarkdownDescription.Builder()
                 .description(metadata.description?.let(::decodeHtmlEntities))
-                .altTitles(
-                    metadata.alternativeTitles.orEmpty().map(::decodeHtmlEntities),
-                    label = "Tên khác",
-                )
                 .build(),
             thumbnailUrl = metadata.coverImage,
             status = parseStatus(metadata.status),
@@ -334,7 +331,7 @@ abstract class Seikowo : KeiSource() {
                 SChapter(
                     url = chapterReaderUrl(sourcePath, seriesId, chapterNumberText),
                     name = chapterName,
-                    chapterNumber = item.number.toFloat(),
+                    number = item.number,
                     dateUpload = parseDate(item.updatedAt),
                 )
             }

@@ -82,9 +82,9 @@ abstract class SanyTeam : KeiSource() {
             "đã hoàn" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = document.info("Tên Khác")?.split(", ").orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".infox .desc .entry-content"))
-            .altTitles(document.info("Tên Khác")?.split(", ").orEmpty())
             .build()
     }
 
@@ -96,7 +96,7 @@ abstract class SanyTeam : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
                 // Side stories are named without their number, which the site keeps next to the name
-                chapterNumber = item.selectFirst(".eps chapter")?.text()?.let { NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
+                number = item.selectFirst(".eps chapter")?.text()?.let { NUMBER_REGEX.find(it)?.value?.toDouble() } ?: Double.NaN
                 dateUpload = DATE_FORMAT.tryParseDate(item.selectFirst(".date")?.text(), ZONE)
                 scanlators = listOfNotNull(group)
             }
