@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "HD Porn Comics"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
 
     source {

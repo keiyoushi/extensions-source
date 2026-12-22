@@ -116,8 +116,8 @@ abstract class RinkoComics :
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#cwSynopsis"))
-            .altTitles(altTitles)
             .build()
+        this.altTitles = altTitles
     }
 
     private suspend fun parseChapterList(document: Document, mangaUrl: String): List<SChapter> {
@@ -168,7 +168,8 @@ abstract class RinkoComics :
         SChapter.create().apply {
             setUrlWithoutDomain(if (locked) element.attr("abs:data-permalink") else element.attr("abs:href"))
             val chapterName = element.selectFirst("> span > span:first-child")!!.text()
-            name = if (locked) "$LOCK_PREFIX$chapterName" else chapterName
+            name = chapterName
+            if (locked) contentAccess = SChapter.ContentAccess.Locked
             dateUpload = dateFormat.tryParseDate(
                 element.selectFirst("> span > span:nth-child(2)")?.text()?.substringBefore(" · "),
             )
@@ -257,7 +258,7 @@ abstract class RinkoComics :
     private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -269,7 +270,6 @@ abstract class RinkoComics :
 
     companion object {
         private const val PREF_HIDE_LOCKED = "hide_paid_chapters"
-        private const val LOCK_PREFIX = "🔒 "
         private const val AJAX_PATH = "/wp-admin/admin-ajax.php"
         private val NONCE_REGEX = Regex(""""nonce":"([^"]+)"""")
     }

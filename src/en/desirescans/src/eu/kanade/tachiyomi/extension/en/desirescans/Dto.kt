@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.en.desirescans
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -57,18 +58,21 @@ class SeriesDetailsDto(
         title = this@SeriesDetailsDto.title
         thumbnailUrl = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         genres = this@SeriesDetailsDto.genres.map { it.name }
+        originalLanguage = comicTypeLanguage(type)
         description = MarkdownDescription.Builder()
             .description(this@SeriesDetailsDto.description)
-            .field("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase))
-            .field("Origin", origin?.lowercase()?.replaceFirstChar(Char::uppercase))
-            .field("Tags", tags.map { it.name })
-            .altTitles(listOfNotNull(altTitle, originalTitle) + aliases)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase)),
+            SManga.ExtraInfo("Origin", origin?.lowercase()?.replaceFirstChar(Char::uppercase)),
+            SManga.ExtraInfo("Tags", tags.map { it.name }),
+        )
+        altTitles = listOfNotNull(altTitle, originalTitle) + aliases
         status = when (this@SeriesDetailsDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
             "HIATUS" -> SManga.Status.ON_HIATUS
-            "DROPPED" -> SManga.Status.CANCELLED
+            "DROPPED" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -81,7 +85,7 @@ class NameDto(
 
 @Serializable
 class ChapterDto(
-    private val number: Float,
+    private val number: Double,
     private val title: String? = null,
     private val hasAccess: Boolean = true,
     private val publishedAt: String? = null,
@@ -91,8 +95,9 @@ class ChapterDto(
         url = "/series/comic/$seriesSlug/chapter/$chapterNumber"
         val chapterName = title?.replace(SPACES, " ")?.takeIf { it.isNotBlank() } ?: "Chapter $chapterNumber"
         // Locked chapters are sold for coins on the site, and some are freed later
-        name = if (hasAccess) chapterName else "🔒 $chapterName"
-        this.chapterNumber = this@ChapterDto.number
+        name = chapterName
+        number = this@ChapterDto.number
+        contentAccess = if (hasAccess) SChapter.ContentAccess.Open else SChapter.ContentAccess.Locked
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

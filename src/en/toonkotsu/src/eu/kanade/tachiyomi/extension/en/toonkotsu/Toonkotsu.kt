@@ -184,22 +184,20 @@ abstract class Toonkotsu :
         return card.toSManga(imageUrl, englishCovers).apply {
             genres = (card.genres() + tags?.tags.orEmpty().filter { showSpoilers || !it.spoiler }.map { it.name })
                 .distinctBy { it.lowercase() }
-            description = MarkdownDescription.Builder().apply {
-                rating(card.rating)
-                info(card.year?.toString())
-                markdown(synopsis?.text)
-                links(trackers?.findLinks().orEmpty())
-                altTitles(listOfNotNull(card.altTitle, card.native) + ldJson?.alternateName.orEmpty())
-            }.build()
+            description = MarkdownDescription.Builder().markdown(synopsis?.text).build()
+            rating = SManga.Rating.of(card.rating, max = 10)
+            extraInfo = listOf(SManga.ExtraInfo("Year", card.year?.toString()))
+            externalLinks = trackers?.findLinks().orEmpty()
+            altTitles = listOfNotNull(card.altTitle, card.native) + ldJson?.alternateName.orEmpty()
         }
     }
 
     // Tracker buttons: the site's label on a wrapper whose child is the link element ["$", "a", key, props]
-    private fun JsonElement.findLinks(): List<Pair<String, String?>> = when (this) {
+    private fun JsonElement.findLinks(): List<SManga.ExternalLink> = when (this) {
         is JsonObject -> {
             val href = ((this["children"] as? JsonArray)?.getOrNull(3) as? JsonObject)?.get("href")?.stringOrNull
             val label = this["label"]?.stringOrNull
-            if (label != null && href != null) listOf(label to href) else values.flatMap { it.findLinks() }
+            if (label != null && href != null) listOf(SManga.ExternalLink(label, href)) else values.flatMap { it.findLinks() }
         }
         is JsonArray -> flatMap { it.findLinks() }
         else -> emptyList()

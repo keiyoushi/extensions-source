@@ -422,22 +422,22 @@ abstract class Comix :
         }
 
         val finalChapters = if (shouldDeduplicate) {
-            val chapterMap = LinkedHashMap<Float, SChapter>()
+            val chapterMap = LinkedHashMap<Double, SChapter>()
             deduplicateChapters(chapterMap, filteredChapters)
             chapterMap.values.toList()
         } else {
             filteredChapters
         }
 
-        return finalChapters.sortedByDescending(SChapter::chapterNumber)
+        return finalChapters.sortedByDescending { it.number!! }
     }
 
     private fun deduplicateChapters(
-        chapterMap: LinkedHashMap<Float, SChapter>,
+        chapterMap: LinkedHashMap<Double, SChapter>,
         items: List<SChapter>,
     ) {
         for (ch in items) {
-            val key = ch.chapterNumber
+            val key = ch.number!!
             val current = chapterMap[key]
             if (current == null) {
                 chapterMap[key] = ch

@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.en.asurascans
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.toMarkdown
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -61,58 +63,26 @@ class MangaDetailsDto(
         thumbnailUrl = coverUrl
         author = this@MangaDetailsDto.author
         artist = this@MangaDetailsDto.artist
-        description = parseDescription()
+        description = this@MangaDetailsDto.description?.let { Jsoup.parseBodyFragment(it).toMarkdown() }?.takeIf { it.isNotEmpty() }
+        rating = SManga.Rating.of(this@MangaDetailsDto.rating, max = 10)
+        stats = SManga.Stats(followers = bookmarkCount?.toLong())
+        extraInfo = listOf(SManga.ExtraInfo("Rank", popularityRank?.let { "#$it" }))
+        altTitles = alternativeTitles?.let { if (it.contains("•")) it.split("•") else it.split(",") }.orEmpty()
         genres = buildList {
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
             this@MangaDetailsDto.genres?.map { it.name }?.let { addAll(it) }
         }
+        originalLanguage = comicTypeLanguage(type)
         status = parseStatus()
         initialized = true
-    }
-
-    fun parseDescription(): String = buildString {
-        val metadata = listOfNotNull(
-            popularityRank?.let { "Rank: #$it" },
-            rating?.let { "Rating: %.2f".format(it) },
-            bookmarkCount?.let {
-                val formatted = when {
-                    it >= 1_000_000 -> "%.1fM".format(it / 1_000_000.0)
-                    it >= 1_000 -> "%.1fK".format(it / 1_000.0)
-                    else -> it.toString()
-                }
-                "Bookmarks: $formatted"
-            },
-        )
-
-        if (metadata.isNotEmpty()) {
-            append(metadata.joinToString(" • "))
-        }
-
-        description
-            ?.let { Jsoup.parseBodyFragment(it).text() }
-            ?.takeIf { it.isNotEmpty() }
-            ?.let {
-                if (isNotEmpty()) append("\n\n")
-                append(it)
-            }
-
-        val cleanAltTitles = alternativeTitles
-            ?.let { if (it.contains("•")) it.split("•") else it.split(",") }
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-
-        if (!cleanAltTitles.isNullOrEmpty()) {
-            if (isNotEmpty()) append("\n\n")
-            append("Alternative Titles:\n")
-            cleanAltTitles.joinTo(this, "\n") { "- $it" }
-        }
     }
 
     fun parseStatus() = when (status?.lowercase()) {
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
         "hiatus" -> SManga.Status.ON_HIATUS
-        "dropped", "axed" -> SManga.Status.CANCELLED
+        "axed" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 }
@@ -161,7 +131,7 @@ class ChapterListDto(
 
 @Serializable
 class ChapterDto(
-    private val number: Float,
+    private val number: Double,
     private val title: String? = null,
     @SerialName("created_at") private val createdAt: String = "",
     @SerialName("is_premium")
@@ -187,10 +157,11 @@ class ChapterDto(
             put("mangaSlug", randomMangaSlug)
         }
         name = buildString {
-            if (isLocked) append("🔒 ")
             append("Chapter $numberStr")
             title?.let { append(" - $it") }
         }
+        number = this@ChapterDto.number
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
 
         dateUpload = runCatching {
             Instant.parse(createdAt).toEpochMilliseconds()

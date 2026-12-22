@@ -148,7 +148,8 @@ abstract class KuraManga : KeiSource() {
     }
 
     private fun String?.parseStatus(): SManga.Status = when (this) {
-        "ongoing", "upcoming" -> SManga.Status.ONGOING
+        "ongoing" -> SManga.Status.ONGOING
+        "upcoming" -> SManga.Status.UPCOMING
         "completed" -> SManga.Status.COMPLETED
         "on_hold", "on hold", "hiatus" -> SManga.Status.ON_HIATUS
         "canceled", "cancelled" -> SManga.Status.CANCELLED

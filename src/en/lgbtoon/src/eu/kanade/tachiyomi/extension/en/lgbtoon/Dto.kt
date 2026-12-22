@@ -52,8 +52,8 @@ class TitleDto(
         genres = (listOfNotNull(typeLabel) + this@TitleDto.genres.map { it.title }).distinct()
         description = MarkdownDescription.Builder()
             .description(synopsisHtml?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
-            .altTitles(this@TitleDto.altTitles)
             .build()
+        altTitles = this@TitleDto.altTitles
         status = when (this@TitleDto.status) {
             "releasing" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED
@@ -80,7 +80,7 @@ class ChapterDto(
         val subtitle = this@ChapterDto.name?.substringAfter(':', "")?.trim().orEmpty()
         val chapter = "Chapter ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = if (subtitle.isEmpty()) chapter else "$chapter: $subtitle"
-        chapterNumber = this@ChapterDto.number.toFloat()
+        number = this@ChapterDto.number
         scanlators = listOfNotNull(source)
         // Ids are MongoDB ObjectIds, which begin with their creation time: the date the site shows
         dateUpload = id.take(8).toLong(16) * 1000

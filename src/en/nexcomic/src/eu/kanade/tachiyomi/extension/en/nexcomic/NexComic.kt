@@ -80,7 +80,7 @@ abstract class NexComic : KeiSource() {
             chapters = catalog.chapters
                 .filter { it.seriesSlug == slug && !it.locked }
                 .map { it.toSChapter() }
-                .sortedByDescending { it.chapterNumber },
+                .sortedByDescending { it.number!! },
         )
     }
 

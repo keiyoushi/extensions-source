@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.en.komix
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -63,6 +64,7 @@ class MangaDto(
         url = slug,
         title = title.trim(),
         altTitles = alternativeTitles.orEmpty(),
+        originalLanguage = comicTypeLanguage(type),
         thumbnailUrl = coverImage?.let { baseUrl.resolve(it)?.toString() },
         artist = artist,
         author = author,
@@ -70,7 +72,8 @@ class MangaDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder().description(description).build(),

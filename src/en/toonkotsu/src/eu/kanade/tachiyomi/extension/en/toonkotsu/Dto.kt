@@ -125,7 +125,8 @@ class ChapterDto(
     fun toSChapter() = SChapter(
         url = id,
         name = name,
-        chapterNumber = number?.toFloatOrNull() ?: -1f,
+        volume = volume?.content?.toIntOrNull(),
+        number = number?.toDoubleOrNull() ?: Double.NaN,
         scanlators = groups,
         // A timestamp, or a plain date on some uploads
         dateUpload = if (date?.length == 10) DATE_FORMAT.tryParseDate(date) else Instant.tryParse(date),

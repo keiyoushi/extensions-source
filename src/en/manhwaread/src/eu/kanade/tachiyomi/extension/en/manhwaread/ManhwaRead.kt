@@ -13,7 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.ratingStars
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -115,54 +115,27 @@ abstract class ManhwaRead : KeiSource() {
             artist = document.select("#mangaSummary .text-primary:contains(Artist:) + .flex a span:first-child").joinToString { it.text() }
             author = document.select("#mangaSummary .text-primary:contains(Author:) + .flex a span:first-child").joinToString { it.text() }
 
+            val metrics = document.selectFirst("div:has(> #mangaRating)")
+            rating = metrics?.selectFirst("#mangaRating .rating__current")?.text()?.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { score ->
+                SManga.Rating.of(score, max = 5, votes = metrics?.selectFirst("#mangaRating .rating__count")?.text()?.toIntOrNull()?.takeIf { it > 0 })
+            }
+            val publishers = document.select("#mangaSummary .text-primary:contains(Publisher:) + .flex a span:first-child")
+            extraInfo = listOf(SManga.ExtraInfo(if (publishers.size > 1) "Publishers" else "Publisher", publishers.eachText()))
+            altTitles = document.selectFirst("#mangaSummary .manga-titles h2")?.text()?.takeIf(String::isNotEmpty)
+                ?.split("|")?.map { it.trim() }.orEmpty()
+            stats = SManga.Stats(
+                views = metrics?.selectFirst(".fa-eye + span")?.text()?.parseCount(),
+                followers = metrics?.selectFirst(".w-5.h-5 + span")?.text()?.parseCount(),
+            )
             description = buildString {
-                val metrics = document.selectFirst("div:has(> #mangaRating)")
-                metrics?.selectFirst("#mangaRating .rating__current")?.text()?.also { rating ->
-                    metrics.selectFirst("#mangaRating .rating__count")?.text()?.also { ratingCount ->
-                        val ratingString = getRatingString(rating, ratingCount.toIntOrNull() ?: 0)
-                        if (ratingString.isNotEmpty()) {
-                            if (isNotEmpty()) append("\n")
-                            append("Rating: ", ratingString)
-                        }
-                    }
-                }
-                metrics?.selectFirst(".fa-eye + span")?.text()?.also { views ->
-                    if (isNotEmpty()) append("\n")
-                    append("Views: ", views)
-                }
                 metrics?.selectFirst(".fa-comments + span")?.text()?.also { comments ->
-                    if (isNotEmpty()) append("\n")
                     append("Comments: ", comments)
                 }
-                metrics?.selectFirst(".w-5.h-5 + span")?.text()?.also { bookmarks ->
-                    if (isNotEmpty()) append("\n")
-                    append("Bookmarks: ", bookmarks)
-                }
-
-                document.select("#mangaSummary .text-primary:contains(Publisher:) + .flex a span:first-child")
-                    .takeIf { it.isNotEmpty() }
-                    ?.also { publisher ->
-                        if (isNotEmpty()) append("\n")
-                        val publishers = publisher.joinToString { it.text() }
-                        val publisherLabel = if (publisher.count() > 1) "Publishers" else "Publisher"
-                        append(publisherLabel, ": ", publishers)
-                    }
 
                 document.selectFirst("#mangaDesc > .manga-desc__content")?.text()?.also {
                     if (isNotEmpty()) append("\n\n")
                     append(it)
                 }
-
-                document.selectFirst("#mangaSummary .manga-titles h2")
-                    ?.text()
-                    ?.takeIf(String::isNotEmpty)
-                    ?.split("|")
-                    ?.joinToString("\n") { "- " + it.trim() }
-                    ?.also { altTitles ->
-                        if (isNotEmpty()) append("\n\n")
-                        appendLine("Alternative titles:")
-                        append(altTitles)
-                    }
             }
 
             val siteGenres = document.select("#mangaSummary .manga-genres a").map { it.text() }
@@ -213,20 +186,6 @@ abstract class ManhwaRead : KeiSource() {
 
     // Other
     override fun getFilterList(data: JsonElement?) = getFilters()
-
-    private fun getRatingString(rate: String, rateCount: Int): String {
-        val ratingValue = rate.toDoubleOrNull() ?: 0.0
-        return if (ratingValue > 0.0) {
-            buildString {
-                append(ratingStars(ratingValue, max = 5), " ", rate)
-                if (rateCount > 0) {
-                    append(" (", rateCount, ")")
-                }
-            }
-        } else {
-            ""
-        }
-    }
 
     companion object {
         val PATTERN_CHAPTER_DATA = """var\s+chapterData\s*=\s*(\{.*\})""".toRegex()

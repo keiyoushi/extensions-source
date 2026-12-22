@@ -133,8 +133,8 @@ abstract class MangaKatana :
         author = document.select(".author").eachText().joinToString().ifEmpty { null },
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".summary > p"))
-            .altTitles(document.selectFirst(".alt_name")?.text()?.split(" ; ").orEmpty())
             .build(),
+        altTitles = document.selectFirst(".alt_name")?.text()?.split(" ; ").orEmpty(),
         status = parseStatus(document.selectFirst(".value.status")?.text()),
         genres = document.select(".genres > a").eachText(),
         thumbnailUrl = parseThumbnail(document),

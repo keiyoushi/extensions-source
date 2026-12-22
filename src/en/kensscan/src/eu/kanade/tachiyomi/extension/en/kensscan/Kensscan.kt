@@ -29,7 +29,6 @@ import org.jsoup.nodes.Element
 abstract class Kensscan :
     MadaraNoAjax(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     override val supportsPostId = false
@@ -103,7 +102,7 @@ abstract class Kensscan :
         val locked = element.hasClass("kvp-row--locked")
         if (locked && !preferences.getBoolean(PREF_SHOW_LOCKED, false)) return null
         return super.chapterFromElement(element, mangaPath)?.apply {
-            if (locked) name = "🔒 $name"
+            if (locked) contentAccess = SChapter.ContentAccess.Locked
         }
     }
 
@@ -157,15 +156,15 @@ abstract class Kensscan :
         val alternative = card.selectFirst(".mg_alternative .summary-content")?.text()?.takeIf { it != title && !isUpdating(it) }
         description = MarkdownDescription.Builder()
             .markdown(description)
-            .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
             .build()
+        altTitles = listOfNotNull(alternative)
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_LOCKED
             title = "Show VIP early access chapters"
-            summary = "Listed with 🔒. Reading them needs a VIP account logged in via WebView."
+            summary = "Listed as locked. Reading them needs a VIP account logged in via WebView."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

@@ -97,8 +97,8 @@ class SeriesDto(
         if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .description(this@SeriesDto.description)
-            .field("Publisher", publisher?.name)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher?.name))
     }
 }
 
@@ -118,7 +118,7 @@ class IssueDto(
         url = "$comicUrl/$slug"
         name = title
         dateUpload = releaseDateFormat.tryParseDate(releaseDate, ZoneOffset.UTC)
-        slug.toFloatOrNull()?.let { chapterNumber = it }
+        slug.toDoubleOrNull()?.let { number = it }
     }
 }
 

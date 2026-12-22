@@ -36,9 +36,9 @@ class MangaDto(
     fun toSMangaDetails(id: String, coverUrl: String?) = toSManga(id, coverUrl).apply {
         val ratings = ratingCount ?: 0
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg?.takeIf { ratings > 0 }, max = 5, votes = ratings)
             .description(this@MangaDto.description)
             .build()
+        rating = SManga.Rating.of(ratingAvg?.takeIf { ratings > 0 }, max = 5, votes = ratings)
         genres = this@MangaDto.genres
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
@@ -62,13 +62,13 @@ class ChapterDto(
     val createdAtMillis: Long get() = createdAt.toMillis()
 
     // The site lists a series' chapters by this number, highest first
-    val listOrder: Float get() = chapterNumber?.content?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
+    val listOrder: Double get() = chapterNumber?.content?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
 
     fun toSChapter(id: String) = SChapter.create().apply {
-        val numberText = listOf(this@ChapterDto.number, this@ChapterDto.chapterNumber).firstNotNullOfOrNull { value -> value?.content?.takeIf { it.toFloatOrNull()?.isFinite() == true } }
+        val numberText = listOf(this@ChapterDto.number, this@ChapterDto.chapterNumber).firstNotNullOfOrNull { value -> value?.content?.takeIf { it.toDoubleOrNull()?.isFinite() == true } }
         url = "/?view=reader&manga=$mangaId&chapter=$id"
         name = listOfNotNull(numberText?.let { "Chapter $it" }, title?.ifEmpty { null }).joinToString(": ").ifEmpty { "Chapter" }
-        numberText?.let { chapterNumber = it.toFloat() }
+        numberText?.let { number = it.toDouble() }
         dateUpload = createdAtMillis
         scanlators = listOfNotNull(if (type == "mtl") "MTL" else null)
     }

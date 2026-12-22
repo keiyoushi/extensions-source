@@ -141,14 +141,11 @@ class DetailsResponseDto(
         description = MarkdownDescription.Builder()
             .description(tagline)
             .description(Jsoup.parseBodyFragment(this@DetailsResponseDto.description, baseUrl).body(), keepNewlines = true)
-            .separator()
-            .altTitles(metadata.find { it.name == "ALT TITLE(S)" }?.contents?.map { it.name }.orEmpty())
-            .apply {
-                metadata.filter { it.name !in NON_FIELD_SECTIONS }.forEach { section ->
-                    field(section.name.lowercase().replaceFirstChar { it.titlecase() }, section.contents.map { it.name })
-                }
-            }
             .build()
+        extraInfo = metadata.filter { it.name !in NON_FIELD_SECTIONS }.map { section ->
+            SManga.ExtraInfo(section.name.lowercase().replaceFirstChar { it.titlecase() }, section.contents.map { it.name })
+        }
+        altTitles = metadata.find { it.name == "ALT TITLE(S)" }?.contents?.map { it.name }.orEmpty()
     }
 
     private fun names(section: String) = metadata.find { it.name == section }?.contents?.joinToString { it.name }

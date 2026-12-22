@@ -197,7 +197,7 @@ abstract class MangaCloud : KeiSource() {
                         append(it)
                     }
                 }
-                chapterNumber = chapter.number
+                number = chapter.number
                 dateUpload = chapter.date
             }
         }

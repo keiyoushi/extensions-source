@@ -2,12 +2,12 @@ package eu.kanade.tachiyomi.extension.en.oriyami
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -67,28 +67,16 @@ class MangaDetails(
         author = mangakas.joinToString().ifEmpty { null }
         thumbnailUrl = coverUrl
         genres = (listOfNotNull(type, demographic) + this@MangaDetails.genres).distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = parseStatus(this@MangaDetails.status)
         description = buildString {
-            val info = listOfNotNull(
-                if (ratingCount > 0) "★ ${String.format(Locale.ROOT, "%.1f", avgRating)} ($ratingCount)" else null,
-                releaseYear?.toString(),
-                if (hasAnimeAdaptation) "Has anime" else null,
-            )
-            if (info.isNotEmpty()) append(info.joinToString(" · "), "\n\n")
-            synopsis?.let { append(it.trim(), "\n\n") }
-            val altNames = alternativeNames.map { name ->
-                name.replace(WHITESPACE_REGEX, " ").trim().capitalizeWords()
-            }.filter { it.isNotEmpty() }
-            if (altNames.isNotEmpty()) {
-                append("**Alternative names:**\n")
-                altNames.forEach { append("- ", it, "\n") }
-                append("\n")
-            }
-            if (sources.isNotEmpty()) {
-                append("**Links:**\n")
-                sources.forEach { append("- [", it.label, "](", it.url, ")\n") }
-            }
+            if (hasAnimeAdaptation) append("Has anime", "\n\n")
+            synopsis?.let { append(it.trim()) }
         }.trim().ifEmpty { null }
+        rating = if (ratingCount > 0) SManga.Rating.of(avgRating, max = 5, votes = ratingCount) else null
+        extraInfo = listOf(SManga.ExtraInfo("Year", releaseYear?.toString()))
+        altTitles = alternativeNames.map { name -> name.replace(WHITESPACE_REGEX, " ").trim().capitalizeWords() }
+        externalLinks = sources.map { SManga.ExternalLink(it.label, it.url) }
         memo = buildJsonObject { put(MEMO_TYPE, type) }
     }
 }

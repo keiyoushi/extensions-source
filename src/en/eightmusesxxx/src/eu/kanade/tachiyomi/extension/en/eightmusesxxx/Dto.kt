@@ -32,8 +32,8 @@ class ComicDto(
         genres = categories
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
-            .field("Pages", pageCount?.toString())
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Pages", pageCount?.toString()))
     }
 
     fun toSChapters() = chapters.reversed().map { it.toSChapter(slug) }
