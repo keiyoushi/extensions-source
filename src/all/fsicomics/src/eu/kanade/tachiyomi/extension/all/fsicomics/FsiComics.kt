@@ -183,7 +183,7 @@ abstract class FsiComics : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         .select(".entry-content .wp-block-gallery img")
-        .map { it.attr("abs:src") }
+        .map { it.attr("abs:data-src").ifEmpty { it.attr("abs:src") } }
         .filter { it.isNotEmpty() && !it.startsWith("data:image") }
         .map { scaledSuffix.replace(it, "$1") }
         .distinct()
