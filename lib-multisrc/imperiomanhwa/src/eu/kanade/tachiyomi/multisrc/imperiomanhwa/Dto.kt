@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.multisrc.imperiomanhwa
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -60,20 +61,16 @@ class SeriesDto(
     private val authors: List<NamedDto>,
     private val artists: List<NamedDto>,
 ) {
-    fun applyTo(manga: SManga, altNamesLabel: String, withTags: Boolean) = manga.apply {
+    fun applyTo(manga: SManga, withTags: Boolean) = manga.apply {
         title = this@SeriesDto.title
         thumbnailUrl = cover
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        description = buildString {
-            synopsis?.let(::append)
-            if (this@SeriesDto.altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append(altNamesLabel, ": ", this@SeriesDto.altTitles.joinToString())
-            }
-        }.ifEmpty { null }
+        description = synopsis
+        altTitles = this@SeriesDto.altTitles
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SeriesDto.genres.map { it.name } + tags.takeIf { withTags }.orEmpty().map { it.name })
             .distinctBy(String::lowercase)
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
