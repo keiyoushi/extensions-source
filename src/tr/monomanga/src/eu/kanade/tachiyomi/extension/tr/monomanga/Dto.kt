@@ -39,7 +39,7 @@ class VolumeDto(
 
 @Serializable
 class ChapterDto(
-    private val chapterNumber: Float? = null,
+    private val chapterNumber: Double?,
     private val title: String,
     private val slug: String,
     private val uploadDate: String? = null,
@@ -52,7 +52,7 @@ class ChapterDto(
         } else {
             "Bölüm ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}" + title.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
         }
-        chapterNumber = this@ChapterDto.chapterNumber ?: -1f
+        number = this@ChapterDto.chapterNumber ?: Double.NaN
         dateUpload = Instant.tryParse(uploadDate)
     }
 }

@@ -14,6 +14,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDate
@@ -97,6 +98,7 @@ abstract class Piescans : KeiSource() {
             title = document.selectFirst("h1.kmk-title")!!.ownText(),
             thumbnailUrl = document.selectFirst(".kmk-poster img")?.fullSize(),
             genres = (listOfNotNull(type) + document.select(".kmk-pills a.kmk-pill").map { it.text() }).distinct(),
+            originalLanguage = comicTypeLanguage(type),
             status = document.selectFirst(".kmk-badges .series-status-badge")?.let {
                 when {
                     it.hasClass("status-publishing") -> SManga.Status.ONGOING
@@ -106,9 +108,9 @@ abstract class Piescans : KeiSource() {
                     else -> null
                 }
             } ?: SManga.Status.UNKNOWN,
+            altTitles = listOfNotNull(document.selectFirst(".kmk-alt")?.text()),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#kmk-summary-text"))
-                .altTitles(listOfNotNull(document.selectFirst(".kmk-alt")?.text()))
                 .build(),
         )
     }

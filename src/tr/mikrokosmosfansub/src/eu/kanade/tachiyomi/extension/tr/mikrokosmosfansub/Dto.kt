@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.tr.mikrokosmosfansub
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import java.time.ZoneId
@@ -39,6 +40,7 @@ class SeriesDto(
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
         genres = (listOf(type) + this@SeriesDto.genres)
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@SeriesDto.status) {
             "Devam Ediyor" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED
@@ -55,7 +57,7 @@ class ChapterListDto(
 @Serializable
 class ChapterDto(
     val id: String,
-    val number: Float,
+    val number: Double,
     val publishedDate: String? = null,
     private val title: String,
     private val images: List<String> = emptyList(),
@@ -63,7 +65,7 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$slug/$id"
         name = title
-        chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = dateFormat.tryParseDate(publishedDate, zone)
     }
 

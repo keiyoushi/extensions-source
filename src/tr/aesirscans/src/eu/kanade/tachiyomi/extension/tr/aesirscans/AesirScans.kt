@@ -32,7 +32,7 @@ abstract class AesirScans : ZeistManga() {
 
     override val statusOnGoingList = super.statusOnGoingList + listOf("devam ediyor")
     override val statusCompletedList = super.statusCompletedList + listOf("tamamlandı")
-    override val statusCancelledList = super.statusCancelledList + listOf("bırakıldı")
+    override val statusDroppedList = super.statusDroppedList + listOf("bırakıldı")
 
     // Chapter links lead to their series, the post that carries the same label
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
