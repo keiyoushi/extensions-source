@@ -56,7 +56,6 @@ abstract class HentaiUkr : KeiSource() {
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchMangaList(query, filters)
 
     private suspend fun fetchMangaList(query: String? = null, filters: FilterList? = null): MangasPage {
-
         val list = client.get("$baseUrl/search/objects.json", Fetch.XHR)
             .parseAs<MangaList>()
             .toSManga(baseUrl)
