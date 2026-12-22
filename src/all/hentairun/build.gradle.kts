@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "HentaiRun"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
 
     listOf("all", "en", "ja", "es", "fr", "ko", "de", "ru").forEach { language ->

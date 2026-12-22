@@ -54,22 +54,31 @@ class MangaDto(
         }
         val metadataLinks = metadata?.links.orEmpty().map { it.label to it.url } + listOfNotNull(metadata?.url?.let { metadata.providerName to it })
         description = MarkdownDescription.Builder()
-            .rating(metadata?.rating?.takeIf { (metadata.ratingCount ?: 0) > 0 }, votes = metadata?.ratingCount)
             .info(
-                year?.toString(),
                 this@MangaDto.contentRating.replaceFirstChar(Char::uppercase),
                 this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) },
-                metadata?.publishers?.joinToString(),
-                metadata?.followCount?.let { "$it follows" },
             )
             .description(metadata?.description?.takeIf(String::isNotBlank) ?: this@MangaDto.description)
-            .altTitles(this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title })
-            // The site merges both link lists, one per host
-            .links(
-                (links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
-                    .distinctBy { (_, url) -> url.toHttpUrlOrNull()?.host ?: url },
-            )
             .build()
+        originalLanguage = this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() } ?: FORMAT_LANGUAGES[format]
+        contentRating = when (this@MangaDto.contentRating) {
+            "safe" -> SManga.ContentRating.Everyone
+            "suggestive" -> SManga.ContentRating.Teen
+            "erotica" -> SManga.ContentRating.Mature
+            "pornographic" -> SManga.ContentRating.Adults
+            else -> null
+        }
+        stats = SManga.Stats(followers = metadata?.followCount?.toLong())
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.toString()),
+            SManga.ExtraInfo("Publishers", metadata?.publishers.orEmpty()),
+        )
+        rating = SManga.Rating.of(metadata?.rating?.takeIf { (metadata.ratingCount ?: 0) > 0 }, max = 10, votes = metadata?.ratingCount)
+        altTitles = this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title }
+        // The site merges both link lists, one per host
+        externalLinks = (links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
+            .distinctBy { (_, url) -> url.toHttpUrlOrNull()?.host ?: url }
+            .map { (label, url) -> SManga.ExternalLink(label, url) }
     }
 
     companion object {
@@ -79,6 +88,8 @@ class MangaDto(
             "hiatus" to SManga.Status.ON_HIATUS,
             "cancelled" to SManga.Status.CANCELLED,
         )
+
+        private val FORMAT_LANGUAGES = mapOf("manga" to "ja", "manhwa" to "ko", "manhua" to "zh")
 
         // Covers on the site's own host come from its resizing proxy (256 px by default)
         private fun coverUrl(baseUrl: String, path: String): String {
@@ -170,7 +181,8 @@ class ChapterDto(
             title?.let { if (isEmpty()) append(it) else append(" - ", it) }
             if (isEmpty()) append("Oneshot")
         }.trim()
-        this@ChapterDto.number?.toFloatOrNull()?.let { chapterNumber = it }
+        volume = this@ChapterDto.volume?.toIntOrNull()
+        this@ChapterDto.number?.toDoubleOrNull()?.let { number = it }
         dateUpload = Instant.tryParse(publishedAt)
         scanlators = listOfNotNull(scanlationGroup?.trim(), provider).distinct()
     }

@@ -48,10 +48,22 @@ class LunarMangaDto(
         artist = this@LunarMangaDto.artist?.trim()
 
         description = MarkdownDescription.Builder()
-            .info(this@LunarMangaDto.rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
+            .info(this@LunarMangaDto.rating)
             .description(this@LunarMangaDto.description)
-            .altTitles(alternativeTitles?.parseAs<List<String>>().orEmpty())
             .build()
+        altTitles = alternativeTitles?.parseAs<List<String>>().orEmpty()
+        contentRating = when (this@LunarMangaDto.rating?.uppercase(Locale.ROOT)) {
+            "G", "PG" -> SManga.ContentRating.Everyone
+            "PG-13" -> SManga.ContentRating.Teen
+            "R", "R+" -> SManga.ContentRating.Mature
+            "RX", "NC-17" -> SManga.ContentRating.Adults
+            else -> null
+        }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", publicationYear?.toString()),
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Serialization", serialization.takeIf { it != publisher }),
+        )
 
         status = when (publicationStatus?.lowercase(Locale.ROOT)) {
             "ongoing" -> SManga.Status.ONGOING
@@ -80,7 +92,7 @@ class LunarChapterListResponse(
 @Serializable
 class LunarChapterDto(
     val chapter: String,
-    @SerialName("chapter_number") val chapterNumber: Float?,
+    @SerialName("chapter_number") val chapterNumber: Double?,
     @SerialName("chapter_title") val chapterTitle: String?,
     val language: String,
     @SerialName("uploaded_at") val uploadedAt: String?,
@@ -88,10 +100,10 @@ class LunarChapterDto(
 ) {
     fun toSChapter(mangaSlug: String, isLocked: Boolean, showLanguage: Boolean): SChapter = SChapter.create().apply {
         url = "/manga/$mangaSlug/$chapter?lang=${this@LunarChapterDto.language}"
-        val prefix = if (isLocked) "🔒 " else ""
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         val chapterName = chapter.removeSuffix(".00").removeSuffix(".0")
         val chapterNum = "Chapter $chapterName"
-        name = prefix + if (chapterTitle.isNullOrBlank()) {
+        name = if (chapterTitle.isNullOrBlank()) {
             chapterNum
         } else if (chapterTitle.contains(chapterNum, ignoreCase = true) ||
             chapterTitle.contains("Ch.$chapterName", ignoreCase = true) ||
@@ -102,7 +114,7 @@ class LunarChapterDto(
         } else {
             "$chapterNum: $chapterTitle"
         }
-        (chapter.toFloatOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { chapterNumber = it }
+        (chapter.toDoubleOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { number = it }
         dateUpload = Instant.tryParse(uploadedAt)
         val languageCode = this@LunarChapterDto.language.uppercase(Locale.ROOT)
         val uploader = uploaderProfile?.username?.takeIf { it.isNotBlank() }

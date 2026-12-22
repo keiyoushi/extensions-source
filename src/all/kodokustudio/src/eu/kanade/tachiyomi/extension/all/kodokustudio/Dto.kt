@@ -18,6 +18,7 @@ class SeriesDto(
         url = "$slug/$languageCode",
         title = "$title [${languageCode.uppercase()}]",
         thumbnailUrl = coverUrl,
+        language = languageCode,
         description = description,
         status = SManga.Status.UNKNOWN,
     )
@@ -33,8 +34,9 @@ class ChapterEntryDto(
 ) {
     fun toSChapter() = SChapter(
         url = "$chapterNumber/$languageCode",
-        name = "${if (available) "" else "🔒 "}Chapter $chapterNumber",
-        chapterNumber = chapterNumber.toFloatOrNull() ?: -1f,
+        name = "Chapter $chapterNumber",
+        number = chapterNumber.toDoubleOrNull() ?: Double.NaN,
+        contentAccess = if (available) SChapter.ContentAccess.Open else SChapter.ContentAccess.Locked,
         dateUpload = Instant.tryParse(availableAt ?: uploadedAt ?: ""),
     )
 }

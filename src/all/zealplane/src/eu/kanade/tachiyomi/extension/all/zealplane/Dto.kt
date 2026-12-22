@@ -11,7 +11,7 @@ import kotlin.time.Instant
 class ProjectDto(
     val projectId: String,
     val name: String,
-    private val chapterNumber: Float?,
+    private val chapterNumber: Double?,
     private val chapterTitle: String?,
     private val description: String?,
     private val thumbnailImage: String?,
@@ -42,9 +42,12 @@ class ProjectDto(
             .distinctBy { it.lowercase() },
         description = MarkdownDescription.Builder()
             .description(description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .field("Publisher", publisher)
-            .links(listOf((license ?: "License") to licenseUrl, "Original source" to originalSource))
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher)),
+        externalLinks = listOf(
+            SManga.ExternalLink(license ?: "License", licenseUrl),
+            SManga.ExternalLink("Original source", originalSource),
+        ),
         initialized = true,
     )
 
@@ -53,7 +56,7 @@ class ProjectDto(
         return SChapter(
             url = "/viewer/$projectId",
             name = listOfNotNull(part.ifEmpty { null }, chapterTitle).joinToString(": ").ifEmpty { "Chapter" },
-            chapterNumber = chapterNumber ?: CHAPTER_NUMBER.find(part)?.groupValues?.get(1)?.toFloat() ?: if (single) 1f else -1f,
+            number = chapterNumber ?: CHAPTER_NUMBER.find(part)?.groupValues?.get(1)?.toDouble() ?: if (single) 1.0 else Double.NaN,
             dateUpload = createdAt.toEpochMilliseconds(),
         )
     }
@@ -80,7 +83,7 @@ fun List<ProjectDto>.toSeries(): List<Series> = sortedWith(compareBy({ it.create
 fun Series.toSManga(baseUrl: String): SManga = first.toSManga(url, baseUrl)
 
 fun Series.toChapters(): List<SChapter> = projects.map { it.toSChapter(projects.size == 1) }
-    .sortedWith(compareByDescending<SChapter> { it.chapterNumber }.thenByDescending { it.dateUpload })
+    .sortedWith(compareByDescending<SChapter> { it.number?.takeUnless(Double::isNaN) ?: Double.NEGATIVE_INFINITY }.thenByDescending { it.dateUpload })
 
 private const val SERIES_SEPARATOR = " - "
 

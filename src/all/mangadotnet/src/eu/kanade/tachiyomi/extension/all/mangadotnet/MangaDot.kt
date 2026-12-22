@@ -536,7 +536,8 @@ abstract class MangaDot :
                             SChapter.create().apply {
                                 url = ChapterUrl(vol.id.toString(), vol.source, true).toJsonString()
                                 name = "Volume ${(vol.volume ?: 0f).toString().removeSuffix(".0")}"
-                                chapterNumber = 0f
+                                volume = vol.volume?.toInt()
+                                number = 0.0
                                 scanlators = vol.groups.map { it.name }.ifEmpty {
                                     listOfNotNull((vol.group ?: vol.scanlator)?.takeIf { it.isNotBlank() })
                                 }
@@ -572,10 +573,10 @@ abstract class MangaDot :
             }
 
             val dedupedChapters = mutableListOf<SChapter>()
-            val grouped = allChapters.groupBy { it.chapterNumber }
+            val grouped = allChapters.groupBy { it.number }
 
             for ((chapterNum, chapterGroup) in grouped) {
-                if (chapterNum <= 0f || chapterGroup.size == 1) {
+                if ((chapterNum ?: 0.0) <= 0.0 || chapterGroup.size == 1) {
                     dedupedChapters.addAll(chapterGroup)
                     continue
                 }
@@ -627,7 +628,8 @@ abstract class MangaDot :
                             if (!name.contains(number)) append("Chapter ", number, ": ")
                             append(name.trim())
                         }
-                        chapterNumber = chapter.number ?: 0f
+                        number = chapter.number ?: 0.0
+                        volume = chapter.volume?.toInt()
                         scanlators = chapter.groups.map { it.name }.ifEmpty {
                             listOfNotNull((chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() })
                         }

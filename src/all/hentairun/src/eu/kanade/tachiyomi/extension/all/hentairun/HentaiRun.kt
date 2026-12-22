@@ -11,10 +11,11 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -109,14 +110,17 @@ abstract class HentaiRun : KeiSource() {
         author = artists.ifEmpty { info("Groups") }.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
         genres = info("Tags")
-        description = MarkdownDescription.Builder()
-            .field("Parodies", info("Parodies"))
-            .field("Characters", info("Characters"))
-            .field("Groups", info("Groups"))
-            .field("Languages", info("Languages"))
-            .field("Category", info("Category"))
-            .field("Pages", select("span:containsOwn(Pages:) + span").text())
-            .build()
+        if (lang == "all") {
+            language = info("Languages").mapNotNull { languageTag(it) }.toMangaLanguage()
+        }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parodies", info("Parodies")),
+            SManga.ExtraInfo("Characters", info("Characters")),
+            SManga.ExtraInfo("Groups", info("Groups")),
+            SManga.ExtraInfo("Pages", select("span:containsOwn(Pages:) + span").text()),
+            SManga.ExtraInfo("Languages", info("Languages")),
+            SManga.ExtraInfo("Category", info("Category")),
+        )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

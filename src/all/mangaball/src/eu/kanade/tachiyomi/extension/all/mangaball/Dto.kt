@@ -73,11 +73,11 @@ class TitleDto(
         genres = tags.map { it.name }
         author = this@TitleDto.author.joinToString { it.name }
         description = MarkdownDescription.Builder()
-            .rating(ratings?.takeIf { it.count > 0 }?.average, votes = ratings?.count)
             .separator()
             .apply { this@TitleDto.description.forEach { markdown(it) } }
-            .altTitles(alternateName.filterNot { it.equals(name, ignoreCase = true) })
             .build()
+        rating = SManga.Rating.of(ratings?.takeIf { it.count > 0 }?.average, max = 10, votes = ratings?.count)
+        altTitles = alternateName.filterNot { it.equals(name, ignoreCase = true) }
         memo = buildJsonObject { put("id", id) }
         this.status = when (this@TitleDto.status) {
             "ongoing" -> SManga.Status.ONGOING
@@ -144,7 +144,7 @@ class ChapterListResponse(
 class ChapterDto(
     private val id: String,
     private val name: String?,
-    private val number: Float?,
+    private val number: Double?,
     private val volume: Float = 0f,
     private val lang: String,
     private val group: GroupDto?,
@@ -158,6 +158,9 @@ class ChapterDto(
 
         return SChapter.create().apply {
             url = id
+            if (this@ChapterDto.volume > 0) {
+                volume = this@ChapterDto.volume.toInt()
+            }
             name = buildString {
                 if (this@ChapterDto.volume > 0) {
                     append("Vol. ", this@ChapterDto.volume.toString().removeSuffix(".0"), " ")
@@ -173,7 +176,7 @@ class ChapterDto(
                 }
             }
             if (this@ChapterDto.number != null) {
-                chapterNumber = this@ChapterDto.number
+                number = this@ChapterDto.number
             }
             dateUpload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
             scanlators = listOfNotNull(group?.name)

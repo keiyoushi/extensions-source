@@ -11,7 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getBooleanOrNull
 import keiyoushi.utils.parseAs
@@ -111,10 +110,12 @@ abstract class YaoiHavenReborn : KeiSource() {
         author = document.info("Artist:")
         genres = document.select("v-chip[href*=tags=]").map { it.text() }
         thumbnailUrl = document.pageImages().firstOrNull()
-        description = MarkdownDescription.Builder()
-            .field("Language", document.info("Language:"))
-            .field("Images", document.info("Image Count:"))
-            .build()
+        val languageName = document.info("Language:")
+        language = LANGUAGE_TAGS[languageName]
+        extraInfo = listOf(
+            SManga.ExtraInfo("Images", document.info("Image Count:")),
+            SManga.ExtraInfo("Language", languageName),
+        )
     }
 
     private fun Document.info(label: String) = select("v-row").firstOrNull { it.selectFirst("v-col")?.text() == label }
@@ -169,5 +170,19 @@ abstract class YaoiHavenReborn : KeiSource() {
         private val DATE_REGEX = Regex("""^([A-Za-z]+)\.? (\d{1,2}), (\d{4})""")
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("MMM d yyyy", Locale.ENGLISH)
         private val ZONE = ZoneId.of("America/New_York")
+
+        // The languages of the site's filter, as BCP 47 tags
+        private val LANGUAGE_TAGS = mapOf(
+            "English" to "en",
+            "Japanese" to "ja",
+            "Chinese" to "zh",
+            "Korean" to "ko",
+            "Spanish" to "es",
+            "French" to "fr",
+            "German" to "de",
+            "Portuguese" to "pt",
+            "Italian" to "it",
+            "Russian" to "ru",
+        )
     }
 }

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Mangas Sin Censura"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.NSFW
 
     source {

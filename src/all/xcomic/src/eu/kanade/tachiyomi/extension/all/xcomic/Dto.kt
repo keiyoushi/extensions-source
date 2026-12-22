@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.all.xcomic
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -152,8 +151,6 @@ class TitleNodeData(
 @Serializable
 class ComicNode(
     private val altNames: List<String>?,
-    private val originalLanguage: String?,
-    private val translatedLanguage: String?,
     private val originalStatus: String?,
     private val originalPubFrom: DateYMD?,
     private val originalPubTill: DateYMD?,
@@ -190,6 +187,21 @@ class ComicNode(
     ): SManga {
         val displayTitle = cleanTitle(work.title).ifBlank { work.title }.unescapeHtml()
         val trackingSites = work.trackingSites
+        val alternatives = buildList {
+            work.nativeTitle?.let(::add)
+            work.romanizedTitle?.let(::add)
+            addAll(work.altTitles.orEmpty().filterNotNull())
+            addAll(altNames.orEmpty())
+        }.map { it.unescapeHtml().trim() }.filter { it != displayTitle }
+        val links = listOf(
+            SManga.ExternalLink("AniList", trackingSites?.aniList?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", trackingSites?.myAnimeList?.let { "https://myanimelist.net/manga/$it" }),
+            SManga.ExternalLink("MangaUpdates", trackingSites?.mangaUpdates?.let { "https://www.mangaupdates.com/series/$it" }),
+            SManga.ExternalLink("Kitsu", trackingSites?.kitsu?.let { "https://kitsu.app/manga/$it" }),
+            SManga.ExternalLink("Anime-Planet", trackingSites?.animePlanet?.let { "https://www.anime-planet.com/manga/$it" }),
+            SManga.ExternalLink("Shikimori", trackingSites?.shikimori?.let { "https://shikimori.io/mangas/$it" }),
+            SManga.ExternalLink("MangaBaka", trackingSites?.mangaBaka?.let { "https://mangabaka.org/$it" }),
+        )
         return SManga(
             url = url,
             title = displayTitle,
@@ -226,69 +238,42 @@ class ComicNode(
                 shikimori = trackingSites?.shikimori,
                 animePlanet = trackingSites?.animePlanet,
             ),
-            description = description(work, displayTitle, lastPublicAt, uploaders),
+            altTitles = alternatives,
+            rating = SManga.Rating.of(
+                (work.voteVal ?: work.voteAvg ?: scoreVal)?.takeIf { it > 0 },
+                max = 10,
+                votes = work.voteUsers?.takeIf { it > 0 },
+            ),
+            stats = SManga.Stats(followers = (work.totalFollows ?: follows)?.takeIf { it > 0 }?.toLong()),
+            externalLinks = links,
+            extraInfo = listOf(
+                SManga.ExtraInfo("Labels", listOfNotNull("🔥 HOT".takeIf { isHot == true }, "✨ NEW".takeIf { isNew == true })),
+                SManga.ExtraInfo("Publication", originalPubFrom?.let { "$it - ${originalPubTill ?: "Ongoing"}" }),
+                SManga.ExtraInfo("Released", work.year?.takeIf { it > 0 && originalPubFrom == null }?.toString()),
+                SManga.ExtraInfo("Region", originalPubZone),
+                SManga.ExtraInfo(
+                    "Read Direction",
+                    when (readDirection) {
+                        "ttb" -> "⬇️ Top To Bottom"
+                        "rtl" -> "⬅️ Right To Left"
+                        "ltr" -> "➡️ Left To Right"
+                        else -> readDirection
+                    },
+                ),
+                SManga.ExtraInfo("Updated", lastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }),
+                SManga.ExtraInfo("Reviews", (work.totalReviews ?: reviews)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Comments", (work.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Chapters", (work.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Uploaders", uploaders),
+                SManga.ExtraInfo("Tags", tags.orEmpty()),
+            ),
+            description = listOfNotNull(
+                (work.description?.takeIf { it.isNotBlank() } ?: summary?.text)?.unescapeHtml()?.toMarkdownUrls(),
+                extraInfo?.text?.unescapeHtml()?.toMarkdownUrls(),
+            ).joinToString("\n\n").ifEmpty { null },
         )
-    }
-
-    private fun description(work: TitleNodeData, displayTitle: String, lastPublicAt: Long?, uploaders: List<String>): String? {
-        val translated = work.translatedLanguages?.filterNotNull()?.takeIf { it.isNotEmpty() }
-            ?: listOfNotNull(translatedLanguage)
-        val alternatives = buildList {
-            work.nativeTitle?.let(::add)
-            work.romanizedTitle?.let(::add)
-            addAll(work.altTitles.orEmpty().filterNotNull())
-            addAll(altNames.orEmpty())
-        }.map { it.unescapeHtml().trim() }.filter { it != displayTitle }
-        val trackingSites = work.trackingSites
-        val links = listOf(
-            "AniList" to trackingSites?.aniList?.let { "https://anilist.co/manga/$it" },
-            "MyAnimeList" to trackingSites?.myAnimeList?.let { "https://myanimelist.net/manga/$it" },
-            "MangaUpdates" to trackingSites?.mangaUpdates?.let { "https://www.mangaupdates.com/series/$it" },
-            "Kitsu" to trackingSites?.kitsu?.let { "https://kitsu.app/manga/$it" },
-            "Anime-Planet" to trackingSites?.animePlanet?.let { "https://www.anime-planet.com/manga/$it" },
-            "Shikimori" to trackingSites?.shikimori?.let { "https://shikimori.io/mangas/$it" },
-            "MangaBaka" to trackingSites?.mangaBaka?.let { "https://mangabaka.org/$it" },
-        )
-
-        return MarkdownDescription.Builder()
-            .rating((work.voteVal ?: work.voteAvg ?: scoreVal)?.takeIf { it > 0 }, votes = work.voteUsers?.takeIf { it > 0 })
-            .info(
-                "🔥 HOT".takeIf { isHot == true },
-                "✨ NEW".takeIf { isNew == true },
-            )
-            .field("Original", (work.originalLanguage ?: originalLanguage)?.let(::languageName))
-            .field("Translated", translated.map(::languageName))
-            .field("Publication", originalPubFrom?.let { "$it - ${originalPubTill ?: "Ongoing"}" })
-            .field("Released", work.year?.takeIf { it > 0 && originalPubFrom == null }?.toString())
-            .field("Region", originalPubZone)
-            .field(
-                "Read Direction",
-                when (readDirection) {
-                    "ttb" -> "⬇️ Top To Bottom"
-                    "rtl" -> "⬅️ Right To Left"
-                    "ltr" -> "➡️ Left To Right"
-                    else -> readDirection
-                },
-            )
-            .field("Updated", lastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() })
-            .field("Follows", (work.totalFollows ?: follows)?.takeIf { it > 0 }?.toString())
-            .field("Reviews", (work.totalReviews ?: reviews)?.takeIf { it > 0 }?.toString())
-            .field("Comments", (work.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.toString())
-            .field("Chapters", (work.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.toString())
-            .separator()
-            .markdown((work.description?.takeIf { it.isNotBlank() } ?: summary?.text)?.unescapeHtml()?.toMarkdownUrls())
-            .separator()
-            .field("Uploaders", uploaders)
-            .field("Tags", tags.orEmpty())
-            .links(links, label = "External Links")
-            .altTitles(alternatives, label = "Alternative Titles")
-            .separator()
-            .markdown(extraInfo?.text?.unescapeHtml()?.toMarkdownUrls())
-            .build()
     }
 }
-
-private fun languageName(code: String): String = languages.firstOrNull { it.second == code }?.first ?: code
 
 private fun parseStatus(status: String?, uploadStatus: String?): SManga.Status {
     val lower = status?.lowercase() ?: return SManga.Status.UNKNOWN
@@ -364,7 +349,7 @@ class ApiChapterWrapper(
 @Serializable
 class ChapterData(
     private val id: String,
-    private val serial: Float?,
+    private val serial: Double?,
     @SerialName("dname")
     private val displayName: String,
     private val title: String?,
@@ -372,7 +357,7 @@ class ChapterData(
     private val dateCreate: Long?,
     private val datePublic: Long?,
     private val dateModify: Long?,
-    private val chaNum: Float?,
+    private val chaNum: Double?,
     private val srcName: String?,
 ) {
     fun toSChapter(comicId: String, editionLabel: String?): SChapter {
@@ -396,7 +381,7 @@ class ChapterData(
                     append(title)
                 }
             },
-            chapterNumber = number ?: -1f,
+            number = number ?: Double.NaN,
             scanlators = listOfNotNull(editionLabel.normalizeEditionLabel() ?: uploader),
             dateUpload = dateCreate ?: datePublic ?: dateModify ?: 0L,
             memo = buildJsonObject {
