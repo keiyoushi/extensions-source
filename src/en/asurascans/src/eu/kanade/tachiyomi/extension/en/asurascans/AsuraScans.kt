@@ -264,6 +264,44 @@ abstract class AsuraScans :
         }
     }
 
+    // ============================= Comments ==============================
+
+    // Read by apps that show comments, which look these two up by name and exchange JSON with them.
+    @Suppress("unused")
+    fun getCommentFeeds(): String = listOf(
+        CommentFeed("comments", "Comments", listOf("manga", "chapter"), lazyReplies = true),
+        CommentFeed("reviews", "Reviews", listOf("manga"), lazyReplies = true),
+    ).toJsonString()
+
+    @Suppress("unused")
+    suspend fun getComments(request: String): String {
+        val query = request.parseAs<CommentRequest>()
+        if (query.parent != null) {
+            val replies = client.get("$apiUrl/comments/${query.parent}/replies", Fetch.XHR).parseAs<List<CommentDto>>()
+            return CommentPage(replies.map { it.toComment() }, hasNextPage = false, total = null).toJsonString()
+        }
+
+        val slug = getMangaSlug(query.manga.url)
+        val path = if (query.chapter == null) {
+            val series = client.get("$apiUrl/series/$slug", Fetch.XHR).parseAs<SeriesDto>().series
+            "series/${series.id.content}"
+        } else {
+            val number = query.chapter.url.substringAfter("/chapter/")
+            val chapter = client.get("$apiUrl/series/$slug/chapters", Fetch.XHR)
+                .parseAs<DataDto<List<ChapterIdDto>>>().data.orEmpty()
+                .find { it.numberText == number }
+                ?: throw Exception("Chapter $number was not found")
+            "chapters/${chapter.id.content}"
+        }
+        val url = "$apiUrl/$path/comments".toHttpUrl().newBuilder().apply {
+            addQueryParameter("limit", PER_PAGE_LIMIT.toString())
+            addQueryParameter("offset", ((query.page - 1) * PER_PAGE_LIMIT).toString())
+            if (query.feed == "reviews") addQueryParameter("reviews", "1")
+        }.build()
+
+        return client.get(url, Fetch.XHR).parseAs<CommentsDto>().toCommentPage().toJsonString()
+    }
+
     // ============================== Filters ==============================
 
     override val supportsFilterFetching get() = true
