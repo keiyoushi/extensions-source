@@ -123,8 +123,8 @@ abstract class Hwalumi : KeiSource() {
                 document.selectFirst("div[data-sr]")?.attrOrNull("data-sr")?.let(::decodeBase64)
                     ?: document.selectFirst("p.text-sm")?.text(),
             )
-            .field("Tahun", sidebarField(document, "Tahun"))
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Tahun", sidebarField(document, "Tahun"))),
         genres = document.select("a[href*=\"genre=\"]")
             .mapNotNull { it.textOrNull() }
             .distinct(),
