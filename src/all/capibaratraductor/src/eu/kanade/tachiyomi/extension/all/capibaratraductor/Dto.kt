@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.capibaratraductor
 
+import keiyoushi.lib.i18n.Intl
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
@@ -70,7 +71,7 @@ class SeriesDto(
     private val jointSlug: String?,
     private val members: List<MemberDto>?,
 ) {
-    fun toSManga(organizationSlug: String) = SManga(
+    fun toSManga(organizationSlug: String, intl: Intl, translate: (String) -> String) = SManga(
         url = "${manga.slug}/$organizationSlug",
         title = title,
         altTitles = listOfNotNull(alternativeTitle, manga.title),
@@ -93,7 +94,7 @@ class SeriesDto(
             manga.bookType?.name,
             manga.demography?.name,
             "Oneshot".takeIf { isOneShot },
-        ).plus(genres.orEmpty().map { it.name }),
+        ).plus(genres.orEmpty().map { it.name }).map(translate),
         externalLinks = listOf(
             SManga.ExternalLink("AniList", manga.anilistId?.let { "https://anilist.co/manga/$it" }),
             SManga.ExternalLink("MyAnimeList", manga.malMangaId?.let { "https://myanimelist.net/manga/$it" }),
@@ -101,7 +102,7 @@ class SeriesDto(
         ),
         extraInfo = listOf(
             SManga.ExtraInfo("MyAnimeList", mal?.score?.let { "★ $it" }),
-            SManga.ExtraInfo("Anime", if (hasAnime) "Sí" else null),
+            SManga.ExtraInfo(intl["anime"], if (hasAnime) intl["yes"] else null),
         ),
         trackers = SManga.Trackers(
             aniList = manga.anilistId?.toString(),
@@ -112,7 +113,7 @@ class SeriesDto(
         memo = jointMemo(jointSlug),
     )
 
-    fun toSChapters(mangaUrl: String, jointSlug: String?, showLocked: Boolean, isLoggedIn: Boolean): List<SChapter> {
+    fun toSChapters(mangaUrl: String, jointSlug: String?, showLocked: Boolean, isLoggedIn: Boolean, intl: Intl): List<SChapter> {
         val allChapters = chapters.orEmpty()
         // Hidden chapters keep their position in the volume
         val volumes = allChapters.groupBy { it.volumeNumber }
@@ -122,7 +123,7 @@ class SeriesDto(
             .map { chapter ->
                 chapter.toSChapter(
                     mangaUrl = mangaUrl,
-                    label = chapter.label(chapterLabelMode, volumes[chapter.volumeNumber]!!),
+                    label = chapter.label(chapterLabelMode, volumes[chapter.volumeNumber]!!, intl),
                     organizationName = organization?.name,
                     needsLogin = requireLogin && !isLoggedIn,
                     jointSlug = jointSlug,
@@ -220,15 +221,15 @@ class ChapterDto(
     private val shownNumber get() = if (isExtra) round((number - EXTRA_OFFSET) * 1000) / 1000 else displayNumber ?: number
 
     // The label on the site's series page, which counts the chapters inside each volume
-    fun label(mode: String?, volumeChapters: List<ChapterDto>): String {
-        val chapterLabel = "Capítulo ${shownNumber.label()}"
+    fun label(mode: String?, volumeChapters: List<ChapterDto>, intl: Intl): String {
+        val chapterLabel = intl.format("chapter", shownNumber.label())
         return when {
-            isExtra -> "Extra ${shownNumber.label()}"
+            isExtra -> intl.format("extra", shownNumber.label())
             volumeNumber == null -> chapterLabel
-            mode == "both" -> "Tomo ${volumeNumber.label()} · $chapterLabel"
+            mode == "both" -> "${intl.format("volume", volumeNumber.label())} · $chapterLabel"
             mode == "volume" -> {
                 val position = volumeChapters.count { it.number <= number }
-                "Tomo ${volumeNumber.label()}" + if (volumeChapters.size > 1) " - $position" else ""
+                intl.format("volume", volumeNumber.label()) + if (volumeChapters.size > 1) " - $position" else ""
             }
             else -> chapterLabel
         }

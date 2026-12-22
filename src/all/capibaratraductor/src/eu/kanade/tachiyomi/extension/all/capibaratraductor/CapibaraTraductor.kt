@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -37,6 +38,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.text.Normalizer
 
 @Source
 abstract class CapibaraTraductor :
@@ -46,6 +48,13 @@ abstract class CapibaraTraductor :
     private val baseUrlHost get() = baseUrl.toHttpUrl().host
 
     private val preferences by getPreferencesLazy()
+
+    private val intl = Intl(
+        language = lang,
+        availableLanguages = setOf("en", "es", "pt-BR"),
+        baseLanguage = "en",
+        classLoader = this::class.java.classLoader!!,
+    )
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(3) { it.host == baseUrlHost }
@@ -128,7 +137,7 @@ abstract class CapibaraTraductor :
 
         if (segments[0] == "joint") {
             val series = getApi<SeriesDto>("joint/$seriesSlug", headers).data
-            return series.toSManga(series.leaderSlug()).apply {
+            return series.toSManga(series.leaderSlug(), intl, ::translate).apply {
                 memo = jointMemo(seriesSlug)
                 initialized = true
             }
@@ -154,14 +163,14 @@ abstract class CapibaraTraductor :
         val organizationSlug = manga.url.substringAfter("/")
         val series = fetchSeries(manga)
 
-        val details = series.toSManga(organizationSlug).apply {
+        val details = series.toSManga(organizationSlug, intl, ::translate).apply {
             memo = JsonObject(manga.memo + memo)
         }
         val jointSlug = details.jointSlug()
 
         val showLocked = preferences.getBoolean(SHOW_LOCKED_PREF, false)
 
-        return SMangaUpdate(details, series.toSChapters(manga.url, jointSlug, showLocked, sessionToken != null))
+        return SMangaUpdate(details, series.toSChapters(manga.url, jointSlug, showLocked, sessionToken != null, intl))
     }
 
     override fun getChapterUrl(chapter: SChapter): String {
@@ -183,7 +192,7 @@ abstract class CapibaraTraductor :
 
         // Surfaces login errors, previews and empty chapters, which the reader only shows on screen
         val result = getApi<JsonArray>("$seriesPath/chapter/$chapterSlug/pages", getScanHeaders(organizationSlug))
-        if (result.lock != null) throw Exception("Capítulo anticipado para suscriptores. Inicia sesión en WebView con una cuenta suscrita")
+        if (result.lock != null) throw Exception(intl["locked"])
         if (result.data.isEmpty()) return emptyList()
 
         val script = javaClass.getResource("/assets/page_list.js")!!.readText()
@@ -208,7 +217,7 @@ abstract class CapibaraTraductor :
                 loadUrl(getChapterUrl(chapter))
             }
         } catch (_: WebViewTimeoutException) {
-            throw Exception("No se pudo cargar el capítulo, ábrelo en WebView")
+            throw Exception(intl["reader_failed"])
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -250,73 +259,80 @@ abstract class CapibaraTraductor :
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
-        val all = "Todos" to null
+        val all = intl["all"] to null
         val filterData = data?.parseAs<FilterData>()
 
         return FilterList(
             listOfNotNull<Filter<*>>(
-                filterData?.let { ScanlatorFilter("Scanlator", listOf(all) + it.scans) },
-                QueryFilter("Tipo", "type", listOf(all) + COMIC_TYPES),
+                filterData?.let { ScanlatorFilter(intl["filter_scan"], listOf(all) + it.scans) },
+                QueryFilter(intl["filter_type"], "type", listOf(all) + COMIC_TYPES.map { (name, code) -> translate(name) to code }),
                 QueryFilter(
-                    "Estado",
+                    intl["filter_status"],
                     "status",
-                    listOf(all) + listOf(
-                        "En curso" to "ongoing",
-                        "Finalizado" to "completed",
-                        "En pausa" to "hiatus",
-                        "Cancelado" to "cancelled",
-                    ),
+                    listOf(all) + listOf("ongoing", "completed", "hiatus", "cancelled").map { intl["status_$it"] to it },
                 ),
                 QueryFilter(
-                    "Contenido",
+                    intl["filter_content"],
                     "nsfw",
-                    listOf(all, "Sin contenido adulto" to "false", "Solo adulto" to "true"),
+                    listOf(all, intl["content_safe"] to "false", intl["content_adult"] to "true"),
                 ),
                 QueryFilter(
-                    "Actividad",
+                    intl["filter_activity"],
                     "active",
-                    listOf(all, "Últimos 7 días" to "7", "Últimos 30 días" to "30"),
+                    listOf(all, intl["activity_week"] to "7", intl["activity_month"] to "30"),
                 ),
                 QueryFilter(
-                    "Capítulos",
+                    intl["filter_chapters"],
                     "minChapters",
                     listOf(all, "10+" to "10", "50+" to "50", "100+" to "100"),
                 ),
-                QueryCheckBox("One-shot", "isOneShot", "true"),
-                QueryCheckBox("Tiene anime", "anime", "1"),
-                QueryCheckBox("Proyectos joint", "joints", "1"),
+                QueryCheckBox(intl["filter_oneshot"], "isOneShot", "true"),
+                QueryCheckBox(intl["filter_anime"], "anime", "1"),
+                QueryCheckBox(intl["filter_joint"], "joints", "1"),
                 filterData?.let {
                     QueryFilter(
-                        "Demografía",
+                        intl["filter_demography"],
                         "demography",
-                        listOf(all) + it.demographies,
+                        listOf(all) + it.demographies.map { (name, slug) -> translate(name) to slug },
                     )
                 },
                 filterData?.let {
                     GenreFilter(
-                        "Géneros",
-                        it.genres.map { name -> GenreOption(name, name) },
+                        intl["filter_genre"],
+                        it.genres.map { name -> GenreOption(translate(name), name) }
+                            .sortedWith(compareBy(intl.collator) { genre -> genre.name }),
                     )
                 },
                 SortFilter(
-                    "Ordenar por",
+                    intl["filter_sort"],
                     listOf(
-                        "Popularidad" to "popular",
-                        "Recientes" to "latest",
-                        "Nuevos" to "newest",
-                        "Más capítulos" to "most_chapters",
-                        "Título" to "alphabetical",
+                        intl["sort_popular"] to "popular",
+                        intl["sort_latest"] to "latest",
+                        intl["sort_newest"] to "newest",
+                        intl["sort_chapters"] to "most_chapters",
+                        intl["sort_name"] to "alphabetical",
                     ),
                 ),
             ),
         )
     }
 
+    // The API names genres and types in Spanish on every site
+    private fun translate(name: String): String {
+        if (lang == "es") return name
+        val key = "genre_" + Normalizer.normalize(name, Normalizer.Form.NFD)
+            .replace(DIACRITICS_REGEX, "")
+            .lowercase()
+            .replace(SEPARATOR_REGEX, "_")
+        // Intl returns "[key]" for a missing key
+        return intl[key].takeIf { it != "[$key]" } ?: name
+    }
+
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_LOCKED_PREF
-            title = "Mostrar capítulos anticipados"
-            summary = "Capítulos que solo los suscriptores pueden leer completos"
+            title = intl["show_locked"]
+            summary = intl["show_locked_summary"]
             setDefaultValue(false)
         }.also(screen::addPreference)
     }
@@ -380,5 +396,7 @@ abstract class CapibaraTraductor :
             "Doujin" to "doujin",
         )
         private val COMIC_TYPE_CODES = COMIC_TYPES.joinToString(",") { it.second }
+        private val DIACRITICS_REGEX = Regex("""\p{Mn}+""")
+        private val SEPARATOR_REGEX = Regex("[ -]")
     }
 }
