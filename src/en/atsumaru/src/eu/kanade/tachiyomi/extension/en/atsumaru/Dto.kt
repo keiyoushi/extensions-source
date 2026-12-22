@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.source.model.Filter
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -115,8 +116,6 @@ class MangaPageDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .field("Views", views)
-            .separator()
             .markdown(synopsis)
             .links(
                 relations.orEmpty().filter { it.manga.medium != "Novel" }
@@ -125,6 +124,7 @@ class MangaPageDto(
             )
             .build()
         rating = SManga.Rating.of(avgRating?.takeIf { it > 0 }, max = 10)
+        stats = SManga.Stats(views = views?.parseCount())
         extraInfo = listOf(
             SManga.ExtraInfo("Year", released?.takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it).toJavaInstant().atZone(ZoneOffset.UTC).year.toString() }),
         )

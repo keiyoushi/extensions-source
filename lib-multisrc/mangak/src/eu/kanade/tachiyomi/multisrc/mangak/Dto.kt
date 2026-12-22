@@ -125,6 +125,13 @@ class InitialMangaDto(
             .info(releaseDate, contentRating?.replaceFirstChar(Char::uppercase))
             .markdown(summary)
             .build(),
+        contentRating = when (contentRating) {
+            "safe" -> SManga.ContentRating.Everyone
+            "suggestive" -> SManga.ContentRating.Teen
+            "erotica" -> SManga.ContentRating.Mature
+            "pornographic" -> SManga.ContentRating.Adults
+            else -> null
+        },
         rating = SManga.Rating.of(rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount),
         altTitles = altNames.orEmpty().map { it.name }.filter { it != name },
         externalLinks = trackers.orEmpty().map { SManga.ExternalLink(TRACKER_NAMES[it.slug] ?: it.slug, it.url) },

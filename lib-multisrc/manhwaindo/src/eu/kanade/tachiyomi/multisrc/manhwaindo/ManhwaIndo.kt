@@ -14,6 +14,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -99,15 +100,15 @@ abstract class ManhwaIndo : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .info(
-                type,
-                document.metaValue("Tahun Rilis"),
-                document.statValue("dilihat")?.let { "$it dilihat" },
-            )
+            .info(type)
             .description(document.selectFirst(".bm-synopsis__body"))
             .build()
+        stats = SManga.Stats(views = document.statValue("dilihat")?.parseCount())
         rating = SManga.Rating.of(document.statValue("skor")?.toDoubleOrNull(), max = 10)
-        extraInfo = listOf(SManga.ExtraInfo("Serialisasi", document.metaValue("Serialisasi")))
+        extraInfo = listOf(
+            SManga.ExtraInfo("Tahun Rilis", document.metaValue("Tahun Rilis")),
+            SManga.ExtraInfo("Serialisasi", document.metaValue("Serialisasi")),
+        )
         altTitles = document.selectFirst(".bm-series__alt")?.text()?.split(",")?.map { it.trim() }.orEmpty()
     }
 

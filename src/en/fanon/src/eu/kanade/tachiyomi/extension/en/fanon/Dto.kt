@@ -115,10 +115,11 @@ class FanficDto(
     fun toSManga(episodes: Int, views: Long, followers: Int?) = SManga.create().apply {
         setFanfic(fanficSlug, name, updatedAt, creatorCredits, fandoms + tags, containsAi)
         description = MarkdownDescription.Builder()
-            .info("$episodes episodes", views.takeIf { it > 0 }?.let { "$it views" }, followers?.let { "$it followers" })
+            .info("$episodes episodes")
             .description(this@FanficDto.description)
-            .links(listOf("Adapted from" to adaptedFrom))
             .build()
+        stats = SManga.Stats(views = views.takeIf { it > 0 }, followers = followers?.toLong())
+        externalLinks = listOf(SManga.ExternalLink("Adapted from", adaptedFrom))
         extraInfo = listOf(SManga.ExtraInfo("What if", whatIf))
         status = when (this@FanficDto.status) {
             "ONGOING" -> SManga.Status.ONGOING

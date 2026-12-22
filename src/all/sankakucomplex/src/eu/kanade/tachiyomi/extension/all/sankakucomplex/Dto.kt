@@ -161,10 +161,16 @@ class PoolDto(
                     if (posts.size < postCount) "${posts.size} of $postCount pages" else "$postCount pages",
                     CONTENT_RATINGS[this@PoolDto.rating],
                     tags.namesOf(TAG_LANGUAGE),
-                    favCount?.takeIf { it > 0 }?.let { "♥ $it" },
                 )
                 .markdown(text?.dtextToMarkdown())
                 .build()
+            contentRating = when (this@PoolDto.rating) {
+                "s" -> SManga.ContentRating.Everyone
+                "q" -> SManga.ContentRating.Mature
+                "e" -> SManga.ContentRating.Adults
+                else -> null
+            }
+            stats = SManga.Stats(likes = favCount?.takeIf { it > 0 }?.toLong())
             extraInfo = listOf(
                 SManga.ExtraInfo("Circle", tags.namesOf(TAG_STUDIO)),
                 SManga.ExtraInfo("Characters", tags.namesOf(TAG_CHARACTER)),

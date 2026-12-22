@@ -68,9 +68,9 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .info(year?.toString())
             .description(synopsis)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Año", year?.toString()))
         rating = SManga.Rating.of(ratingAvg, max = 10)
         altTitles = this@MangaDto.altTitles.orEmpty()
     }

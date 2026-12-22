@@ -115,13 +115,8 @@ class GetTitle(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         title = name
         author = authors?.joinToString { it.name }
-        description = buildString {
-            this@GetTitle.description?.let { append(it) }
-
-            if (isAdult == true) {
-                append("\n\n18+")
-            }
-        }
+        description = this@GetTitle.description
+        if (isAdult == true) contentRating = SManga.ContentRating.Adults
         altTitles = listOfNotNull(nameHiragana, nameKatakana)
         extraInfo = listOf(SManga.ExtraInfo("Publisher", label?.publisher?.name))
         genres = buildList {

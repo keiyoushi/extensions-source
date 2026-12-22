@@ -115,7 +115,7 @@ abstract class YureiScan : KeiSource() {
         }
         if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
-            .info(info["Type"], info["Commencé le"]?.let { "Commencé le $it" })
+            .info(info["Type"])
             .description(selectFirst(".synopsis-section p"))
             .build()
         rating = SManga.Rating.of(
@@ -123,6 +123,7 @@ abstract class YureiScan : KeiSource() {
             max = 5,
             votes = selectFirst(".rating-avg-count")?.text()?.substringBefore(" ")?.toIntOrNull(),
         )
+        extraInfo = listOf(SManga.ExtraInfo("Commencé le", info["Commencé le"]))
     }
 
     private fun Document.toSChapters() = select("a.chapter-card").map { card ->

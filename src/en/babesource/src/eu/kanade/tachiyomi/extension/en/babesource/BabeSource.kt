@@ -20,6 +20,7 @@ import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -150,15 +151,16 @@ abstract class BabeSource : KeiSource() {
             genres = (aside.select(".aside-setting__chapter--categories a") + aside.select("a.aside-setting__category-link"))
                 .map { it.text() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
             description = MarkdownDescription.Builder()
-                .info(
-                    aside.selectFirst("progress")?.attr("value")?.let { "$it% liked" },
-                    aside.selectFirst(".bs-vote-count")?.text(),
-                    counts.firstOrNull()?.let { "$it views" },
-                    "${document.select(PAGE_SELECTOR).size} photos",
-                )
+                .info("${document.select(PAGE_SELECTOR).size} photos")
                 .links(listOfNotNull(paysiteName?.let { it to paysite.absUrl("href") }), "Paysite")
                 .links(models, "Models")
                 .build()
+            rating = SManga.Rating.of(
+                aside.selectFirst("progress")?.attr("value")?.toDoubleOrNull(),
+                max = 100,
+                votes = aside.selectFirst(".bs-vote-count")?.text()?.filter(Char::isDigit)?.toIntOrNull(),
+            )
+            stats = SManga.Stats(views = counts.firstOrNull()?.parseCount())
             thumbnailUrl = manga.thumbnailUrl ?: document.selectFirst("$PAGE_SELECTOR img")?.absUrl("src")
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

@@ -81,8 +81,8 @@ class Manga(
 
         description = MarkdownDescription.Builder()
             .description(this@Manga.synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)
-            .field("Alternative Name", this@Manga.alternativeName)
             .build()
+        altTitles = listOfNotNull(this@Manga.alternativeName)
     }
 }
 

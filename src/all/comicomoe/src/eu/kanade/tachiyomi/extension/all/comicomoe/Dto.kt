@@ -55,15 +55,24 @@ class MangaDto(
         val metadataLinks = metadata?.links.orEmpty().map { it.label to it.url } + listOfNotNull(metadata?.url?.let { metadata.providerName to it })
         description = MarkdownDescription.Builder()
             .info(
-                year?.toString(),
                 this@MangaDto.contentRating.replaceFirstChar(Char::uppercase),
                 this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) },
-                metadata?.publishers?.joinToString(),
-                metadata?.followCount?.let { "$it follows" },
             )
             .description(metadata?.description?.takeIf(String::isNotBlank) ?: this@MangaDto.description)
             .build()
         originalLanguage = this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() } ?: FORMAT_LANGUAGES[format]
+        contentRating = when (this@MangaDto.contentRating) {
+            "safe" -> SManga.ContentRating.Everyone
+            "suggestive" -> SManga.ContentRating.Teen
+            "erotica" -> SManga.ContentRating.Mature
+            "pornographic" -> SManga.ContentRating.Adults
+            else -> null
+        }
+        stats = SManga.Stats(followers = metadata?.followCount?.toLong())
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.toString()),
+            SManga.ExtraInfo("Publishers", metadata?.publishers.orEmpty()),
+        )
         rating = SManga.Rating.of(metadata?.rating?.takeIf { (metadata.ratingCount ?: 0) > 0 }, max = 10, votes = metadata?.ratingCount)
         altTitles = this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title }
         // The site merges both link lists, one per host

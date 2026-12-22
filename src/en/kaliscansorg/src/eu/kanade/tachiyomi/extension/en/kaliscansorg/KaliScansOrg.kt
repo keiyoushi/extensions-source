@@ -16,6 +16,7 @@ import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -131,8 +132,8 @@ abstract class KaliScansOrg : KeiSource() {
             .firstOrNull { it.type == "AggregateRating" }
             ?.let { SManga.Rating.of(it.ratingValue, max = it.bestRating ?: 5.0) }
         altTitles = info.selectFirst(".name h2")?.text()?.split(";").orEmpty()
+        stats = SManga.Stats(views = info.selectFirst(".meta p:has(strong:contains(Views)) span")?.textOrNull()?.parseCount())
         description = buildString {
-            info.selectFirst(".meta p:has(strong:contains(Views)) span")?.textOrNull()?.let { append("**Views:** ", it, "\n\n") }
             document.selectFirst(".summary .content")?.let { content ->
                 content.select("br").forEach { it.replaceWith(TextNode("\n")) }
                 val synopsis = content.wholeText().lines().joinToString("\n") { it.trim() }

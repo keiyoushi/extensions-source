@@ -88,9 +88,19 @@ class WorkDetails(
         description = MarkdownDescription.Builder()
             .info(type.name)
             .description(synopsis)
-            .altTitles(workContentWarnings.map { listOfNotNull("${it.name} (${it.minAge}+)", it.description).joinToString(": ") }, "Advertencias de contenido")
             .build()
-        extraInfo = listOf(SManga.ExtraInfo("Traducción", groups))
+        contentRating = workContentWarnings.maxOfOrNull { it.minAge }?.let { age ->
+            when {
+                age < 13 -> SManga.ContentRating.Everyone
+                age < 16 -> SManga.ContentRating.Teen
+                age < 18 -> SManga.ContentRating.Mature
+                else -> SManga.ContentRating.Adults
+            }
+        }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Traducción", groups),
+            SManga.ExtraInfo("Advertencias de contenido", workContentWarnings.map { "${it.name} (${it.minAge}+)" }),
+        )
         altTitles = alternatives.sortedBy { it.sortOrdex }.map { it.alternativeName }
     }
 }

@@ -17,6 +17,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
@@ -132,8 +133,8 @@ abstract class Keroscans :
                 details["Language"],
             )
             description(document.selectFirst(".ks-sp__summary")?.wholeText()?.trim())
-            details["Views"]?.let { field("Views", it) }
         }.build()
+        stats = SManga.Stats(views = details["Views"]?.parseCount())
         altTitles = detailsElement
             ?.select("h2:contains(Also known as) + ul li")
             ?.map { it.text().trim() }

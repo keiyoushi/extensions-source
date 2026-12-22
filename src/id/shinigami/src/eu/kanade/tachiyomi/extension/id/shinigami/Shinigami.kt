@@ -162,10 +162,9 @@ abstract class Shinigami : KeiSource() {
             altTitles = mangaDetails.altTitle?.split("|").orEmpty()
             description = MarkdownDescription.Builder()
                 .description(mangaDetails.description)
-                .field("Bookmark", mangaDetails.bookmarkCount?.let(::compactCount))
-                .field("Views", mangaDetails.viewCount?.let(::compactCount))
                 .info(format)
                 .build()
+            stats = SManga.Stats(views = mangaDetails.viewCount, followers = mangaDetails.bookmarkCount)
 
             genres = (mangaDetails.taxonomy["Genre"].orEmpty() + mangaDetails.taxonomy["Format"].orEmpty()).map { it.name }
         }
@@ -269,11 +268,4 @@ abstract class Shinigami : KeiSource() {
             ChapterRangeFilter(),
         )
     }
-}
-
-private fun compactCount(value: Long): String = when {
-    value < 1_000 -> value.toString()
-    value < 1_000_000 -> String.format(Locale.US, "%.1f", value / 1e3) + "K"
-    value < 1_000_000_000 -> String.format(Locale.US, "%.1f", value / 1e6) + "M"
-    else -> String.format(Locale.US, "%.1f", value / 1e9) + "B"
 }

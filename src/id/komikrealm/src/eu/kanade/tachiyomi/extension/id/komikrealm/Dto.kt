@@ -73,8 +73,8 @@ class Series(
         genres = (listOf(type) + names["genre"].orEmpty())
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .field("Alternative titles", alter)
             .build()
+        altTitles = listOfNotNull(alter)
         status = when (this@Series.status) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED

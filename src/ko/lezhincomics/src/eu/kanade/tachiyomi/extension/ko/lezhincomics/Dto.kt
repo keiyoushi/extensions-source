@@ -6,7 +6,6 @@ import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.util.Locale
 import kotlin.time.Duration.Companion.hours
 
 @Serializable
@@ -42,8 +41,6 @@ private fun parseStatus(state: String?) = when (state) {
     "completed" -> SManga.Status.COMPLETED
     else -> SManga.Status.UNKNOWN
 }
-
-private fun Long.grouped() = String.format(Locale.ROOT, "%,d", this)
 
 @Serializable
 class ArtistDto(
@@ -85,13 +82,10 @@ class ComicPageDto(
             SManga.ExtraInfo("저작권", content.metadata.copyright),
         )
         description = MarkdownDescription.Builder()
-            .info(
-                content.display.schedule,
-                content.properties.viewCount?.let { "조회 ${it.grouped()}" },
-                content.properties.subscriptions?.let { "구독 ${it.grouped()}" },
-            )
+            .info(content.display.schedule)
             .description(content.display.synopsis)
             .build()
+        stats = SManga.Stats(views = content.properties.viewCount, followers = content.properties.subscriptions)
     }
 }
 
