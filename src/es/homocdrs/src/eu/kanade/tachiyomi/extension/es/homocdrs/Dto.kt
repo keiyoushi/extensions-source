@@ -38,11 +38,13 @@ internal class SeriesDto(
             .distinct()
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(listOf(altTitle).filter { it.isNotBlank() && it != title })
-            .field("Año", releaseYear?.toString())
-            .field("Editorial", editorial?.profile?.publisher?.takeIf(String::isNotBlank))
-            .field("Advertencia", warningText.takeIf(String::isNotBlank))
             .build()
+        altTitles = listOf(altTitle).filter { it.isNotBlank() && it != title }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Año", releaseYear?.toString()),
+            SManga.ExtraInfo("Editorial", editorial?.profile?.publisher?.takeIf(String::isNotBlank)),
+            SManga.ExtraInfo("Advertencia", warningText.takeIf(String::isNotBlank)),
+        )
         status = when (this@SeriesDto.status) {
             "Finalizado" -> SManga.Status.COMPLETED
             "Próximamente" -> SManga.Status.UNKNOWN

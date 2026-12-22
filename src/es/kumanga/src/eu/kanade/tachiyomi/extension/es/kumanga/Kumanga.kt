@@ -103,15 +103,16 @@ abstract class Kumanga : KeiSource() {
         url = url,
         title = document.selectFirst("h1.media-name__main")!!.ownText(),
         thumbnailUrl = document.selectFirst("img.lazy-loaded")?.absUrl("data-src"),
+        altTitles = document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(),
+        rating = SManga.Rating.of(
+            document.selectFirst("meta[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull()?.takeIf { it > 0 },
+            max = 10,
+            votes = document.selectFirst("meta[itemprop=ratingCount]")?.attr("content")?.toIntOrNull(),
+        ),
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("meta[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull()?.takeIf { it > 0 },
-                votes = document.selectFirst("meta[itemprop=ratingCount]")?.attr("content")?.toIntOrNull(),
-            )
-            .field("Año de lanzamiento", document.infoValue("Año de lanzamiento"))
             .description(document.selectFirst("#idesc")?.textOrNull()?.takeIf { it != "Sin descripción." })
-            .altTitles(document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(), "Nombres alternativos")
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Año de lanzamiento", document.infoValue("Año de lanzamiento"))),
         genres = listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() },
         status = when (document.infoValue("Estado")?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING

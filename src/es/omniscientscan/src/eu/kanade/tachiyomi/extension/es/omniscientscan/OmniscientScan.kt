@@ -115,12 +115,12 @@ abstract class OmniscientScan : KeiSource() {
             }
         } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
-            .rating(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
             .info(detail("Tipo"), detail("Publicado"))
             .description(selectFirst("#fxSynText")?.text())
-            .field("Scan", select(".scan-team-body strong").map { it.text() })
-            .altTitles(listOfNotNull(selectFirst("p.fx-alt")?.textOrNull()))
             .build()
+        rating = SManga.Rating.of(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
+        extraInfo = listOf(SManga.ExtraInfo("Scan", select(".scan-team-body strong").map { it.text() }))
+        altTitles = listOfNotNull(selectFirst("p.fx-alt")?.textOrNull())
     }
 
     private fun Document.detail(label: String) = selectFirst(".fx-dl div:has(dt:containsOwn($label)) dd")?.textOrNull()

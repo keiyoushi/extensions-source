@@ -93,8 +93,8 @@ abstract class SpnManga : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(detail.selectFirst(".detail__syn")?.text())
-            .altTitles(detail.selectFirst(".detail__alt")?.text()?.split(" · ").orEmpty())
             .build()
+        altTitles = detail.selectFirst(".detail__alt")?.text()?.split(" · ").orEmpty()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -68,11 +68,11 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg)
             .info(year?.toString())
             .description(synopsis)
-            .altTitles(this@MangaDto.altTitles.orEmpty(), "Títulos alternativos")
             .build()
+        rating = SManga.Rating.of(ratingAvg, max = 10)
+        altTitles = this@MangaDto.altTitles.orEmpty()
     }
 }
 

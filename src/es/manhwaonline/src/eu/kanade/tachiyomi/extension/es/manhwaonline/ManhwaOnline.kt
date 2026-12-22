@@ -100,8 +100,8 @@ abstract class ManhwaOnline : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-body"))
-            .altTitles(document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }, "Nombres alternativos")
             .build()
+        altTitles = document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }
     }
 
     private fun parseChapters(document: Document): List<SChapter> {

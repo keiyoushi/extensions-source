@@ -71,8 +71,8 @@ class ObraDto(
         description = MarkdownDescription.Builder()
             .info(year?.toString(), demographic?.takeUnless { it == "Not Applicable" })
             .description(synopsis)
-            .altTitles(otherTitles.orEmpty().mapNotNull { it.name }, "Títulos alternativos")
             .build()
+        altTitles = otherTitles.orEmpty().mapNotNull { it.name }
     }
 }
 

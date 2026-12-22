@@ -183,11 +183,13 @@ abstract class XXXYaoi : KeiSource() {
         thumbnailUrl = document.selectFirst(".xyaoi-cover-img")?.cover(),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".xyaoi-synopsis-text"))
-            .field("Lançamento", document.property("LANÇAMENTO"))
             .field("Classificação", document.property("CLASSIFICAÇÃO"))
-            .field("Info", document.property("INFO"))
-            .altTitles(document.selectFirst("#xyaoi-alt-content")?.text()?.split(ALT_TITLE_SEPARATOR)?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(), "Nomes alternativos")
             .build(),
+        altTitles = document.selectFirst("#xyaoi-alt-content")?.text()?.split(ALT_TITLE_SEPARATOR)?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Lançamento", document.property("LANÇAMENTO")),
+            SManga.ExtraInfo("Info", document.property("INFO")),
+        ),
         genres = buildList {
             document.property("TIPO")?.let(::add)
             addAll(document.select("a[rel=tag][href*='?genre=']").eachText())

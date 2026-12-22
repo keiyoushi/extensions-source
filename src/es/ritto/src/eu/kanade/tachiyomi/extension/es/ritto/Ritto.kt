@@ -113,13 +113,13 @@ abstract class Ritto : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble())
             .info(info["Tipo"], info["Publicada"])
             .description(selectFirst(".sinopsis__texto"))
-            .field("Scan", select(".obra-credito__scan a").map { it.text() })
-            .altTitles(listOfNotNull(selectFirst(".obra-head__autor i")?.textOrNull()))
-            .links(select(".info-links a").mapNotNull { link -> link.selectFirst("span")?.let { it.text() to link.absUrl("href") } })
             .build()
+        rating = SManga.Rating.of(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble(), max = 10)
+        extraInfo = listOf(SManga.ExtraInfo("Scan", select(".obra-credito__scan a").map { it.text() }))
+        altTitles = listOfNotNull(selectFirst(".obra-head__autor i")?.textOrNull())
+        externalLinks = select(".info-links a").mapNotNull { link -> link.selectFirst("span")?.let { SManga.ExternalLink(it.text(), link.absUrl("href")) } }
     }
 
     override val supportsRelatedMangas = true

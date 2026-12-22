@@ -39,8 +39,8 @@ class WorkDto(
         description = MarkdownDescription.Builder()
             .description(synopsisText())
             .field("Tipo", type)
-            .altTitles(altNames)
             .build()
+        altTitles = altNames
         status = when (this@WorkDto.status?.lowercase()) {
             "activo" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED

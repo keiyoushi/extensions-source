@@ -73,10 +73,12 @@ class MangaDetail(
         description = MarkdownDescription.Builder()
             .info(tipo, rank?.let { "$it° rank" }, ano?.toString())
             .description(sinopse)
-            .field("Estúdio", estudio)
-            .field("Dia de lançamento", dia?.takeUnless { it == "Não Definido" })
-            .altTitles(alternativo?.split(", ").orEmpty(), "Alternativo")
             .build(),
+        altTitles = alternativo?.split(", ").orEmpty(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Estúdio", estudio),
+            SManga.ExtraInfo("Dia de lançamento", dia?.takeUnless { it == "Não Definido" }),
+        ),
         genres = (listOf(tipo) + generos.map { it.name }),
     )
 }

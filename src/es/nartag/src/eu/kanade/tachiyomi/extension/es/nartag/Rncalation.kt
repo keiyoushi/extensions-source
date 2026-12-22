@@ -120,9 +120,9 @@ abstract class Rncalation :
                 }
             } ?: SManga.Status.UNKNOWN,
             description = MarkdownDescription.Builder()
-                .rating(document.selectFirst("#global-rating-badge")?.text()?.removeSurrounding("(", ")")?.toDoubleOrNull())
                 .description(document.selectFirst("#comic-description"))
                 .build(),
+            rating = SManga.Rating.of(document.selectFirst("#global-rating-badge")?.text()?.removeSurrounding("(", ")")?.toDoubleOrNull(), max = 10),
             genres = document.select("span.inline-flex.items-center.rounded").map { it.text() }.filter { it != statusText } +
                 info["Géneros"]?.split(",")?.map { it.trim() }.orEmpty(),
         )

@@ -66,8 +66,8 @@ class WorkDetailsDto(
         author = usuarios?.nome
         description = MarkdownDescription.Builder()
             .description(descricao)
-            .altTitles(listOfNotNull(tituloEn))
             .build()
+        altTitles = listOfNotNull(tituloEn)
         genres = listOfNotNull(generoPrincipal?.nome, generoSecundario?.nome)
         status = when (this@WorkDetailsDto.status) {
             "Em produção" -> SManga.Status.ONGOING

@@ -37,8 +37,8 @@ class EntryDto(
         genres = tags
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(this@EntryDto.altTitles)
             .build()
+        altTitles = this@EntryDto.altTitles
         status = this@EntryDto.status.orEmpty().lowercase().let {
             when {
                 "emisión" in it -> SManga.Status.ONGOING

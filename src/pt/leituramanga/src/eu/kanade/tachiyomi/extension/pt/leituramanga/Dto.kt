@@ -45,8 +45,8 @@ class MangaDto(
         author = authors?.joinToString { it.name },
         description = MarkdownDescription.Builder()
             .description(description)
-            .altTitles(alternativeTitles.orEmpty(), "Títulos alternativos")
             .build(),
+        altTitles = alternativeTitles.orEmpty(),
         genres = genres?.map { it.name }.orEmpty(),
         status = when (status) {
             0, 1 -> SManga.Status.ONGOING
