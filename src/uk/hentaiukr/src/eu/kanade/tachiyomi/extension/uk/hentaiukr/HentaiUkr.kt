@@ -235,7 +235,7 @@ abstract class HentaiUkr : KeiSource() {
 
     companion object {
         private const val PAGINATION = 30
-        private val NUMBER_REGEX = """[\d.,]+""".toRegex()
+        private val NUMBER_REGEX = """\b\d+(?:[.,]\d+)?\b""".toRegex()
         private val TITLE_SUFFIX_REGEX = """[-:,.]?\s+[-–—(\[|,\s]*(?:розділ|роз\.|додаток|номер|епізод|глава|день|том|частина|ч\.)?\s*[\d.,]+[])]?$""".toRegex(RegexOption.IGNORE_CASE)
     }
 }
