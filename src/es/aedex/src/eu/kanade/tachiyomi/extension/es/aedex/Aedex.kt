@@ -78,13 +78,24 @@ abstract class Aedex : Catharsis() {
     ): SMangaUpdate {
         val uuid = manga.memo.getStringOrNull(MEMO_UUID) ?: seriesUuid(manga.url)
         val update = super.getMangaUpdate(SManga(url = uuid, title = manga.title), chapters, fetchDetails, fetchChapters)
+        // An entry keeps the key it was stored under, its uuid when an older version opened it from a link
         return SMangaUpdate(
-            manga = { update.manga().apply { memo = uuidMemo(uuid) } },
-            chapters = { update.chapters().onEach { it.memo = uuidMemo(uuid) } },
+            manga = {
+                update.manga().apply {
+                    url = manga.url
+                    memo = uuidMemo(uuid)
+                }
+            },
+            chapters = {
+                update.chapters().onEach {
+                    it.url = "${manga.url}/${it.url.substringAfterLast('/')}"
+                    it.memo = uuidMemo(uuid)
+                }
+            },
         )
     }
 
-    // The site's own search finds a series by its slug. One first opened from a link can be stored under its uuid
+    // The site's own search finds a series by its slug, not by a uuid
     private suspend fun seriesUuid(key: String): String {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder().addQueryParameter("name", key).build()
         return client.get(url, apiHeaders, Fetch.XHR).parseAs<SeriesListDto>().data.firstOrNull { it.slug == key }?.uuid ?: key
