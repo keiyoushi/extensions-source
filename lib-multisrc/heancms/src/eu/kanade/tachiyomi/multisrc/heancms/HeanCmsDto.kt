@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.multisrc.heancms
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -63,7 +64,7 @@ class HeanCmsSeriesDto(
     val title: String,
     private val tags: List<HeanCmsTagDto>? = emptyList(),
     @SerialName("alternative_names") private val alternativeNames: String? = null,
-    private val rating: Float? = null,
+    private val rating: Double?,
     @SerialName("ratings_count") private val ratingsCount: Int? = null,
     @SerialName("release_schedule") private val releaseSchedule: Map<String, Boolean>? = null,
     @SerialName("release_year") private val releaseYear: String? = null,
@@ -85,15 +86,23 @@ class HeanCmsSeriesDto(
         coverPath: String,
         mangaSubDirectory: String,
         format: String,
+        ratingMax: Int,
     ): SManga = SManga.create().apply {
         title = this@HeanCmsSeriesDto.title
         author = this@HeanCmsSeriesDto.author?.toCreditOrNull()
         artist = studio?.toCreditOrNull()
         description = buildDescription()
+        altTitles = alternativeNames?.split("|", "\n")?.filter { it.trim() != title }.orEmpty()
+        rating = SManga.Rating.of(this@HeanCmsSeriesDto.rating, max = ratingMax, votes = ratingsCount)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Updates", updateDays()),
+            SManga.ExtraInfo("Released", releaseYear),
+        )
         genres = tags.orEmpty()
             .map(HeanCmsTagDto::name)
             .sorted()
             .plus(format)
+        originalLanguage = comicTypeLanguage(badge)
         thumbnailUrl = thumbnail.ifEmpty { null }
             ?.toAbsoluteThumbnailUrl(cdnUrl, coverPath)
         status = this@HeanCmsSeriesDto.status?.toStatus() ?: SManga.Status.UNKNOWN
@@ -101,42 +110,21 @@ class HeanCmsSeriesDto(
         memo = buildJsonObject { put(FORMAT_MEMO, format) }
     }
 
-    private fun buildDescription(): String = buildString {
-        val descriptionBody = description?.let(Jsoup::parseBodyFragment)
-        descriptionBody?.select("p")
-            ?.joinToString("\n\n") { it.text() }
-            ?.ifEmpty { descriptionBody.text().replace("\n", "\n\n") }
-            ?.takeUnless { it == "-" }
-            ?.let(::append)
-
-        val info = listOfNotNull(
-            rating?.let { rating ->
-                "Rating: %.2f".format(Locale.ROOT, rating) + (ratingsCount?.let { " ($it ratings)" } ?: "")
-            },
-            releaseSchedule
-                ?.takeIf { status == "Ongoing" }
-                ?.filterValues { it }
-                ?.keys
-                ?.mapNotNull(WEEKDAYS::get)
-                ?.sortedBy(DayOfWeek::getValue)
-                ?.takeIf { it.isNotEmpty() }
-                ?.joinToString(prefix = "Updates: ") { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) },
-            releaseYear?.takeIf { it.isNotBlank() }?.let { "Released: $it" },
-        )
-        if (info.isNotEmpty()) {
-            if (isNotEmpty()) append("\n\n")
-            info.joinTo(this, "\n")
-        }
-
-        val altNames = alternativeNames?.split("|")
-            ?.map(String::trim)
-            ?.filter { it.isNotEmpty() && it != title }
-        if (!altNames.isNullOrEmpty()) {
-            if (isNotEmpty()) append("\n\n")
-            append("Alternative names:\n")
-            altNames.joinTo(this, "\n") { "- $it" }
-        }
+    private fun buildDescription(): String? {
+        val descriptionBody = description?.let(Jsoup::parseBodyFragment) ?: return null
+        return descriptionBody.select("p")
+            .joinToString("\n\n") { it.text() }
+            .ifEmpty { descriptionBody.text().replace("\n", "\n\n") }
+            .takeUnless { it == "-" }
     }
+
+    private fun updateDays(): String? = releaseSchedule
+        ?.takeIf { status == "Ongoing" }
+        ?.filterValues { it }
+        ?.keys
+        ?.mapNotNull(WEEKDAYS::get)
+        ?.sortedBy(DayOfWeek::getValue)
+        ?.joinToString { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }
 }
 
 @Serializable
@@ -227,7 +215,7 @@ private fun String.toAbsoluteThumbnailUrl(cdnUrl: String, coverPath: String): St
 fun String.toStatus(): SManga.Status = when (this) {
     "Ongoing" -> SManga.Status.ONGOING
     "Hiatus" -> SManga.Status.ON_HIATUS
-    "Dropped" -> SManga.Status.CANCELLED
+    "Dropped" -> SManga.Status.DROPPED
     "Completed", "Finished" -> SManga.Status.COMPLETED
     else -> SManga.Status.UNKNOWN
 }
