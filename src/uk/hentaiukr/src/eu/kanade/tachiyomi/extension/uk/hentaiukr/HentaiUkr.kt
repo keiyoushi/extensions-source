@@ -49,13 +49,13 @@ abstract class HentaiUkr : KeiSource() {
             .build()
     }
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList(page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchMangaList(query, filters)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchMangaList(page, query, filters)
 
-    private suspend fun fetchMangaList(query: String? = null, filters: FilterList? = null): MangasPage {
+    private suspend fun fetchMangaList(page: Int, query: String? = null, filters: FilterList? = null): MangasPage {
         val list = client.get("$baseUrl/search/objects.json", Fetch.XHR)
             .parseAs<MangaList>()
             .toSManga(baseUrl)
@@ -96,7 +96,10 @@ abstract class HentaiUkr : KeiSource() {
             }
         }
 
-        return MangasPage(mutableList, false)
+        val pageManga = mutableList.drop((page - 1) * PAGINATION).take(PAGINATION)
+        val hasNextPage = page * PAGINATION < mutableList.size
+
+        return MangasPage(pageManga, hasNextPage)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -220,6 +223,7 @@ abstract class HentaiUkr : KeiSource() {
     }
 
     companion object {
+        private const val PAGINATION = 25
         private val NUMBER_REGEX = """\b\d+(?:[.,]\d+)?\b""".toRegex()
         private val TITLE_SUFFIX_REGEX = """[-:,.]?\s+[-–—(\[|,\s]*(?:розділ|роз\.|додаток|номер|епізод|глава|день|том|частина|ч\.)?\s*[\d.,]+[])]?$""".toRegex(RegexOption.IGNORE_CASE)
     }
