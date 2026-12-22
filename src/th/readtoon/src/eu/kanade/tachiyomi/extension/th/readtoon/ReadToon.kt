@@ -15,6 +15,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesEncrypt
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.evpBytesToKey
 import keiyoushi.utils.extractNextJs
@@ -83,7 +84,7 @@ abstract class ReadToon : KeiSource() {
 
     // As in the site's reader, the image list is CryptoJS-encrypted with keys that come with it
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.name.startsWith("🔒")) return emptyList()
+        if (chapter.memo["locked"]?.booleanOrNull == true) return emptyList()
         val chapterUrl = getChapterUrl(chapter)
         val slug = chapter.url.substringBefore("/")
         val number = chapter.url.substringAfter("/").toDouble()

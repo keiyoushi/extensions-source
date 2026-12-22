@@ -5,6 +5,8 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.jsoup.Jsoup
 import kotlin.time.Instant
 
@@ -40,8 +42,8 @@ class ContentDto(
             "COMPLETED" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(if (ratingTotal > 0) ratingValue / ratingTotal else null, max = 5, votes = ratingTotal)
         description = MarkdownDescription.Builder()
-            .rating(if (ratingTotal > 0) ratingValue / ratingTotal else null, max = 5, votes = ratingTotal)
             .description(this@ContentDto.description?.let { Jsoup.parseBodyFragment(it).body() })
             .build()
     }
@@ -62,13 +64,15 @@ class EpisodeDto(
     private val publishedAt: String? = null,
 ) {
     fun toSChapter(slug: String, locked: Boolean) = SChapter.create().apply {
-        val number = no.toString().removeSuffix(".0")
-        val label = "ตอนที่ $number"
-        url = "/content/$slug/episode/$number"
+        val numberString = no.toString().removeSuffix(".0")
+        val label = "ตอนที่ $numberString"
+        url = "/content/$slug/episode/$numberString"
         name = listOfNotNull(label, this@EpisodeDto.name?.takeIf { it.isNotBlank() && it != label })
             .joinToString(" ")
-            .let { if (locked) "🔒 $it" else it }
-        chapterNumber = no.toFloat()
+        if (locked) contentAccess = SChapter.ContentAccess.Locked
+        // Apps without tachiyomix 1.7 don't give contentAccess back in getPageList, memo always survives
+        memo = buildJsonObject { put("locked", locked) }
+        number = no
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Toonjai"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {

@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.extractNextJsRsc
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -78,7 +79,7 @@ abstract class Toonjai : KeiSource() {
         .takeIf { host.removePrefix("www.") == baseUrl.toHttpUrl().host }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.name.startsWith("🔒")) return emptyList()
+        if (chapter.memo["locked"]?.booleanOrNull == true) return emptyList()
         val reader = getRsc(getChapterUrl(chapter).toHttpUrl()).extractNextJsRsc<ReaderDto>()!!
         if (reader.isRestricted) return emptyList()
         return reader.images.mapIndexed { i, image -> Page(i, imageUrl = image) }
