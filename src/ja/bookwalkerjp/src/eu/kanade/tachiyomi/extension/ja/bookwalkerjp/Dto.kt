@@ -24,11 +24,13 @@ class DetailsResponse(
         description = MarkdownDescription.Builder()
             .description(productExplanationShort)
             .description(productExplanationDetails)
-            .altTitles(listOfNotNull(seriesNameKana))
-            .field("Publisher", companyName)
-            .field("Label", labelName)
             .description(copyRightString)
             .build()
+        altTitles = listOfNotNull(seriesNameKana)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", companyName),
+            SManga.ExtraInfo("Label", labelName),
+        )
         thumbnailUrl = coverImageUrl
     }
 }

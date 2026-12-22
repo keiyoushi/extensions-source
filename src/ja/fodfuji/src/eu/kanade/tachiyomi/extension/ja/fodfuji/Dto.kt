@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.ja.fodfuji
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -80,12 +81,8 @@ class BookDetail(
         title = bookName
         thumbnailUrl = thumbnail
         author = authors?.joinToString { it.name }
-        description = buildString {
-            bookReviewLong?.let { append(Jsoup.parseBodyFragment(it).text()) }
-            if (publishers != null) {
-                append("\n\nPublisher: ${publishers.joinToString { it.name }}")
-            }
-        }
+        description = bookReviewLong?.let { Jsoup.parseBodyFragment(it).toMarkdown() }
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publishers.orEmpty().map { it.name }))
         genres = buildList {
             this@BookDetail.genres?.mapTo(this) { it.name }
             subGenres?.mapTo(this) { it.name }
@@ -131,12 +128,12 @@ class BookSery(
         get() = isFree != true && isPurchased != true
 
     fun toSChapter() = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
         val preview = if (isSample == true && isLocked) "(Preview) " else ""
         url = episodeId
-        name = lock + preview + bookName
+        name = preview + bookName
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = dateFormat.tryParseDateTime(episodePriceStart)
-        chapterNumber = episodeCount?.toFloat() ?: -1f
+        number = episodeCount?.toDouble() ?: Double.NaN
         memo = buildJsonObject {
             put("bookId", bookId)
         }

@@ -29,10 +29,8 @@ class ApiTitle(
         url = "/detail/$slug"
         title = name
         author = authors
-        description = buildString {
-            this@ApiTitle.description?.let { append(it) }
-            altTitle?.takeIf { it.isNotEmpty() }?.let { append("\n\nAlternative Title: $it") }
-        }
+        description = this@ApiTitle.description
+        altTitles = listOfNotNull(altTitle)
         thumbnailUrl = thumbnail
     }
 }

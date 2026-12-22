@@ -115,27 +115,10 @@ class GetTitle(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         title = name
         author = authors?.joinToString { it.name }
-        description = buildString {
-            this@GetTitle.description?.let { append(it) }
-
-            val altTitles = listOfNotNull(
-                nameHiragana?.takeIf { it.isNotEmpty() },
-                nameKatakana?.takeIf { it.isNotEmpty() },
-            )
-
-            if (altTitles.isNotEmpty()) {
-                append("\n\nAlternative Titles:\n")
-                append(altTitles.joinToString("\n") { "- $it" })
-            }
-
-            label?.publisher?.name?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nPublisher: $it")
-            }
-
-            if (isAdult == true) {
-                append("\n\n18+")
-            }
-        }
+        description = this@GetTitle.description
+        if (isAdult == true) contentRating = SManga.ContentRating.Adults
+        altTitles = listOfNotNull(nameHiragana, nameKatakana)
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", label?.publisher?.name))
         genres = buildList {
             this@GetTitle.genre?.name?.let { add(it) }
             tags?.mapTo(this) { it.name }
@@ -182,7 +165,7 @@ class ChapterEdge(
 
 @Serializable
 class ChapterNode(
-    @JsonNames("volume_number", "chapter_number") private val number: Float?,
+    @JsonNames("volume_number", "chapter_number") private val number: Double?,
     private val name: String,
     @SerialName("consumption_coin") private val consumptionCoin: Int?,
     @SerialName("opend_at") private val opendAt: String?,
@@ -195,11 +178,15 @@ class ChapterNode(
         get() = consumptionCoin != 0 && isPurchase != true && (campaignCoin?.consumptionCoin != 0 || isAvailableForSale != true)
 
     fun toSChapter(type: String) = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
         url = slug
-        name = lock + this@ChapterNode.name
+        name = this@ChapterNode.name
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = Instant.tryParse(opendAt)
-        chapterNumber = this@ChapterNode.number ?: -1f
+        if (type == "volume") {
+            volume = this@ChapterNode.number?.toInt()
+        } else {
+            number = this@ChapterNode.number ?: Double.NaN
+        }
         memo = buildJsonObject {
             put("type", type)
         }

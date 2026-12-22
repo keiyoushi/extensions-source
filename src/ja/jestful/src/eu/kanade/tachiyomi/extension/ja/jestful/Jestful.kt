@@ -13,6 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -129,15 +130,14 @@ abstract class Jestful : KeiSource() {
         thumbnailUrl = fullResCover(document.selectFirst(".manga-detail-poster img")?.absUrl("src"))
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#synopsis-content")?.text())
-            .apply {
-                ratingParts(document)?.let { (score, votes) -> rating(score, max = 5, votes = votes) }
-                field("Followers", metaValue(document, "Followers"))
-                field("Magazine", metaValue(document, "Magazine"))
-                field("Views", metaValue(document, "Views"))
-                field("Year", metaValue(document, "Released"))
-            }
-            .altTitles(altTitles(document), label = "Associated Name(s)")
             .build()
+        stats = SManga.Stats(views = metaValue(document, "Views")?.parseCount(), followers = metaValue(document, "Followers")?.parseCount())
+        rating = ratingParts(document)?.let { (score, votes) -> SManga.Rating.of(score, max = 5, votes = votes) }
+        altTitles = altTitles(document)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Magazine", metaValue(document, "Magazine")),
+            SManga.ExtraInfo("Year", metaValue(document, "Released")),
+        )
     }
 
     // ================================ Chapters ==============================

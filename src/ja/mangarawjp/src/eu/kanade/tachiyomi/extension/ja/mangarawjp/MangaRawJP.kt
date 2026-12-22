@@ -95,8 +95,8 @@ abstract class MangaRawJP : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".description"))
-            .altTitles(info.selectFirst("h6")?.text()?.split(",").orEmpty().map { it.trim() }.filter { it.isNotEmpty() && it != title }.distinct())
             .build()
+        altTitles = info.selectFirst("h6")?.text()?.split(",").orEmpty().map { it.trim() }.filter { it.isNotEmpty() && it != title }.distinct()
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select(".m-list li.item a").map {
