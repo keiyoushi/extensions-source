@@ -431,8 +431,8 @@ abstract class MangaBox :
         val descElement = document.selectFirst(descriptionSelector)?.clone()?.apply { select("h2").remove() }
         description = MarkdownDescription.Builder()
             .description(descElement, keepNewlines = true)
-            .altTitles(listOfNotNull(altNames))
             .build()
+        altTitles = listOfNotNull(altNames)
         thumbnailUrl = document.selectFirst(thumbnailSelector)?.attr("abs:src")
     }
 
@@ -468,7 +468,7 @@ abstract class MangaBox :
                 url = apiChapterPageUrl
                     .replace("__MANGA__", slug)
                     .replace("__CHAPTER__", chapterSlug)
-                apiChapter.chapterNum?.let { chapterNumber = it }
+                apiChapter.chapterNum?.let { number = it }
                 scanlators = listOf(baseUrl.replace("https://", ""))
                 dateUpload = dateFormat.tryParseDateTime(apiChapter.updatedAt, ZoneOffset.UTC)
                     .takeIf { it > 0L }
