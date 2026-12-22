@@ -196,12 +196,12 @@ abstract class ZinMangaArt : KeiSource() {
         val release = document.selectFirst(".post-status .post-content_item:has(.summary-heading h5:containsOwn(Release)) .summary-content")
             ?.textOrNull()
         description = MarkdownDescription.Builder()
-            .rating(rating, max = 5, votes = ratingVotes)
             .description(mainPlot)
             .field("View", viewCount)
-            .field("Release", release)
-            .altTitles(altTitles)
             .build()
+        this.rating = SManga.Rating.of(rating, max = 5, votes = ratingVotes)
+        this.altTitles = altTitles
+        extraInfo = listOf(SManga.ExtraInfo("Release", release))
     }
 
     private suspend fun fetchChapters(manga: SManga): List<SChapter> {

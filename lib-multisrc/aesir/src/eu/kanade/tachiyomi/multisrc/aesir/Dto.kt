@@ -51,9 +51,9 @@ class ComicDto(
         artist = this@ComicDto.artist
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
-            .field("Year", year?.toString())
-            .altTitles(this@ComicDto.altTitles)
             .build()
+        altTitles = this@ComicDto.altTitles
+        extraInfo = listOf(SManga.ExtraInfo("Year", year?.toString()))
         genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + this@ComicDto.genres.map { it.name })
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING

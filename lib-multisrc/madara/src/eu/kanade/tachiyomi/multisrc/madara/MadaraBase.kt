@@ -250,8 +250,8 @@ abstract class MadaraBase : KeiSource() {
             artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null },
             description = MarkdownDescription.Builder()
                 .apply { descriptionParagraphs(document).forEach(::markdown) }
-                .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
                 .build(),
+            altTitles = listOfNotNull(alternative),
             thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) },
             status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN,
             genres = buildList {

@@ -431,8 +431,8 @@ abstract class MangaBox :
         val descElement = document.selectFirst(descriptionSelector)?.clone()?.apply { select("h2").remove() }
         description = MarkdownDescription.Builder()
             .description(descElement, keepNewlines = true)
-            .altTitles(listOfNotNull(altNames))
             .build()
+        altTitles = listOfNotNull(altNames)
         thumbnailUrl = document.selectFirst(thumbnailSelector)?.attr("abs:src")
     }
 

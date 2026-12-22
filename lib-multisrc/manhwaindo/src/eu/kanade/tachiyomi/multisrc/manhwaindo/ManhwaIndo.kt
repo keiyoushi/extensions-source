@@ -99,16 +99,16 @@ abstract class ManhwaIndo : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(document.statValue("skor")?.toDoubleOrNull())
             .info(
                 type,
                 document.metaValue("Tahun Rilis"),
                 document.statValue("dilihat")?.let { "$it dilihat" },
             )
             .description(document.selectFirst(".bm-synopsis__body"))
-            .field("Serialisasi", document.metaValue("Serialisasi"))
-            .altTitles(document.selectFirst(".bm-series__alt")?.text()?.split(",")?.map { it.trim() }.orEmpty(), "Judul Alternatif")
             .build()
+        rating = SManga.Rating.of(document.statValue("skor")?.toDoubleOrNull(), max = 10)
+        extraInfo = listOf(SManga.ExtraInfo("Serialisasi", document.metaValue("Serialisasi")))
+        altTitles = document.selectFirst(".bm-series__alt")?.text()?.split(",")?.map { it.trim() }.orEmpty()
     }
 
     private fun Document.metaValue(label: String) = selectFirst(".bm-meta div:has(> dt:containsOwn($label)) > dd")?.textOrNull()

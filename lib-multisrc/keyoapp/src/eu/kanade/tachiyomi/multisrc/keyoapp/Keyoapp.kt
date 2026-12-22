@@ -149,8 +149,8 @@ abstract class Keyoapp : KeyoappBase() {
 
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(descriptionSelector))
-            .altTitles(document.select(altNameSelector).eachText().filter { it != "No alternative titles." })
             .build()
+        altTitles = document.select(altNameSelector).eachText().filter { it != "No alternative titles." }
     }
 
     protected open val paidChapterSelector: String = "img[alt~=Coin]"

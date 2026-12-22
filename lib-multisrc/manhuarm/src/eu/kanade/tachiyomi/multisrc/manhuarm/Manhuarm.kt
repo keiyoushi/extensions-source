@@ -193,8 +193,8 @@ abstract class Manhuarm :
         }.distinctBy(String::lowercase)
         description = MarkdownDescription.Builder()
             .description(selectFirst(".summary__content"))
-            .altTitles(selectFirst("#mrm-hero-alt-text")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty())
             .build()
+        altTitles = selectFirst("#mrm-hero-alt-text")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty()
         status = when (summaryContent("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -89,8 +89,8 @@ abstract class Zing : ZingBase() {
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(descriptionSelector))
-            .altTitles(altTitles)
             .build()
+        this.altTitles = altTitles
     }
 
     override fun parseChapters(document: Document) = document.select(".chapter-box h4 a").map { link ->

@@ -125,13 +125,13 @@ abstract class Dm5 :
         artist = author
         genres = details.select("p.tip a").eachText()
         description = MarkdownDescription.Builder()
-            .rating(details.selectFirst("p.title span.score")?.text()?.removeSuffix("分")?.toDoubleOrNull())
             .description(
                 details.selectFirst("p.content")?.let {
                     it.ownText() + it.selectFirst("span")?.ownText().orEmpty()
                 },
             )
             .build()
+        rating = SManga.Rating.of(details.selectFirst("p.title span.score")?.text()?.removeSuffix("分")?.toDoubleOrNull(), max = 10)
         status = when (details.selectFirst("p.tip > span > span")?.text()) {
             "连载中" -> SManga.Status.ONGOING
             "已完结" -> SManga.Status.COMPLETED

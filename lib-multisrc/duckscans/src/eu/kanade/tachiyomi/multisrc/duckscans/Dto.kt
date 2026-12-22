@@ -60,8 +60,8 @@ class SeriesDto(
         }
         description = MarkdownDescription.Builder()
             .description(about)
-            .altTitles(alternativeNames.filterNot { it.equals(title, ignoreCase = true) })
             .build()
+        altTitles = alternativeNames.filterNot { it.equals(title, ignoreCase = true) }
     }
 
     // "Bilinmiyor" and "Güncellenecek..." stand for an unknown author ("unknown", "to be updated")

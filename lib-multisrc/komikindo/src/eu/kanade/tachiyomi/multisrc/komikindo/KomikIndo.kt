@@ -86,8 +86,8 @@ abstract class KomikIndo : KeiSource() {
         status = parseStatus(document.info("Status"))
         description = MarkdownDescription.Builder()
             .description(document.select("div.desc > .entry-content-single p").text().substringAfter("bercerita tentang "))
-            .altTitles(document.info("Judul Alternatif")?.split(", ").orEmpty(), "Judul Alternatif")
             .build()
+        altTitles = document.info("Judul Alternatif")?.split(", ").orEmpty()
     }
 
     private fun Document.info(vararg labels: String) = labels.firstNotNullOfOrNull { selectFirst(".infox .spe span:has(> b:containsOwn($it))") }
