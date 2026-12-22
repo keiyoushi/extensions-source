@@ -110,9 +110,9 @@ abstract class BacaKomikPics : KeiSource() {
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(synopsis?.field("Alternatif"))
         description = MarkdownDescription.Builder()
             .description(synopsis?.field("Sinopsis"))
-            .altTitles(listOfNotNull(synopsis?.field("Alternatif")))
             .build()
     }
 
@@ -133,7 +133,7 @@ abstract class BacaKomikPics : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(chapter.url)
                 name = chapter.title
-                chapterNumber = chapterNumberRegex.find(chapter.title)?.value?.toFloatOrNull() ?: -1f
+                number = chapterNumberRegex.find(chapter.title)?.value?.toDoubleOrNull() ?: Double.NaN
             }
         }.reversed()
     }

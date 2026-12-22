@@ -14,6 +14,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.string
 import kotlinx.serialization.json.JsonElement
@@ -99,6 +100,7 @@ abstract class KomikAV : KeiSource() {
         author = document.select("p:containsOwn(Author) ~ p").joinToString { it.text() }
         val type = document.selectFirst("div.rounded-l-full")?.text()
         genres = (listOfNotNull(type) + document.select("a[href^=\"/tax/genre/\"]").map { it.text() })
+        originalLanguage = comicTypeLanguage(type)
         status = when (document.selectFirst("div.rounded-r-full")?.text()?.lowercase()) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED

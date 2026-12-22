@@ -141,16 +141,18 @@ abstract class NarasiNinja : KeiSource() {
 
     private val chapterNumberRegex = Regex("""(\d+)(?:[._-](\d+))?""")
 
-    private fun parseChapterNumber(raw: String): Float {
-        val match = chapterNumberRegex.find(raw.trim()) ?: return -1f
-        val major = match.groupValues[1].toIntOrNull() ?: return -1f
+    private fun parseChapterNumber(raw: String): Double {
+        val match = chapterNumberRegex.find(raw.trim()) ?: return Double.NaN
+        val major = match.groupValues[1].toIntOrNull() ?: return Double.NaN
         val minor = match.groupValues[2].toIntOrNull()
         return if (minor != null) {
-            "$major.$minor".toFloat()
+            "$major.$minor".toDouble()
         } else {
-            major.toFloat()
+            major.toDouble()
         }
     }
+
+    private fun SChapter.sortNumber(): Double = number?.takeUnless { it.isNaN() } ?: Double.NEGATIVE_INFINITY
 
     private fun chapterListParse(document: Document): List<SChapter> {
         return document.select("#chapterlist li, .eplister li").mapNotNull { li ->
@@ -164,14 +166,14 @@ abstract class NarasiNinja : KeiSource() {
                 name = nameText
                 dateUpload = li.selectFirst(".chapterdate")?.text()
                     ?.let { dateFormat.tryParseDate(it, zoneJakarta) } ?: 0L
-                chapterNumber = parseChapterNumber(
+                number = parseChapterNumber(
                     li.attr("data-num").ifEmpty {
                         name.substringAfterLast(" ")
                     },
                 )
             }
         }.distinctBy { it.url }
-            .sortedByDescending { it.chapterNumber }
+            .sortedByDescending { it.sortNumber() }
     }
 
     // ======================== Pages ==========================

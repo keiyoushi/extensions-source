@@ -76,10 +76,15 @@ class TitleDto(
             else -> SManga.Status.UNKNOWN
         },
         genres = (listOfNotNull(TYPES[language], demographic?.replaceFirstChar(Char::uppercase)) + tags),
+        originalLanguage = when (language) {
+            "" -> null
+            "zh-hk" -> "zh-HK"
+            else -> language
+        },
+        altTitles = listOf(altTitle),
+        externalLinks = listOf(SManga.ExternalLink("MangaDex", "https://mangadex.org/title/$id")),
         description = MarkdownDescription.Builder()
             .description(descId.ifEmpty { desc["en"] })
-            .altTitles(listOf(altTitle), "Judul Alternatif")
-            .links(listOf("MangaDex" to "https://mangadex.org/title/$id"), "Tautan")
             .build(),
         initialized = true,
     )
@@ -103,7 +108,7 @@ class ChapterDto(
             chapterNumber?.takeIf { it.isNotEmpty() }?.let { "Chapter $it" },
             chapterTitle?.takeIf { it.isNotEmpty() },
         ).joinToString(" - ").ifEmpty { "Oneshot" },
-        chapterNumber = chapterNumber?.toFloatOrNull() ?: -1f,
+        number = chapterNumber?.toDoubleOrNull() ?: Double.NaN,
         scanlators = listOfNotNull(scanlator?.takeIf { it.isNotEmpty() }),
         dateUpload = Instant.tryParse(createdAt),
     )

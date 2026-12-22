@@ -46,13 +46,8 @@ class MangaDto(
         thumbnailUrl = coverImageUrl?.toImageUrl()
         author = this@MangaDto.author?.trim()?.takeIf { it.isNotEmpty() }
         artist = this@MangaDto.artist?.trim()?.takeIf { it.isNotEmpty() }
-        description = buildString {
-            this@MangaDto.description?.trim()?.takeIf { it.isNotEmpty() }?.let(::append)
-            titleAlt?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative title:\n- ").append(it)
-            }
-        }
+        description = this@MangaDto.description
+        altTitles = listOfNotNull(titleAlt)
         genres = (listOfNotNull(type) + this@MangaDto.genres.map { it.name })
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
@@ -70,15 +65,16 @@ class GenreDto(
 
 @Serializable
 class ChapterDto(
-    @SerialName("chapter_number") private val chapterNumber: Float,
+    @SerialName("chapter_number") private val chapterNumber: Double,
     private val isPremium: Boolean = false,
     val createdAt: String,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
-        url = "$slug/$number"
-        name = if (isPremium) "🔒 Chapter $number" else "Chapter $number"
-        chapterNumber = this@ChapterDto.chapterNumber
+        val numberString = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
+        url = "$slug/$numberString"
+        name = "Chapter $numberString"
+        if (isPremium) contentAccess = SChapter.ContentAccess.Locked
+        number = this@ChapterDto.chapterNumber
         dateUpload = Instant.tryParse(createdAt)
     }
 }

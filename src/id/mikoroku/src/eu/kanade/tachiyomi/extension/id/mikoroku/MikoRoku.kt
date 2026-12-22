@@ -267,6 +267,7 @@ abstract class MikoRoku : KeiSource() {
     private fun ChapterRow.toSChapter(slug: String, pagesChapterId: String?) = SChapter.create().apply {
         url = "$slug/${this@toSChapter.number}"
         name = this@toSChapter.name
+        number = this@toSChapter.number.toDouble()
         dateUpload = date
         memo = buildJsonObject {
             if (pagesChapterId != null) put("chapterId", pagesChapterId) else put("postId", postId)

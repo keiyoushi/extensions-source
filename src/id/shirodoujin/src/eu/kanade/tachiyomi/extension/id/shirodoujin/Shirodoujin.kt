@@ -7,6 +7,7 @@ import keiyoushi.network.get
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -47,12 +48,7 @@ abstract class Shirodoujin : ZManga() {
         val type = document.selectFirst(".series-badges .type")?.text()
         genres = (document.select(".series-genres a").map { it.text() } + listOfNotNull(type))
             .distinctBy { it.lowercase() }
-        originalLanguage = when (type?.lowercase()) {
-            "manga" -> "ja"
-            "manhwa" -> "ko"
-            "manhua" -> "zh"
-            else -> null
-        }
+        originalLanguage = comicTypeLanguage(type)
         description = document.selectFirst(".series-synopsis p")?.text()
         altTitles = listOfNotNull(document.selectFirst(".series-native-title")?.text())
     }

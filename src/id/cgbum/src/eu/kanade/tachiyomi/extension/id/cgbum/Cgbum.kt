@@ -17,6 +17,7 @@ import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.array
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.int
@@ -128,10 +129,11 @@ abstract class Cgbum : KeiSource() {
             document.selectFirst(".meta-row:has(.meta-label:containsOwn(Tipe)) .meta-value")?.text()?.let(::add)
             document.select(".comic-genres a.genre-pill").mapTo(this) { it.text() }
         },
+        originalLanguage = comicTypeLanguage(document.selectFirst(".meta-row:has(.meta-label:containsOwn(Tipe)) .meta-value")?.text()),
         status = parseStatus(document.selectFirst(".comic-cover .badge-status")?.text()),
+        altTitles = document.selectFirst("p.comic-alt-title")?.text()?.split(",").orEmpty(),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-content"))
-            .altTitles(document.selectFirst("p.comic-alt-title")?.text()?.split(",").orEmpty(), "Judul alternatif")
             .build(),
     )
 
@@ -139,7 +141,7 @@ abstract class Cgbum : KeiSource() {
         SChapter(
             url = getUrlWithoutDomain(element.absUrl("href")),
             name = element.text(),
-            chapterNumber = element.attr("data-chapter-sort").toFloatOrNull() ?: -1f,
+            number = element.attr("data-chapter-sort").toDoubleOrNull() ?: Double.NaN,
         )
     }
 

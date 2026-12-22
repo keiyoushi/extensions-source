@@ -12,6 +12,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -152,24 +153,22 @@ abstract class Shinigami : KeiSource() {
             artist = mangaDetails.taxonomy["Artist"]?.joinToString { it.name }.orEmpty()
             status = mangaDetails.status.toStatus()
             val format = mangaDetails.taxonomy["Format"]?.joinToString { it.name }
+            rating = SManga.Rating.of(
+                mangaDetails.weightedScore
+                    ?.takeIf { it > 0 }
+                    ?.let { String.format(Locale.US, "%.1f", it).toDouble() },
+                max = 10,
+                votes = mangaDetails.ratingCount?.takeIf { it > 0 },
+            )
+            altTitles = mangaDetails.altTitle?.split("|").orEmpty()
             description = MarkdownDescription.Builder()
                 .description(mangaDetails.description)
-                .rating(
-                    mangaDetails.weightedScore
-                        ?.takeIf { it > 0 }
-                        ?.let { String.format(Locale.US, "%.1f", it).toDouble() },
-                    votes = mangaDetails.ratingCount?.takeIf { it > 0 },
-                )
-                .field("Bookmark", mangaDetails.bookmarkCount?.let(::compactCount))
-                .field("Views", mangaDetails.viewCount?.let(::compactCount))
                 .info(format)
-                .altTitles(
-                    mangaDetails.altTitle?.split("|").orEmpty(),
-                    label = "Alternative Title(s)",
-                )
                 .build()
+            stats = SManga.Stats(views = mangaDetails.viewCount, followers = mangaDetails.bookmarkCount)
 
             genres = (mangaDetails.taxonomy["Genre"].orEmpty() + mangaDetails.taxonomy["Format"].orEmpty()).map { it.name }
+            originalLanguage = comicTypeLanguage(mangaDetails.taxonomy["Format"]?.singleOrNull()?.name)
         }
     }
 
@@ -202,7 +201,7 @@ abstract class Shinigami : KeiSource() {
     private fun chapterFromObject(obj: ShinigamiChapterListDataDto): SChapter = SChapter.create().apply {
         dateUpload = Instant.tryParse(obj.date)
         name = "Chapter ${obj.name.toString().removeSuffix(".0")} ${obj.title}".trim()
-        chapterNumber = obj.name.toFloat()
+        number = obj.name
         url = obj.chapterId
     }
 
@@ -271,11 +270,4 @@ abstract class Shinigami : KeiSource() {
             ChapterRangeFilter(),
         )
     }
-}
-
-private fun compactCount(value: Long): String = when {
-    value < 1_000 -> value.toString()
-    value < 1_000_000 -> String.format(Locale.US, "%.1f", value / 1e3) + "K"
-    value < 1_000_000_000 -> String.format(Locale.US, "%.1f", value / 1e6) + "M"
-    else -> String.format(Locale.US, "%.1f", value / 1e9) + "B"
 }
