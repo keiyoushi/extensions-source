@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "ToonLivre"
-    versionCode = 91
-    contentWarning = ContentWarning.SAFE
+    versionCode = 92
+    contentWarning = ContentWarning.MIXED
 
     source {
         baseUrl = "https://toonlivre.net"
