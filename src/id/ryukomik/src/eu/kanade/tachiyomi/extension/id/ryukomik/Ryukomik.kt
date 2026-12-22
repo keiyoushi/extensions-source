@@ -248,7 +248,7 @@ abstract class Ryukomik : KeiSource() {
         "ongoing", "berjalan" -> SManga.Status.ONGOING
         "completed", "tamat", "complete" -> SManga.Status.COMPLETED
         "hiatus" -> SManga.Status.ON_HIATUS
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

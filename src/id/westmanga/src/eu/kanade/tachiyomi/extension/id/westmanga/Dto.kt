@@ -78,11 +78,17 @@ class Manga(
             }
             this@Manga.genres.forEach { add(it.name) }
         }
+        originalLanguage = when (this@Manga.country) {
+            "JP" -> "ja"
+            "CN" -> "zh"
+            "KR" -> "ko"
+            else -> null
+        }
 
         description = MarkdownDescription.Builder()
             .description(this@Manga.synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)
-            .field("Alternative Name", this@Manga.alternativeName)
             .build()
+        altTitles = listOfNotNull(this@Manga.alternativeName)
     }
 }
 
@@ -101,6 +107,7 @@ class Chapter(
         // old urls compatibility
         url = "/$slug/"
         name = "Chapter ${this@Chapter.number}"
+        number = this@Chapter.number.toDoubleOrNull() ?: Double.NaN
         dateUpload = createdAt.time * 1000
     }
 }

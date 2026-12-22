@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Shinigami"
-    versionCode = 86
+    versionCode = 87
     contentWarning = ContentWarning.SAFE
 
     deeplink {

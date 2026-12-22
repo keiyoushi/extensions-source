@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -59,6 +60,7 @@ class MangaDetailDto(
         author = metadata?.author?.joinToString { it.name }
         artist = metadata?.artist?.joinToString { it.name }
         genres = metadata?.genre?.map { it.name }.orEmpty()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@MangaDetailDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -66,12 +68,12 @@ class MangaDetailDto(
             "CANCELLED" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(metadata?.score?.takeIf { it > 0 }, max = 10)
+        altTitles = metadata?.alternateTitles.orEmpty().filterNot { it.equals(title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
-            .rating(metadata?.score?.takeIf { it > 0 })
             .info(type?.lowercase()?.replaceFirstChar { it.uppercase() })
             .separator()
             .description(this@MangaDetailDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(metadata?.alternateTitles.orEmpty().filterNot { it.equals(title, ignoreCase = true) })
             .build()
     }
 }
@@ -97,7 +99,7 @@ class ChapterListDto(
 
 @Serializable
 class ChapterDto(
-    private val number: Float,
+    private val number: Double,
     private val createdAt: String? = null,
 ) {
     // the site's chapter titles repeat the manga title in mixed casing, so the name is built from the number
@@ -105,7 +107,7 @@ class ChapterDto(
         val chapterNumber = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/manga/$mangaSlug/chapter-$chapterNumber"
         name = "Chapter $chapterNumber"
-        this.chapterNumber = this@ChapterDto.number
+        this.number = this@ChapterDto.number
         dateUpload = Instant.tryParse(createdAt)
     }
 }
