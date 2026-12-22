@@ -44,8 +44,8 @@ abstract class JiulingManhua : SinMH() {
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("p.txtDesc")?.text()?.removePrefix("简介："))
-            .altTitles(altTitles, "别名")
             .build()
+        this.altTitles = altTitles
     }
 
     override fun chapterListSelector() = "ul.Drama li > a"

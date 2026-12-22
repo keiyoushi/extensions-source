@@ -79,9 +79,11 @@ class ComicDto(
         status = if (tag.data.any { it.name == "完結" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("出版社", publisher?.name)
-            .field("著作権", copyright)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("出版社", publisher?.name),
+            SManga.ExtraInfo("著作権", copyright),
+        )
     }
 }
 

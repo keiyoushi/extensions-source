@@ -114,9 +114,11 @@ abstract class MusicBookJp :
         status = if (selectFirst("article.main span.completed-flag") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(selectFirst("section.series-outline-section p.text"))
-            .field("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull())
-            .field("Magazine", selectFirst("section.series-additional-section a[href*=magazineDetails]")?.textOrNull())
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull()),
+            SManga.ExtraInfo("Magazine", selectFirst("section.series-additional-section a[href*=magazineDetails]")?.textOrNull()),
+        )
     }
 
     override suspend fun getMangaUpdate(

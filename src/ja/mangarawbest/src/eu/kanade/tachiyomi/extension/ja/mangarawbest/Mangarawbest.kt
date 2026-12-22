@@ -99,8 +99,8 @@ abstract class Mangarawbest : KeiSource() {
                     .filterNot { it.isEmpty() || it.endsWith("Raw free") }
                     .joinToString("\n\n"),
             )
-            .altTitles(field("別名")?.split(",").orEmpty().map { it.trim() }.filter { it.isNotEmpty() && it != title }.distinct())
             .build()
+        altTitles = field("別名")?.split(",").orEmpty().map { it.trim() }.filter { it.isNotEmpty() && it != title }.distinct()
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select("#chapterList a[href]").map {

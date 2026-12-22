@@ -57,11 +57,13 @@ class ComicDto(
                 totalBookmarks?.let { "$it 收藏" },
             )
             .description(description)
-            .field("花号", huaCode)
-            .field("汉化组", translationTeams)
-            .field("骑士", creator?.displayName)
             .field("语言", languages.map { LANGUAGES[it] ?: it })
             .build(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("花号", huaCode),
+            SManga.ExtraInfo("汉化组", translationTeams),
+            SManga.ExtraInfo("骑士", creator?.displayName),
+        ),
         genres = (categories + tags).distinct(),
         status = if (finished) SManga.Status.COMPLETED else SManga.Status.ONGOING,
         memo = buildJsonObject { put("id", id) },

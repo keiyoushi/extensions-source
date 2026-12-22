@@ -133,8 +133,8 @@ abstract class Xsnvshen : KeiSource() {
                 ?.toString()
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#arcbox > p:not(:has(img))")?.textOrNull())
-                .field("照片", photos?.let { "$it 张" })
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("照片", photos?.let { "$it 张" }))
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

@@ -93,8 +93,8 @@ class OfficialWork(
         title = name,
         description = MarkdownDescription.Builder()
             .description(description?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("掲載誌", magazine?.name)
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("掲載誌", magazine?.name)),
         author = author,
         genres = categories?.map { it.name }.orEmpty() + tags?.map { it.name }.orEmpty(),
         thumbnailUrl = image?.mainBig,
