@@ -35,23 +35,13 @@ class Manga(
     fun toSManga() = SManga.create().apply {
         url = MangaUrl(id, slug).toJsonString()
         title = Parser.unescapeEntities(this@Manga.title.rendered, false)
-        val mainDescription = Jsoup.parseBodyFragment(content.rendered).wholeText().trim()
+        description = Jsoup.parseBodyFragment(content.rendered).wholeText().trim()
         // The alternative_title field is comma-separated on the site
-        val altTitles = meta?.meta?.alternativeTitle
+        altTitles = meta?.meta?.alternativeTitle
             ?.split(",")
-            ?.map { Parser.unescapeEntities(it.trim(), false) }
-            ?.filter { it.isNotBlank() && !it.equals(title, ignoreCase = true) }
-            ?.distinct()
+            ?.map { Parser.unescapeEntities(it, false) }
+            ?.filterNot { it.trim().equals(title, ignoreCase = true) }
             .orEmpty()
-
-        description = buildString {
-            append(mainDescription)
-            if (altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative Names:\n")
-                append(altTitles.joinToString("\n") { "- $it" })
-            }
-        }.trim()
         // private featured media embeds as a rest_forbidden error without source_url, yoast still has the cover
         thumbnailUrl = embedded.featuredMedia?.firstOrNull()?.sourceUrl
             ?: yoast?.ogImage?.firstOrNull()?.url
@@ -61,6 +51,14 @@ class Manga(
             addAll(embedded.getTerms("genre"))
             addAll(embedded.getTerms("type"))
         }.toList()
+        originalLanguage = embedded.getTerms("type").firstNotNullOfOrNull {
+            when (it.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
+        }
         status = with(embedded.getTerms("status")) {
             when {
                 contains("Ongoing") -> SManga.Status.ONGOING
