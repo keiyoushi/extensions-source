@@ -59,11 +59,13 @@ class MangaResponseItem(
         author = authors?.joinToString { it.authorNm }
         description = buildString {
             detail.titleExplanationLong?.let { append(Jsoup.parseBodyFragment(it).text()) }
-            detail.magazineNm?.let { append("\n\nMagazine: $it") }
-            detail.labelNm?.let { append("\n\nLabel: $it") }
-            detail.publisherNm?.let { append("\n\nPublisher: $it") }
             if (detail.adultLevel == 1) append("\n\nRating: 18+")
         }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Magazine", detail.magazineNm),
+            SManga.ExtraInfo("Label", detail.labelNm),
+            SManga.ExtraInfo("Publisher", detail.publisherNm),
+        )
         genres = floor?.genres?.map { it.genreNm }.orEmpty()
         thumbnailUrl = baseUrl + (detail.rsThumbnailLL ?: detail.rsThumbnailL ?: detail.rsThumbnailM ?: detail.rsThumbnailS)
     }

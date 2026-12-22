@@ -113,10 +113,8 @@ class MangaDetailsDto(
                 block.data.text?.let { append(Jsoup.parseBodyFragment(it).text(), "\n\n") }
                 block.data.items?.forEach { append("• ", Jsoup.parseBodyFragment(it).text(), "\n") }
             }
-            if (names.isNotEmpty()) {
-                append("別名: ", names.joinToString { it.name })
-            }
         }.trim().ifEmpty { null }
+        altTitles = names.map { it.name }
     }
 
     fun toSChapterList() = chapters.map { it.toSChapter(slug) }

@@ -146,21 +146,9 @@ abstract class YaoiMe :
             else -> SManga.Status.UNKNOWN
         }
 
-        val altTitles = series.alternateName
-        val links = select("section:has(> h2:containsOwn(Read or buy)) a[href]").map { "[${it.text()}](${it.absUrl("href")})" }
-        description = buildString {
-            selectFirst("section:has(> h2:containsOwn(Synopsis)) .prose-text")?.let { append(it.wholeText().trim()) }
-            if (altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                altTitles.joinTo(this, "\n") { "- $it" }
-            }
-            if (links.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Links:\n")
-                links.joinTo(this, "\n") { "- $it" }
-            }
-        }.ifEmpty { null }
+        altTitles = series.alternateName
+        externalLinks = select("section:has(> h2:containsOwn(Read or buy)) a[href]").map { SManga.ExternalLink(it.text(), it.absUrl("href")) }
+        description = selectFirst("section:has(> h2:containsOwn(Synopsis)) .prose-text")?.wholeText()?.trim()
         initialized = true
     }
 

@@ -118,24 +118,12 @@ class GetTitle(
         description = buildString {
             this@GetTitle.description?.let { append(it) }
 
-            val altTitles = listOfNotNull(
-                nameHiragana?.takeIf { it.isNotEmpty() },
-                nameKatakana?.takeIf { it.isNotEmpty() },
-            )
-
-            if (altTitles.isNotEmpty()) {
-                append("\n\nAlternative Titles:\n")
-                append(altTitles.joinToString("\n") { "- $it" })
-            }
-
-            label?.publisher?.name?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nPublisher: $it")
-            }
-
             if (isAdult == true) {
                 append("\n\n18+")
             }
         }
+        altTitles = listOfNotNull(nameHiragana, nameKatakana)
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", label?.publisher?.name))
         genres = buildList {
             this@GetTitle.genre?.name?.let { add(it) }
             tags?.mapTo(this) { it.name }

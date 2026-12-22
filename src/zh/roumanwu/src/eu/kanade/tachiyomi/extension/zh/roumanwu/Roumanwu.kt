@@ -140,14 +140,8 @@ abstract class Roumanwu : KeiSource() {
 
         val alias = info.selectFirst("p.site-book-alias")?.text()
         val synopsis = document.selectFirst("div.site-book-synopsis")?.text().orEmpty()
-        description = buildString {
-            if (!alias.isNullOrEmpty() && alias != title) {
-                append("別名: ")
-                append(alias)
-                append("\n\n")
-            }
-            append(synopsis)
-        }
+        altTitles = listOfNotNull(alias?.takeIf { it != title })
+        description = synopsis
 
         val data = info.select("dl.site-book-data dt").associate { dt ->
             dt.text() to dt.nextElementSibling()?.text().orEmpty()

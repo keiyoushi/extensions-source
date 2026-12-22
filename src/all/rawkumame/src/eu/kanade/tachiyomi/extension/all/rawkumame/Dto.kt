@@ -47,14 +47,8 @@ class SeriesDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            synopsis?.let { append(it) }
-            if (this@SeriesDto.altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                append(this@SeriesDto.altTitles.joinToString("\n") { "• $it" })
-            }
-        }
+        description = synopsis
+        altTitles = this@SeriesDto.altTitles
     }
 
     fun toSChapters(lang: String) = chapters.filter { lang in it.langs }.map { it.toSChapter(slug) }

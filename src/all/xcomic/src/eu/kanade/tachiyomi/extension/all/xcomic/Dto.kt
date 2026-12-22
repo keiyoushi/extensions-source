@@ -193,6 +193,8 @@ class ComicNode(
         return SManga(
             url = url,
             title = displayTitle,
+            altTitles = (listOfNotNull(work.nativeTitle, work.romanizedTitle) + work.altTitles.orEmpty().filterNotNull() + altNames.orEmpty())
+                .map { it.unescapeHtml() },
             author = work.authors?.takeIf { it.isNotEmpty() }?.joinToString(),
             artist = work.artists?.takeIf { it.isNotEmpty() }?.joinToString(),
             genres = buildSet {
@@ -226,62 +228,58 @@ class ComicNode(
                 shikimori = trackingSites?.shikimori,
                 animePlanet = trackingSites?.animePlanet,
             ),
-            description = description(work, displayTitle, lastPublicAt, uploaders),
+            rating = SManga.Rating.of(
+                (work.voteVal ?: work.voteAvg ?: scoreVal)?.takeIf { it > 0 },
+                max = 10,
+                votes = work.voteUsers?.takeIf { it > 0 },
+            ),
+            stats = SManga.Stats(followers = (work.totalFollows ?: follows)?.takeIf { it > 0 }?.toLong()),
+            externalLinks = listOf(
+                SManga.ExternalLink("AniList", trackingSites?.aniList?.let { "https://anilist.co/manga/$it" }),
+                SManga.ExternalLink("MyAnimeList", trackingSites?.myAnimeList?.let { "https://myanimelist.net/manga/$it" }),
+                SManga.ExternalLink("MangaUpdates", trackingSites?.mangaUpdates?.let { "https://www.mangaupdates.com/series/$it" }),
+                SManga.ExternalLink("Kitsu", trackingSites?.kitsu?.let { "https://kitsu.app/manga/$it" }),
+                SManga.ExternalLink("Anime-Planet", trackingSites?.animePlanet?.let { "https://www.anime-planet.com/manga/$it" }),
+                SManga.ExternalLink("Shikimori", trackingSites?.shikimori?.let { "https://shikimori.io/mangas/$it" }),
+                SManga.ExternalLink("MangaBaka", trackingSites?.mangaBaka?.let { "https://mangabaka.org/$it" }),
+            ),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Publication", originalPubFrom?.let { "$it - ${originalPubTill ?: "Ongoing"}" }),
+                SManga.ExtraInfo("Released", work.year?.takeIf { it > 0 && originalPubFrom == null }?.toString()),
+                SManga.ExtraInfo("Region", originalPubZone),
+                SManga.ExtraInfo(
+                    "Read Direction",
+                    when (readDirection) {
+                        "ttb" -> "⬇️ Top To Bottom"
+                        "rtl" -> "⬅️ Right To Left"
+                        "ltr" -> "➡️ Left To Right"
+                        else -> readDirection
+                    },
+                ),
+                SManga.ExtraInfo("Updated", lastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }),
+                SManga.ExtraInfo("Reviews", (work.totalReviews ?: reviews)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Comments", (work.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Chapters", (work.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Uploaders", uploaders),
+                SManga.ExtraInfo("Tags", tags.orEmpty()),
+            ),
+            description = description(work),
         )
     }
 
-    private fun description(work: TitleNodeData, displayTitle: String, lastPublicAt: Long?, uploaders: List<String>): String? {
+    private fun description(work: TitleNodeData): String? {
         val translated = work.translatedLanguages?.filterNotNull()?.takeIf { it.isNotEmpty() }
             ?: listOfNotNull(translatedLanguage)
-        val alternatives = buildList {
-            work.nativeTitle?.let(::add)
-            work.romanizedTitle?.let(::add)
-            addAll(work.altTitles.orEmpty().filterNotNull())
-            addAll(altNames.orEmpty())
-        }.map { it.unescapeHtml().trim() }.filter { it != displayTitle }
-        val trackingSites = work.trackingSites
-        val links = listOf(
-            "AniList" to trackingSites?.aniList?.let { "https://anilist.co/manga/$it" },
-            "MyAnimeList" to trackingSites?.myAnimeList?.let { "https://myanimelist.net/manga/$it" },
-            "MangaUpdates" to trackingSites?.mangaUpdates?.let { "https://www.mangaupdates.com/series/$it" },
-            "Kitsu" to trackingSites?.kitsu?.let { "https://kitsu.app/manga/$it" },
-            "Anime-Planet" to trackingSites?.animePlanet?.let { "https://www.anime-planet.com/manga/$it" },
-            "Shikimori" to trackingSites?.shikimori?.let { "https://shikimori.io/mangas/$it" },
-            "MangaBaka" to trackingSites?.mangaBaka?.let { "https://mangabaka.org/$it" },
-        )
 
         return MarkdownDescription.Builder()
-            .rating((work.voteVal ?: work.voteAvg ?: scoreVal)?.takeIf { it > 0 }, votes = work.voteUsers?.takeIf { it > 0 })
             .info(
                 "🔥 HOT".takeIf { isHot == true },
                 "✨ NEW".takeIf { isNew == true },
             )
             .field("Original", (work.originalLanguage ?: originalLanguage)?.let(::languageName))
             .field("Translated", translated.map(::languageName))
-            .field("Publication", originalPubFrom?.let { "$it - ${originalPubTill ?: "Ongoing"}" })
-            .field("Released", work.year?.takeIf { it > 0 && originalPubFrom == null }?.toString())
-            .field("Region", originalPubZone)
-            .field(
-                "Read Direction",
-                when (readDirection) {
-                    "ttb" -> "⬇️ Top To Bottom"
-                    "rtl" -> "⬅️ Right To Left"
-                    "ltr" -> "➡️ Left To Right"
-                    else -> readDirection
-                },
-            )
-            .field("Updated", lastPublicAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() })
-            .field("Follows", (work.totalFollows ?: follows)?.takeIf { it > 0 }?.toString())
-            .field("Reviews", (work.totalReviews ?: reviews)?.takeIf { it > 0 }?.toString())
-            .field("Comments", (work.totalComments ?: commentsTotal)?.takeIf { it > 0 }?.toString())
-            .field("Chapters", (work.totalChapters ?: chapsNormal)?.takeIf { it > 0 }?.toString())
             .separator()
             .markdown((work.description?.takeIf { it.isNotBlank() } ?: summary?.text)?.unescapeHtml()?.toMarkdownUrls())
-            .separator()
-            .field("Uploaders", uploaders)
-            .field("Tags", tags.orEmpty())
-            .links(links, label = "External Links")
-            .altTitles(alternatives, label = "Alternative Titles")
             .separator()
             .markdown(extraInfo?.text?.unescapeHtml()?.toMarkdownUrls())
             .build()
