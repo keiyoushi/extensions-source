@@ -11,7 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -111,10 +110,6 @@ abstract class HentaiRun : KeiSource() {
         author = artists.ifEmpty { info("Groups") }.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
         genres = info("Tags")
-        description = MarkdownDescription.Builder()
-            .field("Languages", info("Languages"))
-            .field("Category", info("Category"))
-            .build()
         if (lang == "all") {
             language = info("Languages").mapNotNull { languageTag(it) }.toMangaLanguage()
         }
@@ -123,6 +118,8 @@ abstract class HentaiRun : KeiSource() {
             SManga.ExtraInfo("Characters", info("Characters")),
             SManga.ExtraInfo("Groups", info("Groups")),
             SManga.ExtraInfo("Pages", select("span:containsOwn(Pages:) + span").text()),
+            SManga.ExtraInfo("Languages", info("Languages")),
+            SManga.ExtraInfo("Category", info("Category")),
         )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

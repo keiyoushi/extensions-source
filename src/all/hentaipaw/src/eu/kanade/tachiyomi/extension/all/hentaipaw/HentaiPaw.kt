@@ -11,7 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
@@ -83,15 +82,13 @@ abstract class HentaiPaw : KeiSource() {
             author = tags["Artists"]?.joinToString()?.ifEmpty { null }
             artist = author
             genres = tags["Tags"].orEmpty()
-            description = MarkdownDescription.Builder()
-                .field("Language", tags["Language"].orEmpty())
-                .field("Category", tags["Category"].orEmpty())
-                .build()
             language = tags["Language"].orEmpty().mapNotNull { LANGUAGE_TAGS[it] }.toMangaLanguage()
             extraInfo = listOf(
                 SManga.ExtraInfo("Parodies", tags["Parodies"].orEmpty()),
                 SManga.ExtraInfo("Characters", tags["Characters"].orEmpty()),
                 SManga.ExtraInfo("Groups", tags["Groups"].orEmpty()),
+                SManga.ExtraInfo("Language", tags["Language"].orEmpty()),
+                SManga.ExtraInfo("Category", tags["Category"].orEmpty()),
             )
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

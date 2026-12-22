@@ -11,7 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getBooleanOrNull
 import keiyoushi.utils.parseAs
@@ -112,11 +111,11 @@ abstract class YaoiHavenReborn : KeiSource() {
         genres = document.select("v-chip[href*=tags=]").map { it.text() }
         thumbnailUrl = document.pageImages().firstOrNull()
         val languageName = document.info("Language:")
-        description = MarkdownDescription.Builder()
-            .field("Language", languageName)
-            .build()
         language = LANGUAGE_TAGS[languageName]
-        extraInfo = listOf(SManga.ExtraInfo("Images", document.info("Image Count:")))
+        extraInfo = listOf(
+            SManga.ExtraInfo("Images", document.info("Image Count:")),
+            SManga.ExtraInfo("Language", languageName),
+        )
     }
 
     private fun Document.info(label: String) = select("v-row").firstOrNull { it.selectFirst("v-col")?.text() == label }

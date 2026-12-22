@@ -112,8 +112,8 @@ abstract class Rule34Comic : KeiSource() {
             genres = rows["Tags"]?.select("a.tag_item")?.map { it.ownText() }.orEmpty()
             description = MarkdownDescription.Builder()
                 .info(rows["Pages"]?.text()?.let { "$it pages" })
-                .field("Categories", rows["Categories"]?.select("a")?.map { it.ownText() }.orEmpty())
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("Categories", rows["Categories"]?.select("a")?.map { it.ownText() }.orEmpty()))
             thumbnailUrl = document.selectFirst("img.thumb:not(.lazy-load)")?.absUrl("src") ?: manga.thumbnailUrl
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

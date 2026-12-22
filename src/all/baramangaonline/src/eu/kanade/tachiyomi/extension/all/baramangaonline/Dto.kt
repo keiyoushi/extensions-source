@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.all.baramangaonline
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -44,9 +43,7 @@ class PostDetailsDto(
         title = this@PostDetailsDto.title.text()
         author = creators.joinToString { it.name() }.ifEmpty { null }
         genres = types.map { it.name() }
-        description = MarkdownDescription.Builder()
-            .field("Language", languages.map { it.name() })
-            .build()
+        extraInfo = listOf(SManga.ExtraInfo("Language", languages.map { it.name() }))
         language = languages.mapNotNull { LANGUAGE_TAGS[it.id] }.toMangaLanguage()
         thumbnailUrl = yoastHead?.cover()
         status = SManga.Status.COMPLETED

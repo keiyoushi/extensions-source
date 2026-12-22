@@ -4,7 +4,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.languageTag
 import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.SerialName
@@ -51,10 +50,6 @@ class BookDto(
         artist = tags("artist").joinToString().ifEmpty { null }
         author = artist ?: tags("group").joinToString().ifEmpty { null }
         genres = tags("tag")
-        description = MarkdownDescription.Builder()
-            .field("Languages", tags("language"))
-            .field("Categories", tags("category"))
-            .build()
         if (lang == "all") {
             language = tags("language").mapNotNull { languageTag(it) }.toMangaLanguage()
         }
@@ -63,6 +58,8 @@ class BookDto(
             SManga.ExtraInfo("Characters", tags("character")),
             SManga.ExtraInfo("Groups", tags("group")),
             SManga.ExtraInfo("Pages", numPages.toString()),
+            SManga.ExtraInfo("Languages", tags("language")),
+            SManga.ExtraInfo("Categories", tags("category")),
         )
         altTitles = this@BookDto.title.others
         status = SManga.Status.COMPLETED

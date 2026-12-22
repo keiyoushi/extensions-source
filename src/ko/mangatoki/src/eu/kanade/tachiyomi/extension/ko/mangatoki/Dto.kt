@@ -5,7 +5,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -53,10 +52,8 @@ class MangaDto(
             SManga.ExtraInfo("Characters", tagValues("character")),
             SManga.ExtraInfo("Groups", tagValues("group")),
             SManga.ExtraInfo("Pages", images.size.takeIf { it > 0 }?.toString()),
+            SManga.ExtraInfo("Type", tagValues("type")),
         )
-        description = MarkdownDescription.Builder()
-            .field("Type", tagValues("type"))
-            .build()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

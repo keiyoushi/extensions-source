@@ -400,9 +400,9 @@ abstract class Dynasty :
                         Jsoup.parseBodyFragment(decodeUnicode(html)).body().apply { select("a").remove() }
                     },
                 )
-                .field("Type", data.type)
                 .build()
-            extraInfo = others.groupBy { it.first }.map { (type, values) -> SManga.ExtraInfo(type, values.map { it.second }) }
+            extraInfo = others.groupBy { it.first }.map { (type, values) -> SManga.ExtraInfo(type, values.map { it.second }) } +
+                SManga.ExtraInfo("Type", data.type)
             altTitles = data.aliases
             genres = tags.toList()
             status = when {
@@ -466,11 +466,9 @@ abstract class Dynasty :
             title = data.title
             author = authors.joinToString { it.first }
             artist = author
-            description = MarkdownDescription.Builder()
-                .field("Type", CHAPTER_TYPE)
-                .build()
             extraInfo = others.groupBy { it.first }.map { (type, values) -> SManga.ExtraInfo(type, values.map { it.second }) } +
-                SManga.ExtraInfo("Released", data.releasedOn)
+                SManga.ExtraInfo("Released", data.releasedOn) +
+                SManga.ExtraInfo("Type", CHAPTER_TYPE)
             genres = tags.toList()
             thumbnailUrl = buildCoverUrl(data.pages.first().url)
             status = SManga.Status.COMPLETED
