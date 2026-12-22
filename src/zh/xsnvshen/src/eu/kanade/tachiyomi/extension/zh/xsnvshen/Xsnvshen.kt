@@ -133,8 +133,8 @@ abstract class Xsnvshen : KeiSource() {
                 ?.toString()
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#arcbox > p:not(:has(img))")?.textOrNull())
-                .field("照片", photos?.let { "$it 张" })
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("照片", photos?.let { "$it 张" }))
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
@@ -142,7 +142,7 @@ abstract class Xsnvshen : KeiSource() {
             url = manga.url
             name = photos?.let { "共 $it 张" } ?: "图集"
             // Not the photo count of the name
-            chapterNumber = 1f
+            number = 1.0
             dateUpload = DATE_FORMAT.tryParseDate(UPDATE_DATE_REGEX.find(info)?.groupValues?.get(1), BEIJING)
             // The album is split into pages of ten photos
             memo = buildJsonObject { put("pages", document.select("#touch_page option").size.coerceAtLeast(1)) }

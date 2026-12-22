@@ -195,7 +195,7 @@ abstract class NoyAcg :
                     url = mangaId
                     name = "單章節（${comic.book.len}P）"
                     dateUpload = comic.book.time * 1000
-                    chapterNumber = 0F
+                    number = 0.0
                     memo = buildJsonObject { put("size", comic.book.len) }
                 },
             )
