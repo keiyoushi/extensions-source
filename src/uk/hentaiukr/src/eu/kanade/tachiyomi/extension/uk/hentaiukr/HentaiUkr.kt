@@ -31,13 +31,13 @@ abstract class HentaiUkr : KeiSource() {
     private var cachedMangaList: List<SManga>? = null
     private var cacheTimestamp: Long = 0L
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList(page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList()
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchMangaList(page, query, filters)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchMangaList(query, filters)
 
-    private suspend fun fetchMangaList(page: Int, query: String? = null, filters: FilterList? = null): MangasPage {
+    private suspend fun fetchMangaList(query: String? = null, filters: FilterList? = null): MangasPage {
         val now = Clock.System.now().toEpochMilliseconds()
         val list = if (cachedMangaList != null && now - cacheTimestamp < 15 * 60 * 1000L) {
             cachedMangaList!!
@@ -88,10 +88,7 @@ abstract class HentaiUkr : KeiSource() {
             }
         }
 
-        val pageManga = mutableList.drop((page - 1) * PAGINATION).take(PAGINATION)
-        val hasNextPage = page * PAGINATION < mutableList.size
-
-        return MangasPage(pageManga, hasNextPage)
+        return MangasPage(mutableList, false)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
