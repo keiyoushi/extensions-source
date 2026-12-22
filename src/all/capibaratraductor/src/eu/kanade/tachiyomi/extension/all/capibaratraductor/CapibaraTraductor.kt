@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.capibaratraductor
 
 import android.webkit.WebResourceResponse
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -24,8 +25,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -34,7 +33,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.ByteArrayInputStream
 import java.io.IOException
-import kotlin.time.Clock
 
 @Source
 abstract class CapibaraTraductor : KeiSource() {
@@ -49,20 +47,24 @@ abstract class CapibaraTraductor : KeiSource() {
     private fun authorizationInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
 
-        val token = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
-            .firstOrNull { it.name == "token" }
+        val token = sessionToken
 
-        if (token == null) return chain.proceed(request)
+        if (token == null || request.url.host != baseUrlHost) return chain.proceed(request)
 
-        val newRequest = request.newBuilder().apply {
-            header("Authorization", "Bearer ${token.value}")
-        }.build()
+        val newRequest = request.newBuilder()
+            .header("Authorization", "Bearer $token")
+            .build()
 
         return chain.proceed(newRequest)
     }
 
-    private fun getScanHeaders(organizationSlug: String): Headers = headers.newBuilder()
-        .add("x-organization", organizationSlug)
+    private val sessionToken
+        get() = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
+            .firstOrNull { it.name == "token" }
+            ?.value
+
+    private fun getScanHeaders(organizationSlug: String): Headers = headersBuilder()
+        .set("x-organization", organizationSlug)
         .build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(mangaListUrl(page).addQueryParameter("order", "popular").build(), page, headers)
@@ -71,7 +73,7 @@ abstract class CapibaraTraductor : KeiSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = mangaListUrl(page)
-        val headers = headers.newBuilder()
+        val headers = headersBuilder()
 
         filters.forEach { filter ->
             when (filter) {
@@ -99,9 +101,9 @@ abstract class CapibaraTraductor : KeiSource() {
         .addQueryParameter("type", COMIC_TYPES)
 
     private suspend fun parseMangaList(url: HttpUrl, page: Int, headers: Headers): MangasPage {
-        val result = client.get(url, headers, Fetch.XHR).parseAs<Data<SeriesListDataDto>>()
+        val result = client.get(url, headers, Fetch.XHR).parseAs<Data<SeriesListDto>>()
 
-        val mangas = result.data.series.map { it.toSManga() }
+        val mangas = result.data.items.map { it.toSManga() }
         val hasNextPage = page < result.data.maxPage
 
         return MangasPage(mangas, hasNextPage)
@@ -109,21 +111,20 @@ abstract class CapibaraTraductor : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrlHost) return null
+        // Adult series are linked under /red/
         val segments = url.pathSegments.let { if (it.firstOrNull() == "red") it.drop(1) else it }
         if (segments.size < 3 || segments[1] != "manga" || segments[2].isEmpty()) return null
         val seriesSlug = segments[2]
 
         if (segments[0] == "joint") {
-            val series = client.get("$baseUrl/api/joint/$seriesSlug", Fetch.XHR).parseAs<Data<SeriesDto>>().data
-            return series.toSMangaDetails(series.leaderSlug()).apply {
-                memo = buildJsonObject { put("jointSlug", seriesSlug) }
+            val series = getApi<SeriesDto>("joint/$seriesSlug", headers).data
+            return series.toSManga(series.leaderSlug()).apply {
+                memo = jointMemo(seriesSlug)
                 initialized = true
             }
         }
 
-        val manga = SManga.create().apply {
-            this.url = "$seriesSlug/${segments[0]}"
-        }
+        val manga = SManga(url = "$seriesSlug/${segments[0]}", title = "")
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
@@ -138,54 +139,43 @@ abstract class CapibaraTraductor : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val (seriesSlug, organizationSlug) = manga.url.split("/", limit = 2)
-        val result = fetchSeries(manga)
+        val organizationSlug = manga.url.substringAfter("/")
+        val series = fetchSeries(manga)
 
-        val details = result.toSMangaDetails(organizationSlug).apply {
+        val details = series.toSManga(organizationSlug).apply {
             memo = JsonObject(manga.memo + memo)
         }
-        val jointSlug = details.memo["jointSlug"]?.stringOrNull
+        val jointSlug = details.jointSlug()
 
-        val now = Clock.System.now().toEpochMilliseconds()
-        val chapterList = result.chapters
-            ?.filter { !it.isUnreleased }
-            ?.map { it.toSChapter(seriesSlug, organizationSlug, result.chapterLabelMode, jointSlug) }
-            ?.filter { it.dateUpload < now }
-            ?: emptyList()
-
-        return SMangaUpdate(details, chapterList)
+        return SMangaUpdate(details, series.toSChapters(manga.url, jointSlug))
     }
 
     override fun getChapterUrl(chapter: SChapter): String {
         val (chapterSlug, seriesSlug, organizationSlug) = chapter.url.split("/", limit = 3)
 
-        return if (chapter.memo["jointId"] != null) {
-            "$baseUrl/joint/manga/${chapter.memo["jointSlug"]?.stringOrNull ?: seriesSlug}/chapters/$chapterSlug"
-        } else {
-            "$baseUrl/$organizationSlug/manga/$seriesSlug/chapters/$chapterSlug"
-        }
+        return chapter.jointSlug()?.let { "$baseUrl/joint/manga/$it/chapters/$chapterSlug" }
+            ?: "$baseUrl/$organizationSlug/manga/$seriesSlug/chapters/$chapterSlug"
     }
+
+    private fun SManga.jointSlug() = memo[MEMO_JOINT_SLUG]?.stringOrNull
+
+    // Chapters stored before jointSlug was saved only have the jointId
+    private fun SChapter.jointSlug() = memo["jointId"]?.let { memo[MEMO_JOINT_SLUG]?.stringOrNull ?: url.split("/")[1] }
 
     // The site's reader decodes the page tokens and removes decoy pages, read its result
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val (chapterSlug, seriesSlug, organizationSlug) = chapter.url.split("/", limit = 3)
-        val seriesPath = if (chapter.memo["jointId"] != null) {
-            "joint/${chapter.memo["jointSlug"]?.stringOrNull ?: seriesSlug}"
-        } else {
-            "manga-custom/$seriesSlug"
-        }
+        val seriesPath = chapter.jointSlug()?.let { "joint/$it" } ?: "manga-custom/$seriesSlug"
 
-        // The site's login errors and empty chapters, which the reader only shows on screen
-        val pages = client.get("$baseUrl/api/$seriesPath/chapter/$chapterSlug/pages", getScanHeaders(organizationSlug), Fetch.XHR)
-            .parseAs<Data<JsonArray>>()
-            .data
-        if (pages.isEmpty()) return emptyList()
+        // Surfaces login errors and empty chapters, which the reader only shows on screen
+        val result = getApi<JsonArray>("$seriesPath/chapter/$chapterSlug/pages", getScanHeaders(organizationSlug))
+        if (result.data.isEmpty()) return emptyList()
 
         val script = javaClass.getResource("/assets/page_list.js")!!.readText()
         val urls = try {
             runWebView<List<String>> {
                 blockImages = true
-                userAgent = headers["User-Agent"].orEmpty()
+                userAgent = headers["User-Agent"]!!
                 // Keeps the site's ads out, but not Cloudflare's challenge
                 interceptRequest { request ->
                     val host = request.url.host
@@ -203,7 +193,7 @@ abstract class CapibaraTraductor : KeiSource() {
                 loadUrl(getChapterUrl(chapter))
             }
         } catch (_: WebViewTimeoutException) {
-            throw Exception("Failed to load the chapter, open it in WebView")
+            throw Exception("No se pudo cargar el capítulo, ábrelo en WebView")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -216,13 +206,13 @@ abstract class CapibaraTraductor : KeiSource() {
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
-        val ids = fetchSeries(manga).usersAlsoReadMangaCustomIds?.takeIf { it.isNotBlank() } ?: return emptyList()
+        val ids = fetchSeries(manga).usersAlsoReadMangaCustomIds ?: return emptyList()
         val url = "$baseUrl/api/manga-custom".toHttpUrl().newBuilder()
             .addQueryParameter("ids", ids)
             .addQueryParameter("type", COMIC_TYPES)
             .build()
 
-        return client.get(url, Fetch.XHR).parseAs<Data<SeriesListDataDto>>().data.series.map { it.toSManga() }
+        return client.get(url, Fetch.XHR).parseAs<Data<SeriesListDto>>().data.items.map { it.toSManga() }
     }
 
     override val supportsFilterFetching get() = true
@@ -317,11 +307,18 @@ abstract class CapibaraTraductor : KeiSource() {
 
     private suspend fun fetchSeries(manga: SManga): SeriesDto {
         val (seriesSlug, organizationSlug) = manga.url.split("/", limit = 2)
-        val seriesPath = manga.memo["jointSlug"]?.stringOrNull?.let { "joint/$it" } ?: "manga-custom/$seriesSlug"
+        val seriesPath = manga.jointSlug()?.let { "joint/$it" } ?: "manga-custom/$seriesSlug"
 
-        return client.get("$baseUrl/api/$seriesPath", getScanHeaders(organizationSlug), Fetch.XHR)
-            .parseAs<Data<SeriesDto>>()
-            .data
+        return getApi<SeriesDto>(seriesPath, getScanHeaders(organizationSlug)).data
+    }
+
+    // API errors, such as the login one, carry their message in a JSON body
+    private suspend inline fun <reified T> getApi(path: String, headers: Headers): Data<T> {
+        val response = client.get("$baseUrl/api/$path", headers, Fetch.XHR, ensureSuccess = false)
+        return response.use {
+            if (!it.isSuccessful && it.body.contentType()?.subtype != "json") throw HttpException(it.code)
+            it.parseAs()
+        }
     }
 
     companion object {

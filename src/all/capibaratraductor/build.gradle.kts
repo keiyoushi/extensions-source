@@ -17,5 +17,6 @@ keiyoushi {
 
     deeplink {
         path("/.*/manga/..*")
+        path("/red/.*/manga/..*")
     }
 }

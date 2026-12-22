@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.all.capibaratraductor
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -11,84 +12,88 @@ import kotlin.time.Instant
 
 @Serializable
 class Data<T>(
-    @SerialName("data") private val _data: T? = null,
+    @SerialName("data") private val _data: T?,
     private val status: Boolean = true,
-    private val message: String? = null,
+    private val message: String?,
 ) {
-    val data get() = if (status) _data!! else throw Exception(message ?: "Unknown error")
+    val data get() = if (status) _data!! else throw Exception(message)
 }
 
 @Serializable
-class SeriesListDataDto(
-    @SerialName("items") val series: List<SeriesDto> = emptyList(),
-    val maxPage: Int = 0,
+class SeriesListDto(
+    val items: List<SeriesListItemDto>,
+    val maxPage: Int,
 )
 
 @Serializable
-class SeriesDto(
-    val manga: MangaInfoDto,
-    private val imageUrl: String? = null,
+class SeriesListItemDto(
+    private val manga: MangaSlugDto,
+    private val imageUrl: String?,
     private val title: String,
-    private val status: String? = null,
-    private val description: String? = null,
-    private val alternativeTitle: String? = null,
-    private val genres: List<NameDto>? = null,
-    private val mal: MalDto? = null,
-    private val malAnimeUrl: String? = null,
+    private val organization: OrganizationDto,
+    @SerialName("_jointSlug") private val jointSlug: String?,
+) {
+    fun toSManga() = SManga(
+        url = "${manga.slug}/${organization.slug}",
+        title = title,
+        thumbnailUrl = imageUrl,
+        memo = jointMemo(jointSlug),
+    )
+}
+
+@Serializable
+class SeriesDto(
+    private val manga: MangaInfoDto,
+    private val imageUrl: String?,
+    private val title: String,
+    private val status: String?,
+    private val description: String?,
+    private val alternativeTitle: String?,
+    private val genres: List<NameDto>?,
+    private val mal: MalDto?,
+    private val malAnimeUrl: String?,
     private val hasAnime: Boolean = false,
     private val isOneShot: Boolean = false,
-    val chapterLabelMode: String? = null,
-    val usersAlsoReadMangaCustomIds: String? = null,
-    val chapters: List<SeriesChapterDto>? = emptyList(),
-    val organization: OrganizationDto? = null,
-    @SerialName("_jointSlug") private val listJointSlug: String? = null,
-    private val jointSlug: String? = null,
-    @SerialName("_jointMembers") private val jointMembers: List<OrganizationDto>? = emptyList(),
-    val members: List<MemberDto>? = emptyList(),
+    private val chapterLabelMode: String?,
+    val usersAlsoReadMangaCustomIds: String?,
+    private val chapters: List<ChapterDto>?,
+    private val organization: OrganizationDto?,
+    private val jointSlug: String?,
+    private val members: List<MemberDto>?,
 ) {
-    fun toSManga(orgSlug: String? = null) = SManga.create().apply {
-        val organizationSlug = orgSlug ?: organization!!.slug
-        title = this@SeriesDto.title
-        thumbnailUrl = imageUrl
-        url = "${manga.slug}/$organizationSlug"
-        artist = if (listJointSlug == null) organization?.name else jointMembers?.joinToString { it.name }
-        memo = buildJsonObject {
-            (listJointSlug ?: jointSlug)?.let { put("jointSlug", it) }
-        }
-    }
+    fun toSManga(organizationSlug: String) = SManga(
+        url = "${manga.slug}/$organizationSlug",
+        title = title,
+        altTitles = listOfNotNull(alternativeTitle),
+        thumbnailUrl = imageUrl,
+        author = manga.authors?.joinToString { it.name },
+        artist = members?.takeIf { it.isNotEmpty() }?.joinToString { it.organization.name } ?: organization?.name,
+        status = parseStatus(),
+        description = MarkdownDescription.Builder().description(description).build(),
+        genres = listOfNotNull(
+            manga.bookType?.name,
+            manga.demography?.name,
+            "Oneshot".takeIf { isOneShot },
+        ).plus(genres.orEmpty().map { it.name }),
+        externalLinks = listOf(
+            SManga.ExternalLink("AniList", manga.anilistId?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", manga.malMangaId?.let { "https://myanimelist.net/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList (anime)", malAnimeUrl),
+        ),
+        extraInfo = listOf(
+            SManga.ExtraInfo("MyAnimeList", mal?.score?.let { "★ $it" }),
+            SManga.ExtraInfo("Anime", if (hasAnime) "Sí" else null),
+        ),
+        memo = jointMemo(jointSlug),
+    )
 
-    fun toSMangaDetails(orgSlug: String) = toSManga(orgSlug).apply {
-        status = parseStatus(this@SeriesDto.status)
-        description = buildString {
-            listOfNotNull(
-                mal?.score?.let { "★ $it (MAL)" },
-                "Oneshot".takeIf { isOneShot },
-                "Anime".takeIf { hasAnime },
-            ).also { if (it.isNotEmpty()) append(it.joinToString(" · "), "\n\n") }
-
-            this@SeriesDto.description?.let { append(it.trim(), "\n\n") }
-
-            alternativeTitle?.takeIf { it.isNotBlank() }?.let {
-                append("**Título alternativo:**\n- ", it.trim(), "\n\n")
-            }
-
-            listOfNotNull(
-                manga.anilistId?.let { "[AniList](https://anilist.co/manga/$it)" },
-                manga.malMangaId?.let { "[MyAnimeList](https://myanimelist.net/manga/$it)" },
-                malAnimeUrl?.let { "[MyAnimeList (anime)]($it)" },
-            ).also { links ->
-                if (links.isNotEmpty()) append("**Enlaces:**\n", links.joinToString("\n") { "- $it" })
-            }
-        }.trim().ifEmpty { null }
-        genres = (listOfNotNull(manga.bookType, manga.demography) + this@SeriesDto.genres.orEmpty())
-            .map { it.name }
-        author = manga.authors?.joinToString { it.name }
-        artist = if (!members.isNullOrEmpty()) members.joinToString { it.organization.name } else organization!!.name
-    }
+    fun toSChapters(mangaUrl: String, jointSlug: String?) = chapters.orEmpty()
+        .filter { !it.isUnreleased }
+        .map { it.toSChapter(mangaUrl, chapterLabelMode, jointSlug) }
 
     fun leaderSlug() = members!!.first { it.role == "LEADER" }.organization.slug
 
-    private fun parseStatus(status: String?) = when (status) {
+    private fun parseStatus() = when (status) {
         "ongoing" -> SManga.Status.ONGOING
         "hiatus" -> SManga.Status.ON_HIATUS
         "finished", "completed" -> SManga.Status.COMPLETED
@@ -96,6 +101,17 @@ class SeriesDto(
         else -> SManga.Status.UNKNOWN
     }
 }
+
+const val MEMO_JOINT_SLUG = "jointSlug"
+
+fun jointMemo(jointSlug: String?) = buildJsonObject {
+    jointSlug?.let { put(MEMO_JOINT_SLUG, it) }
+}
+
+@Serializable
+class MangaSlugDto(
+    val slug: String,
+)
 
 @Serializable
 class OrganizationDto(
@@ -112,16 +128,16 @@ class MemberDto(
 @Serializable
 class MangaInfoDto(
     val slug: String,
-    val authors: List<SeriesAuthorDto>? = emptyList(),
-    val anilistId: Int? = null,
-    val malMangaId: Int? = null,
-    val bookType: NameDto? = null,
-    val demography: NameDto? = null,
+    val authors: List<NameDto>?,
+    val anilistId: Int?,
+    val malMangaId: Int?,
+    val bookType: NameDto?,
+    val demography: NameDto?,
 )
 
 @Serializable
 class MalDto(
-    val score: Float? = null,
+    val score: Float?,
 )
 
 @Serializable
@@ -130,41 +146,41 @@ class NameDto(
 )
 
 @Serializable
-class SeriesAuthorDto(
-    val name: String,
-)
-
-@Serializable
-class SeriesChapterDto(
+class ChapterDto(
     private val title: String,
-    private val number: Float,
-    private val displayNumber: Float? = null,
-    private val volumeNumber: Float? = null,
-    private val releasedAt: String? = null,
+    private val number: Double,
+    private val displayNumber: Double?,
+    private val volumeNumber: Double?,
+    private val releasedAt: String?,
     val isUnreleased: Boolean = false,
-    private val jointId: Int? = null,
+    private val jointId: Int?,
 ) {
-    fun toSChapter(seriesSlug: String, organizationSlug: String, labelMode: String?, jointSlug: String?) = SChapter.create().apply {
-        val shownNumber = displayNumber ?: this@SeriesChapterDto.number
-        val chapterLabel = "Capítulo ${shownNumber.toString().removeSuffix(".0")}"
+    fun toSChapter(mangaUrl: String, labelMode: String?, jointSlug: String?): SChapter {
+        val shownNumber = displayNumber ?: number
+        val chapterLabel = "Capítulo ${shownNumber.label()}"
         val label = when {
-            labelMode == "volume" -> "Tomo ${(volumeNumber ?: shownNumber).toString().removeSuffix(".0")}"
-            labelMode == "both" && volumeNumber != null -> "Tomo ${volumeNumber.toString().removeSuffix(".0")} · $chapterLabel"
+            labelMode == "volume" -> "Tomo ${(volumeNumber ?: shownNumber).label()}"
+            labelMode == "both" && volumeNumber != null -> "Tomo ${volumeNumber.label()} · $chapterLabel"
             else -> chapterLabel
         }
         val trimmedTitle = title.trim()
-        val titleNumber = CHAPTER_TITLE_REGEX.matchEntire(trimmedTitle)?.groupValues?.get(1)?.toFloatOrNull()
-        name = if (trimmedTitle.isEmpty() || titleNumber == shownNumber || trimmedTitle.equals(label, ignoreCase = true)) label else "$label - $trimmedTitle"
-        chapterNumber = shownNumber
-        dateUpload = Instant.tryParse(releasedAt)
-        url = "${this@SeriesChapterDto.number}/$seriesSlug/$organizationSlug"
-        memo = buildJsonObject {
-            jointId?.let {
-                put("jointId", it)
-                jointSlug?.let { put("jointSlug", it) }
-            }
-        }
+        val titleNumber = CHAPTER_TITLE_REGEX.matchEntire(trimmedTitle)?.groupValues?.get(1)?.toDoubleOrNull()
+
+        return SChapter(
+            url = "$number/$mangaUrl",
+            name = if (trimmedTitle.isEmpty() || titleNumber == shownNumber || trimmedTitle.equals(label, ignoreCase = true)) label else "$label - $trimmedTitle",
+            number = shownNumber,
+            dateUpload = Instant.tryParse(releasedAt),
+            memo = buildJsonObject {
+                jointId?.let {
+                    put("jointId", it)
+                    jointSlug?.let { slug -> put(MEMO_JOINT_SLUG, slug) }
+                }
+            },
+        )
     }
+
+    private fun Double.label() = toString().removeSuffix(".0")
 }
 
 @Serializable
@@ -182,7 +198,7 @@ class FilterData(
 
 @Serializable
 class ScanListDto(
-    val items: List<ScanDto> = emptyList(),
+    val items: List<ScanDto>,
     private val page: Int,
     private val maxPage: Int,
 ) {
