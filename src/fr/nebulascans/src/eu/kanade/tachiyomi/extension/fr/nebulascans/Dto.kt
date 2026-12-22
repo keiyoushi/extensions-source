@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.fr.nebulascans
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -65,11 +66,14 @@ class SeriesDto(
     fun toDetailedSManga(teams: List<String>) = toSManga().apply {
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .rating(note?.takeIf { (noteCount ?: 0) > 0 }, max = 5, votes = noteCount)
-            .field("Type", type.replaceFirstChar { it.uppercase() })
-            .field("Année", annee?.toString())
-            .field("Équipe", teams)
             .build()
+        rating = note?.takeIf { (noteCount ?: 0) > 0 }?.let { SManga.Rating.of(it, max = 5, votes = noteCount) }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Type", type.replaceFirstChar { it.uppercase() }),
+            SManga.ExtraInfo("Année", annee?.toString()),
+            SManga.ExtraInfo("Équipe", teams),
+        )
+        originalLanguage = comicTypeLanguage(type)
         genres = this@SeriesDto.genres.orEmpty().map { it.nom }
         status = when (statut) {
             "en_cours" -> SManga.Status.ONGOING
@@ -97,7 +101,7 @@ class SeriesDetailsDto(
 class ChapterDto(
     private val id: String,
     private val titre: String?,
-    private val numero: Float,
+    private val numero: Double,
     @SerialName("thumb_url") private val thumbUrl: String?,
     @SerialName("created_at") private val createdAt: String?,
 ) {
@@ -108,7 +112,7 @@ class ChapterDto(
         return SChapter(
             url = id,
             name = listOfNotNull("Chapitre $number", title?.ifEmpty { null }).joinToString(" - "),
-            chapterNumber = numero,
+            number = numero,
             dateUpload = Instant.tryParse(createdAt),
             thumbnail = thumbUrl?.let { SChapter.Thumbnail(it, THUMBNAIL_ASPECT_RATIO) },
         )

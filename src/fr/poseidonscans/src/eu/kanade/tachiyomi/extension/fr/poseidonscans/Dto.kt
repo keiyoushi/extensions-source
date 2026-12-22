@@ -45,7 +45,7 @@ class CategoryData(val name: String)
 
 @Serializable
 class ChapterData(
-    val number: Float,
+    val number: Double,
     val title: String? = null,
     val createdAt: Instant,
     private val isPremium: Boolean? = false,

@@ -148,7 +148,7 @@ abstract class AstralManga : KeiSource() {
                 SChapter.create().apply {
                     url = "/manga/$mangaUuid/chapter/${ch.id}"
                     name = "Chapitre ${ch.orderIdString}"
-                    chapterNumber = ch.orderId
+                    number = ch.orderId
                     dateUpload = Instant.tryParse(ch.publishDate)
                     scanlators = listOf("Astral Manga")
                 }

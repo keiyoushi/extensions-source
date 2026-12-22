@@ -129,19 +129,8 @@ fun SeriesData.toDetailedSManga(): SManga = toSManga().apply {
         if (it?.contains("Pas de synopsis", ignoreCase = true) == true) null else it
     }
 
-    val altTitles = this@toDetailedSManga.alternativeTitles
-    description = if (!altTitles.isNullOrEmpty()) {
-        buildString {
-            if (!baseDescription.isNullOrBlank()) {
-                append(baseDescription)
-                append("\n\n")
-            }
-            append("Alternative Titles:\n")
-            append(altTitles.joinToString("\n") { "• $it" })
-        }
-    } else {
-        baseDescription
-    }
+    description = baseDescription
+    altTitles = this@toDetailedSManga.alternativeTitles.orEmpty()
 
     genres = this@toDetailedSManga.tags.orEmpty()
     status = when (this@toDetailedSManga.releaseStatus) {
