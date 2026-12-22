@@ -39,20 +39,17 @@ class MangaDto(
     fun toSManga(apiUrl: String, existingUrl: String): SManga = SManga.create().apply {
         url = existingUrl
         title = attributes.title.preferred()
-        description = buildString {
-            val altNames = attributes.altTitles
-                .map { it.preferred() }
-                .filter { it.isNotBlank() }
-                .distinct()
-            if (altNames.isNotEmpty()) {
-                append("Tên khác: ")
-                append(altNames.joinToString("; "))
-                append("\n\n")
-            }
-            append(attributes.description?.preferred().orEmpty())
-        }.trim().ifEmpty { null }
+        description = attributes.description?.preferred()
+        altTitles = attributes.altTitles.map { it.preferred() }
         thumbnailUrl = coverFileName(apiUrl, id)
         genres = attributes.tags.mapNotNull { it.attributes.name["en"] ?: it.attributes.name["vi"] }
+        originalLanguage = when (val code = attributes.originalLanguage) {
+            null, "" -> null
+            "zh-hk" -> "zh-HK"
+            "pt-br" -> "pt-BR"
+            "es-la" -> "es-419"
+            else -> code
+        }
         author = relationships.names("author")
         artist = relationships.names("artist")
         status = when (attributes.status) {
@@ -83,6 +80,7 @@ class MangaAttributes(
     val altTitles: List<Map<String, String>> = emptyList(),
     val description: Map<String, String>? = null,
     val status: String? = null,
+    val originalLanguage: String?,
     val tags: List<TagDto> = emptyList(),
 )
 
@@ -137,15 +135,15 @@ class ChapterDto(
 ) {
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = "/at-home/server/$id"
-        val number = attributes.chapter?.takeIf { it.isNotBlank() && it != "null" }
+        val numberString = attributes.chapter?.takeIf { it.isNotBlank() && it != "null" }
         val chapterTitle = attributes.title?.takeIf { it.isNotBlank() && it != "null" }
         name = when {
-            number != null && chapterTitle != null -> "Chương $number: $chapterTitle"
-            number != null -> "Chương $number"
+            numberString != null && chapterTitle != null -> "Chương $numberString: $chapterTitle"
+            numberString != null -> "Chương $numberString"
             chapterTitle != null -> chapterTitle
             else -> "Chương"
         }
-        chapterNumber = number?.toFloatOrNull() ?: -1f
+        number = numberString?.toDoubleOrNull() ?: Double.NaN
         dateUpload = Instant.tryParse(attributes.publishAt)
         scanlators = listOfNotNull(uploaderName())
     }

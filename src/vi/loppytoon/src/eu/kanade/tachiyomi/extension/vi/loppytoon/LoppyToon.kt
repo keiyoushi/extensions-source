@@ -171,7 +171,8 @@ abstract class LoppyToon : KeiSource() {
             ?.joinToString("\n\n")
             ?.ifEmpty { descriptionElement.text() }
             .orEmpty()
-        description = if (!altName.isNullOrEmpty()) "Tên khác: $altName\n$descriptionText" else descriptionText
+        description = descriptionText
+        altTitles = listOfNotNull(altName)
 
         status = document.selectFirst(".info-row:has(.info-label:contains(Tình trạng)) .info-value, span.meta-label:contains(Tình trạng) + *")
             ?.text()?.lowercase()?.let { statusText ->

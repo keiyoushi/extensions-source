@@ -256,7 +256,7 @@ abstract class Ariverse :
                 if (fetchChapters) {
                     client.get("$apiUrl/stories/$slug/chapters", Fetch.XHR)
                         .parseAs<ChapterListResponse>().data.toSChapters()
-                        .sortedByDescending { it.chapterNumber }
+                        .sortedByDescending { it.number!! }
                 } else {
                     chapters
                 }

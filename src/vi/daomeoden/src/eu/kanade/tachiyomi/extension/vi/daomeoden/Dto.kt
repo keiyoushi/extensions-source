@@ -102,7 +102,7 @@ class ChapterListResponse(
 class ChapterDto(
     val id: Int = 0,
     @SerialName("manga_id") val mangaId: Int = 0,
-    val number: Float = 0f,
+    val number: Double = 0.0,
     val title: String = "",
     @SerialName("updated_at") val updatedAt: String? = null,
     val url: String = "",
@@ -110,7 +110,7 @@ class ChapterDto(
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = this@ChapterDto.url
         name = title.ifEmpty { "Chapter ${this@ChapterDto.number}" }
-        chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = chapterDateFormat.tryParseDateTime(updatedAt, chapterDateZone)
     }
 }
@@ -149,6 +149,7 @@ private fun parseStatus(statusText: String?): SManga.Status = when (statusText?.
     "ongoing", "đang ra" -> SManga.Status.ONGOING
     "completed", "hoàn thành", "full" -> SManga.Status.COMPLETED
     "hiatus", "tạm ngưng" -> SManga.Status.ON_HIATUS
-    "cancelled", "dropped", "drop" -> SManga.Status.CANCELLED
+    "cancelled" -> SManga.Status.CANCELLED
+    "dropped", "drop" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }

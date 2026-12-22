@@ -37,7 +37,7 @@ class SeriesDto(
             "đang ra" -> SManga.Status.ONGOING
             "hoàn thành" -> SManga.Status.COMPLETED
             "tạm ngưng" -> SManga.Status.ON_HIATUS
-            "drop", "đã drop" -> SManga.Status.CANCELLED
+            "drop", "đã drop" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -50,25 +50,25 @@ class SeriesDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    @SerialName("chapter_number") val chapterNumber: Float,
+    @SerialName("chapter_number") val chapterNumber: Double,
     private val title: String? = null,
     @SerialName("created_at") private val createdAt: String? = null,
     @SerialName("is_locked") private val isLocked: Boolean = false,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id.toString()
-        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
+        val numberString = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         name = buildString {
-            if (isLocked) append("🔒 ")
-            append("Chapter $number")
+            append("Chapter $numberString")
             this@ChapterDto.title?.takeIf { it.isNotBlank() }?.let { append(": $it") }
         }
         dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject {
             put("slug", slug)
-            put("chapter_number", number)
+            put("chapter_number", numberString)
         }
-        chapterNumber = this@ChapterDto.chapterNumber
+        number = this@ChapterDto.chapterNumber
+        if (isLocked) contentAccess = SChapter.ContentAccess.Locked
     }
 }
 
