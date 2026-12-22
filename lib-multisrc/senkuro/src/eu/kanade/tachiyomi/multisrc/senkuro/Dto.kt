@@ -72,13 +72,8 @@ class TachiyomiMangaDto(
         author = mainStaff?.filter { "STORY" in it.roles || "STORY_AND_ART" in it.roles || "ORIGINAL_CREATOR" in it.roles }?.joinToString { it.person.name }
         artist = mainStaff?.filter { "ART" in it.roles || "STORY_AND_ART" in it.roles }?.joinToString { it.person.name }
 
-        description = buildString {
-            val altName = alternativeNames?.joinToString(" / ") { it.content }
-            if (!altName.isNullOrEmpty()) {
-                append("Альтернативные названия:\n", altName, "\n\n")
-            }
-            append(localizations?.find { it.lang == "RU" }?.description.orEmpty())
-        }
+        description = localizations?.find { it.lang == "RU" }?.description
+        altTitles = alternativeNames?.map { it.content }.orEmpty()
 
         status = parseStatus(this@TachiyomiMangaDto.status)
         genres = listOfNotNull(
@@ -91,6 +86,14 @@ class TachiyomiMangaDto(
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { it.replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() } }
+        originalLanguage = when (type) {
+            "MANGA" -> "ja"
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            "OEL_MANGA" -> "en"
+            "RU_MANGA" -> "ru"
+            else -> null
+        }
     }
 }
 
@@ -156,7 +159,8 @@ class TachiyomiSearchFiltersDto(val labels: List<LabelDto>)
 
 private fun parseStatus(status: String?): SManga.Status = when (status) {
     "FINISHED" -> SManga.Status.COMPLETED
-    "ONGOING", "ANNOUNCE" -> SManga.Status.ONGOING
+    "ONGOING" -> SManga.Status.ONGOING
+    "ANNOUNCE" -> SManga.Status.UPCOMING
     "HIATUS" -> SManga.Status.ON_HIATUS
     "CANCELLED" -> SManga.Status.CANCELLED
     else -> SManga.Status.UNKNOWN

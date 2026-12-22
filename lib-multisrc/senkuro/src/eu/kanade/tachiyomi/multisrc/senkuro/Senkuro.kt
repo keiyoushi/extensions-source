@@ -211,7 +211,8 @@ abstract class Senkuro : KeiSource() {
 
         return data.chapters.map { chapter ->
             SChapter.create().apply {
-                chapterNumber = chapter.number.toFloatOrNull() ?: -2f
+                volume = chapter.volume.toIntOrNull()
+                number = chapter.number.toDoubleOrNull()
                 name = "${chapter.volume}. Глава ${chapter.number} " + (chapter.name ?: "")
                 url = "${manga.url},,${chapter.id},,${chapter.slug}"
                 dateUpload = dateFormat.tryParseZonedDateTime(chapter.updatedAt ?: chapter.createdAt)
