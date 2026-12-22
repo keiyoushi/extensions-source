@@ -56,6 +56,12 @@ class MangaDto(
             addAll(generos.map { it.genre.nombre })
             if (nsfw) add("+18")
         }.distinct()
+        originalLanguage = when (tipo?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa", "manwha" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             // The site prints "None" for series without a synopsis
             .description(descripcion?.takeUnless { it == "None" })

@@ -55,6 +55,12 @@ class ComicDto(
         altTitles = this@ComicDto.altTitles
         extraInfo = listOf(SManga.ExtraInfo("Year", year?.toString()))
         genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + this@ComicDto.genres.map { it.name })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "END" -> SManga.Status.COMPLETED

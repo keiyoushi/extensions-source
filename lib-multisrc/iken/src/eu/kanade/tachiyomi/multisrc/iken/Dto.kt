@@ -89,6 +89,12 @@ class Manga(
         description = getDescription(postContent)
         altTitles = listOfNotNull(alternativeTitles)
         genres = getGenres()
+        originalLanguage = when (seriesType) {
+            "MANGA" -> "ja"
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            else -> null
+        }
         status = getStatus()
         memo = buildJsonObject {
             put("id", id)

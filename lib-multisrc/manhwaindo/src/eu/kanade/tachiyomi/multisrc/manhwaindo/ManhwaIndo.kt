@@ -93,6 +93,12 @@ abstract class ManhwaIndo : KeiSource() {
         val type = document.selectFirst(".bm-series__badges .bm-badge:not(.bm-badge--status)")?.text()
         genres = (listOfNotNull(type) + document.select(".bm-chips a.bm-chip").map { it.text() })
             .distinctBy { it.lowercase() }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.selectFirst(".bm-series__badges .bm-badge--status")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

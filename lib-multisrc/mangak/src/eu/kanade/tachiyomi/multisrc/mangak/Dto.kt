@@ -114,6 +114,12 @@ class InitialMangaDto(
                 addAll(tags.orEmpty().map { it.name })
             }
         }.distinctBy { it.lowercase() },
+        originalLanguage = when (type?.name?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         status = when (status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

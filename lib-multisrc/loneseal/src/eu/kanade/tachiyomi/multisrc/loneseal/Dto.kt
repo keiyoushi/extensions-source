@@ -86,6 +86,12 @@ class SeriesDetailDto(
             if (primaryGenre != null) add(primaryGenre)
             addAll(genres.map { it.name })
         }.distinct(),
+        originalLanguage = when (comicSubtype?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         status = comicStatus.parseStatus(),
     )
 }

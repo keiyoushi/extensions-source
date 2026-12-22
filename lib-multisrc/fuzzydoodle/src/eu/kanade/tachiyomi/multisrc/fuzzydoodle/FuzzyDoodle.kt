@@ -160,9 +160,8 @@ abstract class FuzzyDoodle : KeiSource() {
         val details = document.selectFirst("main > section > div")!!
         genres.addAll(details.select("div.flex > a.inline-block").eachText())
         val info = document.selectFirst("div#buttons + div.hidden, div:has(> div#buttons) + div.flex")
-        info?.run {
-            (getInfo("Type") ?: getInfo("النوع"))?.also { genres.add(0, it) }
-        }
+        val type = info?.run { getInfo("Type") ?: getInfo("النوع") }
+        type?.also { genres.add(0, it) }
         return SManga(
             url = getUrlWithoutDomain(document.location()),
             thumbnailUrl = details.selectFirst("div.relative img")?.imgAttr(),
@@ -179,6 +178,12 @@ abstract class FuzzyDoodle : KeiSource() {
             artist = (info?.getInfo("Artist") ?: info?.getInfo("المؤلف") ?: info?.getInfo("Artiste")).removePlaceHolder(),
             author = (info?.getInfo("Author") ?: info?.getInfo("الرسام") ?: info?.getInfo("Auteur")).removePlaceHolder(),
             genres = genres,
+            originalLanguage = when (type?.trim()?.lowercase()) {
+                "manga", "مانجا", "مانغا" -> "ja"
+                "manhwa", "مانهوا" -> "ko"
+                "manhua", "مانها" -> "zh"
+                else -> null
+            },
         )
     }
 

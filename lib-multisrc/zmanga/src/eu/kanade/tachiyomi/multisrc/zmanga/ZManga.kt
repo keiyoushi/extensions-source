@@ -171,6 +171,12 @@ abstract class ZManga : KeiSource() {
             if (it.isNotEmpty() && it != "-" && genres.none { genre -> genre.contains(it, true) }) {
                 genres = genres + it
             }
+            originalLanguage = when (it.trim().lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
         }
 
         altTitles = listOfNotNull(document.selectFirst(altNameSelector)?.ownText())

@@ -140,12 +140,19 @@ abstract class Keyoapp : KeyoappBase() {
         status = document.selectFirst(statusSelector).parseStatus()
         author = document.selectFirst(authorSelector)?.text()
         artist = document.selectFirst(artistSelector)?.text()
+        val type = document.selectFirst(typeSelector)?.text()
         genres = buildList {
-            document.selectFirst(typeSelector)?.text()?.replaceFirstChar {
+            type?.replaceFirstChar {
                 it.titlecase(Locale.ENGLISH)
             }?.let(::add)
             document.select(genreSelector).forEach { add(it.text().trim(',', ' ')) }
         }.filter(String::isNotBlank)
+        originalLanguage = when (type?.trim()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(descriptionSelector))

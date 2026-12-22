@@ -287,7 +287,14 @@ abstract class MangaThemesia : KeiSource() {
             altTitles = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()?.split(ALT_NAME_SEPARATOR).orEmpty()
             val genres = seriesDetails.select(seriesGenreSelector).map { it.text() }.toMutableList()
             // Add series type (manga/manhwa/manhua/other) to genre
-            seriesDetails.selectFirst(seriesTypeSelector)?.ownText().takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }
+            val type = seriesDetails.selectFirst(seriesTypeSelector)?.ownText()
+            type.takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }
+            originalLanguage = when (type?.trim()?.lowercase()) {
+                "manga", "mangá", "มังงะ", "مانجا", "مانغا" -> "ja"
+                "manhwa", "มังฮวา", "مانهوا" -> "ko"
+                "manhua", "มังฮัว", "مانها" -> "zh"
+                else -> null
+            }
             this.genres = genres.map { genre ->
                 genre.lowercase(Locale.forLanguageTag(lang)).replaceFirstChar { char ->
                     if (char.isLowerCase()) {

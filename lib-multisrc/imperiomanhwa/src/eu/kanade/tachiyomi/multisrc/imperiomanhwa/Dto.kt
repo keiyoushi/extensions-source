@@ -69,6 +69,12 @@ class SeriesDto(
         altTitles = this@SeriesDto.altTitles
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SeriesDto.genres.map { it.name } + tags.takeIf { withTags }.orEmpty().map { it.name })
             .distinctBy(String::lowercase)
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

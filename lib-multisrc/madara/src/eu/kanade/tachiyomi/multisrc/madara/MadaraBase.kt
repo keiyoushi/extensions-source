@@ -243,6 +243,7 @@ abstract class MadaraBase : KeiSource() {
             val slug = path.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return@mapNotNull null
             GenreRoute(element.text(), slug, path)
         }
+        val type = document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)
         return SManga(
             url = if (supportsPostId) preserveUrl?.takeIf { !it.all(Char::isDigit) } ?: id else mangaPath,
             title = title,
@@ -257,8 +258,14 @@ abstract class MadaraBase : KeiSource() {
             genres = buildList {
                 addAll(genres.map(GenreRoute::name))
                 addAll(document.select(mangaDetailsSelectorTag).eachText())
-                document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
+                type?.let(::add)
             }.distinctBy(String::lowercase),
+            originalLanguage = when (type?.lowercase()) {
+                "manga", "mangá", "มังงะ", "مانجا", "مانغا" -> "ja"
+                "manhwa", "มังฮวา", "مانهوا" -> "ko"
+                "manhua", "มังฮัว", "مانها" -> "zh"
+                else -> null
+            },
             memo = mangaMemo(
                 path = mangaPath,
                 genres = genres,

@@ -336,6 +336,12 @@ abstract class GroupLe :
                 add(age)
                 addAll(tags)
             }.filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT) }.distinct(),
+            originalLanguage = when (category.lowercase()) {
+                "манга" -> "ja"
+                "манхва" -> "ko"
+                "маньхуа" -> "zh"
+                else -> null
+            },
             status = when {
                 releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.Status.ONGOING
 

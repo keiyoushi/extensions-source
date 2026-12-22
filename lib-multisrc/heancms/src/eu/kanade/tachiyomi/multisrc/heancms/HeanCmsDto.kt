@@ -101,6 +101,12 @@ class HeanCmsSeriesDto(
             .map(HeanCmsTagDto::name)
             .sorted()
             .plus(format)
+        originalLanguage = when (badge?.trim()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         thumbnailUrl = thumbnail.ifEmpty { null }
             ?.toAbsoluteThumbnailUrl(cdnUrl, coverPath)
         status = this@HeanCmsSeriesDto.status?.toStatus() ?: SManga.Status.UNKNOWN

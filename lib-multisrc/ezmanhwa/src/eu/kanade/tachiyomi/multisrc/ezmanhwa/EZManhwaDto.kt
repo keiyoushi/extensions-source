@@ -51,6 +51,12 @@ data class EZManhwaSeriesDto(
         description = this@EZManhwaSeriesDto.description?.let { Jsoup.parseBodyFragment(it).body().toMarkdown() }
         altTitles = listOfNotNull(alternativeTitles)
         genres = this@EZManhwaSeriesDto.genres?.map { it.name }.orEmpty()
+        originalLanguage = when (type) {
+            "MANGA" -> "ja"
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            else -> null
+        }
         status = when (this@EZManhwaSeriesDto.status) {
             "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
