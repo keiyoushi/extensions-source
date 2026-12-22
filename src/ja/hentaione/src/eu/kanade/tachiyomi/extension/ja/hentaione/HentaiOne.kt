@@ -103,9 +103,11 @@ abstract class HentaiOne : KeiSource() {
             genres = (names("categories") + names("tags"))
             description = MarkdownDescription.Builder()
                 .info("${document.select("a[href^='/viewer'] > div[role=button]").size}ページ")
-                .field("原作", names("parodies"))
-                .field("キャラクター", names("characters"))
                 .build()
+            extraInfo = listOf(
+                SManga.ExtraInfo("原作", names("parodies")),
+                SManga.ExtraInfo("キャラクター", names("characters")),
+            )
             thumbnailUrl = info.selectFirst("img")?.absUrl("src")
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

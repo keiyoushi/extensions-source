@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.ja.mangasaison
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -125,21 +126,12 @@ class BookTitle(
     fun toSManga() = SManga.create().apply {
         title = titleName
         author = authorNames?.joinToString()
-        description = buildString {
-            longDescription?.let { append(Jsoup.parseBodyFragment(it).text()) }
-
-            titleNameKana?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Title: $it")
-            }
-
-            publisherName?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nPublisher: $it")
-            }
-
-            magazineName?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nMagazine: $it")
-            }
-        }
+        description = longDescription?.let { Jsoup.parseBodyFragment(it).toMarkdown() }
+        altTitles = listOfNotNull(titleNameKana)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisherName),
+            SManga.ExtraInfo("Magazine", magazineName),
+        )
         genres = this@BookTitle.genres?.mapNotNull { it.genre?.name }.orEmpty()
         status = if (hasLastVolume == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = compressedTitleThumbnailPath
@@ -178,13 +170,10 @@ class BookContent(
 
     fun toSChapter() = SChapter.create().apply {
         url = distributionId
-        name = when {
-            isLocked -> "🔒 "
-            isPreview -> "🔒 (Preview) "
-            else -> ""
-        } + contentName
+        name = if (isPreview) "(Preview) $contentName" else contentName
+        contentAccess = if (isLocked || isPreview) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = dateFormat.tryParseDateTime(salesStartAt)
-        chapterNumber = volumeNo?.toFloat() ?: -1f
+        volume = volumeNo
         val readableId = limitedReadPeriodBookContent?.distributionId ?: sampleDistributionId.takeIf { isPreview }
         if (readableId != null) {
             memo = buildJsonObject {
