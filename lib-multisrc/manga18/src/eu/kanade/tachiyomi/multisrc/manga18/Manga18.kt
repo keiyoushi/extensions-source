@@ -126,21 +126,8 @@ abstract class Manga18 : KeiSource() {
         val info = document.selectFirst(infoElementSelector)!!
 
         title = document.select(titleSelector).text()
-        description = buildString {
-            document.select(descriptionSelector)
-                .eachText().onEach {
-                    append(it)
-                    append("\n\n")
-                }
-
-            info.selectFirst(altNameSelector)
-                ?.text()
-                ?.takeIf { it != "Updating" && it.isNotEmpty() }
-                ?.let {
-                    append("Alternative Names:\n")
-                    append(it)
-                }
-        }
+        description = document.select(descriptionSelector).eachText().joinToString("\n\n")
+        altTitles = listOfNotNull(info.selectFirst(altNameSelector)?.text()?.takeIf { it != "Updating" })
         status = when (info.select(statusSelector).text()) {
             "On Going" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
