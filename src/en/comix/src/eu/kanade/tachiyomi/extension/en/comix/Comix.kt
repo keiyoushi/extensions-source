@@ -579,7 +579,7 @@ abstract class Comix :
 
         private const val ENCRYPTED_BODY_VERSION = "3"
 
-        private const val HUB_URL = "https://mycomix.info/"
+        private const val HUB_URL = "https://comix.name/"
         private val SITE_HOSTS = setOf("comix.li", "comix.ws", "comix.st", "comix.to")
         private const val CAPTCHA_REQUIRED = "captcha_required"
         private val KEY_REFUSALS = setOf("key_retired", "invalid_token")
