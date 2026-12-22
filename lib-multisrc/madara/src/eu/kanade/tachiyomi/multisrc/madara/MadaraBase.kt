@@ -70,7 +70,7 @@ abstract class MadaraBase : KeiSource() {
     protected open val chapterMode get() = ChapterMode.MangaPage
     protected open val mangaSubString get() = "manga"
 
-    // Series pages and archives under the path the home page links to, chapters under mangaSubString
+    // Archives, series and chapters under the path the home page links to
     protected open val archivePathFromHome get() = false
 
     protected open val genreDirectory get() = "manga-genre"
@@ -174,9 +174,8 @@ abstract class MadaraBase : KeiSource() {
         return parseDetails(document, id, preserveUrl = null).apply { initialized = true }
     }
 
-    override fun getMangaUrl(manga: SManga): String = memoPath(manga)
+    override fun getMangaUrl(manga: SManga): String = storedPath(manga)
         ?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
-        ?: manga.url.takeIf { !it.all(Char::isDigit) }?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         ?: postUrl(mangaId(manga) ?: manga.url).toString()
 
     override suspend fun getMangaUpdate(
@@ -185,6 +184,7 @@ abstract class MadaraBase : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
+        if (archivePathFromHome) archivePath()
         val id = if (supportsPostId) mangaId(manga) else ""
         val path = memoPath(manga)
         val endpointCanUseMemo = chapterMode != ChapterMode.MangaPage && id != null && path != null
@@ -213,7 +213,7 @@ abstract class MadaraBase : KeiSource() {
 
     private suspend fun getDetailsResponse(manga: SManga): Response {
         var id = mangaId(manga)
-        val path = memoPath(manga) ?: manga.url.takeIf { !it.all(Char::isDigit) }
+        val path = storedPath(manga)
         if (path != null) {
             val requestedUrl = baseUrl.toHttpUrl().resolve(path) ?: error("Invalid manga path")
             val response = client.get(requestedUrl, Fetch.DOCUMENT, ensureSuccess = false)
@@ -223,6 +223,7 @@ abstract class MadaraBase : KeiSource() {
             ) {
                 return response
             }
+            homeArchivePath = null
             val redirectedId = response.use { fallback ->
                 if (id == null) fallback.asJsoup().mangaId() else null
             }
@@ -419,12 +420,11 @@ abstract class MadaraBase : KeiSource() {
         if (chapter.url.contains('/')) error("Refresh the chapter list.")
         val mangaPath = chapter.memo.getStringOrNull("mangaPath")
             ?: error("Refresh the chapter list.")
-        val chapterUrl = "$baseUrl${mangaPath.trimEnd('/')}/${chapter.url}/"
-        if (!archivePathFromHome) return chapterUrl
-        return chapterUrl.toHttpUrl().newBuilder().setPathSegment(0, mangaSubString).build().toString()
+        return "$baseUrl${mangaPath.underHomeArchivePath().trimEnd('/')}/${chapter.url}/"
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
+        if (archivePathFromHome) archivePath()
         val chapterUrl = getChapterUrl(chapter)
         val first = fetchChapterDocument(chapterUrl)
         val document = if (first.selectFirst("#single-pager") != null) {
@@ -583,6 +583,11 @@ abstract class MadaraBase : KeiSource() {
         return "/${link.toHttpUrl().pathSegments.first()}/".also { homeArchivePath = it }
     }
 
+    private fun String.underHomeArchivePath(): String {
+        val archivePath = homeArchivePath ?: return this
+        return baseUrl.toHttpUrl().resolve(this)!!.newBuilder().setPathSegment(0, archivePath.trim('/')).build().encodedPath
+    }
+
     /** The original upload of a WordPress resize ("cover-175x238.jpg") */
     protected fun String.withoutWordPressSize() = replace(WORDPRESS_SIZE_REGEX, "")
 
@@ -620,7 +625,12 @@ abstract class MadaraBase : KeiSource() {
         ?: manga.memo.getStringOrNull("id")
 
     // Entries refreshed while ?p= led to the home page stored "/" as their path
-    protected fun memoPath(manga: SManga): String? = manga.memo.getStringOrNull("path")?.takeIf { it != "/" }
+    protected fun memoPath(manga: SManga): String? = manga.memo.getStringOrNull("path")
+        ?.takeIf { it != "/" }
+        ?.underHomeArchivePath()
+
+    private fun storedPath(manga: SManga): String? = memoPath(manga)
+        ?: manga.url.takeIf { !it.all(Char::isDigit) }?.underHomeArchivePath()
 
     // Some sites send a bare ?p= to the home page
     private fun postUrl(id: String): HttpUrl = "$baseUrl/".toHttpUrl().newBuilder()
