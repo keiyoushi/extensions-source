@@ -197,34 +197,26 @@ abstract class MangaMen : KeiSource() {
         val synopsis = document.selectFirst(".info-desc__content")?.wholeText()?.trim()
         val altTitle = document.selectFirst("h4[itemprop=alternativeHeadline]")?.text()
 
-        description = buildString {
-            if (!synopsis.isNullOrBlank()) append(synopsis)
-            if (!altTitle.isNullOrBlank()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Альтернативные названия: $altTitle")
-            }
-            val extras = listOfNotNull(
-                rows["Издатель"]?.takeIf(String::isNotEmpty)?.let { "Издатель: $it" },
-                rows["Статус перевода"]?.takeIf(String::isNotEmpty)?.let { "Статус перевода: $it" },
-                rows["Дата релиза"]?.takeIf(String::isNotEmpty)?.let { "Дата релиза: $it" },
-                rows["Формат выпуска"]?.takeIf(String::isNotEmpty)?.let { "Формат: $it" },
-                rows["Загружено глав"]?.takeIf(String::isNotEmpty)?.let { "Загружено глав: $it" },
-                rows["Просмотров"]?.takeIf(String::isNotEmpty)?.let { "Просмотров: $it" },
-                rows["Рейтинг"]?.takeIf(String::isNotEmpty)?.let { "Рейтинг: $it" },
-                translators?.let { "Переводчики: $it" },
-            )
-            if (extras.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                extras.joinTo(this, separator = "\n")
-            }
-        }
+        description = synopsis
+        altTitles = listOfNotNull(altTitle)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Статус перевода", rows["Статус перевода"]),
+            SManga.ExtraInfo("Издатель", rows["Издатель"]),
+            SManga.ExtraInfo("Дата релиза", rows["Дата релиза"]),
+            SManga.ExtraInfo("Формат", rows["Формат выпуска"]),
+            SManga.ExtraInfo("Загружено глав", rows["Загружено глав"]),
+            SManga.ExtraInfo("Просмотров", rows["Просмотров"]),
+            SManga.ExtraInfo("Рейтинг", rows["Рейтинг"]),
+            SManga.ExtraInfo("Переводчики", translators),
+        )
     }
 
     private fun parseStatus(raw: String?): SManga.Status = when (raw?.lowercase()) {
         "онгоинг", "продолжается" -> SManga.Status.ONGOING
         "завершён", "завершен", "закончен" -> SManga.Status.COMPLETED
         "приостановлен", "заморожен" -> SManga.Status.ON_HIATUS
-        "заброшен", "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        "заброшен" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -234,10 +226,11 @@ abstract class MangaMen : KeiSource() {
         val link = item.selectFirst(".chapter-item__name a[href]") ?: return@mapNotNull null
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
-            val volume = item.attr("data-volume").ifBlank { "1" }
-            val number = item.attr("data-number")
-            name = link.text().ifEmpty { "Том $volume. Глава $number" }
-            chapterNumber = number.toFloatOrNull() ?: -1f
+            val volumeString = item.attr("data-volume").ifBlank { "1" }
+            val numberString = item.attr("data-number")
+            name = link.text().ifEmpty { "Том $volumeString. Глава $numberString" }
+            volume = item.attr("data-volume").toIntOrNull()
+            number = numberString.toDoubleOrNull() ?: Double.NaN
             dateUpload = item.selectFirst(".chapter-item__date")?.text().parseChapterDate()
             scanlators = listOfNotNull(
                 item.selectFirst(".chapter-item__added span")?.text()
