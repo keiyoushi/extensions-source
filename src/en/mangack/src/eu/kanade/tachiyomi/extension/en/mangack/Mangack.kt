@@ -137,19 +137,20 @@ abstract class Mangack : KeiSource() {
 
             status = parseStatus(statusSlug)
 
-            description = buildDescription(doc, article)
+            val infobox = (article ?: doc).select("table.infobox tr").associate { tr ->
+                val label = tr.selectFirst("td:first-child, th:first-child")?.text().orEmpty()
+                val rawValue = tr.selectFirst("td:nth-child(2), th:nth-child(2)")?.text().orEmpty()
+                val value = if ("Warning" in rawValue) "" else rawValue
+                label to value
+            }
+            description = buildDescription(doc)
+            altTitles = listOfNotNull(infobox["Alternative"])
+            extraInfo = listOf(SManga.ExtraInfo("Year", infobox["Realized in"]))
         }
     }
 
-    private fun buildDescription(doc: Document, article: Element?): String? {
+    private fun buildDescription(doc: Document): String? {
         val synopsis = doc.selectFirst("meta[property=og:description]")?.attr("content")?.trim()
-
-        val infobox = (article ?: doc).select("table.infobox tr").associate { tr ->
-            val label = tr.selectFirst("td:first-child, th:first-child")?.text().orEmpty()
-            val rawValue = tr.selectFirst("td:nth-child(2), th:nth-child(2)")?.text().orEmpty()
-            val value = if ("Warning" in rawValue) "" else rawValue
-            label to value
-        }
 
         val followers = doc.select(".follow-text")
             .firstOrNull { it.text().startsWith("Followers", ignoreCase = true) }?.text()
@@ -158,8 +159,6 @@ abstract class Mangack : KeiSource() {
 
         val parts = buildList {
             synopsis?.takeIf { it.isNotEmpty() }?.let(::add)
-            infobox["Alternative"]?.takeIf { it.isNotEmpty() }?.let { add("Alternative: $it") }
-            infobox["Realized in"]?.takeIf { it.isNotEmpty() }?.let { add("Year: $it") }
             followers?.takeIf { it.isNotEmpty() }?.let(::add)
             views?.takeIf { it.isNotEmpty() }?.let(::add)
         }

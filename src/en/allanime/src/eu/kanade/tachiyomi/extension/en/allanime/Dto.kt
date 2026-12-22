@@ -82,17 +82,13 @@ class Manga(
             relatedMangas?.also { put("relatedMangas", it.toJsonElement()) }
         }
         thumbnailUrl = thumbnail?.parseThumbnailUrl()
-        description = buildString {
-            this@Manga.description?.let { append(Jsoup.parseBodyFragment(it).wholeText()) }
-            append("\n\n")
-            this@Manga.malId?.let { append("[MyAnimeList](https://myanimelist.net/manga/$it)\n") }
-            this@Manga.aniListId?.let { append("[AniList](https://anilist.co/manga/$it)\n") }
-            append("\n\n")
-            if (altNames.orEmpty().isNotEmpty()) {
-                append("Alternative Titles:\n")
-                append(altNames.orEmpty().joinToString("\n") { "- $it" })
-            }
-        }.trim()
+        description = this@Manga.description?.let { Jsoup.parseBodyFragment(it).wholeText().trim() }
+        altTitles = altNames.orEmpty()
+        externalLinks = listOfNotNull(
+            malId?.let { SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it") },
+            aniListId?.let { SManga.ExternalLink("AniList", "https://anilist.co/manga/$it") },
+        )
+        trackers = SManga.Trackers(aniList = aniListId, myAnimeList = malId)
         if (authors?.isNotEmpty() == true) {
             author = authors.first().trim()
             artist = author

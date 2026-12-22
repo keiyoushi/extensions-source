@@ -168,18 +168,16 @@ abstract class Gensura :
             author = authors.ifEmpty { artists }
             artist = artists
             genres = document.select("a[href*=/tags/]").eachText()
+            altTitles = listOfNotNull(titles.getOrNull(1), altit)
+            extraInfo = listOf(
+                SManga.ExtraInfo("Categories", document.select("a[href*=/categories/]").eachText()),
+                SManga.ExtraInfo("Parodies", document.select("a[href*=/parodies/]").eachText()),
+                SManga.ExtraInfo("Circles", document.select("a[href*=/circles/]").eachText()),
+                SManga.ExtraInfo("Main Series", mainSeries.takeIf { showAllChapters() }),
+            )
             description = buildString {
-                titles.getOrNull(1)?.let {
-                    append("Alternative Titles: ", "\n", "- $it", "\n")
-                    if (altit.isNotBlank()) append("- $altit", "\n")
-                    append("\n")
-                }
-                append("Categories: ", document.select("a[href*=/categories/]").text(), "\n")
-                append("Parodies: ", document.select("a[href*=/parodies/]").text(), "\n")
-                append("Circles: ", document.select("a[href*=/circles/]").text(), "\n\n")
                 append(document.select("tr:contains(page)").text(), "\n")
                 append(document.select("tr:contains(view)").text(), "\n")
-                if (mainSeries.isNotBlank() && showAllChapters()) append("\nMain Series: ", mainSeries, "\n")
             }
             thumbnailUrl = document.selectFirst("img[src*=thumbnail].w-96")?.absUrl("src")
             status = COMPLETED

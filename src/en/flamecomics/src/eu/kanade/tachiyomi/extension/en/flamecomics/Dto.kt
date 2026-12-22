@@ -68,21 +68,10 @@ class SeriesDto(
     }
 
     fun toSMangaDetails() = toSManga(seriesId!!).apply {
-        val synopsis = this@SeriesDto.description
+        description = this@SeriesDto.description
             ?.let { Jsoup.parseBodyFragment(it).wholeText() }
-            .orEmpty()
-        val altNames = this@SeriesDto.altTitles.orEmpty()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
-        description = buildString {
-            append(synopsis)
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative Names:")
-                altNames.forEach { name -> append("\n- $name") }
-            }
-        }.takeIf { it.isNotEmpty() }
+            ?.takeIf { it.isNotEmpty() }
+        altTitles = this@SeriesDto.altTitles.orEmpty()
 
         genres = (listOf(type) + tags.orEmpty()).distinct()
         author = this@SeriesDto.author?.joinToString()

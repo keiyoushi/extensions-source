@@ -35,13 +35,8 @@ class SeriesDto(
         author = tax.filter { it.type == "author" }.joinToString { it.name }.ifEmpty { null }
         artist = tax.filter { it.type == "artist" }.joinToString { it.name }.ifEmpty { null }
         genres = (listOfNotNull(type) + tax.filter { it.type == "genre" }.map { it.name })
-        description = buildString {
-            synopsis?.takeIf(String::isNotBlank)?.let { append(it) }
-            alter?.takeIf(String::isNotBlank)?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles: ", it)
-            }
-        }
+        description = synopsis
+        altTitles = listOfNotNull(alter)
         status = when (this@SeriesDto.status) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED
