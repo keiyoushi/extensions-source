@@ -4,6 +4,7 @@ import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -75,17 +76,18 @@ class SeriesDetailDto(
         author = authorName,
         artist = artistName,
         description = MarkdownDescription.Builder()
-            .rating(ratingAverage?.takeIf { it > 0 && (ratingCount ?: 0) > 0 }, votes = ratingCount)
             .info(comicSubtype?.lowercase()?.replaceFirstChar { it.uppercase() }, ageRating, releaseYear?.toString())
-            .field("Publisher", publisherName)
             .separator()
             .description(synopsis?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
-            .altTitles(alternativeTitles.toTitles())
             .build(),
+        altTitles = alternativeTitles.toTitles(),
+        rating = SManga.Rating.of(ratingAverage?.takeIf { it > 0 && (ratingCount ?: 0) > 0 }, max = 10, votes = ratingCount),
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisherName)),
         genres = buildList {
             if (primaryGenre != null) add(primaryGenre)
             addAll(genres.map { it.name })
         }.distinct(),
+        originalLanguage = comicTypeLanguage(comicSubtype),
         status = comicStatus.parseStatus(),
     )
 }
@@ -93,7 +95,7 @@ class SeriesDetailDto(
 @Serializable
 class ChapterDto(
     private val slug: String,
-    private val number: Float,
+    private val number: Double,
     private val title: String?,
     @SerialName("created_at") private val createdAt: String?,
     @SerialName("is_locked") private val isLocked: Boolean = false,
@@ -101,11 +103,11 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String, includeChapterTitle: Boolean) = SChapter(
         url = "/comic/$seriesSlug/chapter/$slug",
         name = buildString {
-            if (isLocked) append("🔒 ")
             append("Chapter ${number.toString().removeSuffix(".0")}")
             if (includeChapterTitle && title != null && !bareChapterLabelRegex.matches(title)) append(" - $title")
         },
-        chapterNumber = number,
+        number = number,
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
         dateUpload = Instant.tryParse(createdAt),
     )
 }
