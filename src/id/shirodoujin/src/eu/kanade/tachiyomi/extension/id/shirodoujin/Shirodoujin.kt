@@ -47,11 +47,14 @@ abstract class Shirodoujin : ZManga() {
         val type = document.selectFirst(".series-badges .type")?.text()
         genres = (document.select(".series-genres a").map { it.text() } + listOfNotNull(type))
             .distinctBy { it.lowercase() }
-        val nativeTitle = document.selectFirst(".series-native-title")?.text()
-        description = listOfNotNull(
-            document.selectFirst(".series-synopsis p")?.text(),
-            nativeTitle?.let { altName + it },
-        ).joinToString("\n\n")
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
+        description = document.selectFirst(".series-synopsis p")?.text()
+        altTitles = listOfNotNull(document.selectFirst(".series-native-title")?.text())
     }
 
     override fun chapterListSelector() = "ul[data-chapter-list] li a:not(.series-download)"
