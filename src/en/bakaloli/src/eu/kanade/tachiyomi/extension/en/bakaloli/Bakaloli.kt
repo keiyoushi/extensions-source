@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.bakaloli
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.webviewpatch.ensureNativeWebApis
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
@@ -10,14 +11,23 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.applicationContext
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
 @Source
 abstract class Bakaloli : KeiSource() {
+
+    init {
+        // Before any WebView of the app launches the renderer they share
+        CoroutineScope(Dispatchers.IO).launch { runCatching { ensureNativeWebApis(applicationContext) } }
+    }
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(WebViewInterceptor(baseUrl) { headers["User-Agent"]!! })
 

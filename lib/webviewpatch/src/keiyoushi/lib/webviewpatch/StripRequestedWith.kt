@@ -1,13 +1,17 @@
 package keiyoushi.lib.webviewpatch
 
 import android.content.Context
+import android.os.Process
+import android.os.SystemClock
 import keiyoushi.utils.WebViewScope
 import keiyoushi.utils.applicationContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import java.io.IOException
 
 private const val REQUESTED_WITH = "requested-with"
+private const val STARTUP_MILLIS = 20_000L
 
 /**
  * Stops WebView from sending the `X-Requested-With` header, which it adds to every request it doesn't hand
@@ -25,7 +29,7 @@ private const val REQUESTED_WITH = "requested-with"
  * Requires the Keiyoushi Runtime extension to be installed; otherwise it throws the install prompt.
  */
 suspend fun WebViewScope<*>.stripRequestedWith() {
-    applyRequestedWith(applicationContext, currentCoroutineContext()[Job])
+    applyPatch(REQUESTED_WITH, applicationContext)
 }
 
 /**
@@ -34,16 +38,29 @@ suspend fun WebViewScope<*>.stripRequestedWith() {
  * same way as [stripRequestedWith].
  */
 suspend fun ensureRequestedWithStripped(context: Context) {
-    applyRequestedWith(context, currentCoroutineContext()[Job])
+    applyPatch(REQUESTED_WITH, context)
 }
 
-private suspend fun applyRequestedWith(context: Context, runJob: Job?) {
-    val status = RuntimeModules.webviewpatch.bind<WebViewPatches>().apply(REQUESTED_WITH, context, runJob)
+/** Applies the Keiyoushi Runtime's patch [id], throwing unless it's live. */
+internal suspend fun applyPatch(id: String, context: Context) {
+    val status = patches().apply(id, context, currentCoroutineContext()[Job])
     when {
-        status == "applied" -> return
-        status == "unknown" -> throw RuntimeModules.webviewpatch.needsUpdate(REQUESTED_WITH)
+        status.startsWith("applied") -> return
+        status == "unknown" -> throw RuntimeModules.webviewpatch.needsUpdate(id)
         status.startsWith("unsupported:") || status.startsWith("failed:") ->
             throw IOException("Unsupported device (${status.substringAfter(':')}).")
         else -> throw IOException("Unsupported device.")
+    }
+}
+
+/** The runtime's patches, waited for while the app starts: it can create a source before it has loaded the runtime. */
+private suspend fun patches(): WebViewPatches {
+    while (true) {
+        try {
+            return RuntimeModules.webviewpatch.bind()
+        } catch (e: IOException) {
+            if (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() > STARTUP_MILLIS) throw e
+        }
+        delay(100)
     }
 }
