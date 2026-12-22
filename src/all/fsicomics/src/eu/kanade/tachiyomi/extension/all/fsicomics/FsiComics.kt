@@ -48,31 +48,11 @@ abstract class FsiComics : KeiSource() {
 
     private val tagIdCache = LruCache<String, String>(20)
 
+    override val supportsLatest = false
+
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
-    // ============================== Popular ==============================
-
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        // wordpress-popular-posts exposes a public REST route; last30days mirrors
-        // the site's "Trending Comics This Month" section.
-        val url = "$baseUrl/wp-json/wordpress-popular-posts/v1/popular-posts".toHttpUrl().newBuilder()
-            .addQueryParameter("limit", apiLimit.toString())
-            .addQueryParameter("offset", ((page - 1) * apiLimit).toString())
-            .addQueryParameter("range", "last30days")
-            .addQueryParameter("order_by", "views")
-            .addQueryParameter("embed", "true")
-            .addQueryParameter("_embed", "wp:featuredmedia")
-            .addQueryParameter("_fields", "title,link,categories,_embedded,_links.wp:featuredmedia")
-            .build()
-
-        val result = client.get(url, Fetch.XHR).parseAs<List<WPPostDto>>()
-        val mangas = result
-            .filter { it.categories.none(excludedCategories::contains) }
-            .map { it.toSManga() }
-        return MangasPage(mangas, result.size >= apiLimit)
-    }
-
-    // ============================== Latest ==============================
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getLatestMangaList(page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/wp-json/wp/v2/posts".toHttpUrl().newBuilder()
