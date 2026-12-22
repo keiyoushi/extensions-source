@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.es.capibaratraductor
+package eu.kanade.tachiyomi.extension.all.capibaratraductor
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga

@@ -6,8 +6,9 @@ plugins {
 
 keiyoushi {
     name = "CapibaraTraductor"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.MIXED
+    pkgName = "es.capibaratraductor"
 
     source {
         lang = "es"
