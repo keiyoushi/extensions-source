@@ -1,10 +1,17 @@
 package eu.kanade.tachiyomi.extension.en.mangakakalot
 
+import android.util.LruCache
 import eu.kanade.tachiyomi.multisrc.mangabox.MangaBox
 import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonString
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
@@ -59,4 +66,40 @@ abstract class Mangakakalot : MangaBox() {
     override fun computeMangaSlug(manga: SManga): String = super.computeMangaSlug(manga).let {
         if (it.matches(idSlugRegex)) titleToSlug(manga.title) else it
     }
+
+    // The site's ids for a page's title and chapter, by the page's url
+    private val pageIds = LruCache<String, Pair<String, String?>>(20)
+
+    // Read by apps that show comments, which look these two up by name and exchange JSON with them.
+    @Suppress("unused")
+    fun getCommentFeeds(): String = listOf(
+        CommentFeed("comments", "Comments", listOf("manga", "chapter"), lazyReplies = false),
+    ).toJsonString()
+
+    @Suppress("unused")
+    suspend fun getComments(request: String): String {
+        val query = request.parseAs<CommentRequest>()
+        val pageUrl = query.chapter?.let { getChapterUrl(SChapter(it.url, it.title)) }
+            ?: "$baseUrl/manga/${getMangaSlug(SManga(query.manga.url, query.manga.title))}"
+        val (comicId, chapterId) = getPageIds(pageUrl)
+        val url = "$baseUrl/api/comments".toHttpUrl().newBuilder().apply {
+            addQueryParameter("target", if (query.chapter == null) "comic" else "chapter")
+            addQueryParameter("comic_id", comicId)
+            if (query.chapter != null) addQueryParameter("chapter_id", chapterId)
+            addQueryParameter("page", query.page.toString())
+            addQueryParameter("direction", "desc")
+        }.build()
+
+        return client.get(url, Fetch.XHR).parseAs<CommentsDto>().toCommentPage().toJsonString()
+    }
+
+    private suspend fun getPageIds(url: String): Pair<String, String?> = pageIds[url] ?: run {
+        val html = client.get(url, Fetch.DOCUMENT).body.string()
+        val comicId = COMIC_ID_REGEX.find(html)?.groupValues?.get(1)
+            ?: throw Exception("This mirror has no comments")
+        Pair(comicId, CHAPTER_ID_REGEX.find(html)?.groupValues?.get(1)).also { pageIds.put(url, it) }
+    }
 }
+
+private val COMIC_ID_REGEX = Regex("""comicId\\":(\d+)""")
+private val CHAPTER_ID_REGEX = Regex("""chapterId\\":(\d+)""")
