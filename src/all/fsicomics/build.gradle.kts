@@ -34,6 +34,11 @@ keiyoushi {
         baseUrl = "https://it.fsicomics.com"
     }
 
+    source {
+        lang = "pt-BR"
+        baseUrl = "https://pt.fsicomics.com"
+    }
+
     deeplink {
         path("/..*")
     }
