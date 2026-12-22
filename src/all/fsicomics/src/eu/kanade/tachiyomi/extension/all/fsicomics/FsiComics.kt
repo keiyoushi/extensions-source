@@ -13,6 +13,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -33,15 +34,6 @@ abstract class FsiComics : KeiSource() {
     private val apiLimit = 20
 
     private val scaledSuffix = """-scaled(\.\w+)$""".toRegex()
-
-    // The publisher paragraph follows the description; non-EN sites machine-translate it.
-    private val descriptionEndMarkers = when (lang) {
-        "es" -> listOf("es el editor de este episodio")
-        "fr" -> listOf("est l’auteur de cet épisode", "publie cet épisode")
-        "de" -> listOf("ist der Herausgeber dieser", "ist die Herausgeberin dieser")
-        "it" -> listOf("è l’editore di questo episodio")
-        else -> listOf("Publisher of This Comic Book Episode", "Watch comics feature genres")
-    }
 
     // Only the EN site has a video category; other locales returned none.
     private val excludedCategories: Set<Int> = when (lang) {
@@ -190,10 +182,9 @@ abstract class FsiComics : KeiSource() {
         val updatedManga = SManga.create().apply {
             url = manga.url
             title = mangaTitle
-            description = document.select("div.entry-content > p.wp-block-paragraph")
-                .takeWhile { p -> descriptionEndMarkers.none { p.text().contains(it, ignoreCase = true) } }
-                .joinToString("\n\n") { it.text() }
-                .ifBlank { null }
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("div.fsi-cc-summary"))
+                .build()
             genres = document.select("a[rel=tag]").map { it.text() }
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
