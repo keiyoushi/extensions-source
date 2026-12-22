@@ -72,8 +72,8 @@ class DetailDto(
                 "Anime adaptation".takeIf { animeAdaptation },
             )
             .description(this@DetailDto.description)
-            .altTitles(alternativeNames.filter { it != title })
             .build()
+        altTitles = alternativeNames.filter { it != title }
     }
 }
 

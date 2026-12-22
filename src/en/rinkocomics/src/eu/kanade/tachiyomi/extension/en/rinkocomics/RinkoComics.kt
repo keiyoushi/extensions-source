@@ -116,8 +116,8 @@ abstract class RinkoComics :
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#cwSynopsis"))
-            .altTitles(altTitles)
             .build()
+        this.altTitles = altTitles
     }
 
     private suspend fun parseChapterList(document: Document, mangaUrl: String): List<SChapter> {

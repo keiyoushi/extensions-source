@@ -106,8 +106,8 @@ abstract class Yaoihub : KeiSource() {
         status = badges?.select("span")?.firstNotNullOfOrNull { STATUSES[it.text()] } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(series.description)
-            .altTitles(series.alternateName)
             .build()
+        altTitles = series.alternateName
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

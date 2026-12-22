@@ -53,12 +53,12 @@ class SeriesDto(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .rating(rating, votes = votes)
             .info(year?.toString(), ageLabel(ageRating), likes?.let { "$it likes" }, views?.let { "$it views" })
             .description(description)
-            .field("Publishers", publishers)
-            .altTitles(altTitles)
             .build(),
+        altTitles = altTitles,
+        rating = SManga.Rating.of(rating, max = 10, votes = votes),
+        extraInfo = listOf(SManga.ExtraInfo("Publishers", publishers)),
         genres = (listOfNotNull(typeLabel(type)) + genres + tags).distinctBy { it.lowercase() },
     )
 }

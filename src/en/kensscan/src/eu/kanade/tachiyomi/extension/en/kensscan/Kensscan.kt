@@ -157,8 +157,8 @@ abstract class Kensscan :
         val alternative = card.selectFirst(".mg_alternative .summary-content")?.text()?.takeIf { it != title && !isUpdating(it) }
         description = MarkdownDescription.Builder()
             .markdown(description)
-            .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
             .build()
+        altTitles = listOfNotNull(alternative)
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {

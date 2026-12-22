@@ -62,8 +62,8 @@ class SeriesDetailsDto(
             .field("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase))
             .field("Origin", origin?.lowercase()?.replaceFirstChar(Char::uppercase))
             .field("Tags", tags.map { it.name })
-            .altTitles(listOfNotNull(altTitle, originalTitle) + aliases)
             .build()
+        altTitles = listOfNotNull(altTitle, originalTitle) + aliases
         status = when (this@SeriesDetailsDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

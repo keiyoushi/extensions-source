@@ -160,12 +160,12 @@ abstract class Manhwa18Dash : KeiSource() {
         val votes = selectFirst("#ratingVotes")?.text()?.toIntOrNull() ?: 0
         val rating = selectFirst("#ratingScoreBadge")?.text()?.toDoubleOrNull()?.takeIf { votes > 0 }
         description = MarkdownDescription.Builder()
-            // Members vote from one to five stars, although the site labels the average out of 10
-            .rating(rating, max = 5, votes = votes)
             .info(tags.firstOrNull { it.length == 4 && it.all(Char::isDigit) })
             .description(selectFirst("#mangaSynopsis"))
-            .altTitles(altTitles(selectFirst("#altTitlesText"), title))
             .build()
+        // Members vote from one to five stars, although the site labels the average out of 10
+        this.rating = SManga.Rating.of(rating, max = 5, votes = votes)
+        altTitles = altTitles(selectFirst("#altTitlesText"), title)
     }
 
     private fun altTitles(element: Element?, title: String): List<String> {

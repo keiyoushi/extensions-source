@@ -155,6 +155,7 @@ abstract class VyvyManga : KeiSource() {
         return SManga(
             url = url,
             title = title,
+            altTitles = document.selectFirst("h1.title + p")?.text()?.split(',', ';').orEmpty(),
             thumbnailUrl = document.selectFirst("img.manga-cover-main")?.absUrl("src"),
             artist = document.select("dt:contains(Artist) + dd a").eachText().joinToString().ifEmpty { null },
             author = document.select("dt:contains(Author) + dd a").eachText().joinToString().ifEmpty { null },
@@ -165,10 +166,9 @@ abstract class VyvyManga : KeiSource() {
                     else -> null
                 }
             } ?: SManga.Status.UNKNOWN,
+            rating = SManga.Rating.of(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 10, votes = rating?.groupValues?.get(2)?.replace(",", "")?.toIntOrNull()),
             description = MarkdownDescription.Builder()
-                .rating(rating?.groupValues?.get(1)?.toDoubleOrNull(), votes = rating?.groupValues?.get(2)?.replace(",", "")?.toIntOrNull())
                 .description(document.selectFirst(".summary > .content")?.wholeText())
-                .altTitles(document.selectFirst("h1.title + p")?.text()?.split(',', ';').orEmpty().filter { it.trim() != title })
                 .build(),
             genres = document.select("dt:contains(Genres) + dd a").eachText(),
         )

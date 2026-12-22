@@ -128,11 +128,11 @@ abstract class Mangastash :
                 .distinct()
             val rating = page.selectFirst(".rating-average")?.text()?.let(RATING_REGEX::find)
             description = MarkdownDescription.Builder()
-                .rating(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 5, votes = rating?.groupValues?.get(2)?.toIntOrNull())
                 .info(*(badges.filter { it.lowercase() !in STATUSES } + page.select(".series-rankings span").map { it.text() }).toTypedArray())
                 .description(page.selectFirst(".series-description"))
-                .altTitles(listOfNotNull(page.selectFirst(".series-title-romaji")?.textOrNull()))
                 .build()
+            this.rating = SManga.Rating.of(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 5, votes = rating?.groupValues?.get(2)?.toIntOrNull())
+            altTitles = listOfNotNull(page.selectFirst(".series-title-romaji")?.textOrNull())
         }
 
         val chapterList = page.select("#chapter-list a.chapter-row").map { row ->

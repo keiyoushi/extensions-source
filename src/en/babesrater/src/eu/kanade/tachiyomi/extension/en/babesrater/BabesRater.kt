@@ -117,11 +117,11 @@ abstract class BabesRater : KeiSource() {
         }
         val aliases = document.selectFirst("#nudePictures p.alias")?.text()?.substringAfter(" is also known as ")?.split(", ").orEmpty()
         description = MarkdownDescription.Builder()
-            .rating(document.selectFirst("#rating [itemprop=ratingValue]")?.text()?.toDoubleOrNull()?.takeIf { (votes ?: 0) > 0 }, votes = votes)
             .info(document.selectFirst("#nudePictures .numpics")?.text())
             .markdown(stats.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "**Bio:**\n"))
-            .altTitles(aliases)
             .build()
+        rating = SManga.Rating.of(document.selectFirst("#rating [itemprop=ratingValue]")?.text()?.toDoubleOrNull()?.takeIf { (votes ?: 0) > 0 }, max = 10, votes = votes)
+        altTitles = aliases
     }
 
     private fun pictureChapters(document: Document, mangaUrl: HttpUrl, section: String, pageParameter: String, label: String): List<SChapter> {

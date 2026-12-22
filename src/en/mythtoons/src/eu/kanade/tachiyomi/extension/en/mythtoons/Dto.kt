@@ -74,8 +74,8 @@ class DetailsDto(
         }
         description = MarkdownDescription.Builder()
             .description(this@DetailsDto.description)
-            .altTitles(listOfNotNull(alternativeTitle))
             .build()
+        altTitles = listOfNotNull(alternativeTitle)
     }
 
     fun toSChapters() = chapters.reversed().map { it.toSChapter() }

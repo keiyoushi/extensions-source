@@ -60,18 +60,16 @@ class SeriesDetailsDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDetailsDto.rating, votes = ratingCount)
             .info(year?.toString())
             .markdown(this@SeriesDetailsDto.description)
-            .altTitles(this@SeriesDetailsDto.altTitles)
-            .links(
-                listOf(
-                    "AniList" to anilistId?.let { "https://anilist.co/manga/$it" },
-                    "MyAnimeList" to malId?.let { "https://myanimelist.net/manga/$it" },
-                    "MangaUpdates" to mangaUpdatesId?.let { "https://www.mangaupdates.com/series/$it" },
-                ),
-            )
             .build()
+        rating = SManga.Rating.of(this@SeriesDetailsDto.rating, max = 10, votes = ratingCount)
+        altTitles = this@SeriesDetailsDto.altTitles
+        externalLinks = listOf(
+            SManga.ExternalLink("AniList", anilistId?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+            SManga.ExternalLink("MangaUpdates", mangaUpdatesId?.let { "https://www.mangaupdates.com/series/$it" }),
+        )
     }
 }
 

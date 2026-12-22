@@ -406,8 +406,8 @@ abstract class Dynasty :
                         field(type, values.map { it.second })
                     }
                 }
-                .altTitles(data.aliases, "Aliases")
                 .build()
+            altTitles = data.aliases
             genres = tags.toList()
             status = when {
                 publishingStatus.contains("Ongoing") -> SManga.Status.ONGOING
@@ -474,8 +474,8 @@ abstract class Dynasty :
                         field(type, values.map { it.second })
                     }
                 }
-                .field("Released", data.releasedOn)
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("Released", data.releasedOn))
             genres = tags.toList()
             thumbnailUrl = buildCoverUrl(data.pages.first().url)
             status = SManga.Status.COMPLETED

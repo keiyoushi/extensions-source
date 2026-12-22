@@ -72,15 +72,13 @@ class ComicDetailDto(
         genres = genreOf(type, this@ComicDetailDto.genres)
         status = parseStatus(this@ComicDetailDto.status)
         description = MarkdownDescription.Builder()
-            .rating(this@ComicDetailDto.rating?.takeIf { (ratingCount ?: 0) > 0 }, votes = ratingCount)
             .info(releaseYear)
             .description(synopsis)
-            .altTitles(
-                alternativeTitles?.split(" | ").orEmpty()
-                    .filterNot { it.equals(title, ignoreCase = true) }
-                    .distinctBy { it.lowercase() },
-            )
             .build()
+        rating = SManga.Rating.of(this@ComicDetailDto.rating?.takeIf { (ratingCount ?: 0) > 0 }, max = 10, votes = ratingCount)
+        altTitles = alternativeTitles?.split(" | ").orEmpty()
+            .filterNot { it.equals(title, ignoreCase = true) }
+            .distinctBy { it.lowercase() }
     }
 }
 
