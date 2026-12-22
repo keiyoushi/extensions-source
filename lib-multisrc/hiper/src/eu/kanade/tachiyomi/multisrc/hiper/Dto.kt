@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.hiper
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -34,6 +35,7 @@ class MangaDto(
         artist = artists?.joinToString()
         author = authors?.joinToString()
         genres = ((this@MangaDto.genres ?: emptyList()) + listOfNotNull(type, this@MangaDto.contentRating))
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "hiatus" -> SManga.Status.ON_HIATUS
@@ -52,13 +54,13 @@ class MangaDto(
 @Serializable
 class ChapterDto(
     val id: Long,
-    val number: Float,
+    val number: Double,
     val title: String?,
     val createdAt: String,
 ) {
     fun toSChapter(mangaPath: String, isDuplicate: Boolean = false) = SChapter.create().apply {
         name = buildChapterName()
-        chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
         url = "$mangaPath/" + (if (isDuplicate) "$id" else "${this@ChapterDto.number}")
         memo = buildJsonObject {
@@ -68,7 +70,7 @@ class ChapterDto(
 
     private fun buildChapterName(): String = title?.let {
         when {
-            NUMBER_REGEX.findAll(it).any { match -> match.value.toFloat() == number } -> it
+            NUMBER_REGEX.findAll(it).any { match -> match.value.toDouble() == number } -> it
             else -> "$labelNumber $it"
         }
     } ?: labelNumber
