@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Rimu Scans"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
     source {

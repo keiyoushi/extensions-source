@@ -53,10 +53,8 @@ class MangaDto(
         memo = buildJsonObject { put("id", id) }
         title = this@MangaDto.title
         thumbnailUrl = "$baseUrl/api/covers/$slug.webp"
-        description = listOfNotNull(
-            this@MangaDto.description,
-            this@MangaDto.alternativeNames?.let { "Noms alternatifs : $it" },
-        ).joinToString("\n\n")
+        description = this@MangaDto.description
+        altTitles = listOfNotNull(alternativeNames)
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         status = parseStatus(this@MangaDto.status)
@@ -67,7 +65,7 @@ class MangaDto(
 @Serializable
 class ChapterDto(
     val id: String,
-    val number: Float,
+    val number: Double,
     val title: String? = null,
     val isPremium: Boolean = false,
     val createdAt: String,
@@ -80,8 +78,8 @@ class ChapterDto(
             put("mangaSlug", mangaSlug)
             put("number", chapterNumber)
         }
+        contentAccess = if (isPremium) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         name = buildString {
-            if (isPremium) append("🔒 ")
             append("Chapitre ")
             append(chapterNumber)
             if (title != null) {
@@ -89,7 +87,7 @@ class ChapterDto(
                 append(title)
             }
         }
-        this.chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(createdAt.removePrefix($$"$D"))
     }
 }

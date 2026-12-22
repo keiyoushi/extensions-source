@@ -118,7 +118,8 @@ abstract class PoseidonScans :
         "en cours" -> SManga.Status.ONGOING
         "terminé" -> SManga.Status.COMPLETED
         "en pause", "hiatus" -> SManga.Status.ON_HIATUS
-        "annulé", "abandonné" -> SManga.Status.CANCELLED
+        "annulé" -> SManga.Status.CANCELLED
+        "abandonné" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -150,7 +151,7 @@ abstract class PoseidonScans :
             if (isLocked && !showPremium) return@mapNotNull null
             SChapter.create().apply {
                 val chapterNumberString = ch.number.toString().removeSuffix(".0")
-                val isVolume = ch.isVolume == true || (ch.number % 1 == 0f && ch.title?.contains("volume", ignoreCase = true) == true)
+                val isVolume = ch.isVolume == true || (ch.number % 1 == 0.0 && ch.title?.contains("volume", ignoreCase = true) == true)
 
                 val baseName = if (isVolume) {
                     "Volume $chapterNumberString"
@@ -159,9 +160,9 @@ abstract class PoseidonScans :
                 }
                 val title = ch.title?.trim()?.takeIf { it.isNotBlank() }
 
+                if (isVolume) volume = ch.number.toInt()
+                contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 name = buildString {
-                    if (isLocked) append("🔒 ")
-
                     append(
                         if (title != null) {
                             "$baseName - $title"
@@ -184,9 +185,9 @@ abstract class PoseidonScans :
                     "/serie/${mangaPageDto.manga.slug}/chapter/$chapterNumberString",
                 )
                 dateUpload = ch.createdAt.toEpochMilliseconds()
-                chapterNumber = ch.number
+                number = ch.number
             }
-        }.sortedByDescending { it.chapterNumber }
+        }.sortedByDescending { it.number!! }
     }
 
     fun formatTimestamp(timestamp: Long): String = DateTimeFormatter.ofPattern("dd MMMM HH:mm", Locale.getDefault())
@@ -253,7 +254,7 @@ abstract class PoseidonScans :
         CheckBoxPreference(screen.context).apply {
             key = SHOW_PREMIUM_KEY
             title = "Show premium chapters"
-            summary = "Show paid chapters (identified by 🔒) in the list."
+            summary = "Show paid chapters in the list."
             setDefaultValue(SHOW_PREMIUM_DEFAULT)
         }.also(screen::addPreference)
     }

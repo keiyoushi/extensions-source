@@ -13,6 +13,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl
@@ -106,23 +107,25 @@ abstract class YureiScan : KeiSource() {
         author = info["Auteur"]
         artist = info["Artiste"]
         genres = select(".genres-list .genre-tag").map { it.text() }
+        originalLanguage = comicTypeLanguage(info["Type"])
         status = when (info["Statut"]?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED
-            "abandonné" -> SManga.Status.CANCELLED
+            "abandonné" -> SManga.Status.DROPPED
             "en pause" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
         if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        rating = SManga.Rating.of(
+            selectFirst(".rating-avg-number")?.text()?.toDoubleOrNull(),
+            max = 5,
+            votes = selectFirst(".rating-avg-count")?.text()?.substringBefore(" ")?.toIntOrNull(),
+        )
         description = MarkdownDescription.Builder()
-            .rating(
-                selectFirst(".rating-avg-number")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = selectFirst(".rating-avg-count")?.text()?.substringBefore(" ")?.toIntOrNull(),
-            )
-            .info(info["Type"], info["Commencé le"]?.let { "Commencé le $it" })
+            .info(info["Type"])
             .description(selectFirst(".synopsis-section p"))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Commencé le", info["Commencé le"]))
     }
 
     private fun Document.toSChapters() = select("a.chapter-card").map { card ->
