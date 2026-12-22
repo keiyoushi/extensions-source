@@ -157,7 +157,12 @@ abstract class RizzComic : MangaThemesiaAlt() {
     ): SMangaUpdate {
         val update = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
         return SMangaUpdate(
-            manga = { update.manga().apply { description = manga.description } },
+            manga = {
+                update.manga().apply {
+                    description = manga.description
+                    altTitles = emptyList()
+                }
+            },
             chapters = update.chapters,
         )
     }

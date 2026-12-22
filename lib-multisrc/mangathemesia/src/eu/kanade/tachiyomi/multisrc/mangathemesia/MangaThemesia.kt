@@ -275,8 +275,6 @@ abstract class MangaThemesia : KeiSource() {
 
     open val seriesThumbnailSelector = ".infomanga > div[itemprop=image] img, .thumb img"
 
-    open val altNamePrefix = "${intl["alt_names_heading"]} "
-
     open suspend fun getMangaDetails(manga: SManga) = mangaDetailsParse(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
 
     protected open fun mangaDetailsParse(document: Document) = SManga.create().apply {
@@ -286,12 +284,7 @@ abstract class MangaThemesia : KeiSource() {
             artist = seriesDetails.selectFirst(seriesArtistSelector)?.ownText().removeEmptyPlaceholder()
             author = seriesDetails.selectFirst(seriesAuthorSelector)?.ownText().removeEmptyPlaceholder()
             description = seriesDetails.selectFirst(seriesDescriptionSelector)?.textOrNull()
-            // Add alternative name to manga description
-            val altName = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()
-            if (!altName.isNullOrBlank()) {
-                val names = altName.split(ALT_NAME_SEPARATOR).joinToString("\n") { "- ${it.trim()}" }
-                description = description?.let { "$it\n\n" }.orEmpty() + "$altNamePrefix\n$names".trim()
-            }
+            altTitles = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()?.split(ALT_NAME_SEPARATOR).orEmpty()
             val genres = seriesDetails.select(seriesGenreSelector).map { it.text() }.toMutableList()
             // Add series type (manga/manhwa/manhua/other) to genre
             seriesDetails.selectFirst(seriesTypeSelector)?.ownText().takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }

@@ -3,7 +3,7 @@ plugins {
 }
 
 keiyoushi {
-    baseVersionCode = 41
+    baseVersionCode = 42
 
     deeplink {
         path("/manga/..*")

@@ -85,11 +85,18 @@ class HeanCmsSeriesDto(
         coverPath: String,
         mangaSubDirectory: String,
         format: String,
+        ratingMax: Int,
     ): SManga = SManga.create().apply {
         title = this@HeanCmsSeriesDto.title
         author = this@HeanCmsSeriesDto.author?.toCreditOrNull()
         artist = studio?.toCreditOrNull()
         description = buildDescription()
+        altTitles = alternativeNames?.split("|", "\n")?.filter { it.trim() != title }.orEmpty()
+        rating = SManga.Rating.of(this@HeanCmsSeriesDto.rating, max = ratingMax, votes = ratingsCount)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Updates", updateDays()),
+            SManga.ExtraInfo("Released", releaseYear),
+        )
         genres = tags.orEmpty()
             .map(HeanCmsTagDto::name)
             .sorted()
@@ -101,42 +108,21 @@ class HeanCmsSeriesDto(
         memo = buildJsonObject { put(FORMAT_MEMO, format) }
     }
 
-    private fun buildDescription(): String = buildString {
-        val descriptionBody = description?.let(Jsoup::parseBodyFragment)
-        descriptionBody?.select("p")
-            ?.joinToString("\n\n") { it.text() }
-            ?.ifEmpty { descriptionBody.text().replace("\n", "\n\n") }
-            ?.takeUnless { it == "-" }
-            ?.let(::append)
-
-        val info = listOfNotNull(
-            rating?.let { rating ->
-                "Rating: %.2f".format(Locale.ROOT, rating) + (ratingsCount?.let { " ($it ratings)" } ?: "")
-            },
-            releaseSchedule
-                ?.takeIf { status == "Ongoing" }
-                ?.filterValues { it }
-                ?.keys
-                ?.mapNotNull(WEEKDAYS::get)
-                ?.sortedBy(DayOfWeek::getValue)
-                ?.takeIf { it.isNotEmpty() }
-                ?.joinToString(prefix = "Updates: ") { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) },
-            releaseYear?.takeIf { it.isNotBlank() }?.let { "Released: $it" },
-        )
-        if (info.isNotEmpty()) {
-            if (isNotEmpty()) append("\n\n")
-            info.joinTo(this, "\n")
-        }
-
-        val altNames = alternativeNames?.split("|")
-            ?.map(String::trim)
-            ?.filter { it.isNotEmpty() && it != title }
-        if (!altNames.isNullOrEmpty()) {
-            if (isNotEmpty()) append("\n\n")
-            append("Alternative names:\n")
-            altNames.joinTo(this, "\n") { "- $it" }
-        }
+    private fun buildDescription(): String? {
+        val descriptionBody = description?.let(Jsoup::parseBodyFragment) ?: return null
+        return descriptionBody.select("p")
+            .joinToString("\n\n") { it.text() }
+            .ifEmpty { descriptionBody.text().replace("\n", "\n\n") }
+            .takeUnless { it == "-" }
     }
+
+    private fun updateDays(): String? = releaseSchedule
+        ?.takeIf { status == "Ongoing" }
+        ?.filterValues { it }
+        ?.keys
+        ?.mapNotNull(WEEKDAYS::get)
+        ?.sortedBy(DayOfWeek::getValue)
+        ?.joinToString { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }
 }
 
 @Serializable

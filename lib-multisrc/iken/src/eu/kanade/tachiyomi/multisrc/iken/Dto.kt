@@ -87,6 +87,7 @@ class Manga(
         author = this@Manga.author?.takeUnless { it.isEmpty() }
         artist = this@Manga.artist?.takeUnless { it.isEmpty() }
         description = getDescription(postContent)
+        altTitles = listOfNotNull(alternativeTitles)
         genres = getGenres()
         status = getStatus()
         memo = buildJsonObject {
@@ -95,16 +96,9 @@ class Manga(
         }
     }
 
-    fun getDescription(postContent: String?) = buildString {
-        postContent?.takeUnless { it.isEmpty() }?.let { desc ->
-            append(Jsoup.parse(desc.replace("\n", "<br>")).text())
-        }
-        alternativeTitles?.takeUnless { it.isEmpty() }?.let { altName ->
-            append("\n\n")
-            append("Alternative Names: ")
-            append(altName)
-        }
-    }.trim()
+    fun getDescription(postContent: String?) = postContent?.takeUnless { it.isEmpty() }
+        ?.let { Jsoup.parse(it.replace("\n", "<br>")).text() }
+        .orEmpty()
 
     private fun getStatus() = when (seriesStatus) {
         "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING

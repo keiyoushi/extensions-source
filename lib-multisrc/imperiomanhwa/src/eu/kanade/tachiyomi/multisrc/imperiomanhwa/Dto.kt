@@ -60,18 +60,13 @@ class SeriesDto(
     private val authors: List<NamedDto>,
     private val artists: List<NamedDto>,
 ) {
-    fun applyTo(manga: SManga, altNamesLabel: String, withTags: Boolean) = manga.apply {
+    fun applyTo(manga: SManga, withTags: Boolean) = manga.apply {
         title = this@SeriesDto.title
         thumbnailUrl = cover
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        description = buildString {
-            synopsis?.let(::append)
-            if (this@SeriesDto.altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append(altNamesLabel, ": ", this@SeriesDto.altTitles.joinToString())
-            }
-        }.ifEmpty { null }
+        description = synopsis
+        altTitles = this@SeriesDto.altTitles
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SeriesDto.genres.map { it.name } + tags.takeIf { withTags }.orEmpty().map { it.name })
             .distinctBy(String::lowercase)
         status = when (this@SeriesDto.status) {

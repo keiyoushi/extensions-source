@@ -173,21 +173,11 @@ abstract class ZManga : KeiSource() {
             }
         }
 
-        // add alternative name to manga description
-        document.select(altNameSelector).firstOrNull()?.ownText()?.let {
-            if (it.isNotEmpty()) {
-                description = if (description.isNullOrEmpty()) {
-                    altName + it
-                } else {
-                    description + "\n\n$altName" + it
-                }
-            }
-        }
+        altTitles = listOfNotNull(document.selectFirst(altNameSelector)?.ownText())
     }
 
     open val seriesTypeSelector = "div.block span.type"
     open val altNameSelector = ".series-title span"
-    open val altName = "Alternative Name: "
 
     // ============================= Chapters ==============================
 

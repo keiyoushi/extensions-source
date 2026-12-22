@@ -38,14 +38,11 @@ class SeriesDto(
         url = "$seriesPath/$slug"
     }
 
-    fun toSMangaDetails(intl: Intl): SManga = SManga.create().apply {
+    fun toSMangaDetails(): SManga = SManga.create().apply {
         title = name
         thumbnailUrl = thumbnail
         description = synopsis
-        if (!alternativeName.isNullOrBlank()) {
-            if (!description.isNullOrBlank()) description += "\n\n"
-            description += "${intl["alternative_names"]}: $alternativeName"
-        }
+        altTitles = listOfNotNull(alternativeName)
         genres = genders.map { it.gender.name }
         author = authors.joinToString { it.author.name }
         artist = artists.joinToString { it.artist.name }

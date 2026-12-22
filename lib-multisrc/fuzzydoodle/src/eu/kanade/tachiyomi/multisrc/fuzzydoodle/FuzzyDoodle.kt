@@ -167,20 +167,14 @@ abstract class FuzzyDoodle : KeiSource() {
             url = getUrlWithoutDomain(document.location()),
             thumbnailUrl = details.selectFirst("div.relative img")?.imgAttr(),
             title = details.selectFirst("div.flex > h1, div.flex > h2")!!.ownText(),
-            description = buildString {
-                details.selectFirst("div:has(> p#description)")?.let {
-                    it.selectFirst("span.font-semibold")?.remove()
-                    it.select("#show-more").remove()
-                    append(it.text())
-                }
-                details.selectFirst("div.flex > h1 + div > span.text-sm, div.flex > h2 + div > span.text-sm")?.text()?.let {
-                    if (it.isNotEmpty()) {
-                        append("\n\n")
-                        append("Alternative Title: ")
-                        append(it)
-                    }
-                }
-            }.trim(),
+            description = details.selectFirst("div:has(> p#description)")?.let {
+                it.selectFirst("span.font-semibold")?.remove()
+                it.select("#show-more").remove()
+                it.text()
+            },
+            altTitles = listOfNotNull(
+                details.selectFirst("div.flex > h1 + div > span.text-sm, div.flex > h2 + div > span.text-sm")?.text(),
+            ),
             status = (info?.getInfo("Status") ?: info?.getInfo("Statut")).parseStatus(),
             artist = (info?.getInfo("Artist") ?: info?.getInfo("المؤلف") ?: info?.getInfo("Artiste")).removePlaceHolder(),
             author = (info?.getInfo("Author") ?: info?.getInfo("الرسام") ?: info?.getInfo("Auteur")).removePlaceHolder(),
