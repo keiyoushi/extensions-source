@@ -157,13 +157,10 @@ abstract class Bfang : KeiSource() {
         genres = document.select(".manga-detail-genre-chips a.chip")
             .map { it.text() }
         description = MarkdownDescription.Builder()
-            .rating(document.selectFirst(".story-rating-link b")?.text()?.toDoubleOrNull())
             .description(document.selectFirst("[data-description-content]") ?: document.selectFirst(".manga-description__text"))
-            .altTitles(
-                document.selectFirst(".manga-detail-meta-line--names .manga-detail-meta-value")?.text()?.split("•").orEmpty(),
-                "Tên khác",
-            )
             .build()
+        rating = SManga.Rating.of(document.selectFirst(".story-rating-link b")?.text()?.toDoubleOrNull(), max = 10)
+        altTitles = document.selectFirst(".manga-detail-meta-line--names .manga-detail-meta-value")?.text()?.split("•").orEmpty()
         status = parseStatus(document.selectFirst(".manga-status-pill")?.text())
         thumbnailUrl = document.selectFirst(".detail-cover img")?.absUrl("src")
     }
