@@ -109,7 +109,7 @@ abstract class MoonlightTL : KeiSource() {
         val slug = manga.url.substringAfterLast('/')
         val series = client.get("$baseUrl/api/showProject/$slug", Fetch.XHR).parseAs<ResponseDto<SeriesDto>>().response
         return SMangaUpdate(
-            series.toSMangaDetails(intl),
+            series.toSMangaDetails(),
             series.chapters.map { it.toSChapter(seriesPath, series.slug, intl) },
         )
     }
