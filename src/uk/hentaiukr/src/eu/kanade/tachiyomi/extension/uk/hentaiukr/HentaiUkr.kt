@@ -89,13 +89,8 @@ abstract class HentaiUkr : KeiSource() {
                         mutableList.removeIf { manga -> manga.memo["type"]?.string in excluded }
                     }
                 }
-                is FirstChapterFilter -> {
-                    if (filter.state) {
-                        mutableList.removeIf { manga ->
-                            val number = findNumber(manga.title)
-                            !number.isNaN() && number > 1.0
-                        }
-                    }
+                is FirstChapterFilter -> if (filter.state) {
+                    mutableList.removeIf { manga -> findNumber(manga.title) > 1.0 }
                 }
                 else -> {}
             }
@@ -127,7 +122,6 @@ abstract class HentaiUkr : KeiSource() {
         val title = document.selectFirst(".info .names #name-ukr")!!.text().replace(" [Р18+]", "")
         val cleanTitle = TITLE_SUFFIX_REGEX.replace(title, "")
         val chapterNumber = findNumber(title)
-        val anyNumber = checkNumber(title)
 
         val newManga = SManga(
             title = cleanTitle,
@@ -154,23 +148,15 @@ abstract class HentaiUkr : KeiSource() {
             add(
                 SChapter(
                     url = manga.url,
-                    name = if (!chapterNumber.isNaN()) {
+                    name = if (chapterNumber >= 1.0) {
                         "Розділ ${chapterNumber.toString().removeSuffix(".0")}"
                     } else {
-                        if (!anyNumber) {
-                            "Розділ 1"
-                        } else {
-                            title
-                        }
+                        "Розділ 1"
                     },
-                    number = if (!chapterNumber.isNaN()) {
+                    number = if (chapterNumber >= 1.0) {
                         chapterNumber
                     } else {
-                        if (!anyNumber) {
-                            1.0
-                        } else {
-                            Double.NaN
-                        }
+                        1.0
                     },
                     scanlators = listOfNotNull(translator),
                 ),
@@ -180,28 +166,19 @@ abstract class HentaiUkr : KeiSource() {
                 val urlPath = chapterUrl.toHttpUrl().encodedPath
                 val chapterTitle = chapter.selectFirst(".name")!!.text().replace(" [Р18+]", "")
                 val chapterNumber = findNumber(chapterTitle)
-                val anyNumber = checkNumber(chapterTitle)
 
                 add(
                     SChapter(
                         url = urlPath,
-                        name = if (!chapterNumber.isNaN()) {
+                        name = if (chapterNumber >= 1.0) {
                             "Розділ ${chapterNumber.toString().removeSuffix(".0")}"
                         } else {
-                            if (!anyNumber) {
-                                "Розділ 1"
-                            } else {
-                                chapterTitle
-                            }
+                            "Розділ 1"
                         },
-                        number = if (!chapterNumber.isNaN()) {
+                        number = if (chapterNumber >= 1.0) {
                             chapterNumber
                         } else {
-                            if (!anyNumber) {
-                                1.0
-                            } else {
-                                Double.NaN
-                            }
+                            1.0
                         },
                         scanlators = listOfNotNull(translator),
                     ),
@@ -212,8 +189,7 @@ abstract class HentaiUkr : KeiSource() {
         return SMangaUpdate(newManga, newChapters)
     }
 
-    private fun findNumber(text: String) = NUMBER_REGEX.findAll(text).lastOrNull()?.value?.replace(",", ".")?.toDoubleOrNull() ?: Double.NaN
-    private fun checkNumber(text: String) = NUMBER_REGEX.find(text) != null
+    private fun findNumber(text: String) = NUMBER_REGEX.findAll(text).lastOrNull()?.value?.replace(",", ".")?.toDoubleOrNull() ?: 1.0
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}vertical_reader.html"
 
