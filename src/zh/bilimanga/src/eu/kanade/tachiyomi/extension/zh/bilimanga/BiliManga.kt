@@ -239,6 +239,13 @@ abstract class BiliManga :
         title = document.selectFirst(".book-title")!!.text()
         thumbnailUrl = document.selectFirst(".book-cover")?.absUrl("src")
         description = buildDescription(document)
+        val sections = preferences.getStringSet(PREF_DESCRIPTION, DEFAULT_SET)!!
+        if ("B" in sections) altTitles = listOfNotNull(document.selectFirst(".backupname")?.text())
+        if ("C" in sections) {
+            val novel = document.select(".book-detail-btn .btn-group-cell > a").find { it.text() == "輕小說" }
+                ?.absUrl("href")?.toHttpUrl()?.query
+            if (novel != null) externalLinks = listOf(SManga.ExternalLink("跳轉至「哔哩轻小说」上的同名小說", HttpUrl.Builder().scheme("https").host("www.bilinovel.com").addPathSegment("novel").addPathSegment("$novel.html").build().toString()))
+        }
         artist = document.selectFirst(".authorname")?.text()
         author = document.selectFirst(".illname")?.text() ?: artist
         status = when (main.lastOrNull()) {
@@ -257,14 +264,6 @@ abstract class BiliManga :
                 markdown(document.selectFirst(".notice")?.formatText("\n")?.escapeMarkdown()?.let { "> $it" })
             }
             description(document.selectFirst("#bookSummary > content")?.formatText("\n\n"))
-            if ("B" in sections) {
-                field("别名", document.selectFirst(".backupname")?.text())
-            }
-            if ("C" in sections) {
-                val novel = document.select(".book-detail-btn .btn-group-cell > a").find { it.text() == "輕小說" }
-                    ?.absUrl("href")?.toHttpUrl()?.query
-                if (novel != null) links(listOf("跳轉至「哔哩轻小说」上的同名小說" to HttpUrl.Builder().scheme("https").host("www.bilinovel.com").addPathSegment("novel").addPathSegment("$novel.html").build().toString()), "輕小說")
-            }
         }.build()
     }
 
