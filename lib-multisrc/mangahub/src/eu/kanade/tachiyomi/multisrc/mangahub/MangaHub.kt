@@ -243,31 +243,17 @@ abstract class MangaHub : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
 
-        description = buildString {
-            this@toSManga.description?.let(::append)
-
-            val altTitles = alternativeTitle
-                ?.split(";")
-                ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
-                .orEmpty()
-
-            if (altTitles.isNotEmpty()) {
-                if (isNotBlank()) append("\n\n")
-                append("Alternative Names:\n")
-                append(altTitles.joinToString("\n") { "- $it" })
-            }
-        }
+        description = this@toSManga.description
+        altTitles = alternativeTitle?.split(";").orEmpty()
     }
 
     private fun ApiMangaData.toChapterList(): List<SChapter> = chapters!!.map {
-        SChapter.create().apply {
-            val numberString = it.number.toString().removeSuffix(".0")
-
-            name = generateChapterName(it.title.trim().replace(spaceRegex, " "), numberString)
-            url = "/$slug/chapter-${it.number}"
-            chapterNumber = it.number
-            dateUpload = Instant.tryParse(it.date)
-        }
+        SChapter(
+            url = "/$slug/chapter-${it.number}",
+            name = generateChapterName(it.title.trim().replace(spaceRegex, " "), it.number.toString().removeSuffix(".0")),
+            number = it.number,
+            dateUpload = Instant.tryParse(it.date),
+        )
     }.asReversed()
 
     private fun generateChapterName(title: String, number: String): String = when {
