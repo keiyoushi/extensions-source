@@ -191,14 +191,8 @@ abstract class Origines : KeiSource() {
         thumbnailUrl = document.selectFirst("div.ori-sr-cover img")?.absUrl("src")
         author = infos["auteur"] ?: infos["scénario"]
         artist = infos["artiste"] ?: infos["dessin"]
-        description = buildString {
-            document.select("div.ori-sr-syn-texte p").eachText().forEach(::appendLine)
-
-            infos["nom alternatif"]?.takeIf(String::isNotBlank)?.let {
-                appendLine()
-                append("Nom alternatif: ", it)
-            }
-        }.trim()
+        description = document.select("div.ori-sr-syn-texte p").eachText().joinToString("\n")
+        altTitles = listOfNotNull(infos["nom alternatif"])
         genres = document.select("div.ori-sr-genres a.ori-sr-genre").eachText()
             .plus(infos["type"].orEmpty())
             .filter(String::isNotBlank)
@@ -206,7 +200,8 @@ abstract class Origines : KeiSource() {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED
             "en pause" -> SManga.Status.ON_HIATUS
-            "abandonné", "annulé" -> SManga.Status.CANCELLED
+            "annulé" -> SManga.Status.CANCELLED
+            "abandonné" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
