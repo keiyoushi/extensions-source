@@ -20,7 +20,7 @@ class ChapterListDto(
 // One row per chapter number, one version per scan
 @Serializable
 class ChapterRowDto(
-    private val numero: Float,
+    private val numero: Double,
     private val etiqueta: String,
     private val titulo: String?,
     private val versiones: List<ChapterVersionDto>,
@@ -29,9 +29,9 @@ class ChapterRowDto(
         SChapter.create().apply {
             url = version.href
             name = listOfNotNull(etiqueta, titulo).joinToString(" - ")
-                .let { if (version.bloqueo != null) "🔒 $it" else it }
             scanlators = (listOf(version.scan) + version.colaboradores)
-            chapterNumber = numero
+            number = numero
+            contentAccess = if (version.bloqueo != null) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
             dateUpload = version.publicado.toEpochMilliseconds()
         }
     }

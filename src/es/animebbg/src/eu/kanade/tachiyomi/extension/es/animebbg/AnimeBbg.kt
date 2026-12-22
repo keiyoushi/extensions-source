@@ -135,20 +135,20 @@ abstract class AnimeBbg : KeiSource() {
         val rating = select(".abbgStats-item").firstOrNull { it.selectFirst(".abbgStats-lbl")?.text() == "Valoración" }
             ?.selectFirst(".abbgStats-num")?.text()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }
         description = MarkdownDescription.Builder()
-            .rating(rating, max = 5)
             .description(selectFirst(".abbgFicha-synopsis .bbWrapper"))
-            .altTitles(select(".abbgFicha-heroSub span").map { it.text() })
             .build()
+        this.rating = SManga.Rating.of(rating, max = 5)
+        altTitles = select(".abbgFicha-heroSub span").map { it.text() }
         thumbnailUrl = selectFirst(".abbgFicha-cover img")?.absUrl("src")
     }
 
     private fun Element.toSChapter() = SChapter.create().apply {
         val link = selectFirst("a.abbgChRow-link")!!
         setUrlWithoutDomain(link.absUrl("href"))
-        val number = selectFirst(".abbgChRow-num")!!.ownText()
+        val numberString = selectFirst(".abbgChRow-num")!!.ownText()
         val chapterTitle = selectFirst(".abbgChRow-title")?.ownText()?.ifBlank { null }
-        name = if (chapterTitle != null) "$number: $chapterTitle" else number
-        chapterNumber = CHAPTER_NUMBER.find(number)?.value?.toFloatOrNull() ?: -1f
+        name = if (chapterTitle != null) "$numberString: $chapterTitle" else numberString
+        number = CHAPTER_NUMBER.find(numberString)?.value?.toDoubleOrNull() ?: Double.NaN
         dateUpload = Instant.tryParse(selectFirst("time.abbgChRow-time")?.attr("datetime"))
         scanlators = listOfNotNull(selectFirst(".abbgChRow-secondary a[href*=/grupos/]")?.textOrNull())
     }

@@ -117,8 +117,8 @@ abstract class MangaVault : KeiSource() {
         genres = tags.filterNot { it in STATUSES }
         description = MarkdownDescription.Builder()
             .description(selectFirst("main details > p"))
-            .altTitles(byline?.nextElementSibling()?.text()?.split(" · ").orEmpty())
             .build()
+        altTitles = byline?.nextElementSibling()?.text()?.split(" · ").orEmpty()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

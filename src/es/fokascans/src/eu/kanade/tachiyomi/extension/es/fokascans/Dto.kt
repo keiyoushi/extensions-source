@@ -37,8 +37,8 @@ class EntryDto(
         genres = tags
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(this@EntryDto.altTitles)
             .build()
+        altTitles = this@EntryDto.altTitles
         status = this@EntryDto.status.orEmpty().lowercase().let {
             when {
                 "emisión" in it -> SManga.Status.ONGOING
@@ -49,11 +49,11 @@ class EntryDto(
     }
 
     // Newest first, like the site's chapter list
-    fun toSChapterList() = chapters.sortedByDescending { it.number?.toFloatOrNull() }.map { chapter ->
+    fun toSChapterList() = chapters.sortedByDescending { it.number?.toDoubleOrNull() }.map { chapter ->
         SChapter.create().apply {
             url = "${this@EntryDto.url}/${chapter.id}"
             name = if (type == "sbs") chapter.title!! else chapter.name
-            chapter.number?.toFloatOrNull()?.let { chapterNumber = it }
+            chapter.number?.toDoubleOrNull()?.let { number = it }
             dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(chapter.releasedAt)
         }
     }

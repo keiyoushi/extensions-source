@@ -46,9 +46,8 @@ class DetailsDto(
         thumbnailUrl = portada
         genres = (listOfNotNull(tipo) + this@DetailsDto.genres).distinct()
         // The site repeats the title as the first line of the synopsis
-        val synopsis = descripcion?.replace("\r\n", "\n")?.removePrefix(titulo)?.trim()?.ifEmpty { null }
-        val originalTitle = tituloOriginal?.takeIf(String::isNotBlank)?.let { "Título original: $it" }
-        description = listOfNotNull(synopsis, originalTitle).joinToString("\n\n").ifEmpty { null }
+        description = descripcion?.replace("\r\n", "\n")?.removePrefix(titulo)?.trim()
+        altTitles = listOfNotNull(tituloOriginal)
         status = when (this@DetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -66,15 +65,16 @@ class ChaptersDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    @SerialName("chapter_number") private val chapterNumber: Float,
+    @SerialName("chapter_number") private val chapterNumber: Double,
     private val title: String,
     @SerialName("created_at") private val createdAt: String?,
     @SerialName("is_paid") private val isPaid: Boolean,
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = id.toString()
-        name = if (isPaid) "🔒 $title" else title
-        chapterNumber = this@ChapterDto.chapterNumber
+        name = title
+        number = this@ChapterDto.chapterNumber
+        contentAccess = if (isPaid) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = Instant.tryParse(createdAt)
     }
 }

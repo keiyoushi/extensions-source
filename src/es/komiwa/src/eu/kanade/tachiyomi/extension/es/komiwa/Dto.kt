@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.es.komiwa
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -60,6 +61,7 @@ class MangaDto(
     fun toSMangaDetails() = toSManga().apply {
         author = authors?.joinToString { it.name }?.ifEmpty { null }
         genres = listOfNotNull(type?.name, demography?.name).plus(this@MangaDto.genres.orEmpty().map { it.name })
+        originalLanguage = comicTypeLanguage(type?.name)
         status = when (this@MangaDto.status?.slug) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -68,11 +70,11 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg)
-            .info(year?.toString())
             .description(synopsis)
-            .altTitles(this@MangaDto.altTitles.orEmpty(), "Títulos alternativos")
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Año", year?.toString()))
+        rating = SManga.Rating.of(ratingAvg, max = 10)
+        altTitles = this@MangaDto.altTitles.orEmpty()
     }
 }
 
@@ -106,7 +108,7 @@ class ChapterDto(
         url = id
         // The site lists chapters by number; their titles mostly repeat the series title
         name = "Capítulo ${this@ChapterDto.number}"
-        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
+        number = this@ChapterDto.number.toDoubleOrNull() ?: Double.NaN
         scanlators = listOfNotNull(group?.name)
         // The newest chapters can have no publication date yet
         dateUpload = Instant.tryParse(publishedAt ?: createdAt)

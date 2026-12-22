@@ -14,6 +14,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -91,6 +92,7 @@ abstract class ManhwaOnline : KeiSource() {
         artist = document.select(".hero-by a[href*=/manga-artist/]").eachText().joinToString().ifEmpty { null }
         genres = (document.select(".hero-meta span[title=Tipo]").eachText() + document.select(".manga-genres a").eachText())
             .distinctBy(String::lowercase)
+        originalLanguage = comicTypeLanguage(document.selectFirst(".hero-meta span[title=Tipo]")?.text())
         status = when (document.selectFirst(".hero-status")?.ownText()?.substringBefore("·")?.trim()?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "completo" -> SManga.Status.COMPLETED
@@ -100,8 +102,8 @@ abstract class ManhwaOnline : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-body"))
-            .altTitles(document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }, "Nombres alternativos")
             .build()
+        altTitles = document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }
     }
 
     private fun parseChapters(document: Document): List<SChapter> {
