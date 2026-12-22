@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.ru.astramanga
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -59,19 +60,15 @@ class TitleDto(
         title = name
         thumbnailUrl = coverUrl(mediaUrl)
         author = publishingHouse?.name ?: publishers?.firstOrNull()?.name
-        description = buildString {
-            secondaryName?.takeIf { it.isNotBlank() }?.let { appendLine("Альт. название: $it") }
-            alternativeNames?.takeIf { it.isNotEmpty() }
-                ?.let { appendLine("Другие названия: ${it.joinToString()}") }
-            year?.let { appendLine("Год выпуска: $it") }
-            if (isNotEmpty()) appendLine()
-            append(this@TitleDto.description?.trim().orEmpty())
-        }.trim()
+        description = this@TitleDto.description
+        altTitles = listOfNotNull(secondaryName) + alternativeNames.orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Год выпуска", year?.toString()))
         genres = buildList {
             type?.let { add(typeName(it)) }
             this@TitleDto.genres?.mapNotNull { it.name }?.let { addAll(it) }
             tags?.mapNotNull { it.name }?.let { addAll(it) }
         }.filter { it.isNotBlank() }.distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = parseStatus(this@TitleDto.status)
         memo = buildJsonObject {
             put("id", id)
@@ -112,7 +109,7 @@ class ChaptersData(
 @Serializable
 class ChapterDto(
     private val id: Long,
-    private val number: Float = 0f,
+    private val number: Double = 0.0,
     @SerialName("volume_number") private val volumeNumber: Int? = null,
     private val name: String? = null,
     @SerialName("published_at") private val publishedAt: String? = null,
@@ -126,7 +123,8 @@ class ChapterDto(
             append("Глава ${numberStr()}")
             this@ChapterDto.name?.takeIf { it.isNotBlank() && !chapterCheck.matches(it) }?.let { append(" — $it") }
         }
-        chapterNumber = this@ChapterDto.number
+        volume = volumeNumber
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
         translator?.takeIf(String::isNotBlank)?.let { scanlators = listOf(it) }
     }

@@ -13,7 +13,7 @@ class Chapters(
 class Chapter(
     val id: Int,
     val title: String,
-    val number: Float,
+    val number: Double,
     val date: String,
 )
 
