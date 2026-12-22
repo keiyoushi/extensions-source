@@ -14,6 +14,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -137,34 +138,23 @@ abstract class Mangack : KeiSource() {
 
             status = parseStatus(statusSlug)
 
-            description = buildDescription(doc, article)
+            val infobox = (article ?: doc).select("table.infobox tr").associate { tr ->
+                val label = tr.selectFirst("td:first-child, th:first-child")?.text().orEmpty()
+                val rawValue = tr.selectFirst("td:nth-child(2), th:nth-child(2)")?.text().orEmpty()
+                val value = if ("Warning" in rawValue) "" else rawValue
+                label to value
+            }
+
+            description = doc.selectFirst("meta[property=og:description]")?.attr("content")?.trim()?.ifEmpty { null }
+            stats = SManga.Stats(views = followText(doc, "Views"), followers = followText(doc, "Followers"))
+            altTitles = listOfNotNull(infobox["Alternative"]?.takeIf { it.isNotEmpty() })
+            extraInfo = listOf(SManga.ExtraInfo("Year", infobox["Realized in"]))
         }
     }
 
-    private fun buildDescription(doc: Document, article: Element?): String? {
-        val synopsis = doc.selectFirst("meta[property=og:description]")?.attr("content")?.trim()
-
-        val infobox = (article ?: doc).select("table.infobox tr").associate { tr ->
-            val label = tr.selectFirst("td:first-child, th:first-child")?.text().orEmpty()
-            val rawValue = tr.selectFirst("td:nth-child(2), th:nth-child(2)")?.text().orEmpty()
-            val value = if ("Warning" in rawValue) "" else rawValue
-            label to value
-        }
-
-        val followers = doc.select(".follow-text")
-            .firstOrNull { it.text().startsWith("Followers", ignoreCase = true) }?.text()
-        val views = doc.select(".follow-text")
-            .firstOrNull { it.text().startsWith("Views", ignoreCase = true) }?.text()
-
-        val parts = buildList {
-            synopsis?.takeIf { it.isNotEmpty() }?.let(::add)
-            infobox["Alternative"]?.takeIf { it.isNotEmpty() }?.let { add("Alternative: $it") }
-            infobox["Realized in"]?.takeIf { it.isNotEmpty() }?.let { add("Year: $it") }
-            followers?.takeIf { it.isNotEmpty() }?.let(::add)
-            views?.takeIf { it.isNotEmpty() }?.let(::add)
-        }
-        return parts.joinToString("\n\n").ifEmpty { null }
-    }
+    private fun followText(doc: Document, label: String): Long? = doc.select(".follow-text")
+        .firstOrNull { it.text().startsWith(label, ignoreCase = true) }
+        ?.text()?.substring(label.length)?.trimStart(':', ' ')?.parseCount()
 
     // =============================== Chapters ===============================
 
@@ -234,7 +224,8 @@ abstract class Mangack : KeiSource() {
         "ongoing", "publishing", "updating" -> SManga.Status.ONGOING
         "completed", "complete", "finished" -> SManga.Status.COMPLETED
         "hiatus", "on-hiatus", "on-hold" -> SManga.Status.ON_HIATUS
-        "cancelled", "canceled", "dropped" -> SManga.Status.CANCELLED
+        "cancelled", "canceled" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

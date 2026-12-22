@@ -74,8 +74,8 @@ class DetailsDto(
         }
         description = MarkdownDescription.Builder()
             .description(this@DetailsDto.description)
-            .altTitles(listOfNotNull(alternativeTitle))
             .build()
+        altTitles = listOfNotNull(alternativeTitle)
     }
 
     fun toSChapters() = chapters.reversed().map { it.toSChapter() }
@@ -84,7 +84,7 @@ class DetailsDto(
 @Serializable
 class ChapterDto(
     private val id: String,
-    private val number: Float,
+    private val number: Double,
     private val title: String,
     private val addedAt: String? = null,
     private val isLocked: Boolean = false,
@@ -92,8 +92,9 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/read/$id"
         // Sold for the site's coins
-        name = if (isLocked) "🔒 $title" else title
-        chapterNumber = this@ChapterDto.number
+        name = title
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(addedAt).takeIf { it != 0L } ?: OLD_DATE_FORMAT.tryParseDateTime(addedAt, ZoneOffset.UTC)
     }
 }

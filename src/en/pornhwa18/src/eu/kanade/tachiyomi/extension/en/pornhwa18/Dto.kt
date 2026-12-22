@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.pornhwa18
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -35,13 +36,9 @@ class SeriesDto(
         author = tax.filter { it.type == "author" }.joinToString { it.name }.ifEmpty { null }
         artist = tax.filter { it.type == "artist" }.joinToString { it.name }.ifEmpty { null }
         genres = (listOfNotNull(type) + tax.filter { it.type == "genre" }.map { it.name })
-        description = buildString {
-            synopsis?.takeIf(String::isNotBlank)?.let { append(it) }
-            alter?.takeIf(String::isNotBlank)?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles: ", it)
-            }
-        }
+        originalLanguage = comicTypeLanguage(type)
+        description = synopsis
+        altTitles = listOfNotNull(alter)
         status = when (this@SeriesDto.status) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED
@@ -65,19 +62,19 @@ class TaxonomyDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    private val chapter: Float,
+    private val chapter: Double,
     @SerialName("created_at") private val createdAt: String? = null,
     val images: Map<String, ImageDto> = emptyMap(),
 ) {
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
-        val number = chapter.toString().removeSuffix(".0")
+        val numberString = chapter.toString().removeSuffix(".0")
         url = id.toString()
-        name = "Chapter $number"
-        chapterNumber = chapter
+        name = "Chapter $numberString"
+        number = chapter
         dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject {
             put("slug", seriesSlug)
-            put("chapter", number)
+            put("chapter", numberString)
         }
     }
 }

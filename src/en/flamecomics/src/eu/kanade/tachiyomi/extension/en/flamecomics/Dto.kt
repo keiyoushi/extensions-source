@@ -68,28 +68,17 @@ class SeriesDto(
     }
 
     fun toSMangaDetails() = toSManga(seriesId!!).apply {
-        val synopsis = this@SeriesDto.description
+        description = this@SeriesDto.description
             ?.let { Jsoup.parseBodyFragment(it).wholeText() }
-            .orEmpty()
-        val altNames = this@SeriesDto.altTitles.orEmpty()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
-        description = buildString {
-            append(synopsis)
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative Names:")
-                altNames.forEach { name -> append("\n- $name") }
-            }
-        }.takeIf { it.isNotEmpty() }
+            ?.takeIf { it.isNotEmpty() }
+        altTitles = this@SeriesDto.altTitles.orEmpty()
 
         genres = (listOf(type) + tags.orEmpty()).distinct()
         author = this@SeriesDto.author?.joinToString()
         artist = this@SeriesDto.artist?.joinToString()
         status = when (this@SeriesDto.status.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             "hiatus" -> SManga.Status.ON_HIATUS
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
@@ -107,7 +96,7 @@ class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = "/series/$seriesId/$token"
-        chapterNumber = chapter.toFloat()
+        number = chapter
         dateUpload = releaseDate * 1000
         name = buildString {
             append("Chapter ${chapter.toString().removeSuffix(".0")}")

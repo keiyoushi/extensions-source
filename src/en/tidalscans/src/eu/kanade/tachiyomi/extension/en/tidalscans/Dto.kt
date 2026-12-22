@@ -74,16 +74,16 @@ class SeriesDetailsDto(
         artist = creators.filter { it.role == "art" }.map { it.name }.distinct().joinToString()
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(this@SeriesDetailsDto.altTitles.map { it.text })
-            .links(official.map { it.label to it.url }, label = "Official")
             .build()
+        altTitles = this@SeriesDetailsDto.altTitles.map { it.text }
+        externalLinks = official.map { SManga.ExternalLink(it.label, it.url) }
         // The API sends genre keys such as "slice-of-life"
         genres = this@SeriesDetailsDto.genres.map { key -> key.replace('-', ' ').replaceFirstChar { it.uppercase() } }
         status = when (this@SeriesDetailsDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             "licensed" -> SManga.Status.LICENSED
             else -> SManga.Status.UNKNOWN
         }
@@ -103,7 +103,7 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$slug/${this@ChapterDto.number}"
         name = if (title == null) "Chapter ${this@ChapterDto.number}" else "Chapter ${this@ChapterDto.number}: $title"
-        chapterNumber = this@ChapterDto.number.toFloat()
+        number = this@ChapterDto.number.toDouble()
         dateUpload = Instant.tryParse(published)
         scanlators = groups
     }

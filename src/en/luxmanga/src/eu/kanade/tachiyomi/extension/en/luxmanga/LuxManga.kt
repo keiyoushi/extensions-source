@@ -113,7 +113,7 @@ abstract class LuxManga :
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_PAID
             title = "Show paid chapters"
-            summary = "List chapters the site sells for points, marked 🔒. They can't be read here."
+            summary = "List chapters the site sells for points, shown as locked. They can't be read here."
             setDefaultValue(false)
         }.let(screen::addPreference)
     }

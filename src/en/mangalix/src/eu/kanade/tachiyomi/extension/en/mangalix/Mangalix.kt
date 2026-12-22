@@ -100,14 +100,14 @@ abstract class Mangalix : KeiSource() {
                 if (fetchChapters) {
                     readChapters(slug).distinctBy { it.id to it.number }.map { chapter ->
                         SChapter.create().apply {
-                            val number = chapter.number.toString().removeSuffix(".0")
+                            val numberString = chapter.number.toString().removeSuffix(".0")
                             url = chapter.id
                             memo = buildJsonObject {
                                 put("slug", slug)
-                                put("number", number)
+                                put("number", numberString)
                             }
-                            name = chapter.title.ifBlank { "Chapter $number" }
-                            chapterNumber = chapter.number.toFloat()
+                            name = chapter.title.ifBlank { "Chapter $numberString" }
+                            number = chapter.number
                             dateUpload = chapter.releaseDate.toMangaTimestamp()
                         }
                     }

@@ -81,8 +81,8 @@ abstract class Manhwa210 : KeiSource() {
                 .orEmpty()
             description = MarkdownDescription.Builder()
                 .description(document.select("div.py-4:has(> p.text-lg:containsOwn(Plot)) > p:not(.text-lg)").eachText().joinToString("\n\n"))
-                .altTitles(altTitles)
                 .build()
+            this.altTitles = altTitles
         }
         val chapterList = document.select("ul.overflow-y-auto > a[href*='/manga/']").map { element ->
             SChapter.create().apply {

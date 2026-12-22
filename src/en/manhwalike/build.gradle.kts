@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Manhwalike"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
 
     source {

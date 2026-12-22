@@ -17,6 +17,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -153,22 +154,23 @@ abstract class Webnex :
                     val tags = document.extractNextJs<TagsDto> { it is JsonObject && "genres" in it && "tags" in it }!!
                     genres = (document.select(".series-badges a[href*=kind=], .series-badges a[href*=demographic=]").map { it.text() } + tags.genres + tags.tags)
                         .distinct()
+                    originalLanguage = comicTypeLanguage(document.selectFirst(".series-badges a[href*=kind=]")?.text())
                     status = when (document.selectFirst(".series-badges li:has(.dot)")?.text()?.lowercase()) {
                         "ongoing" -> SManga.Status.ONGOING
                         "completed" -> SManga.Status.COMPLETED
                         "hiatus" -> SManga.Status.ON_HIATUS
-                        "dropped" -> SManga.Status.CANCELLED
+                        "dropped" -> SManga.Status.DROPPED
                         else -> SManga.Status.UNKNOWN
                     }
                     // Year, original language and content rating; type and demographic are in genres
                     val facts = document.select(".series-badges > li:not(:has(.dot, a[href*=kind=], a[href*=demographic=]))").map { it.text() }
                     description = MarkdownDescription.Builder().apply {
-                        rating(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull())
                         info(*facts.toTypedArray())
                         document.select(".series-desc p").forEach { description(it) }
-                        altTitles(document.select(".series-alt-name").map { it.text() }.filter { it != title }.distinct())
-                        links(document.select(".tracker-row a").map { it.attr("title") to it.absUrl("href") })
                     }.build()
+                    rating = SManga.Rating.of(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull(), max = 10)
+                    altTitles = document.select(".series-alt-name").map { it.text() }
+                    externalLinks = document.select(".tracker-row a").map { SManga.ExternalLink(it.attr("title"), it.absUrl("href")) }
                 }
             },
             chapters = {
@@ -202,13 +204,13 @@ abstract class Webnex :
             val link = element.selectFirst("a.ch-link")!!
             val number = link.selectFirst(".ch-num")!!.ownText()
             val chapterName = link.selectFirst(".ch-title")?.let { "Chapter $number: ${it.text()}" } ?: "Chapter $number"
-            val chapterNumber = number.toFloatOrNull()
+            val chapterNumber = number.toDoubleOrNull()
 
             val picked = Upload(
                 SChapter.create().apply {
                     url = link.absUrl("href").toHttpUrl().pathSegments[1]
                     name = chapterName
-                    chapterNumber?.let { this.chapterNumber = it }
+                    chapterNumber?.let { this.number = it }
                     // Rows with a single upload use .ch-source, rows with several put the group in a dropdown trigger.
                     scanlators = listOfNotNull(element.selectFirst(".ch-source, .ch-source-name")?.textOrNull())
                     dateUpload = Instant.tryParse(element.selectFirst("time.ch-time")?.attr("datetime"))
@@ -220,7 +222,7 @@ abstract class Webnex :
                     SChapter.create().apply {
                         url = item.absUrl("href").toHttpUrl().pathSegments[1]
                         name = chapterName
-                        chapterNumber?.let { this.chapterNumber = it }
+                        chapterNumber?.let { this.number = it }
                         scanlators = listOfNotNull(item.selectFirst(".ch-sources-name")?.textOrNull())
                         dateUpload = knownDates[url]?.takeIf { it != 0L } ?: item.selectFirst(".ch-sources-time")?.text().parseTimeAgo()
                     },

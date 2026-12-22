@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.extension.en.mangauno.Mangauno.Companion.IMG_API_URL
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -74,15 +75,13 @@ class MangaDetailsDto(
         thumbnailUrl = cover?.let { "$IMG_API_URL$it" }
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(listOfNotNull(this@MangaDetailsDto.title, englishTitle, japaneseTitle).filter { it != this.title })
-            .links(
-                listOf(
-                    "AniList" to anilistId?.let { "https://anilist.co/manga/$it" },
-                    "MyAnimeList" to malId?.let { "https://myanimelist.net/manga/$it" },
-                    "MangaDex" to mangadexId?.let { "https://mangadex.org/title/$it" },
-                ),
-            )
             .build()
+        altTitles = listOfNotNull(this@MangaDetailsDto.title, englishTitle, japaneseTitle).filter { it != this.title }
+        externalLinks = listOf(
+            SManga.ExternalLink("AniList", anilistId?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+            SManga.ExternalLink("MangaDex", mangadexId?.let { "https://mangadex.org/title/$it" }),
+        )
         author = this@MangaDetailsDto.author?.replace(" & ", ", ")
         artist = this@MangaDetailsDto.artist?.replace(" & ", ", ")
 
@@ -90,6 +89,7 @@ class MangaDetailsDto(
         val parsedTags = tags?.parseAs<List<String>>() ?: emptyList()
         val typeName = type?.replaceFirstChar { it.uppercase() }
         genres = (listOfNotNull(typeName) + parsedGenres + parsedTags).filter { it.isNotEmpty() }
+        originalLanguage = comicTypeLanguage(type)
 
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
@@ -113,6 +113,7 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "$mangaSlug/$id"
+        volume = this@ChapterDto.volume
 
         val chStr = this@ChapterDto.chapterNumber?.toFloatOrNull()?.toString()?.removeSuffix(".0")?.let { "Ch. $it" }
         val volStr = this@ChapterDto.volume?.let { "Vol. $it" }

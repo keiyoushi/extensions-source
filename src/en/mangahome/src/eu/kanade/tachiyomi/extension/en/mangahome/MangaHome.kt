@@ -134,11 +134,11 @@ abstract class MangaHome : KeiSource() {
         val votes = info.selectFirst(".count-number")?.text()?.let { votesRegex.find(it) }?.groupValues?.get(1)?.toInt()
         val rank = info.selectFirst("p:has(span:containsOwn(Rank))")?.ownText()?.toIntOrNull()
         description = MarkdownDescription.Builder()
-            .rating(info.selectFirst(".score-number")?.text()?.toDoubleOrNull()?.takeIf { votes != null }, max = 5, votes = votes)
             .info(rank?.let { "Rank #$it" })
             .description(middle.selectFirst("p.hide.mobile-none")?.wholeOwnText()?.lines()?.joinToString("\n") { it.trim() })
-            .altTitles(middle.selectFirst("p:has(> span:containsOwn(Alternative Name))")?.ownText()?.split(";").orEmpty())
             .build()
+        rating = SManga.Rating.of(info.selectFirst(".score-number")?.text()?.toDoubleOrNull()?.takeIf { votes != null }, max = 5, votes = votes)
+        altTitles = middle.selectFirst("p:has(> span:containsOwn(Alternative Name))")?.ownText()?.split(";").orEmpty()
     }
 
     private fun chapterList(document: Document): List<SChapter> = document.select("ul.detail-chlist > li").map { element ->
@@ -147,7 +147,7 @@ abstract class MangaHome : KeiSource() {
         SChapter.create().apply {
             url = path.joinToString("/")
             // c000 rows are named without a number
-            chapterNumberRegex.matchEntire(path.last())?.let { chapterNumber = it.groupValues[1].toFloat() }
+            chapterNumberRegex.matchEntire(path.last())?.let { number = it.groupValues[1].toDouble() }
             val number = link.selectFirst("span.pc-none")!!.text().takeIf { it != "Ch" }
             name = listOfNotNull(number, element.selectFirst("span.vol")?.ownTextOrNull()).joinToString(" - ").ifEmpty { "Ch 0" }
             dateUpload = dateFormat.tryParseDate(element.selectFirst("span.time")?.text()?.substringAfter("day "))

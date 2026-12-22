@@ -154,7 +154,7 @@ abstract class ArvenScans :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_PAID_PREF
             title = "Show paid chapters"
-            summary = "Chapters that cost points on the site are listed with 🔒. They can't be read here."
+            summary = "Chapters that cost points on the site are listed as locked. They can't be read here."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

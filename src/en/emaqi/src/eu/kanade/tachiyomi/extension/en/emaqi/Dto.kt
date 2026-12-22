@@ -146,16 +146,11 @@ class ComicDetails(
     fun toSManga() = SManga.create().apply {
         title = this@ComicDetails.title
         author = creators?.joinToString()
-        description = buildString {
-            synopsis?.let { append(it) }
-            publisher?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nPublisher: $it")
-            }
-
-            if (this@ComicDetails.rating != null) {
-                append("\n\nAge limit: ${this@ComicDetails.rating}+")
-            }
-        }
+        description = synopsis
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Age limit", this@ComicDetails.rating?.let { "$it+" }),
+        )
         genres = this@ComicDetails.genres?.map { it.name }.orEmpty()
         status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = cover?.url
@@ -183,11 +178,11 @@ class Chapter(
         get() = purchased == false && free == false
 
     fun toSChapter(comicSlug: String) = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
         url = this@Chapter.chapterNumber.toString()
-        name = lock + this@Chapter.name
+        name = this@Chapter.name
         dateUpload = Instant.tryParse(releasesAt)
-        chapterNumber = this@Chapter.chapterNumber.toFloat()
+        number = this@Chapter.chapterNumber.toDouble()
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         memo = buildJsonObject {
             put("type", "chapter")
             put("comicId", comicId)
@@ -215,12 +210,13 @@ class Volume(
         get() = isLocked && trialPage != null && trialPage > 0
 
     fun toSChapter(comicSlug: String) = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
         val preview = if (isPreview) "(Preview) " else ""
         url = eisbn ?: volumeNumber.toString()
-        name = lock + preview + this@Volume.name.ifEmpty { "Oneshot" }
+        name = preview + this@Volume.name.ifEmpty { "Oneshot" }
         dateUpload = Instant.tryParse(releasesAt)
-        chapterNumber = volumeNumber.toFloat()
+        volume = volumeNumber
+        number = volumeNumber.toDouble()
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         memo = buildJsonObject {
             put("type", "volume")
             put("comicId", comicId)

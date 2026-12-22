@@ -102,7 +102,7 @@ class ChapterEntryDto(
         name = title
 
         // Things like prologues mess up the sequence number
-        chapterNumber = title.substringAfter("hapter ").toFloatOrNull() ?: sequence.toFloat()
+        number = title.substringAfter("hapter ").toDoubleOrNull() ?: sequence.toDouble()
         dateUpload = Instant.parseOrNull(uploaded)?.toEpochMilliseconds() ?: 0L
         url = "$mangaPath/chapter/$id"
         scanlators = groups?.map { it.name }.orEmpty()

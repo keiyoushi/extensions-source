@@ -10,4 +10,5 @@ class Genre(val name: String, val value: String)
 class LinkedData(
     @SerialName("@type") val type: String? = null,
     val ratingValue: Double? = null,
+    val bestRating: Double?,
 )

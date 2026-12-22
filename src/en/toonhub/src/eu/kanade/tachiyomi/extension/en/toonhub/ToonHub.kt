@@ -82,7 +82,7 @@ abstract class ToonHub :
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_HIDE_LOCKED
             title = "Hide locked episodes"
-            summary = "Locked episodes (🔒) need a VIP membership or coins on the site."
+            summary = "Locked episodes need a VIP membership or coins on the site."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }
