@@ -129,6 +129,8 @@ abstract class CapibaraTraductor : KeiSource() {
     }
 
     override fun getMangaUrl(manga: SManga): String {
+        manga.jointSlug()?.let { return "$baseUrl/joint/manga/$it" }
+
         val (seriesSlug, organizationSlug) = manga.url.split("/", limit = 2)
         return "$baseUrl/$organizationSlug/manga/$seriesSlug"
     }

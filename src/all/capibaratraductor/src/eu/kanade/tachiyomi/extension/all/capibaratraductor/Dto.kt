@@ -45,15 +45,20 @@ class SeriesListItemDto(
 class SeriesDto(
     private val manga: MangaInfoDto,
     private val imageUrl: String?,
+    private val bannerUrl: String?,
     private val title: String,
     private val status: String?,
     private val description: String?,
+    private val shortDescription: String?,
     private val alternativeTitle: String?,
     private val genres: List<NameDto>?,
     private val mal: MalDto?,
     private val malAnimeUrl: String?,
     private val hasAnime: Boolean = false,
     private val isOneShot: Boolean = false,
+    private val isNSFW: Boolean = false,
+    private val views: Long?,
+    private val reviewStats: ReviewStatsDto?,
     private val chapterLabelMode: String?,
     val usersAlsoReadMangaCustomIds: String?,
     private val chapters: List<ChapterDto>?,
@@ -64,12 +69,23 @@ class SeriesDto(
     fun toSManga(organizationSlug: String) = SManga(
         url = "${manga.slug}/$organizationSlug",
         title = title,
-        altTitles = listOfNotNull(alternativeTitle),
+        altTitles = listOfNotNull(alternativeTitle, manga.title),
         thumbnailUrl = imageUrl,
+        banner = bannerUrl,
         author = manga.authors?.joinToString { it.name },
         artist = members?.takeIf { it.isNotEmpty() }?.joinToString { it.organization.name } ?: organization?.name,
         status = parseStatus(),
-        description = MarkdownDescription.Builder().description(description).build(),
+        originalLanguage = when (manga.bookType?.code) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
+        contentRating = if (isNSFW) SManga.ContentRating.Adults else null,
+        rating = SManga.Rating.of(reviewStats?.average, 5, reviewStats?.count),
+        description = MarkdownDescription.Builder().description(
+            listOf(description, shortDescription, manga.description).firstOrNull { !it.isNullOrBlank() },
+        ).build(),
         genres = listOfNotNull(
             manga.bookType?.name,
             manga.demography?.name,
@@ -84,6 +100,12 @@ class SeriesDto(
             SManga.ExtraInfo("MyAnimeList", mal?.score?.let { "★ $it" }),
             SManga.ExtraInfo("Anime", if (hasAnime) "Sí" else null),
         ),
+        trackers = SManga.Trackers(
+            aniList = manga.anilistId?.toString(),
+            myAnimeList = manga.malMangaId?.toString(),
+        ),
+        stats = SManga.Stats(views = views),
+        readingMode = if (manga.bookType?.readType == "cascade") SManga.ReadingMode.LongStrip else null,
         memo = jointMemo(jointSlug),
     )
 
@@ -93,7 +115,7 @@ class SeriesDto(
 
     fun leaderSlug() = members!!.first { it.role == "LEADER" }.organization.slug
 
-    private fun parseStatus() = when (status) {
+    private fun parseStatus() = when (status?.lowercase()) {
         "ongoing" -> SManga.Status.ONGOING
         "hiatus" -> SManga.Status.ON_HIATUS
         "finished", "completed" -> SManga.Status.COMPLETED
@@ -128,16 +150,31 @@ class MemberDto(
 @Serializable
 class MangaInfoDto(
     val slug: String,
+    val title: String?,
+    val description: String?,
     val authors: List<NameDto>?,
     val anilistId: Int?,
     val malMangaId: Int?,
-    val bookType: NameDto?,
+    val bookType: BookTypeDto?,
     val demography: NameDto?,
+)
+
+@Serializable
+class BookTypeDto(
+    val code: String,
+    val name: String,
+    @SerialName("default_read_type") val readType: String?,
 )
 
 @Serializable
 class MalDto(
     val score: Float?,
+)
+
+@Serializable
+class ReviewStatsDto(
+    val average: Double?,
+    val count: Int?,
 )
 
 @Serializable
