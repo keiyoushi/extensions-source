@@ -124,7 +124,7 @@ abstract class Oyst : KeiSource() {
             "en cours" -> SManga.Status.ONGOING
             "terminé", "one-shot" -> SManga.Status.COMPLETED
             "en pause" -> SManga.Status.ON_HIATUS
-            "abandonné" -> SManga.Status.CANCELLED
+            "abandonné" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -140,7 +140,7 @@ abstract class Oyst : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link)
                 name = item.selectFirst(".projet-chap-num")!!.text()
-                chapterNumber = item.attr("data-num").toFloatOrNull() ?: -1f
+                number = item.attr("data-num").toDoubleOrNull() ?: Double.NaN
                 dateUpload = item.attr("data-ts").toLongOrNull()?.times(1000) ?: 0L
             }
         }
