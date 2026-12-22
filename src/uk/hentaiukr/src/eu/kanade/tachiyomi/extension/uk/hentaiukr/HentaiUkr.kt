@@ -89,10 +89,14 @@ abstract class HentaiUkr : KeiSource() {
                         mutableList.removeIf { manga -> manga.memo["type"]?.string in excluded }
                     }
                 }
-                is FirstChapterFilter ->
+                is FirstChapterFilter -> {
                     if (filter.state) {
-                        mutableList.removeIf { manga -> findNumber(manga.title) > 1f }
+                        mutableList.removeIf { manga ->
+                            val number = findNumber(manga.title)
+                            !number.isNaN() && number > 1.0
+                        }
                     }
+                }
                 else -> {}
             }
         }
