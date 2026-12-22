@@ -727,15 +727,16 @@ abstract class MadaraBase : KeiSource() {
         private val TYPE_SUFFIX_REGEX = Regex("""\s*>>(?:\s*\S+)?$""")
         private val WORDPRESS_SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
 
-        // Keywords must not be preceded by a letter, otherwise "ay" matches inside "mayıs", "may" and "days"
-        private fun wordRegex(vararg words: String) = Regex("""(?<!\p{L})(?:${words.joinToString("|") { Regex.escape(it) }})""")
-        private val YEAR_WORDS = wordRegex("year", "año", "ano", "năm", "yıl", "سنة", "سنوات")
-        private val MONTH_WORDS = wordRegex("month", "mes", "tháng", "ay", "شهر", "أشهر", "شهور")
-        private val WEEK_WORDS = wordRegex("week", "semana", "tuần", "hafta", "أسبوع", "أسابيع")
-        private val DAY_WORDS = wordRegex("day", "día", "dia", "jour", "hari", "gün", "ngày", "giorni", "أيام", "天")
-        private val HOUR_WORDS = wordRegex("hour", "hora", "heure", "jam", "saat", "giờ", "ore", "ساعة", "ساعات", "小时")
-        private val MINUTE_WORDS = wordRegex("minute", "minuto", "min", "menit", "dakika", "phút", "دقيقة", "دقائق")
-        private val SECOND_WORDS = wordRegex("second", "segundo", "sec", "detik", "saniye", "giây", "ثانية", "ثوان")
+        // Keywords must not be preceded by a letter or vowel mark, otherwise "ay" matches inside "mayıs", "may" and "days",
+        // and "นาที" (minute) inside "วินาที" (second)
+        private fun wordRegex(vararg words: String) = Regex("""(?<![\p{L}\p{M}])(?:${words.joinToString("|") { Regex.escape(it) }})""")
+        private val YEAR_WORDS = wordRegex("year", "año", "ano", "năm", "yıl", "سنة", "سنوات", "ปี")
+        private val MONTH_WORDS = wordRegex("month", "mes", "tháng", "ay", "شهر", "أشهر", "شهور", "เดือน")
+        private val WEEK_WORDS = wordRegex("week", "semana", "tuần", "hafta", "أسبوع", "أسابيع", "สัปดาห์")
+        private val DAY_WORDS = wordRegex("day", "día", "dia", "jour", "hari", "gün", "ngày", "giorni", "أيام", "天", "วัน")
+        private val HOUR_WORDS = wordRegex("hour", "hora", "heure", "jam", "saat", "giờ", "ore", "ساعة", "ساعات", "小时", "ชั่วโมง")
+        private val MINUTE_WORDS = wordRegex("minute", "minuto", "min", "menit", "dakika", "phút", "دقيقة", "دقائق", "นาที")
+        private val SECOND_WORDS = wordRegex("second", "segundo", "sec", "detik", "saniye", "giây", "ثانية", "ثوان", "วินาที")
 
         private val ARABIC_DUALS = mapOf(
             "ثانيتين" to "2 ثوان",

@@ -17,22 +17,4 @@ abstract class MangaSuper : MadaraNoAjax() {
     override val mangaDetailsSelectorStatus = "div.summary-heading:contains(Status) + div"
 
     override val chapterDateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
-
-    // Recent chapters have a Thai relative date such as "9 นาที ago"
-    override fun parseChapterDate(date: String?): Long = super.parseChapterDate(
-        date?.let { THAI_UNITS.entries.fold(it) { value, (thai, english) -> value.replace(thai, english) } },
-    )
-
-    companion object {
-        // "วินาที" (second) contains "นาที" (minute), so it goes first
-        private val THAI_UNITS = linkedMapOf(
-            "วินาที" to "second",
-            "นาที" to "minute",
-            "ชั่วโมง" to "hour",
-            "วัน" to "day",
-            "สัปดาห์" to "week",
-            "เดือน" to "month",
-            "ปี" to "year",
-        )
-    }
 }
