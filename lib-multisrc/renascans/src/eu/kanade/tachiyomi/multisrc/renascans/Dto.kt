@@ -54,26 +54,27 @@ class MangaDetailsDto(
         genres = genreOf(type, this@MangaDetailsDto.genres)
         status = statusOf(this@MangaDetailsDto.status)
         description = MarkdownDescription.Builder()
-            .field("Released", releaseYear?.toString())
             .description(this@MangaDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(listOfNotNull(this@MangaDetailsDto.altTitles))
             .build()
+        altTitles = listOfNotNull(this@MangaDetailsDto.altTitles)
+        extraInfo = listOf(SManga.ExtraInfo("Released", releaseYear?.toString()))
     }
 }
 
 @Serializable
 class ChapterDto(
     private val id: Int,
-    @SerialName("chapter_number") val chapterNumber: Float,
+    @SerialName("chapter_number") val chapterNumber: Double,
     @SerialName("is_locked") val isLocked: Boolean,
     @SerialName("released_at") private val releasedAt: String?,
     @SerialName("created_at") private val createdAt: String?,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
-        url = "/manga/$mangaSlug/chapter-$number"
-        name = if (isLocked) "🔒 Chapter $number" else "Chapter $number"
-        chapterNumber = this@ChapterDto.chapterNumber
+        val numberString = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
+        url = "/manga/$mangaSlug/chapter-$numberString"
+        name = "Chapter $numberString"
+        number = this@ChapterDto.chapterNumber
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = Instant.tryParse(releasedAt?.takeIf { it.isNotEmpty() } ?: createdAt)
         memo = buildJsonObject { put(MEMO_CHAPTER_ID, id) }
     }
@@ -95,7 +96,8 @@ private fun statusOf(status: String?) = when (status?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING
     "completed" -> SManga.Status.COMPLETED
     "hiatus" -> SManga.Status.ON_HIATUS
-    "cancelled", "dropped" -> SManga.Status.CANCELLED
+    "cancelled" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 
