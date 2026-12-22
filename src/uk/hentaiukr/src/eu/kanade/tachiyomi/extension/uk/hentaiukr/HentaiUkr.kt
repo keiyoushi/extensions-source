@@ -22,14 +22,32 @@ import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import kotlin.time.Clock
+import okhttp3.OkHttpClient
 
 @Source
 abstract class HentaiUkr : KeiSource() {
 
     override val supportsLatest: Boolean = false
-    private var cachedMangaList: List<SManga>? = null
-    private var cacheTimestamp: Long = 0L
+
+    @SuppressLint("KeiBrowserManagedHeader")
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addNetworkInterceptor { chain ->
+        val request = chain.request()
+        if (!request.url.encodedPath.endsWith("/search/objects.json")) {
+            return@addNetworkInterceptor chain.proceed(request)
+        }
+
+        val modifiedRequest = request.newBuilder()
+            .header("Cache-Control", "max-age=600")
+            .removeHeader("Pragma")
+            .build()
+
+        val response = chain.proceed(modifiedRequest)
+
+        response.newBuilder()
+            .header("Cache-Control", "max-age=600")
+            .removeHeader("Pragma")
+            .build()
+    }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList()
 
@@ -38,19 +56,11 @@ abstract class HentaiUkr : KeiSource() {
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchMangaList(query, filters)
 
     private suspend fun fetchMangaList(query: String? = null, filters: FilterList? = null): MangasPage {
-        val now = Clock.System.now().toEpochMilliseconds()
-        val list = if (cachedMangaList != null && now - cacheTimestamp < 15 * 60 * 1000L) {
-            cachedMangaList!!
-        } else {
-            client.get("$baseUrl/search/objects.json", Fetch.XHR)
-                .parseAs<MangaList>()
-                .toSManga(baseUrl)
-                .sortedByDescending { it.memo["date"]?.long }
-                .also {
-                    cachedMangaList = it
-                    cacheTimestamp = now
-                }
-        }
+
+        val list = client.get("$baseUrl/search/objects.json", Fetch.XHR)
+            .parseAs<MangaList>()
+            .toSManga(baseUrl)
+            .sortedByDescending { it.memo["date"]?.long }
 
         val mutableList = if (!query.isNullOrBlank()) {
             val trimmedQuery = query.trim()
