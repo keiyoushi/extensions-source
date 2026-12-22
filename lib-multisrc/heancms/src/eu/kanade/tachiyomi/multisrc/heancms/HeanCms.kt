@@ -56,6 +56,9 @@ abstract class HeanCms :
 
     protected open val latestSortBy = "desc"
 
+    /** The top of the site's series rating scale. */
+    protected open val ratingMax = 5
+
     private suspend fun authHeaders(): Headers {
         if (!enableLogin || preferences.user.isEmpty() || preferences.password.isEmpty()) {
             return headers
@@ -156,7 +159,7 @@ abstract class HeanCms :
     private fun parseSearchMangaList(response: Response): MangasPage {
         val result = response.parseAs<HeanCmsQuerySearchDto>()
         val mangaList = result.data.map {
-            it.toSManga(cdnUrl, coverPath, mangaSubDirectory, it.format())
+            it.toSManga(cdnUrl, coverPath, mangaSubDirectory, it.format(), ratingMax)
         }
 
         return MangasPage(mangaList, result.meta?.hasNextPage() ?: false)
@@ -239,7 +242,7 @@ abstract class HeanCms :
                 null
             }
 
-        return series.toSManga(cdnUrl, coverPath, mangaSubDirectory, format ?: series.format())
+        return series.toSManga(cdnUrl, coverPath, mangaSubDirectory, format ?: series.format(), ratingMax)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
