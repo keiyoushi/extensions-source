@@ -117,18 +117,52 @@ class LunarChapterDto(
 }
 
 @Serializable
-class LunarReaderState(
-    val pages: List<String>? = null,
-    val veils: List<String> = emptyList(),
-    val bottom: Boolean = false,
-    val price: Int? = null,
-    val balance: Int? = null,
-    val reason: String? = null,
-    val message: String? = null,
-    val check: Boolean = false,
-    val turnstile: Boolean = false,
-    val area: String? = null,
+class LunarPageList(
+    val slug: String?,
+    val data: LunarPageListData?,
+    val veil: List<String?>?,
+    @SerialName("cache_status") val cacheStatus: String?,
 )
+
+@Serializable
+class LunarPageListData(
+    val language: String?,
+    val images: List<String>?,
+    @SerialName("session_data") val sessionData: String?,
+    @SerialName("is_coming_soon") val isComingSoon: Boolean?,
+)
+
+@Serializable
+class LunarAccountOnly(@SerialName("account_only") val isAccountOnly: Boolean)
+
+@Serializable
+class LunarRefusal(
+    val message: String?,
+    private val error: String?,
+    private val reason: String?,
+    @SerialName("account_only") private val isAccountOnly: Boolean?,
+    @SerialName("is_password_protected") private val hasPassword: Boolean?,
+    @SerialName("is_points_locked") private val hasPrice: Boolean?,
+    private val price: Int?,
+    private val balance: Int?,
+    @SerialName("lock_groups") private val lockGroups: List<LunarLockGroup>?,
+) {
+    val pointsLock: LunarLock?
+        get() = LunarLock("points", price, balance).takeIf { hasPrice == true }
+            ?: lockGroups.orEmpty().flatMap { it.options }.find { it.step == "points" }
+
+    val needsAccount get() = isAccountOnly == true || reason?.contains("account") == true
+
+    val needsPassword get() = hasPassword == true
+
+    val isTokenRefused get() = error?.contains("token", ignoreCase = true) == true
+}
+
+@Serializable
+class LunarLockGroup(val options: List<LunarLock>)
+
+@Serializable
+class LunarLock(val step: String, val price: Int?, val balance: Int?)
 
 @Serializable
 class LunarAdPoints(val points: Int)

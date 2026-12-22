@@ -30,6 +30,7 @@ class TypeFilter :
         "type",
         listOf(
             "Todos" to "",
+            "+15" to "2",
             "+18" to "1",
             "BL" to "6",
             "Shoujo" to "11",

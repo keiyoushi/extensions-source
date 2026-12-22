@@ -87,11 +87,11 @@ abstract class OreManga : KeiSource() {
     ): SMangaUpdate {
         val series = getSeries(manga.url.trimEnd('/').substringAfterLast('/'))
         val chapterList = series.chapters.map { chapter ->
-            val number = chapter.number.toFloat().toString().removeSuffix(".0")
+            val numberText = chapter.number.toFloat().toString().removeSuffix(".0")
             SChapter.create().apply {
-                url = "/manga/${series.slug}/chapter-$number"
-                name = "ตอนที่ $number" + (chapter.title?.let { " - $it" } ?: "")
-                chapterNumber = number.toFloat()
+                url = "/manga/${series.slug}/chapter-$numberText"
+                name = "ตอนที่ $numberText" + (chapter.title?.let { " - $it" } ?: "")
+                number = numberText.toDouble()
                 dateUpload = Instant.tryParse(chapter.publishedAt)
             }
         }

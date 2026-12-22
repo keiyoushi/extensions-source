@@ -138,14 +138,14 @@ class Chapter(
     private val createdAt: String?,
     val needLectorImages: Boolean,
 ) {
-    fun toSChapter(workId: String, workSlug: String, groups: List<String>, volume: String? = null) = SChapter.create().apply {
+    fun toSChapter(workId: String, workSlug: String, groups: List<String>, volumeText: String? = null) = SChapter.create().apply {
         url = id.toString()
         memo = buildJsonObject {
             put("workId", workId)
             put("workSlug", workSlug)
             put("slug", Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD).replace(accents, "").replace(nonAlphanumeric, "-").trim('-'))
         }
-        name = listOfNotNull(volume?.let { "Vol. $it" }, "Cap. $displayNumber", title).joinToString(" - ")
+        name = listOfNotNull(volumeText?.let { "Vol. $it" }, "Cap. $displayNumber", title).joinToString(" - ")
         scanlators = groups
         dateUpload = Instant.tryParse(createdAt)
         chapterNumber = displayNumber.toFloatOrNull() ?: -1f

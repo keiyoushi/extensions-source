@@ -45,15 +45,15 @@ class SeriesDto(
     }
 
     // Chapters past the published limit are announced but not out yet
-    fun toChapters(label: String) = ((publishedLimit ?: totalChapters) downTo (if (hasChapterZero) 0 else 1)).map { number ->
+    fun toChapters(label: String) = ((publishedLimit ?: totalChapters) downTo (if (hasChapterZero) 0 else 1)).map { chapterNo ->
         SChapter.create().apply {
-            url = "/chapter?manhwa=$id&cap=$number"
-            name = if (isVip(number)) "🔒 $label $number" else "$label $number"
-            chapterNumber = number.toFloat()
+            url = "/chapter?manhwa=$id&cap=$chapterNo"
+            name = if (isVip(chapterNo)) "🔒 $label $chapterNo" else "$label $chapterNo"
+            number = chapterNo.toDouble()
             // What reading needs, so that it doesn't load the catalogue again
             memo = buildJsonObject {
                 put(STORAGE, storageName)
-                put(VIP, isVip(number))
+                put(VIP, isVip(chapterNo))
             }
         }
     }

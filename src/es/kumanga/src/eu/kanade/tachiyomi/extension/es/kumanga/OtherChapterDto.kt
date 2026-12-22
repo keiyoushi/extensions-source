@@ -1,0 +1,19 @@
+package eu.kanade.tachiyomi.extension.es.kumanga
+
+import keiyoushi.source.model.SChapter
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+class OtherChapterDto(
+    @SerialName("NumCap") private val number: String,
+    private val title: String?,
+) {
+    fun toSChapter(mangaId: Int) = SChapter(
+        url = "/manga/$mangaId/capitulo/$number",
+        name = buildString {
+            append("Capítulo ", number)
+            if (!title.isNullOrBlank()) append(": ", title)
+        },
+    )
+}

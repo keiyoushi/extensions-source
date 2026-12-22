@@ -128,10 +128,9 @@ abstract class Yaoihub : KeiSource() {
     }
 }
 
-private fun ChapterDto.toSChapter(mangaSlug: String) = SChapter.create().apply {
-    val chapterNumber = number.toString().removeSuffix(".0")
-    url = "$mangaSlug/$slug"
-    name = listOfNotNull("Chapter $chapterNumber", title).joinToString(" - ")
-    this.chapterNumber = number
-    dateUpload = Instant.tryParse(publishedAt)
-}
+private fun ChapterDto.toSChapter(mangaSlug: String) = SChapter(
+    url = "$mangaSlug/$slug",
+    name = listOfNotNull("Chapter ${number.toString().removeSuffix(".0")}", title).joinToString(" - "),
+    number = number,
+    dateUpload = Instant.tryParse(publishedAt),
+)

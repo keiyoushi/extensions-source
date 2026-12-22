@@ -532,15 +532,15 @@ abstract class MangaDot :
                 client.get(volumesUrl, Fetch.XHR).use { response ->
                     response.parseAs<List<Volume>>()
                         .filter { it.language == null || it.language.equals(lang, true) || it.language.equals(queryLang, true) }
-                        .map { volume ->
+                        .map { vol ->
                             SChapter.create().apply {
-                                url = ChapterUrl(volume.id.toString(), volume.source, true).toJsonString()
-                                name = "Volume ${(volume.volume ?: 0f).toString().removeSuffix(".0")}"
+                                url = ChapterUrl(vol.id.toString(), vol.source, true).toJsonString()
+                                name = "Volume ${(vol.volume ?: 0f).toString().removeSuffix(".0")}"
                                 chapterNumber = 0f
-                                scanlators = volume.groups.map { it.name }.ifEmpty {
-                                    listOfNotNull((volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() })
+                                scanlators = vol.groups.map { it.name }.ifEmpty {
+                                    listOfNotNull((vol.group ?: vol.scanlator)?.takeIf { it.isNotBlank() })
                                 }
-                                dateUpload = Instant.tryParse(volume.date?.replace(" ", "T"))
+                                dateUpload = Instant.tryParse(vol.date?.replace(" ", "T"))
                             }
                         }
                 }

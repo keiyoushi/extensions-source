@@ -144,7 +144,7 @@ abstract class OTranslations : KeiSource() {
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select("li[data-chapter-number]").map { element ->
-        val number = element.attr("data-chapter-number")
+        val numberText = element.attr("data-chapter-number")
         val title = element.attr("data-chapter-title")
         SChapter.create().apply {
             url = element.selectFirst("a[href]")!!.absUrl("href").toHttpUrl().pathSegments
@@ -152,11 +152,11 @@ abstract class OTranslations : KeiSource() {
                 .drop(1)
                 .joinToString("/")
             name = when {
-                title.isEmpty() -> "Chapter $number"
+                title.isEmpty() -> "Chapter $numberText"
                 title.startsWith("Chapter ") -> title
-                else -> "Chapter $number: $title"
+                else -> "Chapter $numberText: $title"
             }
-            chapterNumber = number.toFloatOrNull() ?: -1f
+            number = numberText.toDoubleOrNull() ?: Double.NaN
         }
     }.reversed()
 

@@ -57,7 +57,7 @@ abstract class YiqiqiManhua : KeiSource() {
     private suspend fun getPostList(url: HttpUrl): MangasPage {
         val document = getListDocument(url)
         val mangas = document.select("#main article").map { article ->
-            postManga(article.selectFirst(".grid-title a")!!, article.selectFirst("figure img"))
+            postManga(article.selectFirst(".entry-title a")!!, article.selectFirst(".gp-grid-cover img"))
         }
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
     }
@@ -121,12 +121,13 @@ abstract class YiqiqiManhua : KeiSource() {
 
     private fun postUrl(id: String) = baseUrl.toHttpUrl().newBuilder().addQueryParameter("p", id).build().toString()
 
-    private fun postManga(link: Element, image: Element?) = SManga.create().apply {
-        url = POST_ID.find(link.absUrl("href"))!!.groupValues[1]
-        title = link.text()
-        // Listings show a timthumb.php crop of the first page
-        thumbnailUrl = image?.absUrl("src")?.toHttpUrlOrNull()?.queryParameter("src")?.toSecureUrl()
-    }
+    private fun postManga(link: Element, image: Element?) = SManga(
+        url = POST_ID.find(link.absUrl("href"))!!.groupValues[1],
+        title = link.text(),
+        thumbnailUrl = image?.absUrl("src")?.toHttpUrlOrNull()?.let { imageUrl ->
+            (imageUrl.queryParameter("src") ?: imageUrl.toString()).toSecureUrl()
+        },
+    )
 
     companion object {
         private val POST_ID = Regex("""/(\d+)\.html""")
