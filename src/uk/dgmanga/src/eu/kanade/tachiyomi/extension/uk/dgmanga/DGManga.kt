@@ -28,6 +28,7 @@ import kotlin.text.ifEmpty
 abstract class DGManga :
     KeiSource(),
     ConfigurableSource {
+
     private val domain get() = baseUrl.toHttpUrl().host
     private val apiUrl get() = "https://$domain/api"
 

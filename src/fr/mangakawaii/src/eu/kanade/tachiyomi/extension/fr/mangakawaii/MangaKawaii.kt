@@ -129,17 +129,7 @@ abstract class MangaKawaii : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
 
-        val altNames = info.getOrNull(1)?.text().orEmpty()
-        if (altNames.isNotEmpty()) {
-            description = buildString {
-                if (!description.isNullOrBlank()) {
-                    append(description)
-                    append("\n\n")
-                }
-                append("Alternative Names: ")
-                append(altNames)
-            }
-        }
+        altTitles = listOfNotNull(info.getOrNull(1)?.text())
     }
 
     private suspend fun parseChapters(document: Document): List<SChapter> {

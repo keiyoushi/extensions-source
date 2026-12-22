@@ -59,10 +59,8 @@ class MangaDetailsDto(
         thumbnailUrl = cover?.let { coverUrl(baseUrl, it) }
         author = this@MangaDetailsDto.author
         artist = this@MangaDetailsDto.artist
-        description = listOfNotNull(
-            this@MangaDetailsDto.description,
-            alternativeTitle?.let { "Alternative Names: $it" },
-        ).joinToString("\n\n").ifEmpty { null }
+        description = this@MangaDetailsDto.description
+        altTitles = listOfNotNull(alternativeTitle)
         genres = this@MangaDetailsDto.genres.map { it.name }
         status = when (this@MangaDetailsDto.status) {
             1 -> SManga.Status.ONGOING

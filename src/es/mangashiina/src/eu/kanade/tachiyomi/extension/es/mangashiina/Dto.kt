@@ -46,9 +46,8 @@ class DetailsDto(
         thumbnailUrl = portada
         genres = (listOfNotNull(tipo) + this@DetailsDto.genres).distinct()
         // The site repeats the title as the first line of the synopsis
-        val synopsis = descripcion?.replace("\r\n", "\n")?.removePrefix(titulo)?.trim()?.ifEmpty { null }
-        val originalTitle = tituloOriginal?.takeIf(String::isNotBlank)?.let { "Título original: $it" }
-        description = listOfNotNull(synopsis, originalTitle).joinToString("\n\n").ifEmpty { null }
+        description = descripcion?.replace("\r\n", "\n")?.removePrefix(titulo)?.trim()
+        altTitles = listOfNotNull(tituloOriginal)
         status = when (this@DetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

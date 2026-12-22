@@ -46,16 +46,8 @@ class TitleDto(
         artist = this@TitleDto.artist
         genres = this@TitleDto.genres
         status = parseStatus(this@TitleDto.status)
-        description = buildString {
-            val desc = this@TitleDto.description
-            if (desc.isNotBlank()) append(desc.trim())
-            val others = altNames.filter { it.isNotBlank() }
-            if (others.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Альтернативные названия: ")
-                append(others.joinToString(" / "))
-            }
-        }
+        description = this@TitleDto.description
+        altTitles = altNames
     }
 }
 

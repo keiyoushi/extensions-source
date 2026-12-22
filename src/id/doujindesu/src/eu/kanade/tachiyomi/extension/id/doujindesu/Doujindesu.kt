@@ -32,6 +32,7 @@ import kotlin.time.TimeSource
 
 @Source
 abstract class Doujindesu : KeiSource() {
+
     private val apiUrl get() = "$baseUrl/api"
 
     private val decryptor = Decryptor { apiUrl }

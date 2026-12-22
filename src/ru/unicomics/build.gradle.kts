@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "UniComics"
-    versionCode = 13
+    versionCode = 14
     contentWarning = ContentWarning.SAFE
 
     source {

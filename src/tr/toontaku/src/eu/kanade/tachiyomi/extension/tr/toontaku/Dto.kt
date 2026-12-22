@@ -56,16 +56,10 @@ class SeriesDetailsDto(
             add(type.lowercase().replaceFirstChar(Char::uppercase))
             this@SeriesDetailsDto.genres.mapTo(this) { it.name }
         }
-        description = buildString {
-            this@SeriesDetailsDto.description?.let {
-                append(Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim())
-            }
-            if (alternativeTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternatif isimler: ")
-                alternativeTitles.joinTo(this)
-            }
-        }.ifBlank { null }
+        description = this@SeriesDetailsDto.description?.let {
+            Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim()
+        }
+        altTitles = alternativeTitles
         status = when (this@SeriesDetailsDto.status) {
             "DEVAM_EDIYOR" -> SManga.Status.ONGOING
             "TAMAMLANDI", "SONLANDI" -> SManga.Status.COMPLETED

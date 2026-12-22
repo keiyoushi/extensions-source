@@ -39,18 +39,8 @@ class MangaDto(
     fun toSManga(apiUrl: String, existingUrl: String): SManga = SManga.create().apply {
         url = existingUrl
         title = attributes.title.preferred()
-        description = buildString {
-            val altNames = attributes.altTitles
-                .map { it.preferred() }
-                .filter { it.isNotBlank() }
-                .distinct()
-            if (altNames.isNotEmpty()) {
-                append("Tên khác: ")
-                append(altNames.joinToString("; "))
-                append("\n\n")
-            }
-            append(attributes.description?.preferred().orEmpty())
-        }.trim().ifEmpty { null }
+        description = attributes.description?.preferred()
+        altTitles = attributes.altTitles.map { it.preferred() }
         thumbnailUrl = coverFileName(apiUrl, id)
         genres = attributes.tags.mapNotNull { it.attributes.name["en"] ?: it.attributes.name["vi"] }
         author = relationships.names("author")

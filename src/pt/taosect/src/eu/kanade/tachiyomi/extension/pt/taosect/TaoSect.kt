@@ -186,9 +186,9 @@ abstract class TaoSect : KeiSource() {
             artist = project.info.art
             genres = project.info.genres.map { it.name }
             status = project.info.status!!.name.toStatus()
-            description = Jsoup.parse(project.content!!.rendered).text() +
-                "\n\nTítulo original: " + project.info.originalTitle +
-                "\nSerialização: " + project.info.serialization
+            description = Jsoup.parse(project.content!!.rendered).text()
+            altTitles = listOf(project.info.originalTitle)
+            extraInfo = listOf(SManga.ExtraInfo("Serialização", project.info.serialization))
             thumbnailUrl = project.thumbnail
         }
     }

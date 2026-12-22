@@ -28,7 +28,9 @@ import java.util.Calendar
 abstract class Zenko :
     KeiSource(),
     ConfigurableSource {
+
     private val domain get() = baseUrl.toHttpUrl().host
+
     private val apiUrl get() = "https://api.$domain"
     private val imgUrl get() = "https://storage.$domain"
     private val apiUrlHost get() = "api.$domain"

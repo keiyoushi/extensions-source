@@ -23,6 +23,7 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class RocksManga : KeiSource() {
+
     private val apiUrl get() = baseUrl.replace("://", "://api.")
 
     override val supportsFilterFetching = true

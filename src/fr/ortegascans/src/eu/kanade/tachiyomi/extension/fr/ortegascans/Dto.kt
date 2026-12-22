@@ -53,10 +53,8 @@ class MangaDto(
         memo = buildJsonObject { put("id", id) }
         title = this@MangaDto.title
         thumbnailUrl = "$baseUrl/api/covers/$slug.webp"
-        description = listOfNotNull(
-            this@MangaDto.description,
-            this@MangaDto.alternativeNames?.let { "Noms alternatifs : $it" },
-        ).joinToString("\n\n")
+        description = this@MangaDto.description
+        altTitles = listOfNotNull(alternativeNames)
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         status = parseStatus(this@MangaDto.status)

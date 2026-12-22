@@ -42,13 +42,8 @@ class MangaDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            synopsis?.takeIf(String::isNotBlank)?.let(::appendLine)
-            alternativeTitles?.filter(String::isNotBlank)?.takeIf(List<String>::isNotEmpty)?.let {
-                appendLine()
-                append("Títulos alternativos: ", it.joinToString())
-            }
-        }.trim()
+        description = synopsis
+        altTitles = alternativeTitles.orEmpty()
     }
 }
 

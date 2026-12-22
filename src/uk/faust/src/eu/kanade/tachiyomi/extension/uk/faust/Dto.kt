@@ -95,11 +95,10 @@ class SMangaDto(
         url = slug
         title = name
         thumbnailUrl = coverImageUrl
-        description = buildString {
-            append(this@SMangaDto.description)
-            append("\n\nАльтернативні назви: $englishName")
-            append("\nРейтинг: ${"%.2f".format(averageRating)}/5 ($votesCount), В закладках: $bookmarksCount")
-        }
+        description = this@SMangaDto.description
+        altTitles = listOfNotNull(englishName)
+        rating = SManga.Rating.of(averageRating, max = 5, votes = votesCount).takeIf { (votesCount ?: 0) > 0 }
+        stats = SManga.Stats(followers = bookmarksCount?.toLong())
         artist = artists?.joinToString { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotBlank() }
         author = authors?.joinToString { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotBlank() }
         genres = buildList {

@@ -46,13 +46,8 @@ class MangaDto(
         thumbnailUrl = coverImageUrl?.toImageUrl()
         author = this@MangaDto.author?.trim()?.takeIf { it.isNotEmpty() }
         artist = this@MangaDto.artist?.trim()?.takeIf { it.isNotEmpty() }
-        description = buildString {
-            this@MangaDto.description?.trim()?.takeIf { it.isNotEmpty() }?.let(::append)
-            titleAlt?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative title:\n- ").append(it)
-            }
-        }
+        description = this@MangaDto.description
+        altTitles = listOfNotNull(titleAlt)
         genres = (listOfNotNull(type) + this@MangaDto.genres.map { it.name })
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

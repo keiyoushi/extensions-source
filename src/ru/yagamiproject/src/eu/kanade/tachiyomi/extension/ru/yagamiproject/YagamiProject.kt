@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class YagamiProject : KeiSource() {
+
     // Popular
     override suspend fun getPopularMangaList(page: Int): MangasPage = searchMangaParse(client.get("$baseUrl/list-new/$page", Fetch.DOCUMENT).asJsoup())
 
@@ -120,16 +121,9 @@ abstract class YagamiProject : KeiSource() {
                 ?.substringAfter("Жанры: ")
                 ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
-            val altName = infoElement.selectFirst("li:contains(Название:)")?.textNodes()?.let { text ->
-                text.filter { it.text() != ":" }.joinToString { "\n- ${it.text()}" }
-            }
-            val descriptionElem = infoElement.selectFirst("li:contains(Описание:)")?.ownText()?.substringAfter(":")?.trim()
-
-            description = buildString {
-                append(titleStr.last().replace(":: ", ""))
-                descriptionElem?.let { append("\n$it") }
-                altName?.let { append("\nАльтернативные названия:$it") }
-            }
+            altTitles = listOf(titleStr.last().replace(":: ", "")) +
+                infoElement.selectFirst("li:contains(Название:)")?.textNodes().orEmpty().map { it.text() }.filter { it != ":" }
+            description = infoElement.selectFirst("li:contains(Описание:)")?.ownText()?.substringAfter(":")?.trim()
         }
     }
 
