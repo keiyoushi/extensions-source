@@ -41,7 +41,7 @@ abstract class KeyoappBase :
 
     protected fun Element?.parseStatus(): SManga.Status = when (this?.text()?.substringBefore(' ')?.lowercase()) {
         "ongoing" -> SManga.Status.ONGOING
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         "paused", "hiatus" -> SManga.Status.ON_HIATUS
         "completed" -> SManga.Status.COMPLETED
         else -> SManga.Status.UNKNOWN
