@@ -69,7 +69,7 @@ abstract class Bakaloli : KeiSource() {
             listOf(
                 folder.toSChapter(baseUrl).apply {
                     name = ONESHOT
-                    chapterNumber = 1f
+                    number = 1.0
                 },
             )
         } else {

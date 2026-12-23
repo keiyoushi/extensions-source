@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.bakaloli
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.string
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -37,7 +38,7 @@ class ItemDto(
 
     fun name(baseUrl: String) = (baseUrl + href).toHttpUrl().pathSegments.last { it.isNotEmpty() }
 
-    fun number(baseUrl: String) = NUMBER_REGEX.find(name(baseUrl))?.value?.toFloat()
+    fun number(baseUrl: String) = NUMBER_REGEX.find(name(baseUrl))?.value?.toDouble()
 
     fun toSManga(baseUrl: String) = SManga(
         url = href,
@@ -46,7 +47,7 @@ class ItemDto(
         author = tags?.author?.names(),
         artist = tags?.artist?.names(),
         genres = listOfNotNull(tags?.type),
-        description = tags?.description?.takeIf { it.isNotBlank() },
+        description = MarkdownDescription.Builder().description(tags?.description).build(),
         status = when (tags?.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -57,7 +58,7 @@ class ItemDto(
     fun toSChapter(baseUrl: String) = SChapter(
         url = href,
         name = name(baseUrl),
-        chapterNumber = number(baseUrl) ?: -1f,
+        number = number(baseUrl) ?: Double.NaN,
         dateUpload = time,
     )
 
