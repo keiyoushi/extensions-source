@@ -21,7 +21,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -29,10 +28,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Response
-import org.jsoup.Jsoup
 import java.lang.Thread.sleep
-import kotlin.time.Instant
 
 @Source
 abstract class Comick :
@@ -116,7 +112,12 @@ abstract class Comick :
         )
     }
 
-    override suspend fun getMangaByUrl(url: HttpUrl) = parseDetails(client.get(url, Fetch.DOCUMENT))
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.pathSegments[0] != "comic") return null
+        val slug = url.pathSegments.getOrNull(1)?.ifEmpty { null } ?: return null
+
+        return getMangaUpdate(SManga(url = slug, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    }
 
     private val spaceSlashRegex = Regex("[ /]")
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -140,11 +141,10 @@ abstract class Comick :
                 }
             }
             filters.firstInstanceOrNull<TagFilterText>()?.let { text ->
-                text.state.split(",").filter(String::isNotBlank).forEach {
-                    val value = it.trim().lowercase().replace(spaceSlashRegex, "-")
+                text.state.split(",").map(String::trim).filter(String::isNotEmpty).forEach {
                     addQueryParameter(
-                        if (value.startsWith("-")) "excluded_tags" else "tags",
-                        value.replaceFirst("-", ""),
+                        if (it.startsWith("-")) "excluded_tags" else "tags",
+                        it.removePrefix("-").trim().lowercase().replace(spaceSlashRegex, "-"),
                     )
                 }
             }
@@ -219,56 +219,23 @@ abstract class Comick :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) parseDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT)) else manga },
+        manga = { if (fetchDetails) getDetails(manga) else manga },
         chapters = { if (fetchChapters) getChapterList(manga) else chapters },
     )
 
-    private fun parseDetails(response: Response): SManga {
-        val data = response.asJsoup()
-            .selectFirst("#comic-data")!!.data()
-            .parseAs<ComicData>()
+    private suspend fun getDetails(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        .selectFirst("#comic-data")!!.data()
+        .parseAs<ComicData>()
+        .toSManga()
 
-        return SManga.create().apply {
-            title = data.title
-            url = data.slug
-            thumbnailUrl = data.thumbnail
-            status = when (data.status) {
-                1 -> SManga.Status.ONGOING
-                2 -> if (data.translationCompleted) SManga.Status.COMPLETED else SManga.Status.PUBLISHING_FINISHED
-                3 -> SManga.Status.CANCELLED
-                4 -> SManga.Status.ON_HIATUS
-                else -> SManga.Status.UNKNOWN
-            }
-            author = data.authors.joinToString { it.name }
-            artist = data.artists.joinToString { it.name }
-            description = buildString {
-                val des = Jsoup.parseBodyFragment(data.desc).wholeText()
-                    .replace(Regex("\\s+"), " ") // collapse multiple whitespaces into a single space
-                    .replace(Regex("(?<=[^.]{12})(?<!\\bMr|\\bMs|\\bMrs|\\bDr|\\bProf|\\bSr|\\bJr|\\bVol|\\bCh)\\.\\s+"), ".\n\n") // insert line breaks after periods
-                    .replace(Regex("(?<=[^:]{12})(?<!\\b[a-zA-Z]{1,10}):\\s+"), ":\n\n") // insert line breaks after colons
-                    .trim()
-                append(des)
+    override val supportsRelatedMangas = true
 
-                if (data.titles.isNotEmpty()) {
-                    append("\n\n Alternative Titles: \n")
-                    data.titles.forEach {
-                        append("- ", it.title.trim(), "\n")
-                    }
-                }
-            }.trim()
-            genres = buildList {
-                when (data.country) {
-                    "jp" -> add("Manga")
-                    "cn" -> add("Manhua")
-                    "ko" -> add("Manhwa")
-                }
-                when (data.contentRating) {
-                    "suggestive" -> add("Content Rating: Suggestive")
-                    "erotica" -> add("Content Rating: Erotica")
-                }
-                addAll(data.genres.map { it.genres.name })
-            }
-        }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        val relations = manga.memo["relations"]?.parseAs<List<BrowseComic>>().orEmpty()
+        val recommendations = client.get("$baseUrl/api/comics/${manga.url}/recommendations", Fetch.XHR)
+            .parseAs<Data<List<BrowseComic>>>().data
+
+        return (relations + recommendations).map(BrowseComic::toSManga).distinctBy { it.url }
     }
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
@@ -297,23 +264,7 @@ abstract class Comick :
             }.awaitAll().forEach(chapters::addAll)
         }
 
-        return chapters.map {
-            SChapter.create().apply {
-                this.url = "/comic/${manga.url}/${it.hid}-chapter-${it.chap}-${it.lang}"
-                name = buildString {
-                    if (!it.vol.isNullOrBlank()) {
-                        append("Vol. ", it.vol, " ")
-                    }
-                    append("Ch. ", it.chap)
-                    if (!it.title.isNullOrBlank()) {
-                        append(": ", it.title)
-                    }
-                }
-                dateUpload = Instant.tryParse(it.createdAt)
-                scanlators = it.groups
-                language = it.lang
-            }
-        }
+        return chapters.map { it.toSChapter(manga.url) }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

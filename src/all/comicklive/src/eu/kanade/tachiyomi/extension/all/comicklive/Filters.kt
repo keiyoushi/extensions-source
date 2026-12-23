@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.comicklive
 
 import eu.kanade.tachiyomi.source.model.Filter
-import java.util.Calendar
+import java.time.LocalDate
 
 abstract class SelectFilter(
     name: String,
@@ -151,26 +151,20 @@ class ContentRatingFilter :
         ),
     )
 
+private fun yearOptions() = buildList {
+    add("" to "")
+    LocalDate.now().year.downTo(1990).mapTo(this) { "$it" to "$it" }
+    add("Before 1990" to "0")
+}
+
 class ReleaseFrom :
     SelectFilter(
         name = "Release From",
-        options = buildList {
-            add(("" to ""))
-            Calendar.getInstance().get(Calendar.YEAR).downTo(1990).mapTo(this) {
-                ("$it" to it.toString())
-            }
-            add(("Before 1990" to "0"))
-        },
+        options = yearOptions(),
     )
 
 class ReleaseTo :
     SelectFilter(
         name = "Release To",
-        options = buildList {
-            add(("" to ""))
-            Calendar.getInstance().get(Calendar.YEAR).downTo(1990).mapTo(this) {
-                ("$it" to it.toString())
-            }
-            add(("Before 1990" to "0"))
-        },
+        options = yearOptions(),
     )
