@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.sakuramangas
 import android.util.LruCache
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.lib.webviewpatch.ensureRequestedWithStripped
+import keiyoushi.lib.webviewpatch.webViewPatches
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
@@ -48,16 +48,18 @@ abstract class SakuraMangas : KeiSource() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val pages by lazy { SitePages(baseUrl) { headers["User-Agent"]!! } }
+    private val webViewPatches = webViewPatches(applicationContext) { stripRequestedWith() }
+
+    private val pages by lazy { SitePages(baseUrl, webViewPatches) { headers["User-Agent"]!! } }
 
     init {
         // Readies the app's WebView for the site, as soon as the source loads
-        scope.launch { runCatching { ensureRequestedWithStripped(applicationContext) } }
+        scope.launch { runCatching { webViewPatches.await() } }
     }
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { !it.encodedPath.endsWith(COVER_NAME) }
         .addInterceptor { chain ->
-            runBlocking { ensureRequestedWithStripped(applicationContext) }
+            runBlocking { webViewPatches.await() }
             chain.proceed(chain.request())
         }
         .addInterceptor(::readerPage)

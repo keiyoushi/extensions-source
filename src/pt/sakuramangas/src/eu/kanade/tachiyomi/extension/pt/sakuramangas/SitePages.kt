@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.sakuramangas
 
 import eu.kanade.tachiyomi.network.HttpException
-import keiyoushi.lib.webviewpatch.stripRequestedWith
+import keiyoushi.lib.webviewpatch.WebViewPatchSet
 import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.WebViewScope
 import keiyoushi.utils.WebViewTimeoutException
@@ -26,6 +26,7 @@ import kotlin.time.TimeSource
 /** Opens the site's pages in a WebView. */
 internal class SitePages(
     val origin: String,
+    private val webViewPatches: WebViewPatchSet,
     private val userAgent: () -> String,
 ) {
 
@@ -74,7 +75,7 @@ internal class SitePages(
         var startedAt: TimeMark? = null
         var shown = false
         return runWebView(timeout) {
-            stripRequestedWith()
+            webViewPatches.await()
             userAgent = this@SitePages.userAgent()
             interceptRequest { request ->
                 if (request.url.host == host && request.url.path.orEmpty().startsWith("/dist/")) opened.set(true)
