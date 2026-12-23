@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "en"
-        baseUrl = "https://ww7.readbleachmanga.com"
+        baseUrl = "https://ww8.readbleachmanga.com"
     }
 }

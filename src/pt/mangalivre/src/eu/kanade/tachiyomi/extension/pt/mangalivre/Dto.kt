@@ -39,32 +39,41 @@ class MangaDto(
     private val alternativeTitle: String?,
     private val rating: Double?,
     private val voteCount: Int?,
+    private val viewCount: Long?,
     private val releaseYear: String?,
     private val chapters: List<ChapterDto>?,
     private val status: String?,
+    private val adultOnly: Boolean?,
 ) {
-    fun toSManga(useAlternativeTitle: Boolean) = SManga.create().apply {
-        val shownTitle = alternativeTitle?.takeIf { useAlternativeTitle && it.isNotBlank() } ?: this@MangaDto.title
-        url = id
-        title = shownTitle
-        thumbnailUrl = coverUrl
-        author = authors?.joinToString()
-        artist = artists?.joinToString()
-        genres = (listOfNotNull(type) + this@MangaDto.genres.orEmpty()).distinct()
-        status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing" -> SManga.Status.ONGOING
-            "completed" -> SManga.Status.COMPLETED
-            "hiatus" -> SManga.Status.ON_HIATUS
-            "canceled" -> SManga.Status.CANCELLED
-            else -> SManga.Status.UNKNOWN
-        }
-        description = MarkdownDescription.Builder()
-            .rating(this@MangaDto.rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount)
-            .info(type, releaseYear)
-            .separator()
-            .description(this@MangaDto.description)
-            .altTitles(listOfNotNull(alternativeTitle, this@MangaDto.title) - shownTitle, "Título alternativo")
-            .build()
+    fun toSManga(useAlternativeTitle: Boolean): SManga {
+        val shownTitle = alternativeTitle?.takeIf { useAlternativeTitle && it.isNotBlank() } ?: title
+        return SManga(
+            url = id,
+            title = shownTitle,
+            thumbnailUrl = coverUrl,
+            author = authors?.joinToString(),
+            artist = artists?.joinToString(),
+            genres = (listOfNotNull(type) + genres.orEmpty()).distinct(),
+            status = when (status?.lowercase()) {
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "canceled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
+            },
+            altTitles = listOfNotNull(alternativeTitle, title) - shownTitle,
+            contentRating = SManga.ContentRating.Adults.takeIf { adultOnly == true },
+            rating = SManga.Rating.of(rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount),
+            stats = SManga.Stats(views = viewCount),
+            extraInfo = listOf(SManga.ExtraInfo("Ano", releaseYear)),
+            originalLanguage = when (type) {
+                "Manga" -> "ja"
+                "Manhwa" -> "ko"
+                "Manhua" -> "zh"
+                else -> null
+            },
+            description = MarkdownDescription.Builder().description(description).build(),
+        )
     }
 
     fun toSChapterList(): List<SChapter> = chapters.orEmpty().map { it.toSChapter(slug, id) }
@@ -92,37 +101,50 @@ class ReaderAccessRequestDto(
     private val mangaId: String,
     private val chapterId: String,
     private val turnstileToken: String?,
+    private val startPage: Int?,
 )
 
 @Serializable
-class ReaderAccessResponseDto(
+class ReaderAccessDto(
     val chapter: ReaderChapterDto,
+    val firstHandle: ReaderHandleDto,
 )
 
 @Serializable
 class ReaderChapterDto(
-    val pages: List<String>,
+    val pageCount: Int,
+)
+
+@Serializable
+class ReaderHandleDto(
+    val token: String,
+    val pageNumber: Int,
+)
+
+@Serializable
+class ReaderPageDto(
+    val imageUrl: String,
+    val nextHandle: ReaderHandleDto?,
 )
 
 @Serializable
 class ReaderAccessErrorDto(
     val error: String,
+    val requiresTurnstile: Boolean = false,
 )
 
 @Serializable
 class ChapterDto(
     private val id: String,
     private val number: String,
+    private val label: String?,
     private val timestamp: Long,
 ) {
-    fun toSChapter(
-        slug: String,
-        mangaId: String,
-    ) = SChapter.create().apply {
-        name = "Capítulo ${this@ChapterDto.number}"
-        this@ChapterDto.number.toFloatOrNull()?.let { chapterNumber = it }
-        dateUpload = timestamp
-        url = "/$slug/${this@ChapterDto.number}"
-        memo = ChapterReferenceDto(mangaId, id).toJsonElement().obj
-    }
+    fun toSChapter(slug: String, mangaId: String) = SChapter(
+        url = "/$slug/$number",
+        name = listOfNotNull("Capítulo $number", label).joinToString(" "),
+        dateUpload = timestamp,
+        number = number.toDoubleOrNull() ?: Double.NaN,
+        memo = ChapterReferenceDto(mangaId, id).toJsonElement().obj,
+    )
 }

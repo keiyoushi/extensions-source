@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.en.templescan
 
 import android.util.Base64
 import android.webkit.WebResourceResponse
-import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
@@ -11,9 +10,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -23,45 +24,74 @@ import kotlin.time.TimeSource
 /** Loads the site's pages in a WebView, one at a time, and reads what they render with an asset script. */
 internal class SitePages(
     baseUrl: String,
+    private val client: OkHttpClient,
     private val userAgent: () -> String,
+    private val passSiteCheck: suspend (siteKey: String) -> Unit,
 ) {
 
     private val host = baseUrl.toHttpUrl().host
 
     private val mutex = Mutex()
 
-    /** When a check last failed without the app on screen to show it; until [BACKOFF] runs out, the next one fails after [SHOW_AFTER]. */
-    private var failedAt: TimeMark? = null
+    /** When the site's Turnstile check last failed, and why; rethrown until [CHECK_BACKOFF] runs out. */
+    private var checkFailure: Pair<TimeMark, Exception>? = null
 
     /** When the last page load started; loads start at most every [LOAD_GAP], like a reader's. */
     private var lastLoad: TimeMark? = null
 
     /**
      * Loads [url] and polls `(script)(args, state)` from `assets/[scriptName]` until it returns a result; `state`
-     * keeps the script's progress between polls. Cloudflare's and the site's own checks run in the page, shown to the
-     * user when they want a tap. With [awaitReport], the result waits for the reader's report, up to [REPORT_WAIT].
+     * keeps the script's progress between polls. A page sent to the site's Turnstile check is loaded again once the
+     * check has passed. With [awaitReport], the result waits for the reader's report, up to [REPORT_WAIT].
      */
     suspend fun read(url: String, scriptName: String, args: String = "{}", awaitReport: Boolean = false): String = mutex.withLock {
-        lastLoad?.let { delay(LOAD_GAP - it.elapsedNow()) }
-        lastLoad = TimeSource.Monotonic.markNow()
         val stateName = List(16) { ('a'..'z').random() }.joinToString("")
         val call = "(${asset("run.js")})(${asset(scriptName)}, $args, \"$stateName\")"
-        var checkSeenAt: TimeMark? = null
+        try {
+            load(url, call, awaitReport)
+        } catch (check: SiteCheckException) {
+            checkFailure?.takeIf { it.first.elapsedNow() < CHECK_BACKOFF }?.let { throw it.second }
+            try {
+                passSiteCheck(check.siteKey)
+                load(url, call, awaitReport)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                checkFailure = TimeSource.Monotonic.markNow() to e
+                throw e
+            }
+        }
+    }
+
+    private suspend fun load(url: String, call: String, awaitReport: Boolean): String {
+        lastLoad?.let { delay(LOAD_GAP - it.elapsedNow()) }
+        lastLoad = TimeSource.Monotonic.markNow()
+        val siteKey = AtomicReference<String?>()
         val reportSeen = AtomicBoolean(!awaitReport)
         var readyAt: TimeMark? = null
 
-        try {
+        return try {
             runWebView<String>(timeout = TIMEOUT) {
                 userAgent = this@SitePages.userAgent()
-                // Empty: the site and its check refuse any X-Requested-With value
-                if (!originMatchedHeaderSupported) throw IOException(UPDATE_WEBVIEW)
-                setOriginMatchedHeader("X-Requested-With", "", setOf("https://$host"))
+                if (originMatchedHeaderSupported) setOriginMatchedHeader("X-Requested-With", "XMLHttpRequest", setOf("https://$host", MEDIA_ORIGIN))
                 interceptRequest { request ->
                     val requestHost = request.url.host
                     when {
                         requestHost == host && request.url.path == REPORT_PATH -> blocked().also { reportSeen.set(true) }
-                        requestHost == null || requestHost == host -> null
-                        requestHost == TURNSTILE_HOST || requestHost.endsWith(".$TURNSTILE_HOST") -> null
+                        requestHost == host && request.url.path == VERIFY_PATH -> {
+                            reject(siteKey.get()?.let(::SiteCheckException) ?: IOException("Cloudflare Turnstile did not load, check your DNS or ad blocker"))
+                            blocked()
+                        }
+                        requestHost == host -> proxyRequest(request, client) { removeHeader("X-Requested-With") } ?: blocked()
+                        requestHost == null -> null
+                        request.isForMainFrame -> {
+                            reject(IOException("The site moved to $requestHost, update the extension"))
+                            blocked()
+                        }
+                        requestHost == TURNSTILE_HOST || requestHost.endsWith(".$TURNSTILE_HOST") -> {
+                            TURNSTILE_KEY.find(request.url.path.orEmpty())?.let { siteKey.set(it.value) }
+                            null
+                        }
                         // Page images: the reader loads a few at a time and mounts the next ones once those have loaded
                         request.requestHeaders["Accept"]?.startsWith("image/") == true -> pixel()
                         else -> blocked()
@@ -74,34 +104,14 @@ internal class SitePages(
                     evaluateJs(call) { output ->
                         // Null while the page navigates
                         val json = output.parseAs<String?>() ?: return@evaluateJs
-                        val page = json.parseAs<PageStatus?>()
-                        // The check passed and the page moved on
-                        if (page?.check != true && checkSeenAt != null) {
-                            hideFromUser()
-                            checkSeenAt = null
-                        }
-                        if (page == null) return@evaluateJs
+                        val page = json.parseAs<PageStatus?>() ?: return@evaluateJs
                         when {
-                            page.check -> {
-                                // Cloudflare's and the site's checks usually pass by themselves within a few seconds
-                                val seenAt = checkSeenAt ?: TimeSource.Monotonic.markNow().also { checkSeenAt = it }
-                                if (seenAt.elapsedNow() > SHOW_AFTER && !showToUser(TURNSTILE_AREA)) {
-                                    // Without the app on screen there's no one to tap it
-                                    val recentlyFailed = failedAt?.let { it.elapsedNow() < BACKOFF } == true
-                                    if (recentlyFailed || seenAt.elapsedNow() > CHECK_WAIT) {
-                                        failedAt = TimeSource.Monotonic.markNow()
-                                        reject(IOException(SOLVE_MANUALLY))
-                                    }
-                                }
-                            }
+                            page.check -> siteKey.get()?.let { reject(SiteCheckException(it)) }
                             page.status != null -> reject(IOException("HTTP error ${page.status}"))
                             page.error != null -> reject(IOException(page.error))
                             else -> {
                                 val ready = readyAt ?: TimeSource.Monotonic.markNow().also { readyAt = it }
-                                if (reportSeen.get() || ready.elapsedNow() > REPORT_WAIT) {
-                                    failedAt = null
-                                    resolve(json)
-                                }
+                                if (reportSeen.get() || ready.elapsedNow() > REPORT_WAIT) resolve(json)
                             }
                         }
                     }
@@ -119,6 +129,8 @@ internal class SitePages(
         }
     }
 
+    private class SiteCheckException(val siteKey: String) : IOException("The site's check did not pass, try again later")
+
     private fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()
 
     // An empty 200: a failed script load fires the site's onerror handlers
@@ -128,6 +140,10 @@ internal class SitePages(
 
     companion object {
         private const val TURNSTILE_HOST = "challenges.cloudflare.com"
+
+        private const val MEDIA_ORIGIN = "https://media.templetoons.com"
+
+        const val VERIFY_PATH = "/api/turnstile/verify"
 
         private const val REPORT_PATH = "/api/reader/report"
 
@@ -140,16 +156,10 @@ internal class SitePages(
 
         private val LOAD_GAP = 2.seconds
 
-        private val SHOW_AFTER = 5.seconds
-
         private val REPORT_WAIT = 3.seconds
 
-        private val CHECK_WAIT = 30.seconds
+        private val CHECK_BACKOFF = 30.seconds
 
-        private val BACKOFF = 5.minutes
-
-        private const val SOLVE_MANUALLY = "Open in WebView to pass the site's verification"
-
-        private const val UPDATE_WEBVIEW = "Update Android System WebView to pass the site's verification"
+        private val TURNSTILE_KEY = Regex("""0x4[A-Za-z0-9_-]{20,}""")
     }
 }

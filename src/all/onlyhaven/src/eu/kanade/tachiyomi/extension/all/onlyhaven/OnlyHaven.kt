@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.all.onlyhaven
 
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -114,7 +115,8 @@ abstract class OnlyHaven :
     }
 
     private suspend fun fetchPostChapters(service: String, creatorId: String): List<SChapter> {
-        val maxPages = preferences.getString(PAGES_PREF, PAGES_DEFAULT)?.toIntOrNull() ?: 1
+        val maxPages = preferences.getString(PAGES_PREF, PAGES_DEFAULT)?.toIntOrNull() ?: Int.MAX_VALUE
+        val hidePostsWithoutImages = preferences.getBoolean(HIDE_NO_IMAGE_PREF, true)
         val chapters = mutableListOf<SChapter>()
 
         for (page in 0 until maxPages) {
@@ -125,7 +127,9 @@ abstract class OnlyHaven :
                 .build()
 
             val posts = client.get(url, Fetch.XHR).parseAs<CreatorPostsPage>().posts
-            chapters += posts.map { it.toSChapter(service, creatorId) }
+            chapters += posts
+                .filter { !hidePostsWithoutImages || it.hasImageAttachments() }
+                .map { it.toSChapter(service, creatorId) }
             if (posts.size < FEED_LIMIT) break
         }
 
@@ -166,9 +170,16 @@ abstract class OnlyHaven :
             key = PAGES_PREF
             title = "Posts to load"
             summary = "Each page is up to $FEED_LIMIT posts. Loading more pages costs more time and network traffic.\nCurrently: %s"
-            entries = Array(PAGES_MAX) { "${it + 1} ${if (it == 0) "page" else "pages"} (${(it + 1) * FEED_LIMIT} posts)" }
-            entryValues = Array(PAGES_MAX) { (it + 1).toString() }
+            entries = Array(PAGES_MAX) { "${it + 1} ${if (it == 0) "page" else "pages"} (${(it + 1) * FEED_LIMIT} posts)" } + "All"
+            entryValues = Array(PAGES_MAX) { (it + 1).toString() } + PAGES_ALL
             setDefaultValue(PAGES_DEFAULT)
+        }.let(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = HIDE_NO_IMAGE_PREF
+            title = "Hide posts without images"
+            summary = "Leave out posts whose attachments contain no image, since they open with no pages."
+            setDefaultValue(true)
         }.let(screen::addPreference)
     }
 
@@ -176,7 +187,10 @@ abstract class OnlyHaven :
         private const val FEED_LIMIT = 50
 
         private const val PAGES_PREF = "posts_pages"
-        private const val PAGES_DEFAULT = "1"
-        private const val PAGES_MAX = 10
+        private const val PAGES_ALL = "all"
+        private const val PAGES_DEFAULT = "25"
+        private const val PAGES_MAX = 25
+
+        private const val HIDE_NO_IMAGE_PREF = "hide_posts_without_images"
     }
 }

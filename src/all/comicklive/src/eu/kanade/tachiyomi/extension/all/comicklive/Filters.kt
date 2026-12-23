@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.comicklive
 
 import eu.kanade.tachiyomi.source.model.Filter
-import java.util.Calendar
+import java.time.Year
 
 abstract class SelectFilter(
     name: String,
-    private val options: List<Pair<String, String>>,
+    private val options: List<Pair<String, String?>>,
 ) : Filter.Select<String>(
     name,
     options.map { it.first }.toTypedArray(),
 ) {
-    val selected get() = options[state].second.takeIf { it.isNotEmpty() }
+    val selected get() = options[state].second
 }
 
 class CheckBoxFilter(name: String, val value: String) : Filter.CheckBox(name)
@@ -38,7 +38,7 @@ abstract class TriStateGroupFilter(
     val excluded get() = state.filter { it.isExcluded() }.map { it.slug }
 }
 
-private val getSortsList = listOf(
+private val sorts = listOf(
     "Latest" to "created_at",
     "Popular" to "user_follow_count",
     "Highest Rating" to "rating",
@@ -48,10 +48,10 @@ private val getSortsList = listOf(
 class SortFilter :
     Filter.Sort(
         name = "Sort",
-        values = getSortsList.map { it.first }.toTypedArray(),
+        values = sorts.map { it.first }.toTypedArray(),
         state = Selection(0, false),
     ) {
-    val selected get() = state?.let { getSortsList[it.index] }?.second.takeIf { it?.isNotEmpty() ?: false }
+    val selected get() = sorts[state!!.index].second
 }
 
 class GenreFilter(genres: List<Metadata.Name>) :
@@ -60,7 +60,7 @@ class GenreFilter(genres: List<Metadata.Name>) :
         options = genres.sortedBy { it.name }.map { it.name to it.slug },
     )
 
-internal class TagFilters(tags: List<Metadata.Name>) :
+class TagFilters(tags: List<Metadata.Name>) :
     Filter.Group<TagFilter>(
         "Tags",
         tags.sortedBy { it.name }.groupBy {
@@ -74,7 +74,7 @@ internal class TagFilters(tags: List<Metadata.Name>) :
         },
     )
 
-internal class TagFilter(letter: String, tags: List<Metadata.Name>) :
+class TagFilter(letter: String, tags: List<Metadata.Name>) :
     TriStateGroupFilter(
         name = letter,
         options = tags.sortedBy { it.name }.map { it.name to it.slug },
@@ -101,7 +101,7 @@ class CreatedAtFilter :
     SelectFilter(
         name = "Created At",
         options = listOf(
-            "" to "",
+            "" to null,
             "3 days ago" to "3",
             "7 days ago" to "7",
             "30 days ago" to "30",
@@ -132,7 +132,7 @@ class StatusFilter :
     SelectFilter(
         name = "Status",
         options = listOf(
-            "" to "",
+            "" to null,
             "Ongoing" to "1",
             "Completed" to "2",
             "Cancelled" to "3",
@@ -144,33 +144,25 @@ class ContentRatingFilter :
     SelectFilter(
         name = "Content Rating",
         options = listOf(
-            "" to "",
+            "" to null,
             "Safe" to "safe",
             "Suggestive" to "suggestive",
             "Erotica" to "erotica",
         ),
     )
 
+private val releaseYears = listOf("" to null) +
+    (Year.now().value downTo 1990).map { "$it" to "$it" } +
+    ("Before 1990" to "0")
+
 class ReleaseFrom :
     SelectFilter(
         name = "Release From",
-        options = buildList {
-            add(("" to ""))
-            Calendar.getInstance().get(Calendar.YEAR).downTo(1990).mapTo(this) {
-                ("$it" to it.toString())
-            }
-            add(("Before 1990" to "0"))
-        },
+        options = releaseYears,
     )
 
 class ReleaseTo :
     SelectFilter(
         name = "Release To",
-        options = buildList {
-            add(("" to ""))
-            Calendar.getInstance().get(Calendar.YEAR).downTo(1990).mapTo(this) {
-                ("$it" to it.toString())
-            }
-            add(("Before 1990" to "0"))
-        },
+        options = releaseYears,
     )
