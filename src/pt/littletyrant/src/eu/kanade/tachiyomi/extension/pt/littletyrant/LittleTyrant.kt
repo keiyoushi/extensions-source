@@ -11,6 +11,8 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.Cookie
@@ -55,6 +57,31 @@ abstract class LittleTyrant : Madara() {
     override val chapterNameSelector = "[class*=-chapter-name]"
     override val chapterDateSelector = "[class*=-chapter-date]"
 
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val update = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        return SMangaUpdate(update.manga) {
+            try {
+                update.chapters()
+            } catch (e: LoginRequiredException) {
+                e.newestChapters + chapters.olderThan(e.newestChapters)
+            }
+        }
+    }
+
+    // The app deletes the chapters missing from the list, so keep the saved ones the site no longer lists
+    private fun List<SChapter>.olderThan(newest: List<SChapter>): List<SChapter> {
+        val newestSlugs = newest.map { it.url }.toSet()
+        return drop(indexOfLast { it.url.trimEnd('/').substringAfterLast('/') in newestSlugs } + 1)
+    }
+
+    /** The site lists only the newest chapters to visitors who are not logged in. */
+    private class LoginRequiredException(val newestChapters: List<SChapter>) : Exception()
+
     override suspend fun fetchChapters(
         mangaPath: String,
         id: String,
@@ -71,10 +98,9 @@ abstract class LittleTyrant : Madara() {
                 .add("offset", offset.toString())
                 .build()
             val response = client.post(url, Fetch.XHR.from(mangaPath), form, ensureSuccess = false)
-            // The site serves only the newest chapters to visitors who are not logged in
             if (response.code == 401) {
                 response.close()
-                break
+                throw LoginRequiredException(chapters)
             }
             if (!response.isSuccessful) {
                 response.close()
