@@ -21,6 +21,8 @@ class ImageDecoderInterceptor : Interceptor {
         val token = fragment.parseAs<Map<String, String>>().getValue("token")
 
         val response = chain.proceed(imageRequest(request, token))
+        if (!response.isSuccessful) return response
+
         val body = response.body.bytes()
         val bitmap = decode(body, getKey(token))
 

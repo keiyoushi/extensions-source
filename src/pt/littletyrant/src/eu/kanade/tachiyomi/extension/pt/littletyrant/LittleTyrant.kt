@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
@@ -141,6 +142,8 @@ abstract class LittleTyrant : Madara() {
             .url(page.imageUrl!!)
             .headers(imageHeaders)
             .cacheControl(DEFAULT_CACHE_CONTROL)
+            // The reader loads its images from a script; the site answers 403 to an <img> request
+            .fetch(Fetch.XHR)
             .build()
     }
 
