@@ -80,10 +80,8 @@ class FreeReader {
                 "countdown" -> frame.challenge?.let {
                     sink.writeFrame(OP_TEXT, FreeReaderAckDto("ack", it, sign(it)).toJsonString().encodeUtf8())
                 }
-                "ready", "error", "early_access" -> {
-                    sink.writeFrame(OP_CLOSE, Buffer().writeShort(1000).readByteString())
-                    return frame
-                }
+                // The site ends the connection itself right after its answer
+                "ready", "error", "early_access" -> return frame
             }
         }
     }
