@@ -165,13 +165,16 @@ class ChapterRefDto(
 @Serializable
 class SlotDto(
     // The failed page, by its performance.timeOrigin.
-    val error: Double? = null,
+    val error: Double?,
+    val touch: Boolean = false,
+    // The slot is still being scrolled to.
+    val moving: Boolean = false,
     // The reader waits on its security check.
     val check: Boolean = false,
-    val count: Int? = null,
-    val origin: String? = null,
-    val url: String? = null,
-    val pieces: List<PieceDto>? = null,
+    val count: Int?,
+    val origin: String?,
+    val url: String?,
+    val pieces: List<PieceDto>?,
 )
 
 @Serializable
