@@ -203,7 +203,7 @@ abstract class Nexusscanlation : KeiSource() {
             throw IOException("Premium chapter. Not available.")
         }
 
-        val keys = chapterPagesDto.r?.let(ecies::unwrap)
+        val keys = chapterPagesDto.r?.let { ecies.unwrap(it, chapterPagesDto.id) }
 
         return chapterPagesDto.paginas.orEmpty().mapIndexed { index, page ->
             Page(index, imageUrl = page.url + page.scrambleFragment(keys))

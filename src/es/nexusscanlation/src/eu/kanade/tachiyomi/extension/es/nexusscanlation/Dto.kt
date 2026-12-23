@@ -87,6 +87,7 @@ class ChapterPagesWrapperDto(
 // The chapter pages data (used both as root and inside "data" wrapper)
 @Serializable
 class ChapterPagesDto(
+    val id: String = "",
     val paginas: List<PageEntryDto>? = null,
     @SerialName("es_premium")
     val esPremium: Boolean = false,
