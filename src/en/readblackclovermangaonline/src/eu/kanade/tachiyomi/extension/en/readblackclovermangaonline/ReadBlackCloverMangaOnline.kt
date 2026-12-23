@@ -29,13 +29,14 @@ abstract class ReadBlackCloverMangaOnline : MangaCatalog() {
         if (mangaSlug(manga.url) != "black-clover") {
             return super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
         }
-        val document = client.get("$baseUrl/chapter/black-clover-chapter-one-shot/", Fetch.DOCUMENT).asJsoup()
-        val chapterList = document.selectFirst("select")!!.select("option[value*=/chapter/]").map { option ->
-            SChapter.create().apply {
-                name = option.text().replace("CH#", "Chapter")
-                setUrlWithoutDomain(option.absUrl("value").removeSuffix("/") + "/")
+        return SMangaUpdate(manga) {
+            val document = client.get("$baseUrl/chapter/black-clover-chapter-one-shot/", Fetch.DOCUMENT).asJsoup()
+            document.selectFirst("select")!!.select("option[value*=/chapter/]").map { option ->
+                SChapter.create().apply {
+                    name = option.text().replace("CH#", "Chapter")
+                    setUrlWithoutDomain(option.absUrl("value").removeSuffix("/") + "/")
+                }
             }
         }
-        return SMangaUpdate(manga.apply { url = mangaSlug(url) }, chapterList)
     }
 }
