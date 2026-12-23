@@ -5,8 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.util.LruCache
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
@@ -25,6 +23,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.NativeWebViewApi
 import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.WebMessageReplyProxy
 import keiyoushi.utils.WebViewScope
@@ -66,7 +65,6 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
@@ -105,11 +103,10 @@ abstract class Procomic :
         .addCookie({ mirrorHost }, "safe_browsing" to "off")
         .addInterceptor(::retryStalls)
         .addInterceptor(::pageInterceptor)
-        .addInterceptor(::keepSharedImage)
         .cronet()
 
-    @Volatile private var listToken: String? = null
-    private val listTokenMutex = Mutex()
+    // Whether the site refused a page of the current list without a Turnstile token.
+    @Volatile private var wantsToken = false
 
     private var popularPage = 1
     private var latestPage = 1
@@ -151,7 +148,10 @@ abstract class Procomic :
         keep: (ContentDto) -> Boolean = { true },
         query: HttpUrl.Builder.() -> Unit,
     ): MangasPage {
-        if (page == 1) cursor.set(1)
+        if (page == 1) {
+            cursor.set(1)
+            wantsToken = false
+        }
         while (true) {
             val url = baseUrl.toHttpUrl().newBuilder()
                 .addPathSegments("api/public/content")
@@ -166,26 +166,20 @@ abstract class Procomic :
         }
     }
 
-    // Later pages and filters want a Turnstile token from the site's series page; tokens last about 5 min.
+    // Some lists want a Turnstile token from the site's series page, and each token is good for one request.
     private suspend fun listingPage(url: HttpUrl): Response {
-        val token = listToken
-        return try {
-            client.get(url, listHeaders(token), Fetch.XHR.from(seriesUrl))
-        } catch (e: HttpException) {
-            if (e.code != 403) throw e
-            client.get(url, listHeaders(newListToken(token)), Fetch.XHR.from(seriesUrl))
+        val seriesUrl = "$baseUrl/$lang/series"
+        if (!wantsToken) {
+            try {
+                return client.get(url, Fetch.XHR.from(seriesUrl))
+            } catch (e: HttpException) {
+                if (e.code != 403) throw e
+                wantsToken = true
+            }
         }
+        val token = getTurnstileToken(seriesUrl, TURNSTILE_SITE_KEY)
+        return client.get(url, headersBuilder().set("x-turnstile-token", token).build(), Fetch.XHR.from(seriesUrl))
     }
-
-    // Reuses a token another request minted meanwhile.
-    private suspend fun newListToken(stale: String?): String = listTokenMutex.withLock {
-        listToken?.takeIf { it != stale }
-            ?: getTurnstileToken(seriesUrl, TURNSTILE_SITE_KEY).also { listToken = it }
-    }
-
-    private val seriesUrl get() = "$baseUrl/$lang/series"
-
-    private fun listHeaders(token: String?) = token?.let { headersBuilder().set("x-turnstile-token", it).build() } ?: headers
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host !in hosts) return null
@@ -278,8 +272,7 @@ abstract class Procomic :
         .toString()
 
     // The site's reader hands out pages only to a browser running it, so each chapter is opened in the reader in a
-    // WebView and read like a person would: every page scrolls the reader to it, and the images the reader loads
-    // are shared with the app.
+    // WebView and read like a person would: every page scrolls the reader to it, then its images are downloaded.
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter)
         return List(session(chapterUrl).pageCount()) { index ->
@@ -304,14 +297,31 @@ abstract class Procomic :
     private fun session(chapterUrl: String): ReaderSession = sessions[chapterUrl]?.takeUnless { it.closed }
         ?: ReaderSession(chapterUrl).also { sessions.put(chapterUrl, it) }
 
+    private suspend fun loadPage(ref: PageRefDto, call: Call): Buffer {
+        val session = session(ref.chapter)
+        return try {
+            session.page(ref.index, call)
+        } catch (e: HttpException) {
+            if (e.code != 404) throw e
+            // Image addresses last 10 minutes, and the reader keeps the old ones of a page it went past.
+            session.close()
+            session(ref.chapter).page(ref.index, call)
+        }
+    }
+
     // A chapter open in the site's reader, closed after a while without page requests.
     private inner class ReaderSession(private val chapterUrl: String) {
         private val started = CompletableDeferred<Unit>()
 
-        // The main frame's script world, from its latest ready message: the reader looks for scripts of ours on its page.
+        // The main frame's script world, from its latest ready message.
         @Volatile
         private var reader: WebMessageReplyProxy? = null
-        private val images = ConcurrentHashMap<String, CompletableDeferred<ByteArray>>()
+
+        // Pages are looked up one at a time, as they share one viewport.
+        private val looking = Mutex()
+
+        // Off screen, the reader only updates when it is drawn.
+        private val screen = Canvas(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
 
         private var reloads = 0
         private var reloaded: Double? = null
@@ -355,11 +365,16 @@ abstract class Procomic :
 
         private fun WebViewScope<Unit>.open() {
             scope = this
+            userAgent = headers["User-Agent"]!!
             val origins = hosts.map { "https://$it" }.toSet()
             webMessageBridge(BRIDGE, origins, WORLD) { message, proxy ->
                 if (message == READY && proxy.isMainFrame == true) reader = proxy
             }
-            addJavaScriptOnEvent("$BRIDGE.postMessage('$READY')", worldName = WORLD, allowedOriginRules = origins)
+            addJavaScriptOnEvent(
+                "addEventListener('touchstart', () => { window.touched = true }, { passive: true }); $BRIDGE.postMessage('$READY')",
+                worldName = WORLD,
+                allowedOriginRules = origins,
+            )
             interceptRequest { request ->
                 val url = request.url
                 if (request.isForMainFrame) mediaRequested = false
@@ -369,7 +384,7 @@ abstract class Procomic :
                     mediaRequested = true
                     hideFromUser()
                 }
-                if (mediaRequested) share(request) else null
+                null
             }
             poll(IDLE_TIMEOUT / 4) {
                 if (lastUsed.elapsedNow() > IDLE_TIMEOUT) resolve(Unit)
@@ -403,49 +418,53 @@ abstract class Procomic :
             }
         }
 
-        // Sends the reader's page images through the source's client, which keeps a copy for the app.
-        private fun WebViewScope<Unit>.share(request: WebResourceRequest): WebResourceResponse? {
-            val url = request.url
-            val path = url.path.orEmpty()
-            // The reader's CORS loads must come from the WebView itself.
-            if (request.method != "GET" || "Origin" in request.requestHeaders || url.host?.endsWith(IMAGE_DOMAIN) != true || IMAGE_PATHS.none(path::startsWith)) return null
-            // A failed load (a cancelled deferred) starts over.
-            val image = images.compute(url.toString()) { _, old -> old?.takeUnless { it.isCancelled } ?: CompletableDeferred() }!!
-            return proxyRequest(request, client) { tag(SharedImage::class.java, SharedImage(image)) }
-        }
-
-        suspend fun pageCount(): Int = waitFor(null) { slot(0).count }
+        suspend fun pageCount(): Int = waitFor(null) { slot(0)?.count }
 
         suspend fun page(index: Int, call: Call): Buffer {
-            val slot = waitFor(call) { slot(index).takeIf { it.url != null || it.pieces != null } }
+            val slot = waitFor(call) { slot(index)?.takeIf { it.url != null || it.pieces != null } }
             val urls = listOfNotNull(slot.url) + slot.pieces.orEmpty().map { it.url }
             if (slot.origin!!.toHttpUrl().host !in hosts || urls.any { !it.toHttpUrl().host.endsWith(IMAGE_DOMAIN) }) {
                 throw IOException("Unexpected page, open the chapter in WebView")
             }
-            val page = slot.url?.let { Buffer().write(image(it, slot.origin)) }
-                ?: stitch(slot.pieces!!) { image(it, slot.origin) }
-            urls.forEach(images::remove)
-            return page
+            val images = coroutineScope {
+                urls.map { url -> async { client.get(url, Fetch.IMAGE.from("${slot.origin}/")).body.bytes() } }.awaitAll()
+            }
+            return slot.pieces?.let { stitch(it, images) } ?: Buffer().write(images.single())
         }
 
-        private suspend fun slot(index: Int): SlotDto {
+        @OptIn(NativeWebViewApi::class)
+        private suspend fun slot(index: Int): SlotDto? = looking.withLock {
+            var slot = look(index)
+            while (slot?.moving == true) {
+                scope.withNativeWebView { it.draw(screen) }
+                delay(STEP_INTERVAL)
+                slot = look(index)
+            }
+            slot
+        }
+
+        private suspend fun look(index: Int): SlotDto? {
             lastUsed = TimeSource.Monotonic.markNow()
             if (closed) throw failure?.let { it as? IOException ?: IOException(it) } ?: IOException("The reader was closed, open the chapter again")
             started.await()
-            val reader = reader ?: return SlotDto()
-            val script = "(${javaClass.getResource("/assets/slot.js")!!.readText()})($index)"
+            val reader = reader ?: return null
+            val script = "(${javaClass.getResource("/assets/slot.js")!!.readText()})($index, $mediaRequested)"
             val result = withTimeoutOrNull(SCRIPT_TIMEOUT) {
                 suspendCancellableCoroutine { continuation -> reader.evaluateJs(script) { continuation.resume(it) } }
             }
-            val slot = result?.parseAs<SlotDto?>() ?: return SlotDto()
+            val slot = result?.parseAs<SlotDto?>() ?: return null
+            if (slot.touch) {
+                scope.touch()
+                return null
+            }
             if (slot.check) {
                 awaitCheck()
-                return SlotDto()
+                return null
             }
             val failed = slot.error ?: return slot
             synchronized(this) {
                 // Every poller sees the same failed page until the reload lands.
-                if (failed == reloaded) return SlotDto()
+                if (failed == reloaded) return null
                 reloaded = failed
                 if (reloads++ >= MAX_RELOADS) {
                     close()
@@ -453,7 +472,7 @@ abstract class Procomic :
                 }
             }
             reader.evaluateJs("location.reload()")
-            return SlotDto()
+            return null
         }
 
         private suspend fun <T : Any> waitFor(call: Call?, block: suspend () -> T?): T = withTimeoutOrNull(PAGE_TIMEOUT) {
@@ -465,13 +484,6 @@ abstract class Procomic :
             }
             result
         } ?: throw IOException("No pages found, open the chapter in WebView")
-
-        // The reader's copy of an image, or the image itself when the reader didn't share it (loaded before its media
-        // request, failed, or served from its own cache).
-        private suspend fun image(url: String, origin: String): ByteArray {
-            val bytes = images[url]?.let { shared -> runCatching { withTimeoutOrNull(IMAGE_TIMEOUT) { shared.await() } }.getOrNull() }
-            return bytes ?: client.get(url, Fetch.IMAGE.from("$origin/")).use { it.body.bytes() }
-        }
     }
 
     // The site often stops sending an API response just before its end. Read API bodies in full here, so a
@@ -493,28 +505,12 @@ abstract class Procomic :
         }
     }
 
-    private fun keepSharedImage(chain: Interceptor.Chain): Response {
-        val image = chain.request().tag(SharedImage::class.java)?.image ?: return chain.proceed(chain.request())
-        try {
-            val response = chain.proceed(chain.request())
-            if (!response.isSuccessful) {
-                image.completeExceptionally(HttpException(response.code))
-                return response
-            }
-            image.complete(response.peekBody(Long.MAX_VALUE).bytes())
-            return response
-        } catch (e: IOException) {
-            image.completeExceptionally(e)
-            throw e
-        }
-    }
-
     private fun pageInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.url.host != PAGE_HOST) return chain.proceed(request)
         val ref = request.url.fragment!!.parseAs<PageRefDto>()
         val buffer = try {
-            runBlocking { session(ref.chapter).page(ref.index, chain.call()) }
+            runBlocking { loadPage(ref, chain.call()) }
         } catch (e: IOException) {
             throw e
         } catch (e: Exception) {
@@ -530,12 +526,12 @@ abstract class Procomic :
             .build()
     }
 
-    private suspend fun stitch(pieces: List<PieceDto>, image: suspend (String) -> ByteArray): Buffer {
+    private fun stitch(pieces: List<PieceDto>, images: List<ByteArray>): Buffer {
         var bitmap: Bitmap? = null
         try {
             lateinit var canvas: Canvas
-            for (piece in pieces) {
-                val decoded = ImageDecoder.decode(image(piece.url))
+            for ((piece, image) in pieces.zip(images)) {
+                val decoded = ImageDecoder.decode(image)
                 if (bitmap == null) {
                     // The page's size, from the first piece's size and its share of the page.
                     bitmap = Bitmap.createBitmap(
@@ -597,9 +593,6 @@ abstract class Procomic :
         private val LOCALES = setOf("ar", "en")
         private const val IMAGE_DOMAIN = ".procomic.im"
 
-        // Paths of the reader's page images, older chapters use /api/cdn-image.
-        private val IMAGE_PATHS = listOf("/i/", "/chapters/", "/api/cdn-image")
-
         // Host of the page urls, unchanged so page lists cached by the app still load.
         private const val PAGE_HOST = "procomic.pieces"
         private const val BRIDGE = "procomicReader"
@@ -607,12 +600,12 @@ abstract class Procomic :
         private const val READY = "ready"
         private const val TURNSTILE_SITE_KEY = "0x4AAAAAACk1d7qWJi_of2qU"
         private val POLL_INTERVAL = 750.milliseconds
+        private val STEP_INTERVAL = 30.milliseconds
         private const val MAX_RELOADS = 2
         private const val MAX_SESSIONS = 2
         private val SESSION_TIMEOUT = 2.hours
         private val IDLE_TIMEOUT = 5.minutes
         private val PAGE_TIMEOUT = 2.minutes
-        private val IMAGE_TIMEOUT = 5.seconds
         private val SCRIPT_TIMEOUT = 10.seconds
 
         // How long the security check may take to pass on its own, about 10 or 20 s on a phone.
@@ -623,6 +616,3 @@ abstract class Procomic :
         private const val SHOW_LOCKED_KEY = "showLockedChapters"
     }
 }
-
-// A page image the reader loads, kept for the app.
-private class SharedImage(val image: CompletableDeferred<ByteArray>)

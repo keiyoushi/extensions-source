@@ -36,12 +36,13 @@ class ContentDto(
     private val title: String,
     private val slug: String,
     private val type: String,
-    private val description: String? = null,
-    private val progress: String? = null,
-    private val thumbnail: String? = null,
-    private val coverImage: String? = null,
+    private val description: String?,
+    private val progress: String?,
+    private val thumbnail: String?,
+    private val coverImage: String?,
     @SerialName("cdn_path") private val cdnPath: String,
-    private val metadata: MetadataDto? = null,
+    @SerialName("favorites_count") private val favorites: Long?,
+    private val metadata: MetadataDto?,
     private val isBlockedSeries: Boolean = false,
 ) {
     // Novels are text-only; blocked series need a login.
@@ -70,12 +71,20 @@ class ContentDto(
     }
 
     fun toDetails(siteHost: String) = toSManga(siteHost).apply {
+        altTitles = listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty()
         banner = metadata?.coverBackdrop.toImageUrl(siteHost)
         author = metadata?.author
         artist = metadata?.artist
+        originalLanguage = when (metadata?.origin ?: type) {
+            "japanese", "manga" -> "ja"
+            "korean", "manhwa" -> "ko"
+            "chinese", "manhua" -> "zh"
+            "english" -> "en"
+            else -> null
+        }
+        stats = SManga.Stats(followers = favorites)
         description = MarkdownDescription.Builder()
-            .description(this@ContentDto.description)
-            .altTitles(listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty(), "عناوين بديلة")
+            .description(metadata?.descriptions?.arabic?.ifBlank { null } ?: this@ContentDto.description)
             .build()
         genres = buildList {
             add(type.replaceFirstChar(Char::titlecase))
@@ -98,22 +107,28 @@ class ContentDto(
 
 @Serializable
 class MetadataDto(
-    @Serializable(with = StringOrListSerializer::class) val author: String? = null,
-    @Serializable(with = StringOrListSerializer::class) val artist: String? = null,
-    val origin: String? = null,
-    val year: String? = null,
-    val genres: List<String>? = null,
-    val tags: List<String>? = null,
-    val altTitles: List<String>? = null,
-    val originalTitle: String? = null,
-    val coverImage: String? = null,
-    val coverBackdrop: String? = null,
+    @Serializable(with = StringOrListSerializer::class) val author: String?,
+    @Serializable(with = StringOrListSerializer::class) val artist: String?,
+    val origin: String?,
+    val year: String?,
+    val genres: List<String>?,
+    val tags: List<String>?,
+    val altTitles: List<String>?,
+    val originalTitle: String?,
+    val descriptions: DescriptionsDto?,
+    val coverImage: String?,
+    val coverBackdrop: String?,
+)
+
+@Serializable
+class DescriptionsDto(
+    @SerialName("ar") val arabic: String?,
 )
 
 @Serializable
 class GenreDto(
     val en: String,
-    @SerialName("ar") val arabic: String? = null,
+    @SerialName("ar") val arabic: String?,
 )
 
 @Serializable
@@ -126,14 +141,16 @@ class ChapterPageDto(
 class ChapterDto(
     private val id: Int,
     @SerialName("chapter_number") private val number: String,
-    private val title: String? = null,
+    private val title: String?,
     private val language: String,
-    private val translator: String? = null,
-    @SerialName("published_at") private val publishedAt: String? = null,
+    private val translator: String?,
+    @SerialName("published_at") private val publishedAt: String?,
     private val lockedForever: Boolean = false,
     private val lockedByCoins: Boolean = false,
     private val lockedByShortlink: Boolean = false,
     private val lockedByExclusive: Boolean = false,
+    private val views: Long?,
+    private val metadata: ChapterMetadataDto?,
 ) {
     val isArabic get() = language == "AR"
     val isLocked get() = lockedForever || lockedByCoins || lockedByShortlink || lockedByExclusive
@@ -141,20 +158,26 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String) = SChapter(
         url = id.toString(),
         name = buildString {
-            append("\u200F")
-            if (isLocked) append("🔒 ")
-            append("الفصل ", number)
+            append("\u200Fالفصل ", number)
             title?.takeIf { it.isNotBlank() && it != number }?.let { append(" \u200F- ", it) }
         },
-        chapterNumber = number.toFloatOrNull() ?: -1f,
+        number = number.toDoubleOrNull() ?: Double.NaN,
         scanlators = listOfNotNull(translator),
         dateUpload = Instant.tryParse(publishedAt),
+        thumbnail = metadata?.chapterImageUrl?.ifBlank { null }?.let { SChapter.Thumbnail(it) },
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+        stats = SChapter.Stats(views = views),
         memo = buildJsonObject {
             put("slug", seriesSlug)
             put("number", number)
         },
     )
 }
+
+@Serializable
+class ChapterMetadataDto(
+    val chapterImageUrl: String?,
+)
 
 @Serializable
 class ChapterRefDto(
@@ -165,13 +188,16 @@ class ChapterRefDto(
 @Serializable
 class SlotDto(
     // The failed page, by its performance.timeOrigin.
-    val error: Double? = null,
+    val error: Double?,
+    val touch: Boolean = false,
+    // The slot is still being scrolled to.
+    val moving: Boolean = false,
     // The reader waits on its security check.
     val check: Boolean = false,
-    val count: Int? = null,
-    val origin: String? = null,
-    val url: String? = null,
-    val pieces: List<PieceDto>? = null,
+    val count: Int?,
+    val origin: String?,
+    val url: String?,
+    val pieces: List<PieceDto>?,
 )
 
 @Serializable
