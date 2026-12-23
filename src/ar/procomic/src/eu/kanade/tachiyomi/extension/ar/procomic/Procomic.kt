@@ -105,8 +105,8 @@ abstract class Procomic :
         .addInterceptor(::pageInterceptor)
         .cronet()
 
-    @Volatile private var listToken: String? = null
-    private val listTokenMutex = Mutex()
+    // Whether the site refused a page of the current list without a Turnstile token.
+    @Volatile private var wantsToken = false
 
     private var popularPage = 1
     private var latestPage = 1
@@ -148,7 +148,10 @@ abstract class Procomic :
         keep: (ContentDto) -> Boolean = { true },
         query: HttpUrl.Builder.() -> Unit,
     ): MangasPage {
-        if (page == 1) cursor.set(1)
+        if (page == 1) {
+            cursor.set(1)
+            wantsToken = false
+        }
         while (true) {
             val url = baseUrl.toHttpUrl().newBuilder()
                 .addPathSegments("api/public/content")
@@ -163,26 +166,20 @@ abstract class Procomic :
         }
     }
 
-    // Later pages and filters want a Turnstile token from the site's series page; tokens last about 5 min.
+    // Some lists want a Turnstile token from the site's series page, and each token is good for one request.
     private suspend fun listingPage(url: HttpUrl): Response {
-        val token = listToken
-        return try {
-            client.get(url, listHeaders(token), Fetch.XHR.from(seriesUrl))
-        } catch (e: HttpException) {
-            if (e.code != 403) throw e
-            client.get(url, listHeaders(newListToken(token)), Fetch.XHR.from(seriesUrl))
+        val seriesUrl = "$baseUrl/$lang/series"
+        if (!wantsToken) {
+            try {
+                return client.get(url, Fetch.XHR.from(seriesUrl))
+            } catch (e: HttpException) {
+                if (e.code != 403) throw e
+                wantsToken = true
+            }
         }
+        val token = getTurnstileToken(seriesUrl, TURNSTILE_SITE_KEY)
+        return client.get(url, headersBuilder().set("x-turnstile-token", token).build(), Fetch.XHR.from(seriesUrl))
     }
-
-    // Reuses a token another request minted meanwhile.
-    private suspend fun newListToken(stale: String?): String = listTokenMutex.withLock {
-        listToken?.takeIf { it != stale }
-            ?: getTurnstileToken(seriesUrl, TURNSTILE_SITE_KEY).also { listToken = it }
-    }
-
-    private val seriesUrl get() = "$baseUrl/$lang/series"
-
-    private fun listHeaders(token: String?) = token?.let { headersBuilder().set("x-turnstile-token", it).build() } ?: headers
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host !in hosts) return null
