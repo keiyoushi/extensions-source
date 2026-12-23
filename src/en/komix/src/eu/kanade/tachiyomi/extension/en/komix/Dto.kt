@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.en.komix
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -59,26 +58,23 @@ class MangaDto(
     private val genres: List<GenreDto>? = null,
     @SerialName("alternative_titles") private val alternativeTitles: List<String>? = null,
 ) {
-    fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
-        url = slug
-        title = this@MangaDto.title.trim()
-        author = this@MangaDto.author
-        artist = this@MangaDto.artist
-        description = MarkdownDescription.Builder()
-            .description(this@MangaDto.description)
-            .altTitles(alternativeTitles.orEmpty(), "Alternative titles")
-            .build()
-        genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.orEmpty().map { it.name })
-            .distinct()
-        status = when (this@MangaDto.status) {
+    fun toSManga(baseUrl: HttpUrl) = SManga(
+        url = slug,
+        title = title.trim(),
+        altTitles = alternativeTitles.orEmpty(),
+        thumbnailUrl = coverImage?.let { baseUrl.resolve(it)?.toString() },
+        artist = artist,
+        author = author,
+        status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
             "cancelled", "dropped" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
-        }
-        thumbnailUrl = coverImage?.let { baseUrl.resolve(it)?.toString() }
-    }
+        },
+        description = description?.trim(),
+        genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.orEmpty().map { it.name }).distinct(),
+    )
 }
 
 @Serializable

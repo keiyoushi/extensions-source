@@ -66,7 +66,7 @@ abstract class Komix : KeiSource() {
 
         return SMangaUpdate(
             mangaPage.manga.toSManga(baseHttpUrl),
-            mangaPage.chapters.map { it.toSChapter(baseHttpUrl, mangaPage.manga.slug) },
+            mangaPage.chapters.map { it.toSChapter(baseHttpUrl, mangaPage.manga.slug) }.reversed(),
         )
     }
 
