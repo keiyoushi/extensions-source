@@ -106,8 +106,9 @@ dependencies {
 private val runtime by lazy { RuntimeModules.<module>.bind<MyContract>() }
 ```
 
-`RuntimeModules` is generated in the lib's package. Calls go to the newest runtime loaded in the
-app. When the runtime is missing, older than the required API level, or lacks one of the
+`RuntimeModules` is generated in the lib's package. The app loads extensions in parallel, so a source's
+init can run before the runtime has loaded: use the suspending `awaitBind<MyContract>()` there, which waits
+for it while the app starts. Calls go to the newest runtime loaded in the app. When the runtime is missing, older than the required API level, or lacks one of the
 contract's functions, `bind()` or the call throws an `IOException` that tells the user what to
 install or update. When a function reports a catalog ID it doesn't know (a patch, a format), turn
 it into `RuntimeModules.<module>.needsUpdate("<id>")`, the same "Update Keiyoushi Runtime" error,
