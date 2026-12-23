@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.alphamanga
 
 import android.util.Base64
+import android.webkit.CookieManager
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -17,15 +18,20 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.readUShortLittleEndian
+import keiyoushi.utils.runWebViewBlocking
 import keiyoushi.utils.string
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import java.io.IOException
 
 @Source
 abstract class AlphaManga :
@@ -34,7 +40,42 @@ abstract class AlphaManga :
     override val supportsLatest = false
     private val preferences by getPreferencesLazy()
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::wafInterceptor)
+        .addInterceptor(ImageInterceptor())
+
+    // CloudFront answers every request with an AWS WAF JavaScript challenge until an aws-waf-token
+    // cookie is set, which only the challenge script can mint, so let a WebView run it and retry.
+    private fun wafInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val sentToken = wafToken()
+        val response = chain.proceed(request)
+        if (!response.isWafChallenge()) return response
+        response.close()
+
+        synchronized(this) {
+            if (wafToken() == sentToken) {
+                try {
+                    runWebViewBlocking<Unit>(chain.call()) {
+                        userAgent = request.header("User-Agent")!!
+                        blockImages = true
+                        poll { if (wafToken().let { it != null && it != sentToken }) resolve(Unit) }
+                        loadUrl(baseUrl)
+                    }
+                } catch (e: WebViewTimeoutException) {
+                    throw IOException("The site's security check did not pass, open it in WebView and try again", e)
+                }
+            }
+        }
+
+        return chain.proceed(request)
+    }
+
+    private fun Response.isWafChallenge() = code == 202 && header("x-amzn-waf-action") == "challenge"
+
+    // The challenge script sets the token from JavaScript, which only CookieManager sees while the WebView runs
+    private fun wafToken(): String? = CookieManager.getInstance().getCookie(baseUrl)
+        ?.split("; ")
+        ?.firstOrNull { it.startsWith("aws-waf-token=") }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
@@ -108,7 +149,8 @@ abstract class AlphaManga :
         val pages = viewer.attr("v-bind:pages").parseAs<List<String>>()
         val keys = viewer.attr("placeholder").extractKeys()
 
-        return pages.filterNot { it == "first" || it == "last" }.mapIndexed { index, url ->
+        // "first", "last" and "" stand for the viewer's own pages, which have no key
+        return pages.filter { it.startsWith("http") }.mapIndexed { index, url ->
             val keyEncoded = Base64.encodeToString(keys[index], Base64.NO_WRAP)
             Page(index, imageUrl = "$url#key=$keyEncoded")
         }
