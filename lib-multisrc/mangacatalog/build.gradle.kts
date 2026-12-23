@@ -7,5 +7,6 @@ keiyoushi {
 
     deeplink {
         path("/manga/..*")
+        path("/series/..*")
     }
 }
