@@ -105,8 +105,11 @@ class MangaDetailsManga(
         author = this@MangaDetailsManga.author.joinToString { it.name }
         artist = this@MangaDetailsManga.artist.joinToString { it.name }
         status = when (this@MangaDetailsManga.status) {
-            1 -> SManga.Status.ONGOING
-            2 -> SManga.Status.COMPLETED
+            0 -> SManga.Status.ONGOING
+            1 -> SManga.Status.ON_HIATUS
+            2 -> SManga.Status.LICENSED
+            3 -> SManga.Status.CANCELLED
+            4 -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
     }
