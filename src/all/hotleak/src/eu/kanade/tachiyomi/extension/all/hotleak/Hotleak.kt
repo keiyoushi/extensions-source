@@ -23,6 +23,7 @@ import keiyoushi.utils.jsonInstance
 import keiyoushi.utils.obj
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -36,11 +37,10 @@ abstract class Hotleak :
 
     private val preferences by getPreferencesLazy()
 
-    private val mediaHeaders by lazy {
-        headersBuilder()
+    private val mediaHeaders: Headers
+        get() = headersBuilder()
             .set("X-Requested-With", "XMLHttpRequest")
             .build()
-    }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchCreators("$baseUrl/hot?page=$page")
 
