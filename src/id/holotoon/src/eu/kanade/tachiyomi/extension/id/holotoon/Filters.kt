@@ -2,34 +2,50 @@ package eu.kanade.tachiyomi.extension.id.holotoon
 
 import eu.kanade.tachiyomi.source.model.Filter
 
-internal class SortFilter :
-    Filter.Select<String>(
-        "Urutkan",
-        arrayOf("Terbaru", "Populer", "Rating", "A-Z"),
-    ) {
-    val value get() = arrayOf("latest", "popular", "rating", "az")[state]
+internal open class SelectFilter(
+    name: String,
+    val param: String,
+    private val options: List<Pair<String, String?>>,
+) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
+    val value get() = options[state].second
 }
+
+internal class SortFilter :
+    SelectFilter(
+        "Urutkan",
+        "sort",
+        listOf(
+            "Terbaru" to "latest",
+            "Populer" to "popular",
+            "Rating" to "rating",
+            "A-Z" to "az",
+        ),
+    )
 
 internal class TypeFilter :
-    Filter.Select<String>(
+    SelectFilter(
         "Tipe",
-        arrayOf("Semua", "Manga", "Manhwa", "Manhua", "Comic", "Webtoon"),
-    ) {
-    val value get() = arrayOf("", "manga", "manhwa", "manhua", "comic", "webtoon")[state]
-}
+        "type",
+        listOf(
+            "Semua" to null,
+            "Manga" to "manga",
+            "Manhwa" to "manhwa",
+            "Manhua" to "manhua",
+            "Comic" to "comic",
+            "Webtoon" to "webtoon",
+        ),
+    )
 
 internal class StatusFilter :
-    Filter.Select<String>(
+    SelectFilter(
         "Status",
-        arrayOf("Semua", "Ongoing", "Completed", "Hiatus"),
-    ) {
-    val value get() = arrayOf("", "ongoing", "completed", "hiatus")[state]
-}
+        "status",
+        listOf(
+            "Semua" to null,
+            "Ongoing" to "ongoing",
+            "Completed" to "completed",
+            "Hiatus" to "hiatus",
+        ),
+    )
 
-internal class GenreFilter(private val genres: List<Pair<String, String>>) :
-    Filter.Select<String>(
-        "Genre",
-        (listOf("Semua") + genres.map { it.first }).toTypedArray(),
-    ) {
-    val value get() = if (state == 0) "" else genres[state - 1].second
-}
+internal class GenreFilter(genres: List<Pair<String, String>>) : SelectFilter("Genre", "genre", listOf("Semua" to null) + genres)
