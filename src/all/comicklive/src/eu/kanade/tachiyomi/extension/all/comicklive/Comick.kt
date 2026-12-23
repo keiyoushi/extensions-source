@@ -28,7 +28,6 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.lang.Thread.sleep
 
 @Source
 abstract class Comick :
@@ -37,42 +36,18 @@ abstract class Comick :
 
     private val preferences = getPreferences()
 
-    override fun OkHttpClient.Builder.configureClient() = apply {
-        addInterceptor { chain ->
-            val request = chain.request()
+    override fun getHomeUrl() = "$baseUrl/search"
 
-            var response = chain.proceed(request)
-            var retries = 0
-
-            while (response.code == 429 && retries++ < 10) {
-                response.close()
-                sleep(500)
-
-                response = chain.proceed(
-                    request.newBuilder()
-                        .url(request.url.newBuilder().fragment("retry").build())
-                        .build(),
-                )
-            }
-            response
-        }
-        rateLimit(2) {
-            it.fragment != "retry" && "covers" !in it.pathSegments
-        }
-    }
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/api/comics/top".toHttpUrl().newBuilder().apply {
-            val days = when (page) {
-                1, 4 -> 7
-                2, 5 -> 30
-                3, 6 -> 90
-                else -> throw UnsupportedOperationException()
-            }
-            val type = when (page) {
-                1, 2, 3 -> "follow"
-                4, 5, 6 -> "most_follow_new"
-                else -> throw UnsupportedOperationException()
+            val (type, days) = when (page) {
+                1 -> "follow" to 7
+                2 -> "follow" to 30
+                3 -> "follow" to 90
+                // The site returns the same list for every range of this type
+                else -> "most_follow_new" to 7
             }
             addQueryParameter("day", days.toString())
             addQueryParameter("type", type)
@@ -82,7 +57,7 @@ abstract class Comick :
 
         return MangasPage(
             mangas = data.data.map(BrowseComic::toSManga),
-            hasNextPage = page < 6,
+            hasNextPage = page < 4,
         )
     }
 
@@ -118,7 +93,6 @@ abstract class Comick :
         return getDetails("$baseUrl/comic/${url.pathSegments[1]}")
     }
 
-    private val spaceSlashRegex = Regex("[ /]")
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (page == 1) {
             searchNextCursor = null
@@ -144,7 +118,7 @@ abstract class Comick :
                     val value = it.trim().lowercase().replace(spaceSlashRegex, "-")
                     addQueryParameter(
                         if (value.startsWith("-")) "excluded_tags" else "tags",
-                        value.replaceFirst("-", ""),
+                        value.removePrefix("-"),
                     )
                 }
             }
@@ -321,6 +295,7 @@ abstract class Comick :
     }
 
     private companion object {
+        private val spaceSlashRegex = Regex("[ /]")
         private const val LANGUAGE_WHITELIST = "language_whitelist"
         private val SITE_HOSTS = setOf("comick.live", "comick.art")
 

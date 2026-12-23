@@ -25,7 +25,7 @@ class Data<T>(
 class SearchResponse(
     val data: List<BrowseComic>,
     @SerialName("next_cursor")
-    val cursor: String? = null,
+    val cursor: String?,
 )
 
 @Serializable
@@ -35,11 +35,11 @@ class BrowseComic(
     private val slug: String,
     private val title: String,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = slug
-        title = this@BrowseComic.title
-        thumbnailUrl = thumbnail
-    }
+    fun toSManga() = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = thumbnail,
+    )
 }
 
 @Serializable
