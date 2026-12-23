@@ -2,10 +2,8 @@ package eu.kanade.tachiyomi.extension.en.bakaloli
 
 import android.util.Base64
 import android.webkit.CookieManager
-import keiyoushi.lib.webviewpatch.ensureNativeWebApis
-import keiyoushi.lib.webviewpatch.stripRequestedWith
+import keiyoushi.lib.webviewpatch.WebViewPatchSet
 import keiyoushi.utils.WebViewScope
-import keiyoushi.utils.applicationContext
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebViewBlocking
 import keiyoushi.utils.toJsonString
@@ -30,6 +28,7 @@ import kotlin.time.Instant
 /** Sends the client's requests from pages on the site's origin, in a WebView. */
 internal class WebViewInterceptor(
     private val baseUrl: String,
+    private val webViewPatches: WebViewPatchSet,
     private val userAgent: () -> String,
 ) : Interceptor {
 
@@ -109,12 +108,10 @@ internal class WebViewInterceptor(
     }
 
     private suspend fun WebViewScope<*>.setUp() {
-        // Before the WebView's first renderer launches
-        ensureNativeWebApis(applicationContext)
+        webViewPatches.await()
         // Match the app's User-Agent to the WebView engine's Chrome version.
         val appUa = this@WebViewInterceptor.userAgent()
         userAgent = CHROME_REGEX.find(userAgent)?.value?.let { CHROME_REGEX.replace(appUa, it) } ?: appUa
-        stripRequestedWith()
     }
 
     @Serializable

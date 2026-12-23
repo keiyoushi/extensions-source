@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.extension.en.bakaloli
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.lib.webviewpatch.ensureNativeWebApis
+import keiyoushi.lib.webviewpatch.webViewPatches
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
@@ -24,12 +24,17 @@ import okhttp3.OkHttpClient
 @Source
 abstract class Bakaloli : KeiSource() {
 
-    init {
-        // Before any WebView of the app launches the renderer they share
-        CoroutineScope(Dispatchers.IO).launch { runCatching { ensureNativeWebApis(applicationContext) } }
+    private val webViewPatches = webViewPatches(applicationContext) {
+        stripRequestedWith()
+        nativeWebApis(required = true)
     }
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(WebViewInterceptor(baseUrl) { headers["User-Agent"]!! })
+    init {
+        // Before any WebView of the app launches the renderer they share
+        CoroutineScope(Dispatchers.IO).launch { runCatching { webViewPatches.await() } }
+    }
+
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(WebViewInterceptor(baseUrl, webViewPatches) { headers["User-Agent"]!! })
 
     // The whole site is one folder tree (an h5ai index): every series is a folder of the root
     override suspend fun getPopularMangaList(page: Int) = MangasPage(series().map { it.toSManga(baseUrl) }, false)
