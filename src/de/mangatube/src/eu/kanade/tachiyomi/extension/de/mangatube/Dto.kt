@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.de.mangatube
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -12,8 +13,8 @@ private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Loca
 
 @Serializable
 class Challenge(
-    val tk: String,
-    val d: Int,
+    @SerialName("tk") val token: String,
+    @SerialName("d") val difficulty: Int,
 )
 
 @Serializable
@@ -85,7 +86,7 @@ class MangaDetailsManga(
             4 -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         },
-        description = description,
+        description = MarkdownDescription.Builder().description(description).build(),
     )
 }
 

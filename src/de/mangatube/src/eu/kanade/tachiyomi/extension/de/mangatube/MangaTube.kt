@@ -29,7 +29,7 @@ abstract class MangaTube : KeiSource() {
         addInterceptor(ChallengeInterceptor(baseUrl, headers, baseClient, baseClient.cookieJar))
     }
 
-    private val apiHeaders: Headers get() = headers.newBuilder().set("Accept", "application/json").build()
+    private val apiHeaders: Headers get() = headersBuilder().set("Accept", "application/json").build()
 
     private val mangaApiHeaders: Headers get() = apiHeaders.newBuilder().add("Use-Parameter", "manga_slug").build()
 

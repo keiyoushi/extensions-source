@@ -87,10 +87,10 @@ class ChallengeInterceptor(
         val challengeStr = CHALLENGE_REGEX.find(body)?.groupValues?.getOrNull(1)
             ?: throw IOException("Challenge payload not found")
         val challenge = challengeStr.parseAs<Challenge>()
-        val nonce = solve(challenge.tk, challenge.d)
+        val nonce = solve(challenge.token, challenge.difficulty)
         val challengeHeaders = headers.newBuilder()
             .set("Content-Type", "application/x-www-form-urlencoded")
-            .add("x-challange-token", challenge.tk)
+            .add("x-challange-token", challenge.token)
             .add("x-challange-nonce", nonce.toString())
             .build()
 
@@ -110,7 +110,7 @@ class ChallengeInterceptor(
             }
     }
 
-    // Proof of work from /challange.js: the first nonce whose SHA-256("$tk:$nonce")
+    // Proof of work from /challange.js: the first nonce whose SHA-256("$token:$nonce")
     // starts with `difficulty` zero bits.
     private fun solve(token: String, difficulty: Int): Int {
         val shift = 32 - difficulty
