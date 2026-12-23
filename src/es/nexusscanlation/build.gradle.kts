@@ -17,7 +17,7 @@ keiyoushi {
     deeplink {
         host("nexusscanlation.com")
         host("www.nexusscanlation.com")
-        path("/series/.*")
+        path("/series/..*")
     }
 }
 
