@@ -272,8 +272,15 @@ abstract class Comick :
     }
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
-        val langParam = languageWhitelist.takeIf { it.size == 1 }?.first()?.let { "?lang=$it" }.orEmpty()
-        val url = "$baseUrl/api/comics/${manga.url}/chapter-list$langParam"
+        val languages = languageWhitelist
+        val url = "$baseUrl/api/comics/${manga.url}/chapter-list".toHttpUrl().newBuilder().apply {
+            if (languages.size == 1) {
+                addQueryParameter("lang", languages.first())
+            } else if (languages.size > 1) {
+                addQueryParameter("lang", "settings")
+                languages.forEach { addQueryParameter("langSettings[]", it) }
+            }
+        }.build()
 
         val data = client.get(url, Fetch.XHR).parseAs<ChapterList>()
         val chapters = data.data.toMutableList()
@@ -281,7 +288,7 @@ abstract class Comick :
         coroutineScope {
             (2..data.pagination.lastPage).map {
                 async {
-                    val pageUrl = url.toHttpUrl().newBuilder()
+                    val pageUrl = url.newBuilder()
                         .addQueryParameter("page", it.toString())
                         .build()
 
@@ -290,7 +297,7 @@ abstract class Comick :
             }.awaitAll().forEach(chapters::addAll)
         }
 
-        return chapters.filter { languageWhitelist.isEmpty() || it.lang in languageWhitelist }.map {
+        return chapters.map {
             SChapter.create().apply {
                 this.url = "/comic/${manga.url}/${it.hid}-chapter-${it.chap}-${it.lang}"
                 name = buildString {
@@ -304,6 +311,7 @@ abstract class Comick :
                 }
                 dateUpload = Instant.tryParse(it.createdAt)
                 scanlators = it.groups
+                language = it.lang
             }
         }
     }
@@ -368,8 +376,12 @@ abstract class Comick :
 
     private companion object {
         private const val LANGUAGE_WHITELIST = "language_whitelist"
+
+        // All of /api/languages, even at comic_count 0: that counter misses most translated chapters
         private val LANGUAGES = arrayOf(
             "English" to "en",
+            "Portuguese (Brazil)" to "pt-br",
+            "Spanish (Latin America)" to "es-419",
             "Russian" to "ru",
             "Vietnamese" to "vi",
             "French" to "fr",
@@ -379,14 +391,58 @@ abstract class Comick :
             "Italian" to "it",
             "Spanish" to "es",
             "Ukrainian" to "uk",
+            "Arabic" to "ar",
+            "Chinese (Traditional)" to "zh-hk",
+            "Hungarian" to "hu",
+            "Chinese" to "zh",
             "German" to "de",
             "Korean" to "ko",
             "Thai" to "th",
+            "Catalan" to "ca",
+            "Bulgarian" to "bg",
+            "Persian" to "fa",
             "Romanian" to "ro",
+            "Czech" to "cs",
+            "Mongolian" to "mn",
+            "Portuguese" to "pt",
+            "Hebrew" to "he",
+            "Hindi" to "hi",
+            "Filipino" to "tl",
             "Malay" to "ms",
+            "Finnish" to "fi",
+            "Basque" to "eu",
+            "Kazakh" to "kk",
+            "Serbian" to "sr",
+            "Burmese" to "my",
             "Japanese" to "ja",
+            "Greek" to "el",
+            "Dutch" to "nl",
+            "Bengali" to "bn",
+            "Uzbek" to "uz",
+            "Esperanto" to "eo",
+            "Georgian" to "ka",
+            "Lithuanian" to "lt",
+            "Danish" to "da",
+            "Tamil" to "ta",
             "Swedish" to "sv",
+            "Belarusian" to "be",
+            "Galician" to "gl",
+            "Chuvash" to "cv",
+            "Croatian" to "hr",
+            "Latin" to "la",
+            "Urdu" to "ur",
+            "Nepali" to "ne",
             "Norwegian" to "no",
+            "Albanian" to "sq",
+            "Irish" to "ga",
+            "Javanese" to "jv",
+            "Telugu" to "te",
+            "Slovenian" to "sl",
+            "Estonian" to "et",
+            "Azerbaijani" to "az",
+            "Slovak" to "sk",
+            "Afrikaans" to "af",
+            "Latvian" to "lv",
         )
     }
 }
