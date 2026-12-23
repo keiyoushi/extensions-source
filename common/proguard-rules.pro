@@ -24,6 +24,9 @@
 # `tachiyomi.extension.class` metadata.
 -keep class keiyoushi.source.Generated { <init>(); }
 
+# Instantiated reflectively from the manifest `tachiyomix.migratorClass` metadata.
+-keep class * implements eu.kanade.tachiyomi.source.SourceMigrators { <init>(); }
+
 # Injekt — generic type tokens are captured via subclasses of FullTypeReference and
 # resolved with reflection at runtime, so the Signature attribute is needed.
 # https://r8.googlesource.com/r8/+/refs/heads/master/compatibility-faq.md#troubleshooting-gson-gson
