@@ -127,7 +127,8 @@ abstract class MangaVault : KeiSource() {
         val response = client.get(url, Fetch.XHR.from(chapterUrl), ensureSuccess = false)
         if (response.code == 403) {
             val error = response.parseAs<ApiError>().error
-            if (error == "registration_required") return emptyList()
+            // Guests can read 3 chapters in total, counted with a cookie that lasts a year
+            if (error == "registration_required") throw Exception("Límite de capítulos gratis alcanzado, inicia sesión en WebView")
             throw HttpException(403)
         }
         if (!response.isSuccessful) throw HttpException(response.code).also { response.close() }
