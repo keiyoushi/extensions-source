@@ -9,6 +9,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.textOrNull
@@ -36,8 +37,7 @@ abstract class MangaCatalog : KeiSource() {
         url = slug
     }
 
-    // Library entries from before slugs hold the absolute series URL, often on a dead host;
-    // getMangaUpdate hands them back as slugs
+    // Library entries from before slugs hold the absolute series URL, often on a dead host
     protected open fun mangaSlug(url: String): String = url.trimEnd('/').substringAfterLast('/')
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
@@ -75,8 +75,7 @@ abstract class MangaCatalog : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val details = mangaDetailsParse(document).apply { url = mangaSlug(manga.url) }
-        return SMangaUpdate(details, chapterListParse(document))
+        return SMangaUpdate(mangaDetailsParse(document), chapterListParse(document))
     }
 
     // Sites of the network move one at a time to a layout with /series/ and /chapters/ URLs;
@@ -85,7 +84,9 @@ abstract class MangaCatalog : KeiSource() {
         val series = document.selectFirst("section.series-overview")
         if (series != null) {
             title = series.selectFirst("h1")!!.text()
-            description = series.selectFirst(".series-description")?.textOrNull()
+            description = MarkdownDescription.Builder()
+                .description(series.selectFirst(".series-description"))
+                .build()
             thumbnailUrl = series.selectFirst(".series-cover img")?.attrOrNull("abs:src")
             genres = series.select(".genre-list a").map { it.text() }
             status = when (series.selectFirst(".series-facts dt:containsOwn(Status) + dd")?.text()) {
@@ -97,7 +98,9 @@ abstract class MangaCatalog : KeiSource() {
         }
         val info = document.selectFirst("div.bg-bg-secondary > div.px-6 > div.flex-col")?.textOrNull()
         title = document.selectFirst("div.container > h1")!!.text()
-        description = info?.substringAfter("Description")?.trim()
+        description = MarkdownDescription.Builder()
+            .description(info?.substringAfter("Description"))
+            .build()
         thumbnailUrl = document.selectFirst("div.flex > img")?.attrOrNull("abs:src")
     }
 
