@@ -18,7 +18,9 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
+import keiyoushi.network.XorInterceptor
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -31,21 +33,26 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.booleanOrNull
+import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseAsProto
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.CacheControl
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -53,6 +60,7 @@ import org.jsoup.parser.Parser
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -120,7 +128,23 @@ class MangaDex(
         set("Extra", extraHeader)
     }
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3) { it.host == "api.mangadex.org" }
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
+        // External MANGA Plus chapters are read through the MangaPlus API,
+        // which needs a session token header and XOR-descrambled images
+        // (encryption key carried in the image url fragment).
+        addInterceptor(::mpSessionTokenIntercept)
+        addInterceptor(XorInterceptor { it.url.fragment?.decodeHex() })
+        rateLimit(3) { it.host == "api.mangadex.org" }
+        rateLimit(1) { it.host == MP_API_HOST }
+    }
+
+    private val mpSession = UUID.randomUUID().toString()
+
+    private fun mpSessionTokenIntercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.url.host != MP_API_HOST) return chain.proceed(request)
+        return chain.proceed(request.newBuilder().header("SESSION-TOKEN", mpSession).build())
+    }
 
     // Popular
 
@@ -514,7 +538,6 @@ class MangaDex(
         }
 
         (firstPage.data + otherPages.awaitAll().flatten())
-            .filterNot { it.attributes.isInvalid }
             .map { it.toSChapter() }
     }
 
@@ -536,6 +559,7 @@ class MangaDex(
         }
 
         val unavailablePrefix = if (attr.isUnavailable) "${intl["chapter_unavailable_prefix"]} - " else ""
+        val externalPrefix = if (attr.isExternalOnly) "${intl["chapter_external_prefix"]} - " else ""
         val languagePrefix = if (dexLang == ALL_LANGUAGES) "[${attr.translatedLanguage}] " else ""
 
         return SChapter(
@@ -546,9 +570,17 @@ class MangaDex(
                 .ifEmpty { "Oneshot" }
                 .removeEntities(),
             dateUpload = Instant.tryParse(attr.publishAt),
-            scanlators = listOf(languagePrefix + unavailablePrefix + credits),
+            scanlators = listOf(languagePrefix + unavailablePrefix + externalPrefix + credits),
         ).apply {
-            if (attr.isUnavailable) memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
+            if (attr.isUnavailable || attr.isExternalOnly) {
+                memo = buildJsonObject {
+                    if (attr.isUnavailable) put(MEMO_UNAVAILABLE, true)
+                    if (attr.isExternalOnly) {
+                        put(MEMO_EXTERNAL_URL, attr.externalUrl.orEmpty())
+                        put(MEMO_EXTERNAL_LANG, attr.translatedLanguage)
+                    }
+                }
+            }
         }
     }
 
@@ -594,6 +626,14 @@ class MangaDex(
             throw Exception(intl["chapter_unavailable"])
         }
 
+        val externalUrl = chapter.memo[MEMO_EXTERNAL_URL]?.jsonPrimitive?.contentOrNull
+            ?.takeIf(String::isNotEmpty)
+        if (externalUrl != null) {
+            val externalLang = chapter.memo[MEMO_EXTERNAL_LANG]?.jsonPrimitive?.contentOrNull
+            return getMangaPlusPageList(externalUrl, externalLang)
+                ?: throw Exception(intl.format("chapter_external", externalUrl))
+        }
+
         val atHomeUrl = "$API_URL/at-home/server/${chapter.url.uuid()}" +
             if (preferences.forceStandardHttps) "?forcePort443=true" else ""
 
@@ -612,7 +652,48 @@ class MangaDex(
         return paths.mapIndexed { index, path -> Page(index, "${atHome.baseUrl},$atHomeUrl,${now.toEpochMilliseconds()}", path) }
     }
 
+    /**
+     * Pages for an external MANGA Plus chapter, read from the MangaPlus API
+     * at super_high quality only. Null when the external url is not a
+     * MANGA Plus viewer link, the language has no MangaPlus equivalent, or
+     * the API has no viewer for it (caller then shows the publisher link).
+     */
+    private suspend fun getMangaPlusPageList(externalUrl: String, translatedLanguage: String?): List<Page>? {
+        val chapterId = runCatching { externalUrl.toHttpUrl() }.getOrNull()
+            ?.takeIf { it.host in MANGAPLUS_HOSTS && it.pathSegments.firstOrNull() == "viewer" }
+            ?.pathSegments?.getOrNull(1) ?: return null
+        val clang = mangaPlusClang[translatedLanguage] ?: mangaPlusClang[dexLang] ?: return null
+
+        val url = "$MP_API_URL/manga_viewer_v3".toHttpUrl().newBuilder()
+            .addQueryParameter("chapter_id", chapterId)
+            .addQueryParameter("split", "yes")
+            .addQueryParameter("img_quality", "super_high")
+            .addQueryParameter("clang", clang)
+            .build()
+        val result = client.get(url, Fetch.XHR).parseAsProto<MpResponse>()
+        val viewer = result.success?.mangaViewer ?: run {
+            result.error?.englishPopup?.body?.takeIf(String::isNotEmpty)?.let { throw Exception(it) }
+            return null
+        }
+
+        val viewToken = viewer.viewToken.orEmpty()
+        return viewer.pages.mapNotNull { it.mangaPage }
+            .mapIndexed { index, page ->
+                Page(index, MP_PAGE_PREFIX + viewToken, page.imageUrl + page.encryptionKey?.let { "#$it" }.orEmpty())
+            }
+            .ifEmpty { null }
+    }
+
     override fun getImageRequest(page: Page): Request {
+        if (page.url.startsWith(MP_PAGE_PREFIX)) {
+            return Request.Builder()
+                .url(page.imageUrl!!)
+                .headers(headersBuilder().set("Plus-Vw-Token", page.url.removePrefix(MP_PAGE_PREFIX)).build())
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.IMAGE)
+                .build()
+        }
+
         val (host, atHomeUrl, fetchedAt) = page.url.split(",")
         val validHost = if (Clock.System.now() - Instant.fromEpochMilliseconds(fetchedAt.toLong()) < mdAtHomeTokenLifespan) host else atHomeHost(atHomeUrl)
         return Request.Builder()
@@ -846,6 +927,28 @@ private const val LATEST_CHAPTER_LIMIT = 100
 private const val API_URL = "https://api.mangadex.org"
 
 private const val MEMO_UNAVAILABLE = "unavailable"
+private const val MEMO_EXTERNAL_URL = "externalUrl"
+private const val MEMO_EXTERNAL_LANG = "externalLang"
+
+private const val MP_API_HOST = "jumpg-webapi.tokyo-cdn.com"
+private const val MP_API_URL = "https://jumpg-webapi.tokyo-cdn.com/api"
+private const val MP_PAGE_PREFIX = "MP,"
+
+private val MANGAPLUS_HOSTS = listOf("mangaplus.shueisha.co.jp", "www.mangaplus.shueisha.co.jp")
+
+/** MangaDex language code to MangaPlus `clang` value. */
+private val mangaPlusClang = mapOf(
+    "en" to "eng",
+    "es" to "esp",
+    "es-la" to "esp",
+    "fr" to "fra",
+    "id" to "ind",
+    "pt-br" to "ptb",
+    "ru" to "rus",
+    "th" to "tha",
+    "vi" to "vie",
+    "de" to "deu",
+)
 
 private const val PREFIX_ID_SEARCH = "id:"
 private const val PREFIX_CH_SEARCH = "ch:"

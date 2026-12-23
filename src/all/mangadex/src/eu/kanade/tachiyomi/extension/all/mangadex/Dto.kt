@@ -99,14 +99,17 @@ class ChapterAttributesDto(
     val publishAt: String,
     private val updatedAt: String,
     private val readableAt: String,
-    private val externalUrl: String?,
+    val externalUrl: String?,
     val isUnavailable: Boolean,
 ) {
     /**
      * An external chapter without pages, or one whose single page was replaced after it was
-     * readable with a notice that the chapter was removed.
+     * readable with a notice that the chapter was removed. Such chapters exist on MangaDex
+     * (e.g. English chapters licensed to MANGA Plus) but have no pages on MangaDex itself, so
+     * they stay in the list with their publisher link instead of being dropped; MANGA Plus
+     * viewer links are read through the MangaPlus API (see getMangaPlusPageList).
      */
-    val isInvalid: Boolean
+    val isExternalOnly: Boolean
         get() = externalUrl != null && (pages == 0 || (pages == 1 && updatedAt != readableAt))
 }
 
