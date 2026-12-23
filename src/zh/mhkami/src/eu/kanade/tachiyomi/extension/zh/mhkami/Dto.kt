@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.mhkami
 
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import org.jsoup.parser.Parser
 
@@ -52,9 +53,13 @@ fun String.cleanTitle() = removeSuffix("~")
 
 fun String.cleanAuthor() = takeIf { it != "N/A" }?.replace(AUTHOR_SEPARATOR, ", ")
 
-fun String.cleanDescription() = Parser.unescapeEntities(this, false)
-    .substringAfter("的高人气漫画，漫画简介：")
-    .replace("\\,", ",")
+fun String.cleanDescription() = MarkdownDescription.Builder()
+    .description(
+        Parser.unescapeEntities(this, false)
+            .substringAfter("的高人气漫画，漫画简介：")
+            .replace("\\", ""),
+    )
+    .build()
 
 fun List<String>.readingMode() = if ("长条" in this) SManga.ReadingMode.LongStrip else null
 
