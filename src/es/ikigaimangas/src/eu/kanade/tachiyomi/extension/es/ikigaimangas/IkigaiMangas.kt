@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.ikigaimangas
 
+import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -274,14 +275,34 @@ abstract class IkigaiMangas : KeiSource() {
             runWebView<Unit>(timeout = 60.seconds) {
                 userAgent = headers["User-Agent"]!!
 
+                // Its full-screen ad opens over the check
+                interceptRequest { request ->
+                    if (request.url.host == AD_HOST) WebResourceResponse(null, null, null) else null
+                }
+
+                // The pass usually comes by itself; otherwise the site asks for a tap and a puzzle
+                var shown = false
                 poll {
                     evaluateJs(
                         """
-                            document.readyState !== "loading" &&
-                                document.querySelector("main") !== null &&
-                                document.querySelector("section[aria-label='Resto del capítulo']") === null
+                            (() => {
+                                if (document.readyState === "loading" || !document.querySelector("main")) return "loading";
+                                const rest = document.querySelector("$LOCKED_PAGES_AREA");
+                                if (!rest) return "unlocked";
+                                return rest.querySelector(".loading-spinner") ? "loading" : "check";
+                            })()
                         """.trimIndent(),
-                    ) { if (it == "true") resolve(Unit) }
+                    ) { state ->
+                        when (state.parseAs<String>()) {
+                            "unlocked" -> resolve(Unit)
+                            // Called again while shown, as a rotation hides it and the puzzle changes the area
+                            "check" -> if (showToUser(CHECK_AREA)) {
+                                shown = true
+                            } else if (!shown) {
+                                reject(Exception(LOCKED_PAGES_ERROR))
+                            }
+                        }
+                    }
                 }
 
                 loadUrl(url)
@@ -362,7 +383,12 @@ abstract class IkigaiMangas : KeiSource() {
     companion object {
         private const val DOMAIN_URL = "https://ikigaimangas.com"
         private const val PAGE_SIZE = 20
-        private const val LOCKED_PAGES_ERROR = "Abre el capítulo en WebView para cargar todas las páginas"
+        private const val LOCKED_PAGES_AREA = "section[aria-label='Resto del capítulo']"
+
+        // Not the whole section: it fills the screen, and showToUser fails on the -0 its top edge measures as
+        private const val CHECK_AREA = "$LOCKED_PAGES_AREA > div:last-child"
+        private const val AD_HOST = "securepubads.g.doubleclick.net"
+        private const val LOCKED_PAGES_ERROR = "Abre la serie en WebView, entra al capítulo y pulsa Continuar al final de las páginas"
         private val RATING_REGEX = Regex("""([\d,]+)/5 \((.+)\)""")
         private val DIACRITICS_REGEX = Regex("""\p{Mn}+""")
     }
