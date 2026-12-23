@@ -5,16 +5,22 @@ plugins {
 }
 
 keiyoushi {
-    name = "JuraTempest"
-    versionCode = 5
-    contentWarning = ContentWarning.SAFE
+    name = "Tempest Manga"
+    versionCode = 6
+    contentWarning = ContentWarning.MIXED
 
     source {
         lang = "tr"
-        baseUrl = "https://juratempe.st"
+        baseUrl = "https://mangatempest.com"
+        id = 8286382933548342026
     }
 
     deeplink {
-        path("/explore/..*")
+        path("/manga/..*")
+        path("/read/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:ece"))
 }
