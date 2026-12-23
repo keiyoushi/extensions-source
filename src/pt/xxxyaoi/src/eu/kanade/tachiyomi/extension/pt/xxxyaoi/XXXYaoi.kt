@@ -173,25 +173,43 @@ abstract class XXXYaoi : KeiSource() {
         return parseDetails(client.get(seriesUrl, Fetch.DOCUMENT).asJsoup()).apply { initialized = true }
     }
 
-    private fun parseDetails(document: Document) = SManga(
-        url = document.location().toHttpUrl().encodedPath,
-        title = document.selectFirst("h1")!!.textOrNull()!!,
-        author = document.select("a[href*=/author/]").eachText().joinToString().ifEmpty { null },
-        artist = document.select("a[href*=/artist/]").eachText().joinToString().ifEmpty { null },
-        status = document.property("STATUS").toStatus(),
-        thumbnailUrl = document.selectFirst(".xyaoi-cover-img")?.cover(),
-        description = MarkdownDescription.Builder()
-            .description(document.selectFirst(".xyaoi-synopsis-text"))
-            .field("Lançamento", document.property("LANÇAMENTO"))
-            .field("Classificação", document.property("CLASSIFICAÇÃO"))
-            .field("Info", document.property("INFO"))
-            .altTitles(document.selectFirst("#xyaoi-alt-content")?.text()?.split(ALT_TITLE_SEPARATOR)?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(), "Nomes alternativos")
-            .build(),
-        genres = buildList {
-            document.property("TIPO")?.let(::add)
-            addAll(document.select(".xyaoi-genres-pills-list a").eachText())
-        }.distinct(),
-    )
+    private fun parseDetails(document: Document): SManga {
+        val type = document.property("TIPO")
+        val rating = document.property("CLASSIFICAÇÃO")
+        return SManga(
+            url = document.location().toHttpUrl().encodedPath,
+            title = document.selectFirst("h1")!!.textOrNull()!!,
+            altTitles = document.selectFirst("#xyaoi-alt-content")?.text()?.split(ALT_TITLE_SEPARATOR)?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(),
+            thumbnailUrl = document.selectFirst(".xyaoi-cover-img")?.cover(),
+            author = document.select("a[href*=/author/]").eachText().joinToString().ifEmpty { null },
+            artist = document.select("a[href*=/artist/]").eachText().joinToString().ifEmpty { null },
+            status = document.property("STATUS").toStatus(),
+            originalLanguage = when (type?.substringBefore(' ')?.lowercase()) {
+                "manga", "mangá" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            },
+            contentRating = when {
+                rating == null -> null
+                "🔞" in rating -> SManga.ContentRating.Adults
+                "Livre" in rating -> SManga.ContentRating.Everyone
+                else -> null
+            },
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst(".xyaoi-synopsis-text"))
+                .build(),
+            genres = buildList {
+                type?.let(::add)
+                addAll(document.select(".xyaoi-genres-pills-list a").eachText())
+            }.distinct(),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Lançamento", document.property("LANÇAMENTO")),
+                SManga.ExtraInfo("Info", document.property("INFO")),
+                SManga.ExtraInfo("Classificação", rating),
+            ),
+        )
+    }
 
     private fun parseChapters(document: Document): List<SChapter> {
         val mangaUrl = document.location().toHttpUrl()
