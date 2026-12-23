@@ -323,9 +323,12 @@ abstract class Comix :
         val deduplicateChapters = preferences.deduplicateChapters()
         val blockedGroups = preferences.blockedGroups()
         val blockedGroupsSignature = blockedGroups.sorted().joinToString(",")
+        val autoBlockSetting = preferences.autoBlockUnofficialGroups()
         val listMemo = chapters.firstOrNull()?.memo?.takeIf { CHAPTER_LIST_DEDUPLICATED_MEMO in it } ?: manga.memo
+        val listAutoBlockSetting = listMemo[CHAPTER_LIST_AUTO_BLOCK_MEMO]?.string ?: AUTO_BLOCK_NEVER
         val fetchUntilKnown = listMemo[CHAPTER_LIST_DEDUPLICATED_MEMO]?.booleanOrNull == deduplicateChapters &&
             listMemo[CHAPTER_LIST_BLOCKED_GROUPS_MEMO]?.string == blockedGroupsSignature &&
+            listAutoBlockSetting == autoBlockSetting &&
             listMemo[CHAPTER_DATA_VERSION_MEMO]?.int == CHAPTER_DATA_VERSION
         val knownIds = if (fetchUntilKnown) chapters.mapNotNull { it.chapterId() }.toSet() else emptySet()
 
@@ -336,12 +339,19 @@ abstract class Comix :
             chapter.chapterId()?.let(knownDates::get)?.let { chapter.dateUpload = it }
         }
         val candidates = if (fetchUntilKnown) fetched + chapters else fetched
-        return selectChapters(candidates, deduplicateChapters, blockedGroups).also { selected ->
+        val autoBlockUnofficial = if (fetchUntilKnown) {
+            listMemo[CHAPTER_LIST_AUTO_BLOCK_ACTIVE_MEMO]?.booleanOrNull == true
+        } else {
+            shouldAutoBlockUnofficialGroups(candidates, autoBlockSetting)
+        }
+        return selectChapters(candidates, deduplicateChapters, blockedGroups, autoBlockUnofficial).also { selected ->
             selected.firstOrNull()?.apply {
                 memo = buildJsonObject {
                     memo.forEach { (key, value) -> put(key, value) }
                     put(CHAPTER_LIST_DEDUPLICATED_MEMO, deduplicateChapters)
                     put(CHAPTER_LIST_BLOCKED_GROUPS_MEMO, blockedGroupsSignature)
+                    put(CHAPTER_LIST_AUTO_BLOCK_MEMO, autoBlockSetting)
+                    put(CHAPTER_LIST_AUTO_BLOCK_ACTIVE_MEMO, autoBlockUnofficial)
                     put(CHAPTER_DATA_VERSION_MEMO, CHAPTER_DATA_VERSION)
                 }
             }
@@ -410,12 +420,18 @@ abstract class Comix :
         allChapters: List<SChapter>,
         shouldDeduplicate: Boolean,
         blockedGroups: Set<String>,
+        autoBlockUnofficial: Boolean,
     ): List<SChapter> {
         val uniqueChapters = allChapters.distinctBy(SChapter::url)
-        val filteredChapters = if (blockedGroups.isEmpty()) {
-            uniqueChapters
+        val officialChapters = if (autoBlockUnofficial) {
+            uniqueChapters.filter { it.isOfficialVariant() }
         } else {
-            uniqueChapters.filter { chapter ->
+            uniqueChapters
+        }
+        val filteredChapters = if (blockedGroups.isEmpty()) {
+            officialChapters
+        } else {
+            officialChapters.filter { chapter ->
                 chapter.scanlators.none { it.trim().lowercase() in blockedGroups } &&
                     chapter.groupId()?.toString() !in blockedGroups
             }
@@ -467,7 +483,19 @@ abstract class Comix :
 
     private fun SChapter.isOfficial(): Boolean = memo[CHAPTER_OFFICIAL_MEMO]?.booleanOrNull == true
 
+    private fun SChapter.isOfficialVariant(): Boolean = isOfficial() || groupId() == OFFICIAL_GROUP_ID
+
     private fun SChapter.groupId(): Int? = memo[CHAPTER_GROUP_ID_MEMO]?.int
+
+    @Suppress("DEPRECATION") // Same Float chapter key deduplicateChapters uses.
+    private fun shouldAutoBlockUnofficialGroups(chapters: List<SChapter>, setting: String): Boolean {
+        if (setting == AUTO_BLOCK_NEVER) return false
+        if (setting == AUTO_BLOCK_ALWAYS) return true
+        val threshold = setting.toIntOrNull() ?: return false
+        val logicalChapters = chapters.distinctBy(SChapter::url).groupBy(SChapter::chapterNumber)
+        val officialChapters = logicalChapters.values.count { variants -> variants.any { it.isOfficialVariant() } }
+        return officialChapters * 100L > threshold.toLong() * logicalChapters.size
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterId = chapter.chapterId() ?: throw Exception("Could not find the chapter id")
@@ -522,6 +550,17 @@ abstract class Comix :
             setDefaultValue(false)
         }.let(screen::addPreference)
 
+        ListPreference(screen.context).apply {
+            key = PREF_AUTO_BLOCK_UNOFFICIAL_GROUPS
+            title = "Auto-block Unofficial groups"
+            summary = "Hide chapters from unofficial groups per series. 'Over X%%' blocks them when more " +
+                "than X%% of the series' chapters have an official release; 'Always' blocks them in " +
+                "every series. Current: %s"
+            entries = arrayOf("Never", "Over 75%", "Over 50%", "Over 25%", "Always")
+            entryValues = arrayOf(AUTO_BLOCK_NEVER, "75", "50", "25", AUTO_BLOCK_ALWAYS)
+            setDefaultValue(AUTO_BLOCK_NEVER)
+        }.let(screen::addPreference)
+
         EditTextPreference(screen.context).apply {
             key = PREF_BLOCKED_GROUPS
             title = "Blocked groups"
@@ -532,6 +571,9 @@ abstract class Comix :
     }
 
     private fun SharedPreferences.deduplicateChapters() = getBoolean(DEDUPLICATE_CHAPTERS, false)
+
+    private fun SharedPreferences.autoBlockUnofficialGroups(): String = getString(PREF_AUTO_BLOCK_UNOFFICIAL_GROUPS, AUTO_BLOCK_NEVER)
+        ?: AUTO_BLOCK_NEVER
 
     private fun SharedPreferences.blockedGroups(): Set<String> = getString(PREF_BLOCKED_GROUPS, "")
         ?.split(",")
@@ -556,6 +598,7 @@ abstract class Comix :
         private const val PREF_BLOCKED_GENRES = "pref_blocked_genres"
         private const val LEGACY_HIDE_NSFW_PREF = "nsfw_pref"
         private const val DEDUPLICATE_CHAPTERS = "pref_deduplicate_chapters"
+        private const val PREF_AUTO_BLOCK_UNOFFICIAL_GROUPS = "pref_auto_block_unofficial_groups"
         private const val PREF_BLOCKED_GROUPS = "pref_scanlator_blacklist"
         private val REMOVED_PREFS = listOf(
             "pref_solve_captcha",
@@ -570,6 +613,8 @@ abstract class Comix :
         )
 
         private const val DEFAULT_CONTENT_RATING = "suggestive"
+        private const val AUTO_BLOCK_NEVER = "never"
+        private const val AUTO_BLOCK_ALWAYS = "always"
         private val chapterListPacer = RequestPacer(minGapMs = 2500, maxGapMs = 5000)
         private const val CHAPTER_PAGE_LIMIT = 100
         private const val BROWSE_PAGE_LIMIT = 28
