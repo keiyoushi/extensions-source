@@ -5,6 +5,7 @@ import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
+import keiyoushi.utils.JSON_MEDIA_TYPE
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.decodeHex
@@ -14,7 +15,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebViewBlocking
 import kotlinx.serialization.Serializable
 import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -117,6 +117,5 @@ class VrfSigner(private val client: () -> OkHttpClient) {
 
         private val SCRIPT_REGEX = Regex("""https:[^"]+/polyfill-[^"]+\.js""")
         private const val IV_SIZE = 12
-        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }
