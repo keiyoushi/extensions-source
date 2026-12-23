@@ -96,7 +96,10 @@ class PostListItem(
     private val title: String?,
     private val captionText: String?,
     private val published: Long = 0,
+    private val attachments: List<PostAttachment> = emptyList(),
 ) {
+    fun hasImageAttachments(): Boolean = attachments.any { it.isImage() }
+
     fun toSChapter(service: String, creatorId: String) = SChapter(
         url = id,
         name = title?.takeIf { it.isNotBlank() }
@@ -119,11 +122,13 @@ class PostDetail(private val attachments: List<PostAttachment> = emptyList()) {
 class PostAttachment(
     private val sha256: String,
     private val kind: String,
-    private val mimeType: String,
+    private val mimeType: String = "",
     private val variants: List<Variant>?,
 ) {
+    fun isImage(): Boolean = kind == "image" || kind == "gif"
+
     fun toImageUrl(): String? {
-        if (kind != "image") return null
+        if (!isImage()) return null
         val name = variants?.firstOrNull()?.name ?: "original.${mimeType.substringAfter('/').substringBefore(';').let { if (it == "jpeg") "jpg" else it }}"
         return "$CDN_URL/media/$sha256/$name"
     }
