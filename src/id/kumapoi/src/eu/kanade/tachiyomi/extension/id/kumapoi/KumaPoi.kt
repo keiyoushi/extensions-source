@@ -47,7 +47,7 @@ abstract class KumaPoi : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val (section, slug) = url.pathSegments.takeIf { it.size >= 2 } ?: return null
         if (section != "manga" && section != "read") return null
-        return fetchSeries(slug).series.toSManga(baseUrl)
+        return fetchSeries(slug).series.toSManga(baseUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(

@@ -52,25 +52,31 @@ class SeriesDetailsDto(
     private val artist: String?,
     private val genres: String?,
     private val synopsis: String?,
+    private val views: Long?,
 ) {
     fun toSManga(baseUrl: String) = SManga(
         url = "/manga/$slug",
         title = title,
+        altTitles = altTitle?.split("/", ",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
         thumbnailUrl = coverImage?.let { baseUrl + it },
         author = author?.takeUnless { it in PLACEHOLDERS },
         artist = artist?.takeUnless { it in PLACEHOLDERS },
         genres = listOfNotNull(type).plus(genres?.split(",").orEmpty())
-            .map { it.trim() }.filter { it.isNotEmpty() },
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
         status = when (status) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
             "Hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
-        description = MarkdownDescription.Builder()
-            .description(synopsis)
-            .altTitles(altTitle?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty())
-            .build(),
+        originalLanguage = when (type) {
+            "Manga", "Doujinshi" -> "ja"
+            "Manhwa" -> "ko"
+            "Manhua" -> "zh"
+            else -> null
+        },
+        stats = SManga.Stats(views = views),
+        description = MarkdownDescription.Builder().description(synopsis).build(),
     )
 }
 
@@ -86,7 +92,7 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter(
         url = "/read/$slug/chapter-$chapterNumber",
         name = title,
-        chapterNumber = chapterNumber.substringBefore(' ').toFloatOrNull() ?: -1f,
+        number = chapterNumber.substringBefore(' ').toDoubleOrNull() ?: Double.NaN,
         dateUpload = Instant.tryParse(publishedAt),
     )
 }
