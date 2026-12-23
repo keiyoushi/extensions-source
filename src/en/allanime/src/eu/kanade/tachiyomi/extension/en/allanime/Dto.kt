@@ -1,13 +1,18 @@
 package eu.kanade.tachiyomi.extension.en.allanime
 
+import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.Jsoup
 import kotlin.time.Instant
 
@@ -16,7 +21,7 @@ class Edges<T>(val edges: List<T>)
 
 @Serializable
 class PopularData(
-    @SerialName("queryPopular") val popular: PopularMangas,
+    @SerialName("queryPopular") val popular: PopularMangas?,
 )
 
 @Serializable
@@ -26,81 +31,112 @@ class PopularMangas(
 
 @Serializable
 class PopularManga(
-    @SerialName("anyCard") val manga: SearchManga? = null,
+    @SerialName("anyCard") val manga: SearchManga?,
 )
 
 @Serializable
 class SearchData(
-    val mangas: Edges<SearchManga>,
+    val mangas: Edges<SearchManga>?,
 )
 
 @Serializable
 class SearchManga(
     @SerialName("_id") val id: String,
     private val name: String,
-    private val thumbnail: String? = null,
-    private val englishName: String? = null,
+    private val thumbnail: String?,
+    private val englishName: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = englishName ?: name
-        url = id
-        memo = buildJsonObject {
-            put("slug", name.titleToSlug())
-        }
-        thumbnailUrl = thumbnail?.parseThumbnailUrl()
-    }
+    fun toSManga() = SManga(
+        url = id,
+        title = englishName ?: name,
+        thumbnailUrl = thumbnail?.toThumbnailUrl(),
+    )
 }
 
 @Serializable
 class MangaUpdateData(
-    val manga: Manga? = null,
-    @SerialName("episodeInfos") val chapterList: List<ChapterData> = emptyList(),
+    val manga: Manga?,
+    @SerialName("episodeInfos") val chapterList: List<ChapterData>,
 )
 
 @Serializable
 class Manga(
-    @SerialName("_id") val id: String,
+    @SerialName("_id") private val id: String,
     private val name: String,
-    private val thumbnail: String? = null,
-    private val description: String? = null,
-    private val authors: List<String>? = emptyList(),
-    private val genres: List<String>? = emptyList(),
-    private val tags: List<String>? = emptyList(),
-    private val status: String? = null,
-    private val altNames: List<String>? = emptyList(),
-    private val englishName: String? = null,
-    private val malId: String? = null,
-    private val aniListId: String? = null,
-    private val relatedMangas: List<Related>? = null,
+    private val englishName: String?,
+    private val nativeName: String?,
+    private val altNames: List<String>?,
+    private val thumbnail: String?,
+    private val banner: String?,
+    private val description: String?,
+    private val authors: List<String>?,
+    private val genres: List<String>?,
+    private val tags: List<String>?,
+    private val status: String?,
+    private val countryOfOrigin: String?,
+    private val airedStart: AiredDate?,
+    private val magazine: String?,
+    private val isAdult: Boolean?,
+    private val malId: String?,
+    private val aniListId: String?,
+    private val relatedMangas: List<Related>?,
+    private val pageStatus: PageStatus?,
     val availableChaptersDetail: AvailableChaptersDetail,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = englishName ?: name
-        url = id
+    fun toSManga() = SManga(
+        url = id,
+        title = englishName ?: name,
+        altTitles = listOfNotNull(name, nativeName) + altNames.orEmpty(),
+        thumbnailUrl = thumbnail?.toThumbnailUrl(),
+        banner = banner?.takeIf { it.startsWith("http") },
+        author = authors.orEmpty().joinToString { it.trim() }.ifEmpty { null },
+        status = parseStatus(),
+        originalLanguage = when (countryOfOrigin) {
+            "JP" -> "ja"
+            "KR" -> "ko"
+            "CN" -> "zh"
+            else -> null
+        },
+        contentRating = if (isAdult == true) SManga.ContentRating.Adults else null,
+        rating = pageStatus?.toRating(),
+        stats = SManga.Stats(views = pageStatus?.views),
+        description = MarkdownDescription.Builder()
+            .description(description?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
+            .build(),
+        genres = (genres.orEmpty() + tags.orEmpty().map(String::tagName)).distinct(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", airedStart?.year?.toString()),
+            SManga.ExtraInfo("Magazine", magazine),
+        ),
+        readingMode = if ("format:long_strip" in tags.orEmpty()) SManga.ReadingMode.LongStrip else null,
+        trackers = SManga.Trackers(aniList = aniListId, myAnimeList = malId),
         memo = buildJsonObject {
-            put("slug", name.titleToSlug())
             relatedMangas?.also { put("relatedMangas", it.toJsonElement()) }
-        }
-        thumbnailUrl = thumbnail?.parseThumbnailUrl()
-        description = buildString {
-            this@Manga.description?.let { append(Jsoup.parseBodyFragment(it).wholeText()) }
-            append("\n\n")
-            this@Manga.malId?.let { append("[MyAnimeList](https://myanimelist.net/manga/$it)\n") }
-            this@Manga.aniListId?.let { append("[AniList](https://anilist.co/manga/$it)\n") }
-            append("\n\n")
-            if (altNames.orEmpty().isNotEmpty()) {
-                append("Alternative Titles:\n")
-                append(altNames.orEmpty().joinToString("\n") { "- $it" })
-            }
-        }.trim()
-        if (authors?.isNotEmpty() == true) {
-            author = authors.first().trim()
-            artist = author
-        }
-        genres = ((this@Manga.genres ?: emptyList()) + (tags ?: emptyList()))
-            .map { it.trim() }
-        status = this@Manga.status.parseStatus()
+            genres?.also { put("genres", it.toJsonElement()) }
+        },
+    )
+
+    private fun parseStatus() = when (status) {
+        "Releasing" -> SManga.Status.ONGOING
+        "Finished" -> SManga.Status.COMPLETED
+        "Cancelled" -> SManga.Status.CANCELLED
+        "Not Yet Released" -> SManga.Status.UPCOMING
+        else -> SManga.Status.UNKNOWN
     }
+}
+
+@Serializable
+class AiredDate(
+    val year: Int?,
+)
+
+@Serializable
+class PageStatus(
+    val views: Long?,
+    private val userScoreCount: Int?,
+    private val userScoreAverValue: Double?,
+) {
+    fun toRating() = userScoreCount?.takeIf { it > 0 }?.let { SManga.Rating.of(userScoreAverValue, 10, it) }
 }
 
 @Serializable
@@ -123,47 +159,73 @@ class AvailableChaptersDetail(
 @Serializable
 class ChapterData(
     @SerialName("episodeIdNum") val chapterNum: JsonPrimitive,
-    @SerialName("notes") val title: String? = null,
-    private val uploadDates: DateDto? = null,
+    @SerialName("notes") private val title: String?,
+    private val thumbnails: List<String>?,
+    private val uploadDates: DateDto?,
 ) {
-    fun toSChapter(mangaId: String, mangaSlug: String?, legacy: Boolean = false) = SChapter.create().apply {
-        name = "Chapter $chapterNum"
-        if (!title.isNullOrEmpty() && !title.contains(numberRegex)) {
-            name += ": $title"
-        }
+    fun toSChapter(mangaId: String, legacySlug: String?) = SChapter(
         // TODO: remove this path after a while, kept for downloaded chapters compatibility
-        url = if (legacy) {
-            "/read/$mangaId/$mangaSlug/chapter-$chapterNum-sub"
+        url = if (legacySlug != null) {
+            "/read/$mangaId/$legacySlug/chapter-${chapterNum.content}-sub"
         } else {
-            chapterNum.toString()
-        }
+            chapterNum.content
+        },
+        name = buildString {
+            append("Chapter ${chapterNum.content}")
+            if (!title.isNullOrEmpty() && trailingNumberRegex.find(title)?.value?.toDouble() != chapterNum.double) {
+                append(": $title")
+            }
+        },
+        number = chapterNum.double,
+        dateUpload = Instant.tryParse(uploadDates?.sub),
+        thumbnail = thumbnails?.firstOrNull { THUMBNAIL_PATH in it }?.let { SChapter.Thumbnail("https://$THUMBNAIL_HOST/$it", 16.0 / 9) },
         memo = buildJsonObject {
             put("mangaId", mangaId)
-            mangaSlug?.let { put("mangaSlug", it) }
-        }
-        dateUpload = uploadDates?.sub?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
-    }
+        },
+    )
 }
 
-private val numberRegex = Regex("\\d")
+private const val THUMBNAIL_HOST = "aln.youtube-anime.com"
+private const val THUMBNAIL_PATH = "_tbs/"
+private val trailingNumberRegex = Regex("""\d+(?:\.\d+)?$""")
 
 @Serializable
 class DateDto(
-    val sub: String? = null,
+    val sub: String?,
+)
+
+@Serializable
+class EncryptedData(
+    @SerialName("tobeparsed") val payload: String?,
 )
 
 @Serializable
 class PageListData(
-    @SerialName("chapterPages") val pageList: Edges<Servers>?,
-)
+    @SerialName("chapterPages") private val pageList: Edges<Server>?,
+) {
+    fun toPageList(): List<Page> = pageList?.edges?.firstOrNull { it.pictureUrls != null }?.toPageList().orEmpty()
+}
 
 @Serializable
-class Servers(
-    @SerialName("pictureUrlHead") val serverUrl: String? = null,
-    val pictureUrls: List<PageUrl> = emptyList(),
-)
+class Server(
+    @SerialName("pictureUrlHead") private val serverUrl: String?,
+    val pictureUrls: List<PageUrl>?,
+) {
+    fun toPageList() = pictureUrls.orEmpty().mapIndexed { index, image ->
+        Page(index, imageUrl = serverUrl!!.toHttpUrl().resolve(image.url)!!.toString())
+    }
+}
 
 @Serializable
 class PageUrl(
-    val url: String?,
+    val url: String,
 )
+
+private fun String.toThumbnailUrl() = if (startsWith("http")) this else "$IMAGE_PROXY/$THUMBNAIL_HOST/$this?w=250"
+
+// theme:male_protagonist
+private fun String.tagName() = if (':' in this) {
+    substringAfter(':').split('_').joinToString(" ") { word -> word.replaceFirstChar(Char::uppercase) }
+} else {
+    this
+}
