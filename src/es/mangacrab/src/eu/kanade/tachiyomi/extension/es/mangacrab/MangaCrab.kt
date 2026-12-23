@@ -17,6 +17,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.long
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +32,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Source
 abstract class MangaCrab :
@@ -42,39 +48,78 @@ abstract class MangaCrab :
     private val apiUrl get() = "$baseUrl/api/mv"
 
     private val mvClientMutex = Mutex()
+    private val tokenMutex = Mutex()
 
     @Volatile
-    private var scannedMvClient: String? = null
+    private var lastScanMark: TimeMark? = null
+
+    @Volatile
+    private var tokenState: TokenState? = null
+
+    private class TokenState(val client: String, val value: String, val issuedAt: TimeMark, val ttl: Duration)
 
     private suspend fun apiGet(url: HttpUrl): Response {
         val mvClient = preferences.getString(PREF_MV_CLIENT, null) ?: fetchMvClient(null)
-        return try {
-            client.get(url, apiHeaders(mvClient), Fetch.XHR)
+        try {
+            return requestApi(url, mvClient, forceToken = false)
         } catch (e: HttpException) {
-            if (e.code != 403 || mvClient == scannedMvClient) throw e
-            val freshMvClient = fetchMvClient(mvClient)
-            if (freshMvClient == mvClient) throw e
-            client.get(url, apiHeaders(freshMvClient), Fetch.XHR)
+            if (e.code != 401 && e.code != 403) throw e
         }
+        return requestApi(url, fetchMvClient(mvClient), forceToken = true)
     }
 
-    private fun apiHeaders(mvClient: String): Headers = headersBuilder()
+    private suspend fun requestApi(url: HttpUrl, mvClient: String, forceToken: Boolean): Response {
+        val token = getToken(mvClient, forceToken)
+        return client.get(url, apiHeaders(mvClient, token), Fetch.XHR)
+    }
+
+    private fun apiHeaders(mvClient: String, token: String): Headers = headersBuilder()
         .set(mvClient.substringBefore(':'), mvClient.substringAfter(':'))
+        .set(TOKEN_HEADER, token)
         .build()
+
+    private suspend fun getToken(mvClient: String, force: Boolean): String = tokenMutex.withLock {
+        val cached = tokenState
+        if (!force && cached != null && cached.client == mvClient && cached.issuedAt.elapsedNow() < cached.ttl / 2) {
+            return cached.value
+        }
+        val turnstile = getTurnstileToken(baseUrl, SITEKEY)
+        val headers = headersBuilder()
+            .set(mvClient.substringBefore(':'), mvClient.substringAfter(':'))
+            .set(CF_HEADER, turnstile)
+            .build()
+        val dto = client.get("$baseUrl$TOKEN_PATH".toHttpUrl(), headers, Fetch.XHR).parseAs<TokenDto>()
+        val ttl = dto.expiresIn.seconds.coerceAtLeast(30.seconds)
+        tokenState = TokenState(mvClient, dto.token, TimeSource.Monotonic.markNow(), ttl)
+        dto.token
+    }
 
     private suspend fun fetchMvClient(stale: String?): String = mvClientMutex.withLock {
         preferences.getString(PREF_MV_CLIENT, null)?.takeIf { it != stale }?.let { return it }
-        val mvClient = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
-            .select("link[rel=modulepreload]")
-            .firstNotNullOfOrNull { chunk ->
-                val script = client.get(chunk.absUrl("href"), Fetch.SCRIPT).body.string()
-                MV_CLIENT_REGEX.find(script)?.let { "${it.groupValues[1]}:${it.groupValues[2]}" }
-            }
-            ?: throw Exception("No se encontró el cliente de la API")
-        scannedMvClient = mvClient
-        preferences.edit().putString(PREF_MV_CLIENT, mvClient).apply()
-        mvClient
+        if (stale != null && lastScanMark?.let { it.elapsedNow() < RESCAN_COOLDOWN } == true) return stale
+        lastScanMark = TimeSource.Monotonic.markNow()
+
+        val home = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
+        val scriptUrls = (
+            home.select("link[rel=modulepreload]").map { it.absUrl("href") } +
+                home.select("script[src]").map { it.absUrl("src") }
+            ).filter { it.isNotBlank() }.distinct().take(MAX_SCRIPTS)
+
+        var headerFunction: String? = null
+        for (scriptUrl in scriptUrls) {
+            val script = client.get(scriptUrl, Fetch.SCRIPT).body.string()
+            headerFunction = headerFunction ?: SPREAD_REGEX.find(script)?.groupValues?.get(1)
+            val match = headerFunction?.let { headerRegex(it).find(script) } ?: continue
+            val mvClient = "${match.groupValues[1]}:${match.groupValues[2]}"
+            preferences.edit().putString(PREF_MV_CLIENT, mvClient).apply()
+            return mvClient
+        }
+        throw Exception("No se encontró el cliente de la API")
     }
+
+    private fun headerRegex(function: String) = Regex(
+        """function\s+${Regex.escape(function)}\s*\(\s*\)\s*\{\s*return\s*\{\s*["'`]([^"'`]+)["'`]\s*:\s*["'`]([^"'`]+)["'`]""",
+    )
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangas(page, feed = "discover")
 
@@ -229,7 +274,13 @@ abstract class MangaCrab :
         const val PER_PAGE = 24
         const val CHAPTERS_PER_PAGE = 5000
         const val PREF_MV_CLIENT = "pref_mv_header"
-        val MV_CLIENT_REGEX = Regex("""return\s*\{\s*["'`]([A-Za-z0-9-]+)["'`]\s*:\s*[`"']([A-Za-z0-9_-]+)[`"']\s*\}\s*\}\s*function""")
+        const val SITEKEY = "0x4AAAAAAG3zWUqUIcQtYn2x"
+        const val TOKEN_PATH = "/api/mv/token"
+        const val TOKEN_HEADER = "x-mv-token"
+        const val CF_HEADER = "x-mv-cf"
+        val RESCAN_COOLDOWN = 2.minutes
+        val SPREAD_REGEX = Regex("""\.\.\.([\w$]+)\(\)\s*,\s*["'`]x-mv-cf["'`]""")
+        const val MAX_SCRIPTS = 25
         const val PREF_SHOW_LOCKED = "pref_show_locked"
         val UNLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT)
     }
