@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.allanime
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -46,4 +47,26 @@ class RelatedVariables(
     private val fewerGenresSearch: SearchPayload,
     private val size: Int,
     private val translationType: String,
+)
+
+@Serializable
+class PagesVariables(
+    private val mangaId: String,
+    private val translationType: String,
+    private val chapterString: String,
+    private val limit: Int,
+    private val offset: Int,
+)
+
+@Serializable
+class PagesExtensions(
+    @SerialName("k") private val lane: String,
+    @SerialName("aaReq") private val signature: String,
+    private val captcha: Captcha?,
+)
+
+@Serializable
+class Captcha(
+    private val token: String,
+    private val provider: String,
 )

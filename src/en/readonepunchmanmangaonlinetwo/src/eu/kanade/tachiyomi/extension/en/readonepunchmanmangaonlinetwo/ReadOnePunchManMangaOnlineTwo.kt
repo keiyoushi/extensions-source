@@ -13,15 +13,15 @@ import java.util.Locale
 @Source
 abstract class ReadOnePunchManMangaOnlineTwo : MangaCatalog() {
     override val sourceList = listOf(
-        Pair("One Punch Man", "$baseUrl/manga/one-punch-man/"),
-        Pair("Official", "$baseUrl/manga/one-punch-man-official/"),
-        Pair("Onepunch-Man (ONE)", "$baseUrl/manga/onepunch-man-one/"),
-        Pair("Colored", "$baseUrl/manga/one-punch-man-colored/"),
-        Pair("Mob Psycho 100", "$baseUrl/manga/mob-psycho-100/"),
-        Pair("Reigen", "$baseUrl/manga/reigen/"),
-        Pair("Versus (ONE)", "$baseUrl/manga/versus/"),
-        Pair("Bug Ego", "$baseUrl/manga/bug-ego/"),
-        Pair("Eyeshield 21", "$baseUrl/manga/eyeshield-21/"),
+        Pair("One Punch Man", "one-punch-man"),
+        Pair("Official", "one-punch-man-official"),
+        Pair("Onepunch-Man (ONE)", "onepunch-man-one"),
+        Pair("Colored", "one-punch-man-colored"),
+        Pair("Mob Psycho 100", "mob-psycho-100"),
+        Pair("Reigen", "reigen"),
+        Pair("Versus (ONE)", "versus"),
+        Pair("Bug Ego", "bug-ego"),
+        Pair("Eyeshield 21", "eyeshield-21"),
     ).sortedBy { it.first }.distinctBy { it.second }
 
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
@@ -34,7 +34,7 @@ abstract class ReadOnePunchManMangaOnlineTwo : MangaCatalog() {
 
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = element.select("td:first-child").text()
-        url = element.select("a").attr("abs:href")
+        setUrlWithoutDomain(element.select("a").attr("abs:href"))
         dateUpload = dateFormat.tryParseDate(element.select("td:nth-child(2)").text())
     }
 }

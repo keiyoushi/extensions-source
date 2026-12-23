@@ -3,14 +3,12 @@ package eu.kanade.tachiyomi.extension.pt.mangalivre
 import android.os.LocaleList
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -20,18 +18,13 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
-import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.io.IOException
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
@@ -39,12 +32,14 @@ import kotlin.time.Duration.Companion.seconds
 abstract class MangaLivre :
     KeiSource(),
     ConfigurableSource {
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2, 1.seconds) { it.host == baseUrl.toHttpUrl().host }
+    private val readerInterceptor = ReaderInterceptor({ baseUrl }, { client }, { headers })
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(readerInterceptor)
+        .rateLimit(2, 1.seconds) { it.host == baseUrl.toHttpUrl().host }
 
     private val apiUrl get() = "$baseUrl/api".toHttpUrl()
 
     private val preferences by getPreferencesLazy()
-    private val turnstileMutex = Mutex()
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("Accept-Language", acceptLanguage())
 
@@ -98,28 +93,7 @@ abstract class MangaLivre :
         )
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val reference = chapter.memo.parseAs<ChapterReferenceDto>()
-        val chapterUrl = getChapterUrl(chapter)
-        val access = fetchReaderAccess(reference, chapterUrl, null)
-            ?: turnstileMutex.withLock {
-                fetchReaderAccess(reference, chapterUrl, null)
-                    ?: fetchReaderAccess(reference, chapterUrl, getTurnstileToken(chapterUrl, TURNSTILE_SITE_KEY, action = TURNSTILE_ACTION))
-            }
-            ?: throw IOException("Verificação de segurança falhou")
-        return access.chapter.pages.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
-    }
-
-    private suspend fun fetchReaderAccess(reference: ChapterReferenceDto, chapterUrl: String, turnstileToken: String?): ReaderAccessResponseDto? {
-        val body = ReaderAccessRequestDto(reference.mangaId, reference.chapterId, turnstileToken).toJsonRequestBody()
-        val url = apiUrl.newBuilder().addPathSegments("reader/chapter/access").build()
-        client.post(url, Fetch.XHR.from(chapterUrl), body, ensureSuccess = false).use { response ->
-            if (response.isSuccessful) return response.parseAs()
-            if (response.code == 403) return null
-            if (response.body.contentType()?.subtype != "json") throw HttpException(response.code)
-            throw IOException(response.parseAs<ReaderAccessErrorDto>().error)
-        }
-    }
+    override suspend fun getPageList(chapter: SChapter): List<Page> = readerInterceptor.getPageList(getChapterUrl(chapter), chapter.memo.parseAs())
 
     override val supportsFilterFetching get() = true
 
@@ -176,7 +150,5 @@ abstract class MangaLivre :
     companion object {
         private const val ALTERNATIVE_TITLE_PREF = "alternativeTitlePref"
         private val PORTUGUESE = Locale.forLanguageTag("pt-BR")
-        private const val TURNSTILE_SITE_KEY = "0x4AAAAAAC_2UGhBWthpfExC"
-        private const val TURNSTILE_ACTION = "reader-chapter"
     }
 }

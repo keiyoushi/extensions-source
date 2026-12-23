@@ -2,11 +2,13 @@ package eu.kanade.tachiyomi.extension.en.templescan
 
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
-import keiyoushi.network.rateLimit
+import keiyoushi.network.Fetch
+import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -18,8 +20,10 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
+import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
@@ -42,12 +46,18 @@ abstract class TempleScan :
     }
 
     override fun OkHttpClient.Builder.configureClient() = apply {
-        // Covers and pages on the site's media host; the WebView loads the site itself
-        rateLimit(1)
         cronet()
     }
 
-    private val sitePages by lazy { SitePages(baseUrl, { headers["User-Agent"]!! }) }
+    private val sitePages by lazy { SitePages(baseUrl, client, { headers["User-Agent"]!! }, ::passSiteCheck) }
+
+    private suspend fun passSiteCheck(siteKey: String) {
+        val token = getTurnstileToken("$baseUrl/challenge", siteKey)
+        client.post(baseUrl + SitePages.VERIFY_PATH, Fetch.XHR.from("/challenge"), TurnstileToken(token).toJsonRequestBody(), ensureSuccess = false).use {
+            if (it.code == 403) throw IOException("The site refused the check, clear its cookies in WebView and try again")
+            if (!it.isSuccessful) throw HttpException(it.code)
+        }
+    }
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", OrderFilter.POPULAR)
 

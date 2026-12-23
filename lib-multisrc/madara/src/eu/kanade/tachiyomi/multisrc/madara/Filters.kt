@@ -12,7 +12,9 @@ internal class SortFilter(name: String, private val options: List<Pair<String, S
     fun key() = options[state].second
 }
 
-internal class AdultFilter(name: String, options: List<Pair<String, String>>) : Filter.Select<String>(name, options.map { it.first }.toTypedArray())
+internal class AdultFilter(name: String, private val options: List<Pair<String, String>>) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
+    fun key() = options[state].second
+}
 
 internal class GenreConditionFilter(name: String, options: List<Pair<String, String>>) : Filter.Select<String>(name, options.map { it.first }.toTypedArray())
 

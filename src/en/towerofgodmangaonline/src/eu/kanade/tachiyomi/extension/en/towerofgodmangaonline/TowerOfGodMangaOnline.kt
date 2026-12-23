@@ -12,11 +12,15 @@ import org.jsoup.nodes.Element
 abstract class TowerOfGodMangaOnline : MangaCatalog() {
 
     override val sourceList = listOf(
-        Pair("Tower of God", baseUrl),
+        Pair("Tower of God", "tower-of-god"),
     )
 
+    // The only series, whose chapter list is on the homepage, which older library entries store as their URL
+    override fun mangaSlug(url: String): String = "tower-of-god"
+
+    override fun getMangaUrl(manga: SManga): String = baseUrl
+
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
-        url = baseUrl
         title = "Tower of God"
         thumbnailUrl = document.selectFirst("meta[property='og:image']")?.attr("content")
         description = document.selectFirst("meta[property='og:description']")?.attr("content")
@@ -26,10 +30,10 @@ abstract class TowerOfGodMangaOnline : MangaCatalog() {
 
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         val href = element.attr("abs:href")
-        val chapterNum = Regex("chapter-(\\d+)").find(href)?.groupValues?.get(1) ?: "0"
+        val chapterNum = chapterNumberRegex.find(href)?.groupValues?.get(1) ?: "0"
         name = "Chapter $chapterNum"
         chapterNumber = chapterNum.toFloatOrNull() ?: 0f
-        url = href
+        setUrlWithoutDomain(href)
     }
 
     override fun pageListParse(document: Document): List<Page> = document.select("img[src*='blogger.googleusercontent.com'], img[src*='bp.blogspot.com']")
@@ -37,4 +41,8 @@ abstract class TowerOfGodMangaOnline : MangaCatalog() {
         .filter { it.isNotBlank() }
         .distinct()
         .mapIndexed { index, url -> Page(index, imageUrl = url) }
+
+    companion object {
+        private val chapterNumberRegex = Regex("""chapter-(\d+)""")
+    }
 }

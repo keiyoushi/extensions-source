@@ -14,14 +14,14 @@ import java.util.Locale
 @Source
 abstract class ReadBerserkManga : MangaCatalog() {
     override val sourceList = listOf(
-        Pair("Berserk", "$baseUrl/manga/berserk/"),
-        Pair("Guidebook", "$baseUrl/manga/berserk-official-guidebook/"),
-        Pair("Colored", "$baseUrl/manga/berserk-colored/"),
-        // Pair("Motion Comic", "$baseUrl/manga/berserk-the-motion-comic/"), // Video
-        Pair("Duranki", "$baseUrl/manga/duranki/"),
-        Pair("Gigantomakhia", "$baseUrl/manga/gigantomakhia/"),
-        Pair("Futatabi", "$baseUrl/manga/futatabi/"),
-        Pair("Berserk Spoilers & RAW", "$baseUrl/manga/berserk-spoilers-raw/"),
+        Pair("Berserk", "berserk"),
+        Pair("Guidebook", "berserk-official-guidebook"),
+        Pair("Colored", "berserk-colored"),
+        // Pair("Motion Comic", "berserk-the-motion-comic"), // Video
+        Pair("Duranki", "duranki"),
+        Pair("Gigantomakhia", "gigantomakhia"),
+        Pair("Futatabi", "futatabi"),
+        Pair("Berserk Spoilers & RAW", "berserk-spoilers-raw"),
     )
 
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
@@ -34,7 +34,7 @@ abstract class ReadBerserkManga : MangaCatalog() {
 
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = element.select("td:first-child").text()
-        url = element.select("a.btn-primary").attr("abs:href")
+        setUrlWithoutDomain(element.select("a.btn-primary").attr("abs:href"))
         dateUpload = dateFormat.tryParseDate(element.select("td:nth-child(2)").text())
     }
 
