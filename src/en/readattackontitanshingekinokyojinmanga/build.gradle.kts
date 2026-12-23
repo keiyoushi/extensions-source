@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "en"
-        baseUrl = "https://ww12.readsnk.com"
+        baseUrl = "https://ww13.readsnk.com"
     }
 }

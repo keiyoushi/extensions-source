@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "en"
-        baseUrl = "https://ww2.readsakadays.com"
+        baseUrl = "https://ww3.readsakadays.com"
     }
 }
