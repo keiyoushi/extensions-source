@@ -28,8 +28,6 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Response
-import org.jsoup.Jsoup
 import java.lang.Thread.sleep
 
 @Source
@@ -114,7 +112,11 @@ abstract class Comick :
         )
     }
 
-    override suspend fun getMangaByUrl(url: HttpUrl) = parseDetails(client.get(url, Fetch.DOCUMENT))
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host !in SITE_HOSTS || url.pathSegments.size < 2 || url.pathSegments[0] != "comic") return null
+
+        return getDetails("$baseUrl/comic/${url.pathSegments[1]}")
+    }
 
     private val spaceSlashRegex = Regex("[ /]")
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -217,57 +219,14 @@ abstract class Comick :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) parseDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT)) else manga },
+        manga = { if (fetchDetails) getDetails(getMangaUrl(manga)) else manga },
         chapters = { if (fetchChapters) getChapterList(manga.url) else chapters },
     )
 
-    private fun parseDetails(response: Response): SManga {
-        val data = response.asJsoup()
-            .selectFirst("#comic-data")!!.data()
-            .parseAs<ComicData>()
-
-        return SManga.create().apply {
-            title = data.title
-            url = data.slug
-            thumbnailUrl = data.thumbnail
-            status = when (data.status) {
-                1 -> SManga.Status.ONGOING
-                2 -> if (data.translationCompleted) SManga.Status.COMPLETED else SManga.Status.PUBLISHING_FINISHED
-                3 -> SManga.Status.CANCELLED
-                4 -> SManga.Status.ON_HIATUS
-                else -> SManga.Status.UNKNOWN
-            }
-            author = data.authors.joinToString { it.name }
-            artist = data.artists.joinToString { it.name }
-            description = buildString {
-                val des = Jsoup.parseBodyFragment(data.desc).wholeText()
-                    .replace(Regex("\\s+"), " ") // collapse multiple whitespaces into a single space
-                    .replace(Regex("(?<=[^.]{12})(?<!\\bMr|\\bMs|\\bMrs|\\bDr|\\bProf|\\bSr|\\bJr|\\bVol|\\bCh)\\.\\s+"), ".\n\n") // insert line breaks after periods
-                    .replace(Regex("(?<=[^:]{12})(?<!\\b[a-zA-Z]{1,10}):\\s+"), ":\n\n") // insert line breaks after colons
-                    .trim()
-                append(des)
-
-                if (data.titles.isNotEmpty()) {
-                    append("\n\n Alternative Titles: \n")
-                    data.titles.forEach {
-                        append("- ", it.title.trim(), "\n")
-                    }
-                }
-            }.trim()
-            genres = buildList {
-                when (data.country) {
-                    "jp" -> add("Manga")
-                    "cn" -> add("Manhua")
-                    "ko" -> add("Manhwa")
-                }
-                when (data.contentRating) {
-                    "suggestive" -> add("Content Rating: Suggestive")
-                    "erotica" -> add("Content Rating: Erotica")
-                }
-                addAll(data.genres.map { it.genres.name })
-            }
-        }
-    }
+    private suspend fun getDetails(url: String): SManga = client.get(url, Fetch.DOCUMENT).asJsoup()
+        .selectFirst("#comic-data")!!.data()
+        .parseAs<ComicData>()
+        .toSManga(baseUrl)
 
     private suspend fun getChapterList(slug: String): List<SChapter> {
         val languages = languageWhitelist
@@ -363,6 +322,7 @@ abstract class Comick :
 
     private companion object {
         private const val LANGUAGE_WHITELIST = "language_whitelist"
+        private val SITE_HOSTS = setOf("comick.live", "comick.art")
 
         // $baseUrl/api/languages
         private val LANGUAGES = listOf(
