@@ -91,11 +91,13 @@ abstract class MangaVault : KeiSource() {
     ): SMangaUpdate {
         val mangaUrl = getMangaUrl(manga)
         val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
-        val token = document.island<SeriesChaptersProps>("chaptersToken").chaptersToken
-        solveShield()
-        val url = "$baseUrl/api/v1/series-chapters".toHttpUrl().newBuilder().addQueryParameter("t", token).build()
-        val list = client.get(url, Fetch.XHR.from(mangaUrl)).parseAs<ChapterListResponse>().chapters.map { it.toSChapter(manga.url) }
-        return SMangaUpdate(document.toSManga(manga.url), list)
+        return SMangaUpdate(document.toSManga(manga.url)) {
+            if (!fetchChapters) return@SMangaUpdate chapters
+            val token = document.island<SeriesChaptersProps>("chaptersToken").chaptersToken
+            solveShield()
+            val url = "$baseUrl/api/v1/series-chapters".toHttpUrl().newBuilder().addQueryParameter("t", token).build()
+            client.get(url, Fetch.XHR.from(mangaUrl)).parseAs<ChapterListResponse>().chapters.map { it.toSChapter(manga.url) }
+        }
     }
 
     private fun Document.toSManga(url: String) = SManga.create().apply {
