@@ -1,121 +1,152 @@
 package eu.kanade.tachiyomi.extension.all.toomics
 
+import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.source.ConfigurableSource
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.network.post
+import keiyoushi.network.rateLimit
+import keiyoushi.network.setDesktopUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getBooleanOrNull
+import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.selectLast
+import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
-import okhttp3.FormBody
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.CacheControl
 import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.jsoup.Jsoup
+import okio.ByteString.Companion.decodeBase64
 import org.jsoup.nodes.Document
-import java.net.URLDecoder
+import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
+import java.time.temporal.ChronoField
 import java.util.Locale
-import kotlin.time.Duration.Companion.minutes
 
 @Source
-abstract class ToomicsGlobal : KeiSource() {
+abstract class ToomicsGlobal :
+    KeiSource(),
+    ConfigurableSource {
 
     private val siteLang: String
         get() = when (lang) {
             "zh-Hans" -> "sc"
             "zh-Hant" -> "tc"
-            "es-419" -> "mx"
+            "es", "es-419" -> "esp"
             "pt-BR" -> "por"
             else -> lang
         }
 
-    private val dateFormat: DateTimeFormatter get() = when (lang) {
-        "zh-Hans" -> dateFormatter("yyyy.M.d", Locale.SIMPLIFIED_CHINESE)
-        "zh-Hant" -> dateFormatter("yyyy.M.d", Locale.TRADITIONAL_CHINESE)
-        "es-419" -> dateFormatter("d MMM, yyyy", Locale.forLanguageTag("es-419"))
-        "es" -> dateFormatter("d MMM, yyyy", Locale.forLanguageTag("es-419"))
-        "it" -> dateFormatter("d MMM, yyyy", Locale.ITALIAN)
-        "de" -> dateFormatter("d. MMM yyyy", Locale.GERMAN)
-        "fr" -> dateFormatter("d MMM. yyyy", Locale.ENGLISH)
-        "pt-BR" -> dateFormatter("d 'de' MMM 'de' yyyy", Locale.forLanguageTag("pt-BR"))
-        else -> dateFormatter("MMM d, yyyy", Locale.ENGLISH)
+    private val rankingPath: String get() = "/$siteLang/webtoon/ranking"
+
+    private val preferences by getPreferencesLazy()
+
+    private val intl = Intl(
+        language = lang,
+        baseLanguage = "en",
+        availableLanguages = setOf("en", lang),
+        classLoader = this::class.java.classLoader!!,
+        createMessageFileName = { Intl.createDefaultMessageFileName(if (it == "es-419") "es" else it) },
+    )
+
+    private val dateFormat: DateTimeFormatter = when (siteLang) {
+        "en" -> dateFormatter("%s d, yyyy", "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec")
+        "esp" -> dateFormatter("d %s, yyyy", "En Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic")
+        "it" -> dateFormatter("d %s, yyyy", "Gen Feb Mar Apr Mag Giu Lug Ago Set Ott Nov Dic")
+        "de" -> dateFormatter("d. %s yyyy", "Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez")
+        "fr" -> dateFormatter("d %s. yyyy", "Jan Fév Mars Avr Mai Juin Juil Août Sept Oct Nov Déc")
+        "por" -> dateFormatter("d 'de' %s 'de' yyyy", "Jan Fev Mar Abr Maio Jun Jul Ago Set Out Nov Dez")
+        else -> DateTimeFormatter.ofPattern("yyyy.M.d", Locale.ROOT)
     }
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = connectTimeout(1.minutes)
-        .readTimeout(1.minutes)
-        .writeTimeout(1.minutes)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = set("Referer", "$baseUrl/$siteLang")
-        // Required: Prevents Toomics from returning the mobile layout, which breaks all CSS selectors.
-        .set("User-Agent", USER_AGENT)
+    // The mobile site has other markup
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = setDesktopUserAgent()
 
-    // ================================== Popular =======================================
+    private val ajaxHeaders get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$siteLang/webtoon/ranking", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(rankingPath)
 
-    // ================================== Latest =======================================
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("/$siteLang/webtoon/new_comics")
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$siteLang/webtoon/new_comics", Fetch.DOCUMENT).asJsoup())
-
-    private fun parseMangaList(document: Document): MangasPage {
-        val mangas = document.select("li > div.visual a:has(img)").mapNotNull { element ->
-            val title = element.selectFirst("h4[class$=title]")?.ownText() ?: return@mapNotNull null
-
-            SManga.create().apply {
-                this.title = title
-                thumbnailUrl = element.selectFirst("img")?.let { img ->
-                    if (img.hasAttr("data-original")) {
-                        img.attr("data-original")
-                    } else {
-                        img.attr("src")
-                    }
-                }
-                // The path segment '/search/Y' bypasses the age check and prevents redirection to the chapter
-                setUrlWithoutDomain("${element.absUrl("href")}/search/Y")
-            }
+    private suspend fun getMangaList(path: String): MangasPage {
+        val mangas = getAdultDocument(path).select("li > div.visual a[href]:has(img)").map { element ->
+            SManga(
+                url = seriesUrl(siteLang, element.absUrl("href").toHttpUrl().pathSegments.last().toInt()),
+                title = element.selectFirst("h4.title")!!.ownText(),
+                thumbnailUrl = element.selectFirst("img")!!.imageUrl(),
+            )
         }
         return MangasPage(mangas, false)
     }
 
-    // ================================== Search =======================================
+    /** The site starts in family mode, which leaves adult series out of its lists and closes their episodes. */
+    private suspend fun getAdultDocument(path: String): Document {
+        val document = client.get("$baseUrl$path", Fetch.DOCUMENT).asJsoup()
+        if (document.selectFirst("a[onclick*=\"setFamilyMode('N'\"]") == null) return document
+
+        // The site's "Yes, I'm over 18" button, kept in the session
+        val url = "$baseUrl/$siteLang/index/set_display/".toHttpUrl().newBuilder()
+            .addQueryParameter("display", "A")
+            .addQueryParameter("return", path)
+            .build()
+        return client.get(url, Fetch.DOCUMENT).asJsoup()
+    }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val formBody = FormBody.Builder()
-            .add("toonData", query)
-            .build()
-        val searchDto = client.post("$baseUrl/$siteLang/webtoon/ajax_search", fetch = Fetch.XHR, body = formBody).parseAs<SearchDto>()
-        val document = Jsoup.parseBodyFragment(searchDto.content.clearHtml(), baseUrl)
-        val mangas = document.select("#search-list-items li").mapNotNull { element ->
-            val title = element.selectFirst("strong")?.text() ?: return@mapNotNull null
-            val anchor = element.selectFirst("a.relative") ?: return@mapNotNull null
-
-            SManga.create().apply {
-                this.title = title
-                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
-
-                val href = anchor.attr("href").substringAfter("Base.setFamilyMode('N', '").substringBefore("'")
-                val url = when {
-                    href.contains(baseUrl, true) -> href.toHttpUrl()
-                    else -> "$baseUrl${URLDecoder.decode(href, "UTF-8")}".toHttpUrl()
-                }
-                // The path segment '/search/Y' bypasses the age check and prevents redirection to the chapter
-                setUrlWithoutDomain("$baseUrl/$siteLang/webtoon/episode/toon/${url.queryParameter("toon")}/search/Y")
-            }
+        if (query.isNotEmpty()) {
+            return getApiMangaList("get_search_data_v2", "keyword", query, page)
         }
-        return MangasPage(mangas, false)
+
+        val tagId = filters.firstInstanceOrNull<TagFilter>()?.selected
+        if (tagId != null) {
+            return getApiMangaList("get_tag_list", "tagIdx", tagId, page)
+        }
+
+        return getMangaList(filters.firstInstanceOrNull<GenreFilter>()?.selected ?: rankingPath)
     }
 
-    // ================================== Manga Details ================================
+    private suspend fun getApiMangaList(endpoint: String, key: String, value: String, page: Int): MangasPage {
+        val url = "$baseUrl/$siteLang/webtoon/$endpoint".toHttpUrl().newBuilder()
+            .addQueryParameter(key, value)
+            .addQueryParameter("page", page.toString())
+            .build()
+        val hits = client.get(url, ajaxHeaders, Fetch.XHR).parseAs<SearchDto>().searchResult.hits
+
+        return MangasPage(hits.hits.map { it.toSManga(siteLang) }, page * SEARCH_PAGE_SIZE < hits.total.value)
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        val segments = url.pathSegments
+        // The site moved its Spanish pages to /esp
+        val linkLang = if (segments[0] == "es" || segments[0] == "mx") "esp" else segments[0]
+        if (url.host != baseUrl.toHttpUrl().host || linkLang != siteLang) return null
+        val id = segments.getOrNull(segments.indexOf("toon") + 1)?.toIntOrNull() ?: return null
+
+        val manga = SManga(url = seriesUrl(siteLang, id), title = "")
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -124,86 +155,158 @@ abstract class ToomicsGlobal : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-
-        val header = document.selectFirst("#glo_contents section.relative:has(img[src*=thumb])")
-            ?: throw Exception("Could not find manga details header")
-
-        manga.apply {
-            title = header.selectFirst("h2")?.text() ?: throw Exception("Could not find manga title")
-
-            val creators = header.select("a[href*='searchtype=author']").map { it.text() }
-            if (creators.isNotEmpty()) {
-                artist = creators.first()
-                author = creators.last()
-            }
-
-            val genres = header.selectFirst("h2 + div li:nth-child(2)")?.text()?.split("·").orEmpty()
-            val tags = header.select("a[data-tag-name]").map { it.attr("data-tag-name") }
-            this.genres = (genres + tags).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            description = header.selectFirst(".break-noraml.text-xs")?.text()
-            thumbnailUrl = document.selectFirst("head meta[property='og:image']")?.attr("content")
-        }
-
-        // coin-type1 - free chapter, coin-type6 - already read chapter
-        val chapterList = document.select("li.normal_ep:has(.coin-type1, .coin-type6)").mapNotNull { element ->
-            val num = element.selectFirst("div.cell-num")?.text().orEmpty()
-            val numText = if (num.isNotEmpty()) "$num - " else ""
-            val title = element.selectFirst("div.cell-title strong")?.ownText().orEmpty()
-            val link = element.selectFirst("a")?.attr("onclick") ?: return@mapNotNull null
-
-            SChapter.create().apply {
-                name = "$numText$title"
-                chapterNumber = num.toFloatOrNull() ?: -1f
-                dateUpload = dateFormat.tryParseDate(element.selectFirst("div.cell-time time")?.text())
-                scanlators = listOf("Toomics")
-                url = link.substringAfter("href='").substringBefore("'")
-            }
-        }.reversed()
-
-        return SMangaUpdate(manga, chapterList)
+        return SMangaUpdate(manga.apply { parseDetails(document) }, parseChapters(document))
     }
 
-    // ================================== Pages ========================================
+    private fun SManga.parseDetails(document: Document) {
+        val header = document.selectFirst("#glo_contents section.relative:has(img[src*=thumb])")!!
+        title = header.selectFirst("h2")!!.text()
+
+        val creators = header.select("a[href*='searchtype=author']").map { it.text() }
+        author = creators.firstOrNull()
+        artist = creators.lastOrNull()
+
+        val categories = header.selectFirst("h2 + div li:nth-child(2)")?.text()?.split("·").orEmpty()
+        val tags = header.select("a[data-tag-name]").map { it.attr("data-tag-name") }
+        genres = (categories + tags).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+        // Running series name the weekday they update on
+        status = if (document.selectFirst("#all-step1 h1 span") != null) SManga.Status.ONGOING else SManga.Status.COMPLETED
+        contentRating = header.selectFirst("a[data-toon-adult-yn=Y]")?.let { SManga.ContentRating.Adults }
+        description = MarkdownDescription.Builder()
+            .description(header.selectFirst(".break-noraml.text-xs")?.text())
+            .build()
+        thumbnailUrl = document.selectFirst("head meta[property='og:image']")?.attr("content")
+        banner = header.selectLast("img.object-cover")?.absUrl("src")
+        readingMode = SManga.ReadingMode.LongStrip
+    }
+
+    private fun parseChapters(document: Document): List<SChapter> {
+        val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, false)
+
+        return document.select("li.normal_ep").mapNotNull { element ->
+            val link = element.selectFirst("a.js-episode-link")!!
+            val locked = link.isLocked()
+            if (locked && !showLocked) return@mapNotNull null
+
+            val label = element.selectFirst("div.cell-num")?.text().orEmpty()
+            // Locked rows may have no episode link, the ids are Base64
+            val number = link.decodedAttr("data-v")
+            val title = element.selectFirst("div.cell-title strong")!!.ownText()
+            SChapter(
+                url = "/$siteLang/webtoon/detail/code/${link.decodedAttr("data-c")}/ep/$number/toon/${link.decodedAttr("data-e")}",
+                name = if (label.isEmpty()) title else "$label - $title",
+                number = number.toDouble(),
+                scanlators = listOf("Toomics"),
+                dateUpload = dateFormat.tryParseDate(element.selectFirst("div.cell-time time")?.text()),
+                thumbnail = element.selectFirst("div.thumb img")?.let { SChapter.Thumbnail(it.imageUrl(), THUMBNAIL_RATIO) },
+                // coin-type1: free for everyone
+                contentAccess = when {
+                    locked -> SChapter.ContentAccess.Locked
+                    element.selectFirst(".coin-type1") != null -> SChapter.ContentAccess.Open
+                    else -> SChapter.ContentAccess.Unlocked
+                },
+                note = if (locked) element.selectLast("div.cell-coin :not(em)")?.ownText() else null,
+                memo = buildJsonObject {
+                    put(MEMO_LOCKED, locked)
+                    put(MEMO_PASS, element.selectFirst("[data-event-countdown-end-date]") != null)
+                },
+            )
+        }.reversed()
+    }
+
+    /** Episodes the account can read open directly, the others open a login, purchase or free pass popup. */
+    private fun Element.isLocked() = "location.href=" !in attr("onclick")
+
+    /** Whether the free pass that opened [chapter] has run out. */
+    private suspend fun isPassExpired(chapter: SChapter): Boolean {
+        val seriesId = chapter.url.substringAfterLast("/").toInt()
+        val document = client.get(baseUrl + seriesUrl(siteLang, seriesId), Fetch.DOCUMENT, CacheControl.FORCE_NETWORK).asJsoup()
+        return document.select("a.js-episode-link").none { !it.isLocked() && chapter.url in it.attr("onclick") }
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        var document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        if (document.selectFirst("div.section_age_verif") != null) {
-            // Same request the site's "Yes, I'm over 18" button makes; stores adult display mode in the session
-            client.get("$baseUrl/$siteLang/index/set_display/?display=A&return=%2F$siteLang", Fetch.DOCUMENT).close()
-            document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-            if (document.selectFirst("div.section_age_verif") != null) {
-                throw Exception("Verify age via WebView")
-            }
+        // Requesting a locked episode spends the account's free passes and coins without asking
+        if (
+            chapter.memo.getBooleanOrNull(MEMO_LOCKED) == true ||
+            (chapter.memo.getBooleanOrNull(MEMO_PASS) == true && isPassExpired(chapter))
+        ) {
+            throw Exception(intl["chapter_locked"])
         }
 
-        val url = document.selectFirst("head meta[property='og:url']")?.attr("content").orEmpty()
+        val document = getAdultDocument(chapter.url)
+        // Signed-in accounts confirm their age once, on the account
+        if (document.selectFirst("div.section_age_verif") != null) throw Exception(intl["confirm_age"])
 
-        return document.select("div[id^=load_image_] img")
-            .mapIndexed { i, el -> Page(i, url, imageUrl = el.attr("data-src")) }
+        return document.select("div[id^=load_image_] img[data-src]")
+            .mapIndexed { index, element -> Page(index, imageUrl = element.absUrl("data-src")) }
+            .ifEmpty { throw Exception(intl["chapter_locked"]) }
     }
 
-    override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
-        .header("Referer", page.url)
-        .build()
+    override val supportsRelatedMangas = true
 
-    // ================================== Utilities ====================================
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        .select("#sidebar1 li")
+        .map { element ->
+            SManga(
+                url = seriesUrl(siteLang, RELATED_ID_REGEX.find(element.selectFirst("a")!!.attr("onclick"))!!.groupValues[1].toInt()),
+                title = element.selectFirst("strong.tit")!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.imageUrl(),
+            )
+        }
 
-    private fun dateFormatter(pattern: String, locale: Locale): DateTimeFormatter = DateTimeFormatterBuilder()
-        .parseCaseInsensitive()
-        .appendPattern(pattern)
-        .toFormatter(locale)
+    override val supportsFilterFetching = true
 
-    private fun String.clearHtml(): String = this.unicode().replace(ESCAPE_CHAR_REGEX, "")
+    override suspend fun fetchFilterData(): JsonElement {
+        val genres = getAdultDocument(rankingPath).select(".genre_list a")
+            .map { Genre(it.text(), it.attr("href")) }
+        val tags = client.get("$baseUrl/$siteLang/webtoon/search_v2", Fetch.DOCUMENT).asJsoup()
+            .selectFirst("#aAllTagData")!!.attr("value").parseAs<List<Tag>>()
+        return FilterData(genres, tags).toJsonElement()
+    }
 
-    private fun String.unicode(): String = UNICODE_REGEX.replace(this) { match ->
-        val hex = match.groupValues[1].ifEmpty { match.groupValues[2] }
-        val value = hex.toInt(16)
-        value.toChar().toString()
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val filterData = data?.parseAs<FilterData>() ?: return FilterList()
+        val all = intl["filter_all"]
+        return FilterList(
+            Filter.Header(intl["filter_note"]),
+            GenreFilter(intl["filter_genre"], all, filterData.genres),
+            TagFilter(intl["filter_tag"], all, filterData.tags),
+        )
+    }
+
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        SwitchPreferenceCompat(screen.context).apply {
+            key = PREF_SHOW_LOCKED
+            title = intl["pref_show_locked_title"]
+            summary = intl["pref_show_locked_summary"]
+            setDefaultValue(false)
+        }.let(screen::addPreference)
+    }
+
+    private fun Element.decodedAttr(key: String): String = attrOrNull(key)!!.decodeBase64()!!.utf8()
+
+    private fun Element.imageUrl(): String = absUrl(if (hasAttr("data-original")) "data-original" else "src")
+
+    /** The site shortens month names its own way: [months] takes the place of `%s` in [pattern]. */
+    private fun dateFormatter(pattern: String, months: String): DateTimeFormatter {
+        val (before, after) = pattern.split("%s")
+        return DateTimeFormatterBuilder()
+            .appendPattern(before)
+            .appendText(ChronoField.MONTH_OF_YEAR, months.split(" ").mapIndexed { index, month -> index + 1L to month }.toMap())
+            .appendPattern(after)
+            .toFormatter(Locale.ROOT)
     }
 
     companion object {
-        private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
-        private val UNICODE_REGEX = "\\\\u([0-9A-Fa-f]{4})|\\\\U([0-9A-Fa-f]{8})".toRegex()
-        private val ESCAPE_CHAR_REGEX = """(\\n)|(\\r)|(\\{1})""".toRegex()
+        private const val PREF_SHOW_LOCKED = "pref_show_locked"
+        private const val MEMO_LOCKED = "locked"
+        private const val MEMO_PASS = "pass"
+        private const val SEARCH_PAGE_SIZE = 20
+        private const val THUMBNAIL_RATIO = 5.0 / 3
+        private val RELATED_ID_REGEX = """/toon/(\d+)""".toRegex()
     }
 }
+
+/** `/search/Y` bypasses the age check and prevents redirection to the chapter. */
+internal fun seriesUrl(siteLang: String, id: Int) = "/$siteLang/webtoon/episode/toon/$id/search/Y"
