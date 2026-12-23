@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Manga-Lc"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
     theme = "madara"
 
