@@ -10,6 +10,7 @@ import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,7 +25,8 @@ class ChallengeInterceptor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
-        if (originalRequest.header(CHALLENGE_BYPASSED_HEADER) == "1") {
+        // Images come from a CDN without the challenge, and are too big to read into a string
+        if (originalRequest.header(CHALLENGE_BYPASSED_HEADER) == "1" || originalRequest.url.host != baseUrl.toHttpUrl().host) {
             return chain.proceed(originalRequest)
         }
 
@@ -87,7 +89,7 @@ class ChallengeInterceptor(
         val challenge = challengeStr.parseAs<Challenge>()
         val nonce = solve(challenge.tk, challenge.d)
         val challengeHeaders = headers.newBuilder()
-            .add("Content-Type", "application/x-www-form-urlencoded")
+            .set("Content-Type", "application/x-www-form-urlencoded")
             .add("x-challange-token", challenge.tk)
             .add("x-challange-nonce", nonce.toString())
             .build()
