@@ -24,6 +24,7 @@ class StatusFilter :
             "Completado" to "finalizado",
             "En Pausa" to "pausado",
             "Cancelado" to "cancelado",
+            "Próximamente" to "proximamente",
         ),
     )
 
@@ -35,9 +36,8 @@ class TypeFilter :
             "Manhwa" to "manhwa",
             "Manga" to "manga",
             "Manhua" to "manhua",
-            "Novela" to "novel",
             "Manfra" to "manfra",
-            "Doujin" to "doujin",
+            "Doujinshi" to "doujinshi",
         ),
     )
 

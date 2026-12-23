@@ -1,10 +1,12 @@
 package eu.kanade.tachiyomi.extension.es.nexusscanlation
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -12,24 +14,32 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParse
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.io.IOException
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+
+private const val TURNSTILE_SITE_KEY = "0x4AAAAAAC_eUdPLSlqjnfSJ"
+private const val NOVEL_TYPE = "novel"
 
 @Source
 abstract class Nexusscanlation : KeiSource() {
     private val apiBaseUrl = "https://api.nexusscanlation.com/api/v1"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(ImageInterceptor())
-        .rateLimit(1, 3.seconds) { it.host == "api.nexusscanlation.com" } // API: max 1 request per 3 seconds
+        // The server suspends an IP that opens more than 25 chapters in 5 minutes: at most 24, each waiting under 2 minutes
+        .rateLimit(8, 105.seconds) { it.host == "api.nexusscanlation.com" && "capitulos" in it.pathSegments }
+        .rateLimit(3) { it.host == "api.nexusscanlation.com" }
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = add("Accept-Language", "es-419,es;q=0.9,es-ES;q=0.8")
 
@@ -147,7 +157,7 @@ abstract class Nexusscanlation : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val currentHost = baseUrl.toHttpUrl().host
-        if (!url.host.equals(currentHost, ignoreCase = true)) return null
+        if (url.host.removePrefix("www.") != currentHost) return null
 
         val segments = url.pathSegments
         if (segments.size < 2 || segments[0] != "series") return null
@@ -190,40 +200,70 @@ abstract class Nexusscanlation : KeiSource() {
 
         // Scramble seeds and page keys are only handed out when the reader sends a public key.
         val ecies = Ecies()
-        val headers = apiHeaders.newBuilder().add("X-Rs", ecies.publicKey).build()
+        val chapterPagesDto = fetchChapterPages(url, ecies.publicKey)
 
-        val body = client.get(url, headers, Fetch.XHR).body.string()
+        val keys = chapterPagesDto.r?.let { ecies.unwrap(it, chapterPagesDto.id) }
 
-        val chapterPagesDto = runCatching { body.parseAs<ChapterPagesWrapperDto>().data }
-            .getOrNull()
-            ?: runCatching { body.parseAs<ChapterPagesDto>() }.getOrNull()
-            ?: throw IOException("Failed to decode server response.")
-
-        if (chapterPagesDto.esPremium || chapterPagesDto.locked) {
-            throw IOException("Premium chapter. Not available.")
-        }
-
-        val keys = chapterPagesDto.r?.let(ecies::unwrap)
-
-        return chapterPagesDto.paginas.orEmpty().mapIndexed { index, page ->
+        return chapterPagesDto.paginas.mapIndexed { index, page ->
             Page(index, imageUrl = page.url + page.scrambleFragment(keys))
         }
+    }
+
+    private suspend fun fetchChapterPages(url: HttpUrl, publicKey: String): ChapterPagesDto {
+        val pass = captchaPass
+        val response = client.get(url, chapterHeaders(publicKey, pass), Fetch.XHR, ensureSuccess = false)
+        if (response.isSuccessful) return response.parseAs<ChapterPagesWrapperDto>().data
+        if (response.code != 403) {
+            response.close()
+            throw HttpException(response.code)
+        }
+
+        // The server explains a refused chapter in the body of a 403
+        val error = response.parseAs<ErrorDto>()
+        if (!error.captchaRequired) throw Exception(error.message)
+
+        val renewedPass = renewCaptchaPass(rejected = pass)
+        return client.get(url, chapterHeaders(publicKey, renewedPass), Fetch.XHR).parseAs<ChapterPagesWrapperDto>().data
+    }
+
+    private fun chapterHeaders(publicKey: String, captchaPass: String?): Headers = headersBuilder()
+        .set("Accept", "application/json, text/plain, */*")
+        .set("X-Rs", publicKey)
+        .apply { if (captchaPass != null) set("X-Captcha-Pass", captchaPass) }
+        .build()
+
+    @Volatile
+    private var captchaPass: String? = null
+    private val captchaMutex = Mutex()
+
+    // One pass opens every chapter until the server rejects it
+    private suspend fun renewCaptchaPass(rejected: String?): String = captchaMutex.withLock {
+        captchaPass?.takeIf { it != rejected }?.let { return it }
+
+        val body = CaptchaVerifyRequest(getTurnstileToken(baseUrl, TURNSTILE_SITE_KEY)).toJsonRequestBody()
+        client.post("$apiBaseUrl/captcha/verify", apiHeaders, Fetch.XHR, body)
+            .parseAs<CaptchaVerifyResponse>()
+            .captchaPass
+            .also { captchaPass = it }
     }
 
     // `#scramble=<cols>,<rows>,<seed>,<version>,<pageKey>`; empty for unprotected pages.
     private fun PageEntryDto.scrambleFragment(keys: UnwrappedKeysDto?): String {
         val scramble = scrambledData
         val pageKey = keys?.k?.get(orden.toString())
-        if (scramble == null && pageKey == null) return ""
+        if (scramble == null && encryption == null) return ""
 
-        val seed = keys?.s?.get(orden.toString()) ?: 0L
-        return "#scramble=${scramble?.columns ?: 0},${scramble?.rows ?: 0},$seed,${scramble?.version ?: 1},${pageKey.orEmpty()}"
+        val seed = keys?.s?.get(orden.toString())
+        if ((scramble != null && seed == null) || (encryption != null && pageKey == null)) {
+            throw Exception("Faltan las claves de las páginas")
+        }
+        return "#scramble=${scramble?.columns ?: 0},${scramble?.rows ?: 0},${seed ?: 0},${scramble?.version ?: 1},${pageKey.orEmpty()}"
     }
 
     // ======================= Helpers =======================================
 
     private fun catalogToManga(item: CatalogEntryDto): SManga? {
-        if (item.slug.isBlank() || item.titulo.isBlank()) return null
+        if (item.slug.isBlank() || item.titulo.isBlank() || item.tipo == NOVEL_TYPE) return null
         return SManga.create().apply {
             url = item.slug
             title = item.titulo
@@ -232,7 +272,7 @@ abstract class Nexusscanlation : KeiSource() {
     }
 
     private fun landingToManga(item: LandingUpdateDto): SManga? {
-        if (item.serieSlug.isBlank() || item.serieTitulo.isBlank()) return null
+        if (item.serieSlug.isBlank() || item.serieTitulo.isBlank() || item.tipo == NOVEL_TYPE) return null
         return SManga.create().apply {
             url = item.serieSlug
             title = item.serieTitulo
@@ -278,6 +318,7 @@ abstract class Nexusscanlation : KeiSource() {
             "finalizado" -> SManga.Status.COMPLETED
             "pausado" -> SManga.Status.ON_HIATUS
             "cancelado" -> SManga.Status.CANCELLED
+            "proximamente" -> SManga.Status.UPCOMING
             else -> SManga.Status.UNKNOWN
         }
 
@@ -293,7 +334,7 @@ abstract class Nexusscanlation : KeiSource() {
             .ifBlank { null }
 
         artist = credits
-            .filter { (_, role) -> role == "artista" }
+            .filter { (_, role) -> role == "artista" || role == "ambos" }
             .map { (name) -> name }
             .distinct()
             .joinToString()

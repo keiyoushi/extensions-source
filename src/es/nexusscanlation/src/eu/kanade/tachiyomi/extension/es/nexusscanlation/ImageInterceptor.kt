@@ -9,7 +9,9 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.IOException
 import java.util.Base64
 
 class ImageInterceptor : Interceptor {
@@ -40,31 +42,33 @@ class ImageInterceptor : Interceptor {
             ?.let { Ece.decrypt(raw, Base64.getUrlDecoder().decode(it)) }
             ?: raw
 
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return response
-
-        val decoded = if (cols > 0 && rows > 0) {
-            descramble(
-                bitmap = bitmap,
-                cols = cols,
-                rows = rows,
-                seed = seed,
-                version = version,
-            ).also { bitmap.recycle() }
-        } else {
-            bitmap
+        if (cols == 0) {
+            return response.newBuilder().body(bytes.toResponseBody()).build()
         }
+
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IOException("Imagen dañada")
+
+        val decoded = descramble(
+            bitmap = bitmap,
+            cols = cols,
+            rows = rows,
+            seed = seed,
+            version = version,
+        )
+        bitmap.recycle()
 
         val buffer = Buffer()
 
         decoded.compress(
-            Bitmap.CompressFormat.PNG,
-            90,
+            Bitmap.CompressFormat.JPEG,
+            95,
             buffer.outputStream(),
         )
         decoded.recycle()
 
         return response.newBuilder()
-            .body(buffer.asResponseBody("image/png".toMediaType()))
+            .body(buffer.asResponseBody("image/jpeg".toMediaType()))
             .build()
     }
 

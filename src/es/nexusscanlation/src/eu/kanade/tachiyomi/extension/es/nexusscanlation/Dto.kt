@@ -23,6 +23,7 @@ class LandingUpdateDto(
     val serieSlug: String,
     @SerialName("serie_titulo")
     val serieTitulo: String,
+    val tipo: String,
     @SerialName("portada_url")
     val portadaUrl: String? = null,
 )
@@ -38,6 +39,7 @@ class CatalogEntryDto(
     val id: String,
     val slug: String,
     val titulo: String,
+    val tipo: String,
     @SerialName("portada_url")
     val portadaUrl: String? = null,
 )
@@ -78,19 +80,15 @@ class ChapterEntryDto(
     val esPremium: Boolean = false,
 )
 
-// API may wrap chapter pages inside "data"
 @Serializable
 class ChapterPagesWrapperDto(
-    val data: ChapterPagesDto? = null,
+    val data: ChapterPagesDto,
 )
 
-// The chapter pages data (used both as root and inside "data" wrapper)
 @Serializable
 class ChapterPagesDto(
-    val paginas: List<PageEntryDto>? = null,
-    @SerialName("es_premium")
-    val esPremium: Boolean = false,
-    val locked: Boolean = false,
+    val id: String,
+    val paginas: List<PageEntryDto>,
     // ECDH-wrapped scramble seeds and page keys, only returned when the request carries an `X-Rs` public key.
     val r: String? = null,
 )
@@ -101,6 +99,8 @@ class PageEntryDto(
     val orden: Int = 0,
     @SerialName("sc")
     val scrambledData: ScrambledDataDto? = null,
+    @SerialName("e")
+    val encryption: Int? = null,
 )
 
 @Serializable
@@ -114,6 +114,25 @@ class ScrambledDataDto(
 class UnwrappedKeysDto(
     val k: Map<String, String>? = null,
     val s: Map<String, Long>? = null,
+)
+
+@Serializable
+class ErrorDto(
+    val message: String? = null,
+    @SerialName("captcha_required")
+    val captchaRequired: Boolean = false,
+)
+
+@Serializable
+class CaptchaVerifyRequest(
+    @Suppress("unused")
+    private val token: String,
+)
+
+@Serializable
+class CaptchaVerifyResponse(
+    @SerialName("captcha_pass")
+    val captchaPass: String,
 )
 
 @Serializable
