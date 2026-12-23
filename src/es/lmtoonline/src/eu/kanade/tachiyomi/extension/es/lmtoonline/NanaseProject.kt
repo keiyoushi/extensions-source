@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.es.nanaseproject
+package eu.kanade.tachiyomi.extension.es.lmtoonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -13,6 +13,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.string
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -22,11 +23,14 @@ abstract class NanaseProject : KeiSource() {
 
     private val rscHeaders get() = headersBuilder().set("RSC", "1").build()
 
-    override suspend fun getPopularMangaList(page: Int) = getCards("destacados")
+    override suspend fun getPopularMangaList(page: Int) = getListing(page, "destacados", "rating")
 
-    override suspend fun getLatestMangaList(page: Int) = getCards("actualizaciones")
+    override suspend fun getLatestMangaList(page: Int) = getListing(page, "actualizaciones", "recent")
 
-    private suspend fun getCards(path: String): MangasPage {
+    // The site's own single page first, then the whole catalogue
+    private suspend fun getListing(page: Int, path: String, sort: String): MangasPage {
+        if (page > 1) return getCatalog(page - 1) { addQueryParameter("sort", sort) }
+
         val document = client.get("$baseUrl/$path", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("main a[href^=/manga/]").map { card ->
             SManga(
@@ -35,19 +39,22 @@ abstract class NanaseProject : KeiSource() {
                 thumbnailUrl = card.selectFirst("img")?.absUrl("src"),
             )
         }
-        return MangasPage(mangas.distinctBy { it.url }, false)
+        return MangasPage(mangas.distinctBy { it.url }, true)
     }
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = "$baseUrl/series".toHttpUrl().newBuilder().apply {
-            if (query.isNotEmpty()) addQueryParameter("q", query)
-            filters.firstInstanceOrNull<GenreFilter>()?.state
-                ?.filter { it.state }
-                ?.forEach { addQueryParameter("genre", it.name) }
-            filters.filterIsInstance<SelectFilter>().forEach { filter ->
-                filter.selected?.let { addQueryParameter(filter.parameter, it) }
-            }
-            if (filters.firstInstanceOrNull<ReverseFilter>()?.state == true) addQueryParameter("reverse", "1")
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getCatalog(page) {
+        if (query.isNotEmpty()) addQueryParameter("q", query)
+        filters.firstInstanceOrNull<GenreFilter>()?.state
+            ?.filter { it.state }
+            ?.forEach { addQueryParameter("genre", it.name) }
+        filters.filterIsInstance<SelectFilter>().forEach { filter ->
+            filter.selected?.let { addQueryParameter(filter.parameter, it) }
+        }
+        if (filters.firstInstanceOrNull<ReverseFilter>()?.state == true) addQueryParameter("reverse", "1")
+    }
+
+    private suspend fun getCatalog(page: Int, parameters: HttpUrl.Builder.() -> Unit): MangasPage {
+        val url = "$baseUrl/series".toHttpUrl().newBuilder().apply(parameters).apply {
             if (page > 1) addQueryParameter("page", page.toString())
         }.build()
 
@@ -75,7 +82,8 @@ abstract class NanaseProject : KeiSource() {
 
     private suspend fun getMangaPage(slug: String) = client.get("$baseUrl/manga/$slug", rscHeaders, Fetch.XHR).extractNextJs<MangaPageDto>()
 
-    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/${chapter.url}"
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/${chapter.url}" +
+        chapter.memo["scan"]?.let { "?scan=${it.string}" }.orEmpty()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val reader = client.get(getChapterUrl(chapter), rscHeaders, Fetch.XHR).extractNextJs<ReaderDto>()
