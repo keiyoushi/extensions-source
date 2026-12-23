@@ -271,8 +271,8 @@ internal fun clientHintsFor(userAgent: String, current: Map<String, Any>): Mutab
 
     val majorVersion = versionMatch.groupValues[1]
     val fullVersion = majorVersion + versionMatch.groupValues[2].ifEmpty { ".0.0.0" }
+    // An Android tablet's UA has no "Mobile", and its hints say so too
     val isMobile = userAgent.contains("Mobile") ||
-        userAgent.contains("Android") ||
         userAgent.contains("iPhone") ||
         userAgent.contains("iPad")
     var platform = "Android"
@@ -324,8 +324,8 @@ internal fun clientHintsFor(userAgent: String, current: Map<String, Any>): Mutab
         // The engine's are a phone's
         updated["MODEL"] = ""
         updated["BITNESS"] = 64
-        updated["FORM_FACTORS"] = arrayOf("Desktop")
     }
+    updated["FORM_FACTORS"] = arrayOf(if (isMobile) "Mobile" else "Desktop")
 
     updated["FULL_VERSION"] = hintFullVersion
     updated["PLATFORM"] = platform

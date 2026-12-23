@@ -70,6 +70,16 @@ class WebViewGlueBridgeTest {
         assertEquals(true, hints["MOBILE"])
         assertEquals("ONEPLUS A6003", hints["MODEL"])
         assertEquals("", hints["ARCHITECTURE"])
+        assertEquals(listOf("Mobile"), (hints["FORM_FACTORS"] as Array<*>).toList())
+    }
+
+    @Test
+    fun androidTabletIsNotMobile() {
+        val hints = clientHintsFor(REDUCED_UA.replace(" Mobile", ""), engine)!!
+        assertEquals("Android", hints["PLATFORM"])
+        assertEquals(false, hints["MOBILE"])
+        assertEquals(listOf("Desktop"), (hints["FORM_FACTORS"] as Array<*>).toList())
+        assertEquals("ONEPLUS A6003", hints["MODEL"])
     }
 
     @Test
