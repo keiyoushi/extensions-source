@@ -149,7 +149,8 @@ abstract class AlphaManga :
         val pages = viewer.attr("v-bind:pages").parseAs<List<String>>()
         val keys = viewer.attr("placeholder").extractKeys()
 
-        return pages.filterNot { it == "first" || it == "last" }.mapIndexed { index, url ->
+        // "first", "last" and "" stand for the viewer's own pages, which have no key
+        return pages.filter { it.startsWith("http") }.mapIndexed { index, url ->
             val keyEncoded = Base64.encodeToString(keys[index], Base64.NO_WRAP)
             Page(index, imageUrl = "$url#key=$keyEncoded")
         }
