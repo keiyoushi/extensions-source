@@ -44,7 +44,7 @@ abstract class MangaTaro : KeiSource() {
     private val intl = Intl(
         language = lang,
         baseLanguage = "en",
-        availableLanguages = setOf("en"),
+        availableLanguages = setOf("en", "it", "pt-BR"),
         classLoader = this::class.java.classLoader!!,
     )
 

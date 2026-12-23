@@ -6,13 +6,14 @@ plugins {
 
 keiyoushi {
     name = "MangaTaro"
-    pkgName = "all.mangataro"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
     theme = "mangataro"
 
-    source {
-        lang = "en"
-        baseUrl = "https://mangataro.org"
+    listOf("en", "pt-BR", "it").forEach { language ->
+        source {
+            lang = language
+            baseUrl = "https://mangataro.org"
+        }
     }
 }
