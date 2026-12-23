@@ -72,7 +72,7 @@ abstract class Komix : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         // chapter.url is /title/<slug>/chapter/<number>?group=<group>
-        val chapterUrl = (baseUrl + chapter.url).toHttpUrl()
+        val chapterUrl = getChapterUrl(chapter).toHttpUrl()
         val url = "$baseUrl/api/page-data/chapter".toHttpUrl().newBuilder()
             .addPathSegment(chapterUrl.pathSegments[1])
             .addPathSegment(chapterUrl.pathSegments[3])

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.komix
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -72,7 +73,7 @@ class MangaDto(
             "cancelled", "dropped" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         },
-        description = description?.trim(),
+        description = MarkdownDescription.Builder().description(description).build(),
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.orEmpty().map { it.name }).distinct(),
     )
 }
