@@ -135,5 +135,5 @@ abstract class BoliBlog : KeiSource() {
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException("Not used")
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = throw UnsupportedOperationException("Not used")
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 }
