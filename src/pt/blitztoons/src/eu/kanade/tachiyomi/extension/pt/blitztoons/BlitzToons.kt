@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.blitztoons
 
-import android.util.Base64
+import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -12,18 +12,25 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
+import keiyoushi.utils.tryParseZonedDateTime
 import kotlinx.serialization.json.JsonElement
+import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.concurrent.ConcurrentHashMap
+import java.io.IOException
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 @Source
@@ -77,22 +84,41 @@ abstract class BlitzToons : KeiSource() {
         val document = client.get(chapterUrl, Fetch.DOCUMENT).let { response ->
             if (response.header("x-cache-status") !in STALE_CACHE_STATUSES) return@let response
             response.close()
-            client.get(chapterUrl, Fetch.DOCUMENT)
+            client.get(chapterUrl, Fetch.DOCUMENT, CacheControl.FORCE_NETWORK)
         }.asJsoup()
-        val pageToken = document.selectFirst("[data-block][data-pt]")!!.attr("data-pt")
-        val key = readerKey(document.selectFirst("script[src*=/reader.js]")!!.absUrl("src"), chapterUrl)
-        val url = "$baseUrl/api/paginas".toHttpUrl().newBuilder().apply {
-            chapterUrl.toHttpUrl().pathSegments.drop(1).forEach(::addPathSegment)
-            addQueryParameter("t", pageToken)
-        }.build()
-        val signature = Base64.encodeToString("p|$pageToken".hmacSha256(key), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-        val apiHeaders = headersBuilder()
-            .set("Accept", "application/json")
-            .set("X-BT-P", signature)
-            .build()
-        return client.get(url, apiHeaders, Fetch.XHR.from(chapterUrl)).parseAs<PagesDto>().paginas
-            .mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
+        // Novel chapters are text
+        if (document.selectFirst("img.page") == null) return emptyList()
+        return readerImages(document).mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
     }
+
+    private suspend fun readerImages(document: Document): List<String> {
+        val placeholders = document.select("img.page").map { it.absUrl("src") }
+        val siteHost = baseUrl.toHttpUrl().host
+        return try {
+            runWebView {
+                userAgent = headers["User-Agent"]!!
+                interceptRequest { request ->
+                    when {
+                        request.requestHeaders["Accept"].orEmpty().startsWith("image/") -> webResponse("image/svg+xml", EMPTY_SVG)
+                        request.url.host == siteHost -> proxyRequest(request, client) ?: webResponse("text/plain", "")
+                        else -> webResponse("text/plain", "")
+                    }
+                }
+                poll(POLL_INTERVAL) {
+                    evaluateJs(PAGE_IMAGES_SCRIPT) { result ->
+                        if (result == "\"error\"") return@evaluateJs reject(IOException(READER_FAILED))
+                        val images = result.parseAs<List<String>?>().orEmpty()
+                        if (images.size == placeholders.size && images.none(placeholders::contains)) resolve(images)
+                    }
+                }
+                loadData(document.location(), document.outerHtml())
+            }
+        } catch (e: WebViewTimeoutException) {
+            throw IOException(READER_FAILED, e)
+        }
+    }
+
+    private fun webResponse(mimeType: String, body: String) = WebResourceResponse(mimeType, "utf-8", body.byteInputStream())
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/obras", Fetch.DOCUMENT).asJsoup()
         .select(".filter-gen a.chip[href*=genero=]")
@@ -122,10 +148,11 @@ abstract class BlitzToons : KeiSource() {
     }
 
     private fun Document.toSManga(mangaUrl: String): SManga {
-        val rating = selectFirst(".sstat:has(span:containsOwn(notas))")
+        val rating = siteStat("notas")
         return SManga(
             url = mangaUrl,
             title = selectFirst(".sbanner-txt h1")!!.text(),
+            altTitles = selectFirst(".sbanner-txt .salt")?.text()?.split(", ").orEmpty(),
             thumbnailUrl = selectFirst("img.sbanner-cover")?.absUrl("src"),
             genres = select(".sgenres span").mapNotNull { it.textOrNull() }.distinct(),
             status = when (selectFirst(".smeta div:has(dt:containsOwn(Status)) dd")?.text()?.lowercase()) {
@@ -134,44 +161,54 @@ abstract class BlitzToons : KeiSource() {
                 "hiato" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             },
+            rating = SManga.Rating.of(
+                rating?.selectFirst("strong")?.text()?.removePrefix("★ ")?.toDoubleOrNull(),
+                max = 10,
+                votes = rating?.selectFirst("span")?.text()?.parseCount(),
+            ),
+            stats = SManga.Stats(
+                views = statCount("leituras"),
+                followers = statCount("favoritos"),
+            ),
             description = MarkdownDescription.Builder()
-                .rating(
-                    rating?.selectFirst("strong")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull(),
-                    votes = rating?.selectFirst("span")?.text()?.substringBefore(" ")?.toIntOrNull(),
-                )
                 .info(selectFirst(".sbanner-txt .pill")?.text())
                 .description(selectFirst(".syn"), keepNewlines = true)
-                .altTitles(listOfNotNull(selectFirst(".sbanner-txt .salt")?.textOrNull()))
                 .build(),
         )
     }
+
+    private fun Document.siteStat(label: String) = selectFirst(".sstat:has(span:containsOwn($label))")
+
+    // parseCount doesn't know "5.2 mil" and "1.2 mi"
+    private fun Document.statCount(label: String) = siteStat(label)?.selectFirst("strong")?.text()
+        ?.replace(" mil", "K")?.replace(" mi", "M")?.parseCount()
 
     private fun Document.toSChapters(): List<SChapter> = select("ul.chaplist li.chap").map { item ->
         val link = item.selectFirst("a.chap-alvo")!!
         SChapter(
             url = link.absUrl("href").toHttpUrl().encodedPath,
             name = link.selectFirst(".chap-nome")!!.text(),
-            chapterNumber = item.attr("data-num").toFloatOrNull() ?: -1f,
-            dateUpload = Instant.tryParse(item.selectFirst("time[datetime]")?.attr("datetime")),
+            number = item.attr("data-num").toDoubleOrNull(),
+            dateUpload = parseDate(item.selectFirst("time[datetime]")?.attr("datetime")),
         )
     }
 
-    private val readerKeys = ConcurrentHashMap<String, ByteArray>()
-
-    private suspend fun readerKey(scriptUrl: String, chapterUrl: String): ByteArray = readerKeys.getOrPut(scriptUrl) {
-        val script = client.get(scriptUrl, Fetch.SCRIPT.from(chapterUrl)).body.string()
-        HMAC_KEY_REGEX.find(script)!!.groupValues[1]
-            .replace(KEY_CLEANUP_REGEX, "")
-            .encodeToByteArray()
+    // Some renders of a page have the dates as "Tue Dec 22 2026 04:26:16 GMT+0100 (Central European Standard Time)"
+    private fun parseDate(date: String?): Long = if (date != null && "GMT" in date) {
+        JS_DATE_FORMAT.tryParseZonedDateTime(date.substringBefore(" ("))
+    } else {
+        Instant.tryParse(date)
     }
 
     private fun HttpUrl.isSiteUrl() = host.removePrefix("www.") == baseUrl.toHttpUrl().host
 
     companion object {
         private val STALE_CACHE_STATUSES = setOf("STALE", "UPDATING")
+        private val JS_DATE_FORMAT = DateTimeFormatter.ofPattern("EEE MMM dd yyyy HH:mm:ss 'GMT'Z", Locale.ENGLISH)
 
-        // ["...", "...", ...].join("")
-        private val HMAC_KEY_REGEX = Regex("""\[((?:"[^"]+"\s*,?\s*)+)]\.join\(["']{2}\)""")
-        private val KEY_CLEANUP_REGEX = Regex("""["\s,]""")
+        private val POLL_INTERVAL = 100.milliseconds
+        private const val EMPTY_SVG = "<svg xmlns='http://www.w3.org/2000/svg'/>"
+        private const val PAGE_IMAGES_SCRIPT = "document.querySelector('.pg-aviso') ? 'error' : Array.from(document.querySelectorAll('img.page'), (img) => img.src)"
+        private const val READER_FAILED = "O leitor do site não carregou as páginas, tente novamente"
     }
 }
