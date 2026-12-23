@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.comicklive
 
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -8,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlin.time.Instant
 
 @Serializable
 class Data<T>(
@@ -101,21 +104,38 @@ class ChapterList(
 ) {
     @Serializable
     class Chapter(
-        val hid: String,
-        val chap: String,
-        val vol: String?,
+        private val hid: String,
+        private val chap: String,
+        private val vol: String?,
         val lang: String,
-        val title: String?,
+        private val title: String?,
         @SerialName("created_at")
-        val createdAt: String,
+        private val createdAt: String,
         @SerialName("group_name")
-        val groups: List<String>,
-    )
+        private val groups: List<String>,
+        @SerialName("up_count")
+        private val upvotes: Long,
+    ) {
+        val number get() = chap.toDoubleOrNull() ?: Double.NaN
+
+        fun toSChapter(slug: String) = SChapter(
+            url = "/comic/$slug/$hid-chapter-$chap-$lang",
+            name = buildString {
+                if (!vol.isNullOrBlank()) append("Vol. ", vol, " ")
+                append("Ch. ", chap)
+                if (!title.isNullOrBlank()) append(": ", title)
+            },
+            volume = vol?.toIntOrNull(),
+            number = number,
+            scanlators = groups,
+            dateUpload = Instant.tryParse(createdAt),
+            language = lang,
+            stats = SChapter.Stats(likes = upvotes),
+        )
+    }
 
     @Serializable
     class Pagination(
-        @SerialName("current_page")
-        val page: Int,
         @SerialName("last_page")
         val lastPage: Int,
     )

@@ -21,7 +21,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -32,7 +31,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.Jsoup
 import java.lang.Thread.sleep
-import kotlin.time.Instant
 
 @Source
 abstract class Comick :
@@ -220,7 +218,7 @@ abstract class Comick :
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
         manga = { if (fetchDetails) parseDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT)) else manga },
-        chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+        chapters = { if (fetchChapters) getChapterList(manga.url) else chapters },
     )
 
     private fun parseDetails(response: Response): SManga {
@@ -271,41 +269,38 @@ abstract class Comick :
         }
     }
 
-    private suspend fun getChapterList(manga: SManga): List<SChapter> {
-        val langParam = languageWhitelist.takeIf { it.size == 1 }?.first()?.let { "?lang=$it" }.orEmpty()
-        val url = "$baseUrl/api/comics/${manga.url}/chapter-list$langParam"
+    private suspend fun getChapterList(slug: String): List<SChapter> {
+        val languages = languageWhitelist
+        val language = languages.singleOrNull()
+        val firstPage = getChapterPage(slug, language, 1)
 
-        val data = client.get(url, Fetch.XHR).parseAs<ChapterList>()
-        val chapters = data.data.toMutableList()
-
-        coroutineScope {
-            (2..data.pagination.lastPage).map {
-                async {
-                    val pageUrl = url.toHttpUrl().newBuilder()
-                        .addQueryParameter("page", it.toString())
-                        .build()
-
-                    client.get(pageUrl, Fetch.XHR).parseAs<ChapterList>().data
-                }
-            }.awaitAll().forEach(chapters::addAll)
+        // The API takes one language; a short list or many languages are fewer requests unfiltered
+        val chapters = if (languages.size in 2..5 && languages.size < firstPage.pagination.lastPage) {
+            coroutineScope {
+                languages.map { async { getChapters(slug, it, getChapterPage(slug, it, 1)) } }.awaitAll()
+            }.flatten().sortedByDescending { it.number }
+        } else {
+            getChapters(slug, language, firstPage).filter { languages.isEmpty() || it.lang in languages }
         }
 
-        return chapters.filter { languageWhitelist.isEmpty() || it.lang in languageWhitelist }.map {
-            SChapter.create().apply {
-                this.url = "/comic/${manga.url}/${it.hid}-chapter-${it.chap}-${it.lang}"
-                name = buildString {
-                    if (!it.vol.isNullOrBlank()) {
-                        append("Vol. ", it.vol, " ")
-                    }
-                    append("Ch. ", it.chap)
-                    if (!it.title.isNullOrBlank()) {
-                        append(": ", it.title)
-                    }
-                }
-                dateUpload = Instant.tryParse(it.createdAt)
-                scanlators = it.groups
-            }
-        }
+        return chapters.map { it.toSChapter(slug) }
+    }
+
+    private suspend fun getChapters(slug: String, language: String?, firstPage: ChapterList) = coroutineScope {
+        val otherPages = (2..firstPage.pagination.lastPage).map { page ->
+            async { getChapterPage(slug, language, page) }
+        }.awaitAll()
+
+        firstPage.data + otherPages.flatMap { it.data }
+    }
+
+    private suspend fun getChapterPage(slug: String, language: String?, page: Int): ChapterList {
+        val url = "$baseUrl/api/comics/$slug/chapter-list".toHttpUrl().newBuilder().apply {
+            language?.let { addQueryParameter("lang", it) }
+            if (page > 1) addQueryParameter("page", page.toString())
+        }.build()
+
+        return client.get(url, Fetch.XHR).parseAs<ChapterList>()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -368,8 +363,12 @@ abstract class Comick :
 
     private companion object {
         private const val LANGUAGE_WHITELIST = "language_whitelist"
-        private val LANGUAGES = arrayOf(
+
+        // $baseUrl/api/languages
+        private val LANGUAGES = listOf(
             "English" to "en",
+            "Portuguese (Brazil)" to "pt-br",
+            "Spanish (Latin America)" to "es-419",
             "Russian" to "ru",
             "Vietnamese" to "vi",
             "French" to "fr",
@@ -377,16 +376,60 @@ abstract class Comick :
             "Indonesian" to "id",
             "Turkish" to "tr",
             "Italian" to "it",
-            "Spanish" to "es",
+            "Spanish (Spain)" to "es",
             "Ukrainian" to "uk",
+            "Arabic" to "ar",
+            "Chinese (Hong Kong)" to "zh-hk",
+            "Hungarian" to "hu",
+            "Chinese" to "zh",
             "German" to "de",
             "Korean" to "ko",
             "Thai" to "th",
+            "Catalan" to "ca",
+            "Bulgarian" to "bg",
+            "Persian" to "fa",
             "Romanian" to "ro",
+            "Czech" to "cs",
+            "Mongolian" to "mn",
+            "Portuguese (Portugal)" to "pt",
+            "Hebrew" to "he",
+            "Hindi" to "hi",
+            "Filipino" to "tl",
             "Malay" to "ms",
+            "Finnish" to "fi",
+            "Basque" to "eu",
+            "Kazakh" to "kk",
+            "Serbian" to "sr",
+            "Burmese" to "my",
             "Japanese" to "ja",
+            "Greek" to "el",
+            "Dutch" to "nl",
+            "Bengali" to "bn",
+            "Uzbek" to "uz",
+            "Esperanto" to "eo",
+            "Georgian" to "ka",
+            "Lithuanian" to "lt",
+            "Danish" to "da",
+            "Tamil" to "ta",
             "Swedish" to "sv",
+            "Belarusian" to "be",
+            "Galician" to "gl",
+            "Chuvash" to "cv",
+            "Croatian" to "hr",
+            "Latin" to "la",
+            "Urdu" to "ur",
+            "Nepali" to "ne",
             "Norwegian" to "no",
+            "Albanian" to "sq",
+            "Irish" to "ga",
+            "Javanese" to "jv",
+            "Telugu" to "te",
+            "Slovene" to "sl",
+            "Estonian" to "et",
+            "Azerbaijani" to "az",
+            "Slovak" to "sk",
+            "Afrikaans" to "af",
+            "Latvian" to "lv",
         )
     }
 }
