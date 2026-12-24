@@ -70,8 +70,8 @@ class FullManga(
             else -> null
         },
         contentRating = when (this@FullManga.contentRating) {
-            "safe" -> SManga.ContentRating.Teen
-            "suggestive" -> SManga.ContentRating.Everyone
+            "safe" -> SManga.ContentRating.Everyone
+            "suggestive" -> SManga.ContentRating.Teen
             "erotica" -> SManga.ContentRating.Mature
             "pornographic" -> SManga.ContentRating.Adults
             else -> null
@@ -89,7 +89,7 @@ class FullManga(
             hikka = getTracker("hikka"),
             kitsu = getTracker("kitsu"),
             mangaBaka = getTracker("mangabaka"),
-            mangaUpdates = getTracker("mangaupdates"),
+            mangaUpdates = getTracker("mangaupdates")?.toLongOrNull(36)?.toString(),
             myAnimeList = getTracker("mal"),
         ),
     )
