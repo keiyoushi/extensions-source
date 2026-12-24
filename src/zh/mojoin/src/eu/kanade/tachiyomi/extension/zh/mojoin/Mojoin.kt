@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.mojoin
 
 import android.util.Base64
+import android.util.Base64InputStream
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -28,7 +29,10 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.buffer
+import okio.cipherSource
+import okio.source
 import java.util.UUID
 
 @Source
@@ -49,9 +53,10 @@ abstract class Mojoin : KeiSource() {
             .aesDecrypt(aesCbc(KEY.copyOf(32), KEY.copyOfRange(15, 31)))
             .decodeToString()
             .split(":")
-        val dataUri = response.body.bytes().aesDecrypt(aesCbc(key.decodeHex(), iv.decodeHex())).decodeToString()
-        val image = Base64.decode(dataUri.substringAfter(","), Base64.DEFAULT)
-        return response.newBuilder().body(image.toResponseBody("image/jpeg".toMediaType())).build()
+        val dataUri = response.body.source().cipherSource(aesCbc(key.decodeHex(), iv.decodeHex())).buffer()
+        dataUri.skip(dataUri.indexOf(','.code.toByte()) + 1)
+        val image = Base64InputStream(dataUri.inputStream(), Base64.DEFAULT).source().buffer()
+        return response.newBuilder().body(image.asResponseBody("image/jpeg".toMediaType())).build()
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$API_URL/rank", Fetch.XHR).parseAs<DataDto<RankingDto>>().data.toMangasPage()
@@ -83,7 +88,7 @@ abstract class Mojoin : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (!url.host.endsWith("mojoin.com") || url.pathSegments[0] != "comics") return null
+        if (url.topPrivateDomain() != baseUrl.toHttpUrl().topPrivateDomain() || url.pathSegments[0] != "comics") return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { it.toIntOrNull() != null } ?: return null
         return getMangaUpdate(SManga(url = id, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
