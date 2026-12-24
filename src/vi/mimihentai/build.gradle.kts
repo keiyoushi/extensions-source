@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MiMiHentai"
-    versionCode = 8
+    versionCode = 9
     contentWarning = ContentWarning.NSFW
 
     source {
