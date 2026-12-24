@@ -1,22 +1,24 @@
 package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
+import android.annotation.SuppressLint
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.lib.aessiv.ChaCha20Poly1305
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.getBooleanOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import keiyoushi.utils.tryParse
 import keiyoushi.utils.xor
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,7 +33,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
-import kotlin.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 abstract class GolgeBahcesi : KeiSource() {
 
@@ -44,7 +46,7 @@ abstract class GolgeBahcesi : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
-        return getSeries(slug).apply { initialized = true }
+        return getMangaUpdate(SManga(url = slug, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -59,6 +61,7 @@ abstract class GolgeBahcesi : KeiSource() {
                     is StatusFilter -> filter.toUriPart()?.let { addQueryParameter("status", it) }
                     is TypeFilter -> filter.toUriPart()?.let { addQueryParameter("type", it) }
                     is GenreFilter -> filter.toUriPart()?.let { addQueryParameter("genre", it) }
+                    is CreatorFilter -> filter.state.takeIf { it.isNotEmpty() }?.let { addQueryParameter("creator", it) }
                     is MinChaptersFilter -> filter.state.takeIf { it.isNotEmpty() }?.let { addQueryParameter("minChapters", it) }
                     else -> {}
                 }
@@ -66,7 +69,7 @@ abstract class GolgeBahcesi : KeiSource() {
         }.build()
 
         val result = client.get(url, Fetch.XHR).parseAs<SeriesListResponse>()
-        val mangas = result.data.map { it.toSManga() }
+        val mangas = result.data.map { it.toSManga(apiHttpUrl) }
         val hasNextPage = result.pagination.currentPage < result.pagination.totalPages
         return MangasPage(mangas, hasNextPage)
     }
@@ -78,7 +81,7 @@ abstract class GolgeBahcesi : KeiSource() {
     override suspend fun getRelatedMangaList(manga: SManga) = client.get(
         "$apiBaseUrl/recommendations/series/${manga.url}/similar",
         Fetch.XHR,
-    ).parseAs<Recommended>().recommendations.map { it.toSManga() }
+    ).parseAs<Recommended>().recommendations.map { it.toSManga(apiHttpUrl) }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -87,23 +90,19 @@ abstract class GolgeBahcesi : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
         manga = { if (fetchDetails) getSeries(manga.url) else manga },
-        chapters = {
-            if (fetchChapters) {
-                client.get("$apiBaseUrl/series/${manga.url}/chapters", Fetch.XHR).parseAs<List<ChapterDto>>().map { chapter ->
-                    SChapter(
-                        url = "/${chapter.id}/${chapter.seriesSlug}/${chapter.slug}",
-                        name = chapter.title,
-                        chapterNumber = chapter.number,
-                        dateUpload = Instant.tryParse(chapter.releaseDate ?: chapter.createdAt),
-                    )
-                }
-            } else {
-                chapters
-            }
-        },
+        chapters = { if (fetchChapters) getChapters(manga) else chapters },
     )
 
-    private suspend fun getSeries(slug: String) = client.get("$apiBaseUrl/series/$slug", Fetch.XHR).parseAs<SeriesDto>().toSManga()
+    private suspend fun getSeries(slug: String) = client.get("$apiBaseUrl/series/$slug", Fetch.XHR).parseAs<SeriesDto>().toSManga(apiHttpUrl)
+
+    private suspend fun getChapters(manga: SManga): List<SChapter> {
+        val chapters = client.get("$apiBaseUrl/series/${manga.url}/chapters", Fetch.XHR).parseAs<List<ChapterDto>>()
+        // The list doesn't tell whether the user is signed in, a chapter does
+        val needsLogin = manga.memo.getBooleanOrNull(AGE_RESTRICTED) == true && chapters.isNotEmpty() && getChapter(chapters[0].id).adultLoginRequired
+        return chapters.map { it.toSChapter(needsLogin) }
+    }
+
+    private suspend fun getChapter(id: String) = client.get("$apiBaseUrl/chapters/$id", Fetch.XHR).parseAs<ChapterDto>()
 
     // Stored as /<id>/<series slug>/<chapter slug>
     private val SChapter.pathSegments get() = "$baseUrl$url".toHttpUrl().pathSegments
@@ -114,11 +113,11 @@ abstract class GolgeBahcesi : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterId = chapter.pathSegments[0]
-        val dto = client.get("$apiBaseUrl/chapters/$chapterId", Fetch.XHR).parseAs<ChapterDto>()
-        if (dto.isLocked) return emptyList()
+        val dto = getChapter(chapter.pathSegments[0])
+        if (dto.adultLoginRequired) throw Exception("Bu bölümü okumak için WebView üzerinden giriş yapın")
         return when (dto.deliverySystem) {
-            null, "legacy" -> dto.pages.orEmpty().map { Page(it.index, imageUrl = it.url) }
+            // The pages of a locked chapter come without their address
+            null, "legacy" -> dto.pages.orEmpty().filter { it.url.isNotEmpty() }.mapIndexed { index, page -> Page(index, imageUrl = apiHttpUrl.resolve(page.url)!!.toString()) }
             "secure" -> getSecurePages(dto, getChapterUrl(chapter))
             else -> throw Exception("Desteklenmeyen bölüm türü: ${dto.deliverySystem}")
         }
@@ -137,8 +136,7 @@ abstract class GolgeBahcesi : KeiSource() {
         }
 
     private suspend fun getSecurePages(chapter: ChapterDto, chapterUrl: String): List<Page> {
-        val number = chapter.number.toString().removeSuffix(".0")
-        val body = getManifest("$apiBaseUrl/chapters/${chapter.seriesSlug}/chapter-$number/manifest".toHttpUrl(), chapterUrl)
+        val body = getManifest("$apiBaseUrl/chapters/${chapter.seriesSlug}/${chapter.slug}/manifest".toHttpUrl(), chapterUrl)
             ?: return emptyList()
         val manifestKey = manifestKey(null)
         val manifest = body.toSecureManifestOrNull(manifestKey)
@@ -150,8 +148,8 @@ abstract class GolgeBahcesi : KeiSource() {
             throw Exception(UPDATE_MESSAGE, e)
         }
         val fragment = "$KEY_PREFIX${key.toBase64Url()}"
-        return manifest.pages.map { page ->
-            Page(page.index, imageUrl = page.url.toHttpUrl().newBuilder().fragment(fragment).build().toString())
+        return manifest.pages.mapIndexed { index, page ->
+            Page(index, imageUrl = apiHttpUrl.resolve(page.url)!!.newBuilder().fragment(fragment).build().toString())
         }
     }
 
@@ -209,7 +207,6 @@ abstract class GolgeBahcesi : KeiSource() {
                     challenged = true
                     passChallenge(result, chapterUrl, challenges)
                 }
-                result.code == "ADULT_LOGIN_REQUIRED" -> throw Exception("Bu bölümü okumak için WebView üzerinden giriş yapın")
                 result.code == "CHAPTER_LOCKED" || result.gate != null -> return null
                 else -> throw Exception(result.error ?: "Bölüm yüklenemedi (HTTP $code)")
             }
@@ -233,7 +230,7 @@ abstract class GolgeBahcesi : KeiSource() {
     private suspend fun mintDeviceToken(stale: String?): String? = tokenMutex.withLock {
         storedToken()?.takeIf { it != stale }?.let { return it }
         val nonce = client.get("$apiBaseUrl/devid/nonce", Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<DevidNonce>()
-        if (nonce.off) return null
+        if (nonce.off || nonce.nonce == null) return null
         if (nonce.bits > 40) throw Exception("Cihaz doğrulaması yapılamadı")
         val request = IdentifyRequest(nonce.nonce, solveProof(nonce.nonce, nonce.bits), deviceSignals(nonce.nonce, headers["User-Agent"]!!, phoneProfile))
         client.post("$apiBaseUrl/devid/identify", Fetch.XHR, request.toJsonRequestBody()).close()
@@ -258,9 +255,12 @@ abstract class GolgeBahcesi : KeiSource() {
         challengeCount.incrementAndGet()
     }
 
+    @SuppressLint("KeiBrowserManagedHeader")
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("Accept-Language", "tr-TR,tr;q=0.9")
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { chain ->
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addReaderInterceptors()
+
+    protected fun OkHttpClient.Builder.addReaderInterceptors(): OkHttpClient.Builder = addInterceptor { chain ->
         val request = chain.request()
         val key = request.url.fragment?.takeIf { it.startsWith(KEY_PREFIX) }?.removePrefix(KEY_PREFIX)
             ?: return@addInterceptor chain.proceed(request)
@@ -275,7 +275,7 @@ abstract class GolgeBahcesi : KeiSource() {
         response.newBuilder()
             .body(image.toResponseBody())
             .build()
-    }
+    }.rateLimit(10, 15.seconds) { it.encodedPath.endsWith("/manifest") }
 
     override val supportsFilterFetching = true
 
@@ -289,8 +289,9 @@ abstract class GolgeBahcesi : KeiSource() {
             StatusFilter(),
             TypeFilter(),
             MinChaptersFilter(),
+            CreatorFilter(),
         ) + listOfNotNull(
-            data?.parseAs<List<Genre>>()?.map { it.name to it.slug }
+            data?.parseAs<List<Genre>>()?.map { it.name }
                 ?.takeIf { it.isNotEmpty() }
                 ?.let(::GenreFilter),
         ),
