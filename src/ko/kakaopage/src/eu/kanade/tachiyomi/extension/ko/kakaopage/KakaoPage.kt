@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getLongOrNull
@@ -27,7 +28,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -138,9 +138,7 @@ abstract class KakaoPage : KeiSource() {
         if (!response.isSuccessful) return response
 
         val key = Base64.decode(request.url.fragment!!.substringAfterLast(","), Base64.URL_SAFE)
-        val data = response.body.bytes()
-        val image = aesGcm(key, data.copyOf(IV_SIZE)).doFinal(data, IV_SIZE, data.size - IV_SIZE)
-        return response.newBuilder().body(image.toResponseBody(response.body.contentType())).build()
+        return response.aesDecryptWithPrependedIv(IV_SIZE) { iv -> aesGcm(key, iv) }
     }
 
     private var renewed: RenewedImages? = null
