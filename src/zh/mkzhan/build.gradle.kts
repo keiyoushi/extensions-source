@@ -16,6 +16,7 @@ keiyoushi {
     }
 
     deeplink {
+        host("mkzhan.com")
         host("www.mkzhan.com")
         host("m.mkzhan.com")
         path("/..*")
