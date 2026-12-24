@@ -9,7 +9,13 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 @Serializable
-class BootstrapDto(val popularSidebar: PopularDto)
+class BootstrapDto(
+    val popularSidebar: PopularDto,
+    val genres: List<GenreDto>,
+)
+
+@Serializable
+class GenreDto(val name: String)
 
 @Serializable
 class PopularDto(val all: List<SeriesItemDto>)
@@ -28,7 +34,7 @@ class SeriesItemDto(
     @SerialName("cover_image") private val coverImage: String?,
 ) {
     fun toSManga(baseUrl: String) = SManga(
-        url = "/manga/$slug",
+        url = "/manga/$slug/",
         title = title,
         thumbnailUrl = coverImage?.let { baseUrl + it },
     )
@@ -55,7 +61,7 @@ class SeriesDetailsDto(
     private val views: Long?,
 ) {
     fun toSManga(baseUrl: String) = SManga(
-        url = "/manga/$slug",
+        url = "/manga/$slug/",
         title = title,
         altTitles = altTitle?.split("/", ",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
         thumbnailUrl = coverImage?.let { baseUrl + it },

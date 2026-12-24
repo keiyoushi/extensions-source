@@ -16,3 +16,5 @@ abstract class SelectFilter(
 class TypeFilter : SelectFilter("Tipe", "type", arrayOf("Manhwa", "Manga", "Manhua", "Doujinshi"))
 
 class StatusFilter : SelectFilter("Status", "status", arrayOf("Ongoing", "Completed", "Hiatus"))
+
+class GenreFilter(genres: Array<String>) : SelectFilter("Genre", "genre", genres)

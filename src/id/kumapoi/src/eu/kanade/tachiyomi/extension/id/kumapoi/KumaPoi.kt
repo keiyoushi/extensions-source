@@ -12,6 +12,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -66,7 +67,6 @@ abstract class KumaPoi : KeiSource() {
 
     private suspend fun fetchSeries(slug: String) = client.get("$apiUrl/series/$slug", Fetch.XHR).parseAs<SeriesDto>()
 
-    // Before the site left WordPress, manga URLs were "/manga/<slug>/"
     private val SManga.slug get() = url.removePrefix("/manga/").trim('/')
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -80,9 +80,18 @@ abstract class KumaPoi : KeiSource() {
         return result.chapter.images.mapIndexed { i, image -> Page(i, imageUrl = image) }
     }
 
+    override val supportsFilterFetching = true
+
+    override suspend fun fetchFilterData(): JsonElement = client.get("$apiUrl/bootstrap", Fetch.XHR).parseAs<BootstrapDto>()
+        .genres.map { it.name }
+        .toJsonElement()
+
     override fun getFilterList(data: JsonElement?) = FilterList(
-        TypeFilter(),
-        StatusFilter(),
+        buildList {
+            add(TypeFilter())
+            add(StatusFilter())
+            data?.parseAs<List<String>>()?.let { add(GenreFilter(it.toTypedArray())) }
+        },
     )
 
     companion object {
