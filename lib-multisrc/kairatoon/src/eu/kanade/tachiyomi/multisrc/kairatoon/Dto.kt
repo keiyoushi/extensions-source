@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.kairatoon
+package eu.kanade.tachiyomi.multisrc.kairatoon
 
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
