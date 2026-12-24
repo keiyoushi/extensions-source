@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.golgebahcesi
+package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList

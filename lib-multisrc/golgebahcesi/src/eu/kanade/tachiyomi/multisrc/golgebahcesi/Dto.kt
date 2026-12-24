@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.golgebahcesi
+package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
