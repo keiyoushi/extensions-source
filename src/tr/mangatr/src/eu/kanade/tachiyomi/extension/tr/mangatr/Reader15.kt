@@ -18,26 +18,9 @@ class Reader15(private val ticket: String, private val sid: String) {
         writeShortLe(1)
     }
 
-    fun panelBody(): RequestBody = request(Message.PANELS) { timestamp ->
-        writeIntLe(fnv1a("$ticket:$timestamp$PANEL_SUFFIX"))
-    }
-
     fun decodeCards(body: ByteArray) = response(Message.CARDS, body).decodeToString()
 
     fun decodeChapters(body: ByteArray) = response(Message.CHAPTERS, body).decodeToString()
-
-    fun decodePanels(body: ByteArray): List<Panel> {
-        val buffer = Buffer().write(response(Message.PANELS, body))
-        return List(buffer.readUByte()) {
-            Panel(
-                index = buffer.readUShortLe(),
-                cuts = List(3) { buffer.readUShortLe() },
-                meta = buffer.readUShortLe(),
-                key = buffer.readIntLe(),
-                url = buffer.readUtf8(buffer.readUShortLe().toLong()),
-            )
-        }
-    }
 
     private fun request(message: Message, fields: Buffer.(timestamp: Long) -> Unit): RequestBody {
         val timestamp = Clock.System.now().epochSeconds
@@ -62,22 +45,13 @@ class Reader15(private val ticket: String, private val sid: String) {
         writeUtf8(text)
     }
 
-    private fun Buffer.readUByte() = readByte().toInt() and 0xFF
-
-    private fun Buffer.readUShortLe() = readShortLe().toInt() and 0xFFFF
-
     private enum class Message(val type: Int, val requestMask: Int, val responseStep: Int, val responseOffset: Int) {
         CARDS(type = 0xC6, requestMask = 0x53, responseStep = 13, responseOffset = 0x5B),
         CHAPTERS(type = 0xC5, requestMask = 0x6D, responseStep = 11, responseOffset = 0x3D),
-        PANELS(type = 0x15, requestMask = 0x7A, responseStep = 7, responseOffset = 0),
     }
-
-    class Panel(val index: Int, val cuts: List<Int>, val meta: Int, val key: Int, val url: String)
 
     companion object {
         private const val LIST_SUFFIX = ":MangaTR_CL15_2026!"
-        private const val PANEL_SUFFIX = ":MangaTR_Wasm_Shield15_2026!"
-        private const val IMAGE_SALT = 0xA515C3F1.toInt()
         private val OCTET_STREAM = "application/octet-stream".toMediaType()
 
         fun fnv1a(text: String): Int {
@@ -85,7 +59,5 @@ class Reader15(private val ticket: String, private val sid: String) {
             text.encodeToByteArray().forEach { hash = (hash xor (it.toInt() and 0xFF)) * 0x01000193 }
             return hash
         }
-
-        fun imageSeed(index: Int, key: Int, ticket: String) = key xor fnv1a("$index:$ticket:k15") xor IMAGE_SALT
     }
 }
