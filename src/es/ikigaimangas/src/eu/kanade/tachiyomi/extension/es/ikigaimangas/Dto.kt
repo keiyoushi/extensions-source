@@ -48,8 +48,3 @@ class SeriesCatalogue(
     val series: List<QwikSeriesDto>,
     val coverBaseUrl: HttpUrl,
 )
-
-@Serializable
-class PagesDto(
-    val pages: List<String>?,
-)
