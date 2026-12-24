@@ -26,7 +26,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import org.jsoup.parser.Parser
 
 @Source
@@ -34,6 +36,14 @@ abstract class MugiwaraNoStreaming : KeiSource() {
 
     // The API answers 429 over 300 requests a minute
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4) { it.encodedPath.startsWith("/api/") }
+        .addNetworkInterceptor(::cacheSitemap)
+
+    // Every list reads the sitemap, which is sent with a max-age of 0
+    private fun cacheSitemap(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        if (!response.isSuccessful || chain.request().url.encodedPath != "/sitemap.xml") return response
+        return response.newBuilder().header("Cache-Control", "max-age=600").build()
+    }
 
     override suspend fun getPopularMangaList(page: Int) = getMangaList(page) { put("orderBy", "note") }
 
