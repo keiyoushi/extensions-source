@@ -19,6 +19,7 @@ import keiyoushi.utils.toJsonString
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlin.io.encoding.Base64
@@ -56,7 +57,7 @@ abstract class ManmanApp : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comic-${manga.url}.html"
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (SITE_DOMAINS.none { url.host.endsWith(it) }) return null
+        if (url.topPrivateDomain() !in listOf(baseUrl.toHttpUrl().topPrivateDomain(), APP_DOMAIN)) return null
         val (page, id) = LINK_REGEX.find(url.encodedPath)?.destructured ?: return null
         val manga = when (page) {
             "/comic-", "/share/works-" -> SManga(url = id, title = "")
@@ -144,7 +145,7 @@ abstract class ManmanApp : KeiSource() {
     companion object {
         private const val DEVICE_ID_PREF = "device_id"
         private const val PAGE_SIZE = 50
-        private val SITE_DOMAINS = listOf("manmanapp.com", "tmanga.com")
+        private const val APP_DOMAIN = "tmanga.com"
         private val LINK_REGEX = Regex("""^(/.+-)(\d+)\.html""")
     }
 }
