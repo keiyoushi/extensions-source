@@ -105,24 +105,20 @@ class ChapterDto(
     private val like: Long,
     @SerialName("has_music_icon") private val music: Int,
 ) {
-    fun toSChapter(comicId: String): SChapter {
-        val locked = isFree != 1
-        return SChapter(
-            url = slug,
-            name = name.trim(),
-            // Extras have a suffix, such as "007_SP2": the app reads their number off the name
-            number = slug.toDoubleOrNull() ?: Double.NaN,
-            dateUpload = DATE_FORMAT.tryParseDateTime(publishedAt, TAIPEI),
-            thumbnail = SChapter.Thumbnail(cover),
-            contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
-            stats = SChapter.Stats(likes = like),
-            hasMusic = music == 1,
-            memo = buildJsonObject {
-                put("comic", comicId)
-                put("locked", locked)
-            },
-        )
-    }
+    fun toSChapter(comicId: String) = SChapter(
+        url = slug,
+        name = name.trim(),
+        // Extras have a suffix, such as "007_SP2": the app reads their number off the name
+        number = slug.toDoubleOrNull() ?: Double.NaN,
+        dateUpload = DATE_FORMAT.tryParseDateTime(publishedAt, TAIPEI),
+        thumbnail = SChapter.Thumbnail(cover),
+        contentAccess = if (isFree != 1) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+        stats = SChapter.Stats(likes = like),
+        hasMusic = music == 1,
+        memo = buildJsonObject {
+            put("comic", comicId)
+        },
+    )
 }
 
 @Serializable

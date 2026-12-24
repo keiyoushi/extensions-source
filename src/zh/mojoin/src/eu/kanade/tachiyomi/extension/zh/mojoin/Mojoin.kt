@@ -16,7 +16,6 @@ import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
-import keiyoushi.utils.getBoolean
 import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha512
@@ -111,12 +110,9 @@ abstract class Mojoin : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/comics/${chapter.memo.getString("comic")}/${chapter.url}"
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.memo.getBoolean("locked")) return emptyList()
-        return client.get("$API_URL/book/${chapter.memo.getString("comic")}/chapter/${chapter.url}", Fetch.XHR)
-            .parseAs<ChapterContentDto>()
-            .toPages()
-    }
+    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get("$API_URL/book/${chapter.memo.getString("comic")}/chapter/${chapter.url}", Fetch.XHR)
+        .parseAs<ChapterContentDto>()
+        .toPages()
 
     override val supportsFilterFetching get() = true
 
