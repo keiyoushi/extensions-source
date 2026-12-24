@@ -14,7 +14,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesCtr
 import keiyoushi.utils.aesDecrypt
@@ -37,6 +36,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
+import java.io.IOException
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -93,7 +93,7 @@ abstract class HolyTema : KeiSource() {
     private fun Elements.toSMangas() = filter { it.selectFirst(".mc-badge-novel") == null }.map { card ->
         val link = card.selectFirst(".mc-title a")!!
         SManga(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = "/manga/${link.absUrl("href").toHttpUrl().pathSegments[1]}/",
             title = link.text(),
             thumbnailUrl = card.selectFirst(".mc-image-box img")?.absUrl("src"),
         )
@@ -189,7 +189,7 @@ abstract class HolyTema : KeiSource() {
         val nextOpening = chapters.lastOrNull { it.hasClass("ch-locked") }.takeIf { opening > 0 }
         return chapters.map { chapter ->
             SChapter(
-                url = getUrlWithoutDomain(chapter.absUrl("href")),
+                url = chapter.absUrl("href").toHttpUrl().pathSegments.joinToString("/", "/"),
                 name = chapter.selectFirst(".ch-title")!!.ownText(),
                 dateUpload = parseRelativeDate(chapter.selectFirst(".ch-date")?.text()),
                 thumbnail = chapter.selectFirst("img.ch-thumb")?.let { SChapter.Thumbnail(it.absUrl("src")) },
@@ -240,10 +240,10 @@ abstract class HolyTema : KeiSource() {
 
     private fun chapterRequest(chapterUrl: String) = Request.Builder().url(chapterUrl).headers(headers).fetch(Fetch.DOCUMENT).build()
 
-    // Null for a chapter to unlock or kept for members
+    // Null for a chapter to unlock
     private fun imagesRequest(chapterUrl: String, page: Response): Request? {
         val html = page.body.string()
-        if ("-private-overlay\"" in html) return null
+        if ("-private-overlay\"" in html) throw IOException("Bu bölümü okumak için WebView üzerinden giriş yapın")
         val (site, data) = READER.find(html)?.destructured ?: return null
         val reader = data.parseAs<ReaderDto>()
         val form = FormBody.Builder()

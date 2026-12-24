@@ -9,7 +9,7 @@ class AjaxDto<T>(val data: T)
 @Serializable
 class ArchiveDto(
     val content: String,
-    private val pagination: String? = null,
+    private val pagination: String?,
 ) {
     val hasNextPage get() = pagination?.contains("next page-numbers") == true
 }
