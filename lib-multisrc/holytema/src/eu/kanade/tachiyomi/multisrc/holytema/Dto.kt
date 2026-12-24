@@ -1,34 +1,37 @@
 package eu.kanade.tachiyomi.multisrc.holytema
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-class AjaxResponse(
-    private val data: AjaxData? = null,
+class AjaxDto<T>(val data: T)
+
+@Serializable
+class ArchiveDto(
+    val content: String,
+    private val pagination: String? = null,
 ) {
-    val htmlContent: String get() = data?.content ?: ""
-    val hasNext: Boolean get() = data?.pagination?.contains("next page-numbers") == true
+    val hasNextPage get() = pagination?.contains("next page-numbers") == true
 }
 
 @Serializable
-class AjaxData(
-    val content: String? = null,
-    val pagination: String? = null,
+class GenreDto(val name: String, val slug: String)
+
+@Serializable
+class ReaderDto(
+    @SerialName("chapter_id") val chapterId: Long,
+    @SerialName("load_time") val loadTime: Long,
+    @SerialName("page_token") val pageToken: String,
 )
 
 @Serializable
-class LiveSearchResponse(
-    val data: String = "",
-)
+class AjaxVarsDto(val nonce: String)
 
 @Serializable
-class PagesResponse(
-    private val data: PagesData? = null,
+class ImagesDto(
+    private val urls: List<String>,
+    private val k: String,
 ) {
-    val urls: List<String> get() = data?.urls ?: emptyList()
+    /** Page links, with [k] in the fragment for the page interceptor. */
+    val pageUrls get() = urls.map { "$it#$k" }
 }
-
-@Serializable
-class PagesData(
-    val urls: List<String> = emptyList(),
-)

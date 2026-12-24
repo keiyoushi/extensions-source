@@ -4,4 +4,9 @@ plugins {
 
 keiyoushi {
     baseVersionCode = 1
+
+    deeplink {
+        path("/manga/.*")
+        path("/genre/..*")
+    }
 }

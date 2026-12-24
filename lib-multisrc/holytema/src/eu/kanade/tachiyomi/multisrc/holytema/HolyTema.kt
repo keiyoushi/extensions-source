@@ -1,7 +1,11 @@
 package eu.kanade.tachiyomi.multisrc.holytema
 
+import android.util.Base64
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
+import keiyoushi.network.call
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
@@ -10,93 +14,111 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.aesCtr
+import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.textOrNull
+import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.Jsoup
-import java.util.Calendar
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import org.jsoup.select.Elements
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 abstract class HolyTema : KeiSource() {
-    override val supportsLatest = false
 
-    // ============================== Popular ==============================
+    private val ajaxUrl get() = "$baseUrl/wp-admin/admin-ajax.php"
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::pageInterceptor)
+
+    override suspend fun getPopularMangaList(page: Int) = getArchive(page, sort = "pop_all")
+
+    override suspend fun getLatestMangaList(page: Int) = getArchive(page)
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getArchive(
+        page,
+        query,
+        filters.firstInstanceOrNull<SortFilter>()?.selected ?: "latest",
+        filters.firstInstanceOrNull<TypeFilter>()?.checked.orEmpty(),
+        filters.firstInstanceOrNull<StatusFilter>()?.checked.orEmpty(),
+        filters.firstInstanceOrNull<GenreFilter>()?.checked.orEmpty(),
+    )
+
+    private suspend fun getArchive(
+        page: Int,
+        query: String = "",
+        sort: String = "latest",
+        types: List<String> = emptyList(),
+        statuses: List<String> = emptyList(),
+        genres: List<String> = emptyList(),
+    ): MangasPage {
         val form = FormBody.Builder()
             .add("action", "filter_manga_archive")
+            .add("search", query.trim())
+            .add("sort", sort)
             .add("paged", page.toString())
+            .apply {
+                // The fourth type is novels, which are text only
+                types.ifEmpty { listOf("manhwa", "manga", "manhua") }.forEach { add("types[]", it) }
+                statuses.forEach { add("statuses[]", it) }
+                genres.forEach { add("genres[]", it) }
+            }
             .build()
-
-        val referer = "$baseUrl/manga/?m_orderby=views"
-        val popularHeaders = headers.newBuilder().set("Referer", referer).build()
-        return parseAjaxMangaList(client.post("$baseUrl/wp-admin/admin-ajax.php", popularHeaders, Fetch.XHR, form))
+        val archive = client.post(ajaxUrl, Fetch.XHR.from("$baseUrl/manga/"), form).parseAs<AjaxDto<ArchiveDto>>().data
+        return MangasPage(Jsoup.parseBodyFragment(archive.content, baseUrl).select(".manga-card-v2").toSMangas(), archive.hasNextPage)
     }
 
-    // ============================== Latest ===============================
+    private fun Elements.toSMangas() = filter { it.selectFirst(".mc-badge-novel") == null }.map { card ->
+        val link = card.selectFirst(".mc-title a")!!
+        SManga(
+            url = getUrlWithoutDomain(link.absUrl("href")),
+            title = link.text(),
+            thumbnailUrl = card.selectFirst(".mc-image-box img")?.absUrl("src"),
+        )
+    }
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
-
-    // ============================== Search ===============================
-
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isNotEmpty()) {
-            val form = FormBody.Builder()
-                .add("action", "holy_live_search")
-                .add("keyword", query)
-                .build()
-
-            val dto = client.post("$baseUrl/wp-admin/admin-ajax.php", fetch = Fetch.XHR, body = form).parseAs<LiveSearchResponse>()
-            val document = Jsoup.parseBodyFragment(dto.data, baseUrl)
-            val mangas = document.select("a.holy-live-result-item").map { element ->
-                SManga.create().apply {
-                    setUrlWithoutDomain(element.absUrl("href"))
-                    title = element.select("span").text()
-                    thumbnailUrl = element.select("img").attr("abs:src")
-                }
-            }
-            return MangasPage(mangas, false)
+    // Genre and type links; series and chapter links go to getMangaByUrl
+    override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
+        val (section, slug) = url.sitePath ?: return MangasPage(emptyList(), false)
+        return when {
+            section == "genre" -> getArchive(page, genres = listOf(slug))
+            section == "webtoon" -> getArchive(page, types = listOf("manhwa"))
+            section == "manhua" -> getArchive(page, types = listOf("manhua"))
+            section == "manga" && slug.isEmpty() -> getArchive(page)
+            else -> super.getMangasByUrl(url, page)
         }
-
-        val genres = filters.firstInstanceOrNull<GenreFilter>()?.state?.filter { it.state }?.map { it.id } ?: emptyList()
-        val types = filters.firstInstanceOrNull<TypeFilter>()?.state?.filter { it.state }?.map { it.id } ?: emptyList()
-        val statuses = filters.firstInstanceOrNull<StatusFilter>()?.state?.filter { it.state }?.map { it.id } ?: emptyList()
-
-        val form = FormBody.Builder()
-            .add("action", "filter_manga_archive")
-            .add("paged", page.toString())
-
-        genres.forEach { form.add("genres[]", it) }
-        types.forEach { form.add("types[]", it) }
-        statuses.forEach { form.add("statuses[]", it) }
-
-        return parseAjaxMangaList(client.post("$baseUrl/wp-admin/admin-ajax.php", fetch = Fetch.XHR, body = form.build()))
     }
 
-    private fun parseAjaxMangaList(response: Response): MangasPage {
-        val dto = response.parseAs<AjaxResponse>()
-        val document = Jsoup.parseBodyFragment(dto.htmlContent, baseUrl)
-        val mangas = document.select(".manga-card-v2").map { element ->
-            SManga.create().apply {
-                val titleLink = element.selectFirst(".mc-title a")
-                if (titleLink != null) {
-                    setUrlWithoutDomain(titleLink.absUrl("href"))
-                    title = titleLink.text()
-                } else {
-                    val imageBox = element.selectFirst(".mc-image-box")!!
-                    setUrlWithoutDomain(imageBox.attr("abs:data-href"))
-                    title = imageBox.selectFirst("img")!!.attr("alt")
-                }
-                thumbnailUrl = element.selectFirst(".mc-image-box img")?.attr("abs:src")
-            }
-        }
-        return MangasPage(mangas, dto.hasNext)
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        val (section, slug) = url.sitePath ?: return null
+        if (section != "manga" || slug.isEmpty()) return null
+        return getMangaUpdate(SManga(url = "/manga/$slug/", title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    // ============================== Details ==============================
+    private val HttpUrl.sitePath get() = pathSegments.takeIf { host.removePrefix("www.") == baseUrl.toHttpUrl().host }
+        ?.let { it[0] to it.getOrElse(1) { "" } }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -104,120 +126,189 @@ abstract class HolyTema : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-
-        manga.apply {
-            title = document.selectFirst("h1.hs-title")?.text() ?: throw Exception("Manga başlığı bulunamadı")
-            // the cover <img> is a locked placeholder for guests, og:image always has the real cover
-            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
-            author = document.selectFirst(".hs-info-row:contains(Yazar) .val")?.text()
-            artist = document.selectFirst(".hs-info-row:contains(Çizer) .val")?.text()
-            genres = document.select(".hs-genres a").map { it.text() }
-            status = when (document.selectFirst(".hs-info-row:contains(Durum) .hs-pill")?.text()?.lowercase()) {
-                "devam ediyor" -> SManga.Status.ONGOING
-                "tamamlandı", "final" -> SManga.Status.COMPLETED
-                else -> SManga.Status.UNKNOWN
-            }
-            description = document.selectFirst(".hs-summary-content")?.text()
-        }
-
-        val chapterList = document.select(".manga-chapter-list-wrap .ch-list-item").map { element ->
-            SChapter.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                val chapterName = element.selectFirst(".ch-title")?.ownText() ?: throw Exception("Bölüm adı bulunamadı")
-                name = if (element.hasClass("ch-locked")) "🔒 $chapterName" else chapterName
-                dateUpload = parseRelativeDate(element.selectFirst(".ch-date")?.text() ?: "")
-            }
-        }
-
-        return SMangaUpdate(manga, chapterList)
+        val document = getSeries(manga)
+        return SMangaUpdate(document.toSManga(manga), document.toSChapters())
     }
 
-    // =============================== Pages ===============================
+    override val supportsRelatedMangas = true
+
+    override suspend fun getRelatedMangaList(manga: SManga) = getSeries(manga).select(".hs-similar .manga-card-v2").toSMangas()
+
+    private suspend fun getSeries(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+
+    private fun Document.toSManga(manga: SManga): SManga {
+        val title = selectFirst("h1.hs-title")!!.text()
+        val type = info("Tür")
+        val badge = selectFirst(".hs-badge")?.text()?.lowercase(TURKISH).orEmpty()
+        val votes = selectFirst(".vote-count")?.count()
+        return SManga(
+            url = manga.url,
+            title = title,
+            altTitles = selectFirst(".hs-subtitle")?.text().orEmpty().split(", ").filter { it.isNotEmpty() && it != title },
+            // Holy Scans shows guests a padlock instead of its covers
+            thumbnailUrl = selectFirst(".hs-cover img:not([src$=locked-cover.png])")?.absUrl("src") ?: manga.thumbnailUrl,
+            author = info("Yazar"),
+            artist = info("Çizer"),
+            status = when {
+                "bırakıl" in badge -> SManga.Status.DROPPED
+                "sezon finali" in badge -> SManga.Status.ON_HIATUS
+                selectFirst(".hs-pill.completed") != null -> SManga.Status.COMPLETED
+                selectFirst(".hs-pill.ongoing") != null -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = when (type) {
+                "Webtoon" -> "ko"
+                "Manga" -> "ja"
+                "Manhua" -> "zh"
+                else -> null
+            },
+            contentRating = selectFirst("[id$=AdultPopup]")?.let { SManga.ContentRating.Adults },
+            rating = votes?.takeIf { it > 0 }?.let { SManga.Rating.of(selectFirst(".rating-val")?.text()?.toDoubleOrNull(), max = 5, votes = it) },
+            // The summary ends with the site's own advertising, under its own heading
+            description = MarkdownDescription.Builder()
+                .description(selectFirst(".hs-summary-content")?.apply { select("h3, h3 ~ *").remove() })
+                .build(),
+            genres = listOfNotNull(type) + select(".hs-genres a").eachText(),
+            extraInfo = listOf(SManga.ExtraInfo("Çıkış Yılı", info("Çıkış Yılı"))),
+            stats = SManga.Stats(views = stat("Görüntülenme"), followers = stat("Kütüphane")),
+        )
+    }
+
+    private fun Document.info(label: String) = selectFirst(".hs-info-row > .lbl:contains($label) + *")?.textOrNull()
+
+    private fun Document.stat(label: String) = selectFirst(".hs-stat-row > .lbl:contains($label) + *")?.count()
+
+    // Numbers are written 52.144
+    private fun Element.count() = text().filter(Char::isDigit).toLongOrNull()
+
+    private fun Document.toSChapters(): List<SChapter> {
+        val membersOnly = selectFirst("[id$=-private-overlay]") != null
+        val chapters = select("#manga-chapter-list .ch-list-item")
+        // The page tells when the oldest locked chapter opens to everyone
+        val opening = OPENING_DATE.tryParseDateTime(selectFirst(".hs-cd-date")?.text(), ISTANBUL)
+        val nextOpening = chapters.lastOrNull { it.hasClass("ch-locked") }.takeIf { opening > 0 }
+        return chapters.map { chapter ->
+            SChapter(
+                url = getUrlWithoutDomain(chapter.absUrl("href")),
+                name = chapter.selectFirst(".ch-title")!!.ownText(),
+                dateUpload = parseRelativeDate(chapter.selectFirst(".ch-date")?.text()),
+                thumbnail = chapter.selectFirst("img.ch-thumb")?.let { SChapter.Thumbnail(it.absUrl("src")) },
+                contentAccess = when {
+                    membersOnly -> SChapter.ContentAccess.Locked
+                    chapter === nextOpening -> SChapter.ContentAccess.Scheduled(Instant.fromEpochMilliseconds(opening))
+                    chapter.hasClass("ch-locked") -> SChapter.ContentAccess.Locked
+                    else -> SChapter.ContentAccess.Open
+                },
+                note = chapter.selectFirst(".ch-coin-price")?.let { "${it.text()} coin" },
+                stats = SChapter.Stats(views = chapter.selectFirst(".ch-views")?.count()),
+            )
+        }
+    }
+
+    // "YENİ" for the latest ones, then "3 gün önce", "2 hafta önce", "6 ay önce"
+    private fun parseRelativeDate(date: String?): Long {
+        val now = ZonedDateTime.now()
+        val (count, unit) = date?.split(' ')?.takeIf { it.size > 1 } ?: return if (date == "YENİ") now.toInstant().toEpochMilli() else 0
+        val age = count.toLongOrNull() ?: return 0
+        return when (unit) {
+            "dakika" -> now.minusMinutes(age)
+            "saat" -> now.minusHours(age)
+            "gün" -> now.truncatedTo(ChronoUnit.DAYS).minusDays(age)
+            "hafta" -> now.truncatedTo(ChronoUnit.DAYS).minusWeeks(age)
+            "ay" -> now.truncatedTo(ChronoUnit.DAYS).minusMonths(age)
+            "yıl" -> now.truncatedTo(ChronoUnit.DAYS).minusYears(age)
+            else -> return 0
+        }.toInstant().toEpochMilli()
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val (chapterUrl, documentHtml) = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).use {
-            it.request.url.toString() to it.body.string()
-        }
+        val chapterUrl = getChapterUrl(chapter)
+        val request = imagesRequest(chapterUrl, client.call(chapterRequest(chapterUrl))) ?: return emptyList()
+        return client.call(request).parseAs<AjaxDto<ImagesDto>>().data.pageUrls.mapIndexed { index, url -> Page(index, chapter.url, url) }
+    }
 
-        val chapterId = CHAPTER_ID_REGEX.find(documentHtml)?.groupValues?.get(1)
-            ?: throw Exception("Bu bölüm kilitli (VIP/coin), WebView üzerinden açın")
-        val loadTime = LOAD_TIME_REGEX.find(documentHtml)?.groupValues?.get(1)
-            ?: throw Exception("load_time bulunamadı")
-        val pageToken = PAGE_TOKEN_REGEX.find(documentHtml)?.groupValues?.get(1)
-            ?: throw Exception("page_token bulunamadı")
-        val nonce = NONCE_REGEX.find(documentHtml)?.groupValues?.get(1)
-            ?: throw Exception("nonce bulunamadı")
+    override fun getImageRequest(page: Page): Request {
+        val chapterUrl = getChapterUrl(SChapter(page.url, name = ""))
+        return super.getImageRequest(page).newBuilder()
+            .fetch(Fetch.XHR.from(chapterUrl))
+            .tag(ReaderPage::class.java, ReaderPage(chapterUrl))
+            .build()
+    }
 
+    /** Tells the interceptor which chapter a page belongs to. */
+    private class ReaderPage(val chapterUrl: String)
+
+    private fun chapterRequest(chapterUrl: String) = Request.Builder().url(chapterUrl).headers(headers).fetch(Fetch.DOCUMENT).build()
+
+    // Null for a chapter to unlock or kept for members
+    private fun imagesRequest(chapterUrl: String, page: Response): Request? {
+        val html = page.body.string()
+        if ("-private-overlay\"" in html) return null
+        val (site, data) = READER.find(html)?.destructured ?: return null
+        val reader = data.parseAs<ReaderDto>()
         val form = FormBody.Builder()
-            .add("action", "holy_get_chapter_images")
-            .add("nonce", nonce)
-            .add("chapter_id", chapterId)
-            .add("load_time", loadTime)
-            .add("page_token", pageToken)
+            .add("action", "${site}_get_chapter_images")
+            .add("nonce", AJAX_VARS.find(html)!!.groupValues[1].parseAs<AjaxVarsDto>().nonce)
+            .add("chapter_id", reader.chapterId.toString())
+            .add("load_time", reader.loadTime.toString())
+            .add("page_token", reader.pageToken)
+            .add("enc", "1")
             .build()
-
-        val ajaxHeaders = headers.newBuilder()
-            .set("Referer", chapterUrl)
-            .set("X-Requested-With", "XMLHttpRequest")
-            .build()
-
-        val dto = client.post("$baseUrl/wp-admin/admin-ajax.php", ajaxHeaders, Fetch.XHR, form).parseAs<PagesResponse>()
-        return dto.urls.mapIndexed { i, url ->
-            Page(i, url = chapter.url, imageUrl = url)
-        }
+        return Request.Builder().url(ajaxUrl).headers(headers).post(form).fetch(Fetch.XHR.from(chapterUrl)).build()
     }
 
-    override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
-        .header("Referer", baseUrl + page.url)
-        .build()
-
-    // ============================== Filters ==============================
-
-    override fun getFilterList(data: JsonElement?) = FilterList(
-        GenreFilter(getGenreList()),
-        TypeFilter(getTypeList()),
-        StatusFilter(getStatusList()),
-    )
-
-    // ============================= Utilities =============================
-
-    private fun parseRelativeDate(dateStr: String): Long {
-        val now = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
+    // The app keeps the page list of a chapter for longer than its links work
+    protected fun pageInterceptor(chain: Interceptor.Chain): Response {
+        var request = chain.request()
+        val file = request.url.queryParameter("p") ?: return chain.proceed(request)
+        var response = chain.proceed(request)
+        if (response.code == 410) {
+            response.close()
+            val pageUrl = chain.renewedPageUrls(request.tag(ReaderPage::class.java)!!.chapterUrl).first { it.queryParameter("p") == file }
+            request = request.newBuilder().url(pageUrl).build()
+            response = chain.proceed(request)
         }
-        val lowerDate = dateStr.lowercase()
-        return when {
-            lowerDate.contains("yeni") || lowerDate.contains("bugün") ||
-                lowerDate.contains("saat") || lowerDate.contains("dakika") -> Calendar.getInstance().timeInMillis
-            lowerDate.contains("dün") -> now.apply { add(Calendar.DAY_OF_YEAR, -1) }.timeInMillis
-            lowerDate.contains("gün") -> {
-                val days = lowerDate.substringBefore(" ").toIntOrNull() ?: 0
-                now.apply { add(Calendar.DAY_OF_YEAR, -days) }.timeInMillis
-            }
-            lowerDate.contains("hafta") -> {
-                val weeks = lowerDate.substringBefore(" ").toIntOrNull() ?: 0
-                now.apply { add(Calendar.DAY_OF_YEAR, -(weeks * 7)) }.timeInMillis
-            }
-            lowerDate.contains("ay") -> {
-                val months = lowerDate.substringBefore(" ").toIntOrNull() ?: 0
-                now.apply { add(Calendar.MONTH, -months) }.timeInMillis
-            }
-            lowerDate.contains("yıl") -> {
-                val years = lowerDate.substringBefore(" ").toIntOrNull() ?: 0
-                now.apply { add(Calendar.YEAR, -years) }.timeInMillis
-            }
-            else -> 0L
-        }
+        if (!response.isSuccessful || request.url.queryParameter("e") != "1") return response
+        val chapterKey = Base64.decode(request.url.fragment, Base64.DEFAULT)
+        return response.aesDecrypt(aesCtr(file.hmacSha256(chapterKey), ByteArray(16)))
     }
+
+    // Last renewed chapter, so its other pages need no further request
+    private var renewed: RenewedChapter? = null
+
+    // Links work for half an hour; renewed ones are reused for 10 minutes of it
+    @Synchronized
+    private fun Interceptor.Chain.renewedPageUrls(chapterUrl: String): List<HttpUrl> {
+        renewed?.takeIf { it.chapterUrl == chapterUrl && it.fetched.elapsedNow() < 10.minutes }?.let { return it.pageUrls }
+        val request = imagesRequest(chapterUrl, load(chapterRequest(chapterUrl))) ?: throw HttpException(403)
+        val pageUrls = load(request).parseAs<AjaxDto<ImagesDto>>().data.pageUrls.map { it.toHttpUrl() }
+        renewed = RenewedChapter(chapterUrl, TimeSource.Monotonic.markNow(), pageUrls)
+        return pageUrls
+    }
+
+    private class RenewedChapter(val chapterUrl: String, val fetched: TimeMark, val pageUrls: List<HttpUrl>)
+
+    private fun Interceptor.Chain.load(request: Request): Response {
+        val response = proceed(request)
+        if (response.isSuccessful) return response
+        response.close()
+        throw HttpException(response.code)
+    }
+
+    override val supportsFilterFetching = true
+
+    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/manga/", Fetch.DOCUMENT).asJsoup()
+        .select("#genre-filters .filter-item:not([data-slug=all])")
+        .map { GenreDto(it.text(), it.attr("data-slug")) }
+        .toJsonElement()
+
+    override fun getFilterList(data: JsonElement?) = getFilters(data?.parseAs<List<GenreDto>>())
 
     companion object {
-        private val CHAPTER_ID_REGEX = Regex(""""chapter_id"\s*:\s*(\d+)""")
-        private val LOAD_TIME_REGEX = Regex(""""load_time"\s*:\s*(\d+)""")
-        private val PAGE_TOKEN_REGEX = Regex(""""page_token"\s*:\s*"([^"]+)"""")
-        private val NONCE_REGEX = Regex(""""nonce"\s*:\s*"([^"]+)"""")
+        private val TURKISH = Locale.forLanguageTag("tr")
+        private val ISTANBUL = ZoneId.of("Europe/Istanbul")
+        private val OPENING_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", TURKISH)
+        private val READER = Regex("""window\.(\w+)ChapterData\s*=\s*(\{.+?\});""")
+        private val AJAX_VARS = Regex("""var \w+_ajax_vars\s*=\s*(\{.+?\});""")
     }
 }
