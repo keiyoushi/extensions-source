@@ -52,7 +52,7 @@ abstract class Mkzhan : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}/"
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (!url.host.endsWith("mkzhan.com")) return null
+        if (url.topPrivateDomain() != baseUrl.toHttpUrl().topPrivateDomain()) return null
         val id = url.pathSegments.first().takeIf { it.toIntOrNull() != null } ?: return null
         return getMangaUpdate(SManga(url = id, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
