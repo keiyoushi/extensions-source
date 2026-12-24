@@ -67,15 +67,16 @@ abstract class YuriOnAir : MadaraNoAjax() {
         return FilterList(
             buildList {
                 add(SortFilter(intl["order_by_filter_title"], orderByFilterOptions))
+                add(TypeFilter())
+                if (genres.isNotEmpty()) {
+                    add(GenreFilter(intl["genre_filter_title"], genres.map { it.name to it.slug }))
+                    add(AllGenresFilter())
+                }
+                add(StatusFilter(intl["status_filter_title"], statusFilterOptions))
+                add(AdultFilter(intl["adult_content_filter_title"], adultFilterOptions))
                 add(TextFilter(intl["author_filter_title"], "wp-manga-author"))
                 add(TextFilter(intl["artist_filter_title"], "wp-manga-artist"))
                 add(TextFilter(intl["year_filter_title"], "wp-manga-release"))
-                add(StatusFilter(intl["status_filter_title"], statusFilterOptions))
-                add(AdultFilter(intl["adult_content_filter_title"], adultFilterOptions))
-                if (genres.isNotEmpty()) {
-                    add(GenreConditionFilter(intl["genre_condition_filter_title"], genreConditionFilterOptions))
-                    add(GenreFilter(intl["genre_filter_title"], genres.map { it.name to it.slug }))
-                }
             },
         )
     }

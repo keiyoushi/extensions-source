@@ -15,7 +15,21 @@ internal class SortFilter(name: String, options: List<Pair<String, String>>) : O
 
 internal class AdultFilter(name: String, options: List<Pair<String, String>>) : OptionFilter(name, options)
 
-internal class GenreConditionFilter(name: String, options: List<Pair<String, String>>) : OptionFilter(name, options)
+internal class TypeFilter :
+    OptionFilter(
+        "Tipo",
+        listOf(
+            "Todos" to "",
+            "Mangá" to "manga",
+            "Manhwa" to "manhwa",
+            "Manhua" to "manhua",
+            "HQ" to "hq",
+            "Comic" to "comic",
+            "Doujinshi" to "doujin",
+        ),
+    )
+
+internal class AllGenresFilter : Filter.CheckBox("Exigir todos os gêneros marcados")
 
 internal class TagCheckBox(name: String, val value: String) : Filter.CheckBox(name)
 
@@ -31,6 +45,7 @@ internal class GenreFilter(name: String, options: List<Pair<String, String>>) : 
 internal fun FilterList.narrows() = any {
     when (it) {
         is TextFilter -> it.state.isNotBlank()
+        is TypeFilter -> it.value().isNotEmpty()
         is AdultFilter -> it.value().isNotEmpty()
         is TagGroup -> it.checked().isNotEmpty()
         else -> false
@@ -45,9 +60,17 @@ internal fun FormBody.Builder.addFilters(filters: FilterList) {
     val genres = filters.firstInstanceOrNull<GenreFilter>()?.checked().orEmpty()
     if (genres.isNotEmpty()) {
         addTaxonomy("wp-manga-genre", "slug", genres)
-        if (filters.firstInstanceOrNull<GenreConditionFilter>()?.value() == "1") {
+        if (filters.firstInstanceOrNull<AllGenresFilter>()?.state == true) {
             add("vars[tax_query][wp-manga-genre][operator]", "AND")
         }
+    }
+
+    // Free text on the site, so match part of it
+    val type = filters.firstInstanceOrNull<TypeFilter>()?.value().orEmpty()
+    if (type.isNotEmpty()) {
+        add("vars[meta_query][type][key]", "_wp_manga_type")
+        add("vars[meta_query][type][value]", type)
+        add("vars[meta_query][type][compare]", "LIKE")
     }
 
     val statuses = filters.firstInstanceOrNull<StatusFilter>()?.checked().orEmpty()
