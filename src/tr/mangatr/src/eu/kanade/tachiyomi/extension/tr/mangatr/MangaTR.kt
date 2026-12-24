@@ -17,12 +17,13 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.runWebView
+import keiyoushi.utils.sha256
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonRequestBody
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -36,7 +37,7 @@ import org.jsoup.nodes.Element
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Clock
 
 @Source
 abstract class MangaTR : KeiSource() {
@@ -49,7 +50,7 @@ abstract class MangaTR : KeiSource() {
         rateLimit(2)
     }
 
-    private val reader15Headers get() = headersBuilder()
+    private val ajaxHeaders get() = headersBuilder()
         .set("X-Requested-With", "XMLHttpRequest")
         .build()
 
@@ -100,7 +101,7 @@ abstract class MangaTR : KeiSource() {
         // Pages without results have no card list to load
         if (document.selectFirst("#mtr15-cat-root") == null) return document
         val reader = document.reader15()
-        val response = client.post("$baseUrl/app/manga/api/reader15-cat-data.php", reader15Headers, Fetch.XHR.from(url), reader.cardsBody())
+        val response = client.post("$baseUrl/app/manga/api/reader15-cat-data.php", ajaxHeaders, Fetch.XHR.from(url), reader.cardsBody())
         return Jsoup.parseBodyFragment(reader.decodeCards(response.body.bytes()), "$baseUrl/")
     }
 
@@ -161,9 +162,10 @@ abstract class MangaTR : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val url = getMangaUrl(manga)
-        val document = if (fetchChapters) loadSeries(url) else client.get(url, Fetch.DOCUMENT).asJsoup()
-        val chapterList = if (fetchChapters) document.chapterList() else chapters
-        return SMangaUpdate(document.mangaDetails(manga.url), chapterList)
+        return SMangaUpdate(
+            manga = { client.get(url, Fetch.DOCUMENT).asJsoup().mangaDetails(manga.url) },
+            chapters = { if (fetchChapters) getChapterList(url.toHttpUrl()) else chapters },
+        )
     }
 
     private fun Document.mangaDetails(url: String): SManga {
@@ -192,24 +194,35 @@ abstract class MangaTR : KeiSource() {
 
     private fun Document.infoRow(label: String): String? = selectFirst(".bento-info-row:has(.bento-info-label:contains($label)) .bento-info-value")?.textOrNull()
 
-    // The initial HTML only previews the latest chapters. Wait for the site's full list and pagination.
-    private suspend fun loadSeries(url: String): Document {
-        val html = runWebView<String>(timeout = 60.seconds) {
-            loadUrl(url)
-            poll {
-                evaluateJs(CHAPTER_SCRIPT) { result ->
-                    if (result != "null") resolve(result.parseAs())
-                }
-            }
-        }
-        return Jsoup.parse(html, url)
-    }
+    // The endpoint the series page itself fills and extends its chapter list with
+    private suspend fun getChapterList(url: HttpUrl): List<SChapter> {
+        val slug = url.pathSegments.last().removePrefix("manga-").removeSuffix(".html")
+        val chapters = mutableListOf<SChapter>()
+        var offset = 0
+        while (true) {
+            val timestamp = Clock.System.now().epochSeconds
+            val body = FormBody.Builder()
+                .add("manga", slug)
+                .add("tur", "")
+                .add("offset", offset.toString())
+                .add("_t", timestamp.toString())
+                .add("_sig", "${slug}_${SIGNATURE_SEED}_$timestamp".sha256().toHexString())
+                .build()
+            val page = client.post("$baseUrl/cek/fetch_pages_manga.php", ajaxHeaders, Fetch.XHR.from(url), body)
+                .use { Jsoup.parse(it.body.byteStream(), null, "$baseUrl/") }
 
-    private fun Document.chapterList(): List<SChapter> {
-        if (selectFirst("#results .empty-state:contains(Türkçe basım)") != null) {
-            throw Exception("Türkçe basımı olduğu için bu seri sitede yayımlanmıyor")
+            val cards = page.select("article.bento-ep-card")
+            if (offset == 0 && cards.isEmpty() && page.selectFirst(".empty-state:contains(Türkçe basım)") != null) {
+                throw Exception("Türkçe basımı olduğu için bu seri sitede yayımlanmıyor")
+            }
+            chapters += cards.map(::chapterFromElement)
+            val batch = if (offset == 0) FIRST_BATCH else BATCH
+            // Only the first and last responses carry the flag
+            val more = page.selectFirst("#has-more-chapters")?.attr("value")?.let { it == "1" } ?: (cards.size >= batch)
+            if (cards.isEmpty() || !more) break
+            offset += batch
         }
-        return select("#results article.bento-ep-card").map(::chapterFromElement).distinctBy { it.url }
+        return chapters.distinctBy { it.url }
     }
 
     // Stored urls keep the href's query (?fs_done=1), as earlier versions stored them
@@ -270,7 +283,7 @@ abstract class MangaTR : KeiSource() {
 
     private suspend fun fetchPanels(chapterUrl: HttpUrl, ticket: String, sid: String): List<Reader15.Panel>? {
         val reader = Reader15(ticket, sid)
-        client.post("$baseUrl/reader/panel/", reader15Headers, Fetch.XHR.from(chapterUrl), reader.panelBody(), ensureSuccess = false).use { response ->
+        client.post("$baseUrl/reader/panel/", ajaxHeaders, Fetch.XHR.from(chapterUrl), reader.panelBody(), ensureSuccess = false).use { response ->
             if (response.code == 403) return null
             if (!response.isSuccessful) throw HttpException(response.code)
             return reader.decodePanels(response.body.bytes())
@@ -340,21 +353,11 @@ abstract class MangaTR : KeiSource() {
         private const val SITE_CHANGED = "Site yapısı değişmiş; eklentinin güncellenmesi gerekiyor."
         private const val PAGE_FAILED = "Sayfa yüklenemedi; bölümü yeniden açıp tekrar deneyin."
         private const val IMAGE_HOST = "image.mngtr.site"
-        private val CHAPTER_SCRIPT = """
-            (() => {
-                const results = document.querySelector('#results');
-                if (!results || results.classList.contains('is-loading')) return null;
-                if (results.querySelector('.empty-state')) return document.body.outerHTML;
-                if (!results.querySelector('#has-more-chapters') || document.querySelector('#loading-div')?.offsetHeight) return null;
-                const more = document.querySelector('#btn-load-more');
-                if (more?.offsetHeight) {
-                    more.click();
-                    return null;
-                }
-                return document.body.outerHTML;
-            })()
-        """.trimIndent()
 
+        // Sum of --mdx-white and --mdx-black in the site's stylesheet, which its script signs with
+        private const val SIGNATURE_SEED = 111111
+        private const val FIRST_BATCH = 20
+        private const val BATCH = 100
         private const val PANEL_SIZE = 3
         private const val MAX_PANELS = 64
     }
