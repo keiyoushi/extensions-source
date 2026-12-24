@@ -4,10 +4,13 @@ import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readIntBigEndian
+import keiyoushi.utils.sha256
 import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -22,7 +25,8 @@ class ChallengeInterceptor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
-        if (originalRequest.header(CHALLENGE_BYPASSED_HEADER) == "1") {
+        // Images come from a CDN without the challenge, and are too big to read into a string
+        if (originalRequest.header(CHALLENGE_BYPASSED_HEADER) == "1" || originalRequest.url.host != baseUrl.toHttpUrl().host) {
             return chain.proceed(originalRequest)
         }
 
@@ -83,17 +87,13 @@ class ChallengeInterceptor(
         val challengeStr = CHALLENGE_REGEX.find(body)?.groupValues?.getOrNull(1)
             ?: throw IOException("Challenge payload not found")
         val challenge = challengeStr.parseAs<Challenge>()
-        val solution = solve(challenge.arg1, challenge.arg2, challenge.arg3)
+        val nonce = solve(challenge.token, challenge.difficulty)
         val challengeHeaders = headers.newBuilder()
-            .add("Content-Type", "application/x-www-form-urlencoded")
-            .add("x-challange-token", challenge.tk)
-            .add("x-challange-arg1", challenge.arg1)
-            .add("x-challange-arg2", challenge.arg2)
-            .add("x-challange-arg3", challenge.arg3)
-            .add("x-challange-arg4", solution)
+            .set("Content-Type", "application/x-www-form-urlencoded")
+            .add("x-challange-token", challenge.token)
+            .add("x-challange-nonce", nonce.toString())
             .build()
 
-        Thread.sleep(CHALLENGE_DELAY_MS)
         client.newCall(
             Request.Builder()
                 .url("$baseUrl/")
@@ -110,29 +110,16 @@ class ChallengeInterceptor(
             }
     }
 
-    private fun solve(arg1: String, arg2: String, op: String): String {
-        val left = arg1.toLong(16).toDouble()
-        val right = arg2.toLong(16).toDouble()
-
-        val result = when (op) {
-            "a" -> left / right
-            "b" -> left * right
-            "c" -> left - right
-            "d" -> left + right
-            else -> throw IOException("Unknown challenge op: $op")
-        }
-
-        return if (result == result.toLong().toDouble()) {
-            result.toLong().toString()
-        } else {
-            result.toString()
-        }
+    // Proof of work from /challange.js: the first nonce whose SHA-256("$token:$nonce")
+    // starts with `difficulty` zero bits.
+    private fun solve(token: String, difficulty: Int): Int {
+        val shift = 32 - difficulty
+        return generateSequence(0) { it + 1 }.first { "$token:$it".sha256().readIntBigEndian(0).toUInt() shr shift == 0u }
     }
 
     companion object {
         private val CHALLENGE_REGEX = """_challange = (.+?);""".toRegex()
         private val REQUIRED_API_COOKIES = setOf("XSRF-TOKEN", "manga_tube_beta_session", "__mtbpass")
         private const val CHALLENGE_BYPASSED_HEADER = "X-MangaTube-Challenge-Bypassed"
-        private const val CHALLENGE_DELAY_MS = 1_000L
     }
 }

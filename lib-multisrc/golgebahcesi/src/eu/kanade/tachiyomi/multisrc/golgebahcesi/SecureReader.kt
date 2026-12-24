@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.golgebahcesi
+package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
 import android.util.Base64
 import keiyoushi.lib.ece.Ece

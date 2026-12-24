@@ -1,53 +1,83 @@
-package eu.kanade.tachiyomi.extension.tr.golgebahcesi
+package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
+import kotlin.time.Instant
+
+// Set in the memo of the series some sites only open to signed in users
+internal const val AGE_RESTRICTED = "ageRestricted"
 
 @Serializable
 class SeriesDto(
-    val slug: String,
-    val title: String,
-    val alternativeTitles: List<String> = emptyList(),
-    val description: String?,
-    val coverImage: String?,
-    val cover: String?,
-    val rating: Float?,
-    val ratingCount: Int?,
-    val type: String?,
-    val status: String?,
-    val genres: List<String>,
-    val author: String?,
-    val artist: String?,
+    private val slug: String,
+    private val title: String,
+    private val alternativeTitles: List<String> = emptyList(),
+    private val englishTitle: String?,
+    private val description: String?,
+    private val coverImage: String?,
+    private val cover: String?,
+    private val bannerImage: String?,
+    private val rating: Double?,
+    private val ratingCount: Int?,
+    private val viewCount: Long?,
+    private val followerCount: Long?,
+    private val type: String?,
+    private val status: String?,
+    private val genres: List<String>,
+    private val author: String?,
+    private val artist: String?,
+    private val isAdult: Boolean = false,
+    private val isEcchi: Boolean = false,
 ) {
-    fun toSManga() = SManga(
+    fun toSManga(apiUrl: HttpUrl) = SManga(
         url = slug,
         title = title,
-        thumbnailUrl = coverImage ?: cover,
+        altTitles = listOfNotNull(englishTitle) + alternativeTitles,
+        thumbnailUrl = apiUrl.absolute(coverImage ?: cover),
+        banner = apiUrl.absolute(bannerImage),
         author = author?.ifEmpty { null },
         artist = artist?.ifEmpty { null },
         status = parseStatus(status),
+        originalLanguage = when (type) {
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            "MANGA" -> "ja"
+            else -> null
+        },
+        contentRating = when {
+            isAdult -> SManga.ContentRating.Adults
+            isEcchi -> SManga.ContentRating.Mature
+            else -> null
+        },
+        rating = SManga.Rating.of(rating?.takeIf { ratingCount != 0 }, max = 10, votes = ratingCount),
+        description = MarkdownDescription.Builder().description(description).build(),
         genres = buildGenre(genres, type),
-        description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { ratingCount != 0 }, votes = ratingCount)
-            .description(description)
-            .altTitles(alternativeTitles, "Alternatif Adlar")
-            .build(),
+        stats = SManga.Stats(views = viewCount, followers = followerCount),
+        memo = buildJsonObject { if (isAdult || isEcchi) put(AGE_RESTRICTED, true) },
     )
 
     private fun parseStatus(status: String?): SManga.Status = when (status) {
         "ONGOING" -> SManga.Status.ONGOING
         "COMPLETED" -> SManga.Status.COMPLETED
         "HIATUS" -> SManga.Status.ON_HIATUS
-        "DROPPED" -> SManga.Status.CANCELLED
+        "DROPPED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
     private fun buildGenre(genres: List<String>, type: String?) = (genres + listOfNotNull(type?.lowercase()?.replaceFirstChar { it.uppercase() }))
         .distinctBy { it.lowercase() }
+
+    // Some addresses come without the host
+    private fun HttpUrl.absolute(path: String?) = path?.takeIf { it.isNotEmpty() }?.let { resolve(it)?.toString() }
 }
 
 @Serializable
@@ -66,19 +96,39 @@ class PaginationDto(
 class ChapterDto(
     val id: String,
     val seriesSlug: String,
-    val number: Float,
-    val title: String,
+    private val number: Double,
+    private val title: String,
     val slug: String,
     val pages: List<PageDto>?,
     val deliverySystem: String?,
-    val isLocked: Boolean,
-    val releaseDate: String?,
-    val createdAt: String?,
+    private val isLocked: Boolean,
+    private val lock: LockDto?,
+    val adultLoginRequired: Boolean = false,
+    private val releaseDate: String?,
+    private val createdAt: String?,
+) {
+    fun toSChapter(needsLogin: Boolean) = SChapter(
+        url = "/$id/$seriesSlug/$slug",
+        name = title,
+        number = number,
+        dateUpload = Instant.tryParse(releaseDate ?: createdAt),
+        contentAccess = when {
+            isLocked && lock?.unlockAt != null -> SChapter.ContentAccess.Scheduled(Instant.parse(lock.unlockAt))
+            isLocked || needsLogin -> SChapter.ContentAccess.Locked
+            else -> SChapter.ContentAccess.Open
+        },
+        note = lock?.freeAfter?.let { if (it == 1) "Sonraki bölümde ücretsiz" else "$it bölüm sonra ücretsiz" },
+    )
+}
+
+@Serializable
+class LockDto(
+    val unlockAt: String?,
+    val freeAfter: Int?,
 )
 
 @Serializable
 class PageDto(
-    val index: Int,
     val url: String,
 )
 
@@ -90,7 +140,6 @@ class Recommended(
 @Serializable
 class Genre(
     val name: String,
-    val slug: String,
 )
 
 @Serializable
@@ -123,7 +172,7 @@ class ChallengeRequest(
 
 @Serializable
 class DevidNonce(
-    @SerialName("n") val nonce: String,
+    @SerialName("n") val nonce: String?,
     @SerialName("b") val bits: Int = 0,
     val off: Boolean = false,
 )
