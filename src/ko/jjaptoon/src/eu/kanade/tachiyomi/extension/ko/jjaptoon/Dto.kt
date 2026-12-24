@@ -55,7 +55,7 @@ class SeriesDto(
         val creators = source?.metadata?.creators.orEmpty()
         val ratings = categories.filter { it.isRating }.map { it.name }
         return SManga(
-            url = "/comics/$id",
+            url = id.toString(),
             title = name.trim(),
             altTitles = listOfNotNull(oriName?.trim()).filter { it != name.trim() },
             // The id renews the link, which works for an hour
@@ -140,7 +140,7 @@ class ChapterDto(
     private val sorParams: String?,
 ) {
     fun toSChapter() = SChapter(
-        url = "/reader/$toonId/$ord",
+        url = "$toonId/$ord",
         name = name,
         dateUpload = pubTime ?: 0L,
     )

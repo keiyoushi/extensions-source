@@ -83,7 +83,7 @@ abstract class Jjaptoon : KeiSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotBlank()) {
-            searchUrl(query)
+            "$baseUrl/search".toHttpUrl().newBuilder().addQueryParameter("q", query.trim())
         } else {
             "$baseUrl/comics".toHttpUrl().newBuilder().apply {
                 filters.filterIsInstance<UriPartFilter>().forEach { filter ->
@@ -94,19 +94,14 @@ abstract class Jjaptoon : KeiSource() {
         return client.get(url, Fetch.DOCUMENT).asJsoup().parseNuxt<SeriesListDto>("rows", "total").toMangasPage(page)
     }
 
-    private fun searchUrl(query: String) = "$baseUrl/search".toHttpUrl().newBuilder().addQueryParameter("q", query.trim())
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
         if (url.pathSegments[0] != "comics" && url.pathSegments[0] != "reader") return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
-        return getMangaUpdate(SManga(url = "/comics/$id", title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = id, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    // Series saved before the site changed platform have a number that is now another series'
-    private val SManga.hasOldUrl get() = !url.startsWith("/")
-
-    override fun getMangaUrl(manga: SManga): String = if (manga.hasOldUrl) searchUrl(manga.title).toString() else super.getMangaUrl(manga)
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -114,21 +109,15 @@ abstract class Jjaptoon : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val current = if (manga.hasOldUrl) {
-            getSearchMangaList(1, manga.title, FilterList()).mangas.firstOrNull { it.title == manga.title }
-                ?: error("Title not found on the site")
-        } else {
-            manga
-        }
-        val series = client.get(getMangaUrl(current), Fetch.DOCUMENT).asJsoup().parseSeries()
+        val series = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().parseSeries()
         return SMangaUpdate(series.toSManga(), series.toSChapters())
     }
 
     private fun Document.parseSeries(): SeriesPageDto = parseNuxt("detail", "chapters")
 
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/reader/${chapter.url}"
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        // Chapters saved before the site changed platform have no address on it
-        check(chapter.url.startsWith("/")) { "Refresh the chapter list" }
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         val api = ImageApi(document).also { imageApi = it }
         return document.parseNuxt<ReaderPageDto>("chapter", "firstUrl").chapter.toPages(api.imageUrl)

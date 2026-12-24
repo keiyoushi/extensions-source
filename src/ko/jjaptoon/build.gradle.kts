@@ -15,6 +15,7 @@ keiyoushi {
         baseUrl {
             custom("https://www.jjaptoon011.com")
         }
+        versionId = 2
     }
 
     deeplink {
