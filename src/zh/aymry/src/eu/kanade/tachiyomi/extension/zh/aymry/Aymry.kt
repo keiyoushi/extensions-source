@@ -15,11 +15,14 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getString
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.CookieJar
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -81,7 +84,7 @@ abstract class Aymry : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(document.toSManga(manga.url), document.toSChapters())
+        return SMangaUpdate(document.toSManga(manga.url), document.toSChapters(manga.url))
     }
 
     private fun Document.toSManga(id: String) = SManga(
@@ -100,27 +103,28 @@ abstract class Aymry : KeiSource() {
 
     // Some series are listed from the newest chapter and others from the oldest, but the ids always follow the reading order.
     // The site only dates the last update of the series
-    private fun Document.toSChapters(): List<SChapter> {
+    private fun Document.toSChapters(mangaId: String): List<SChapter> {
         val updated = DATE_FORMAT.tryParseDateTime(selectFirst(".update_time")?.text(), ZONE)
         return select("a.comic-chapter-link")
             .sortedByDescending { it.absUrl("href").toHttpUrl().pathSegments.last().removeSuffix(".html").toInt() }
             .mapIndexed { index, link ->
                 SChapter(
-                    url = link.attr("href").removePrefix("/chapter/").removeSuffix(".html"),
+                    url = link.absUrl("href").toHttpUrl().pathSegments.last().removeSuffix(".html"),
                     name = link.text(),
                     dateUpload = if (index == 0) updated else 0L,
+                    memo = buildJsonObject { put("manga", mangaId) },
                 )
             }
     }
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.url}.html"
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.memo.getString("manga")}/${chapter.url}.html"
 
     // Each page of the reader has "num" of the "count" images of the chapter
     override suspend fun getPageList(chapter: SChapter): List<Page> = coroutineScope {
         val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         val (size, count) = IMAGE_COUNT.find(reader.selectFirst("script:containsData(var read)")!!.data())!!.destructured
         val others = (2..(count.toInt() + size.toInt() - 1) / size.toInt())
-            .map { async { client.get("$baseUrl/chapter/${chapter.url}_$it.html", Fetch.DOCUMENT).asJsoup() } }
+            .map { async { client.get("${getChapterUrl(chapter).removeSuffix(".html")}_$it.html", Fetch.DOCUMENT).asJsoup() } }
             .awaitAll()
         (listOf(reader) + others)
             .flatMap { it.select(".acgn-reader-chapter__item img[src^=http]") }
