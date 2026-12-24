@@ -10,7 +10,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -56,7 +55,7 @@ abstract class KomikIndo : KeiSource() {
     }
 
     private fun Element.toSManga(link: String, title: String = link) = SManga(
-        url = getUrlWithoutDomain(selectFirst(link)!!.absUrl("href")),
+        url = "/komik/${selectFirst(link)!!.absUrl("href").toHttpUrl().pathSegments[1]}/",
         title = selectFirst(title)!!.text(),
         thumbnailUrl = selectFirst("img")?.coverUrl(),
     )
@@ -166,7 +165,7 @@ abstract class KomikIndo : KeiSource() {
         // "UP", on the chapters of the day
         link.select("small").remove()
         SChapter(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = "/${link.absUrl("href").toHttpUrl().pathSegments[0]}/",
             name = link.text(),
             number = link.selectFirst("chapter")?.text()?.toDoubleOrNull() ?: Double.NaN,
             dateUpload = element.selectFirst(".dt a")?.text()?.let(::parseChapterDate) ?: 0L,
