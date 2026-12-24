@@ -78,7 +78,7 @@ class FullManga(
         },
         extraInfo = listOf(
             SManga.ExtraInfo("Рік випуску", year.toString()),
-            SManga.ExtraInfo("Англійська назва", nameEn),
+            SManga.ExtraInfo("Назва англійською", nameEn),
         ),
         externalLinks = this@FullManga.trackers.map {
             SManga.ExternalLink("[${String.format(Locale.ROOT, "%.1f", it.score)}] ${it.name}", it.url)
