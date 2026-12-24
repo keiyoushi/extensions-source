@@ -7,46 +7,41 @@ import android.webkit.WebView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.DataInputStream
 import java.io.IOException
 
-private val mutex = Mutex()
+private val address = LocalSocketAddress("webview_devtools_remote_${Process.myPid()}")
 
-private var users = 0
-
-private var connection: LocalSocket? = null
-
-/** Runs [block] while the app's WebViews answer "prompt" to [origin] for MIDI. Blocks running together share it. */
-internal suspend fun <T> withMidiPrompt(origin: String, block: suspend () -> T): T {
-    mutex.withLock {
-        if (users == 0) connection = connect(origin)
-        users++
+// Read once, before this file changes it: a development version of the app has WebView debugging on, and keeps it
+private val wasDebugging by lazy {
+    try {
+        LocalSocket().use { it.connect(address) }
+        true
+    } catch (_: IOException) {
+        false
     }
+}
+
+/** Runs [block] while the app's WebViews answer "prompt" to [origin] for MIDI. One at a time. */
+internal suspend fun <T> withMidiPrompt(origin: String, block: suspend () -> T): T {
+    val connection = connect(origin)
     try {
         return block()
     } finally {
-        withContext(NonCancellable) {
-            mutex.withLock {
-                if (--users == 0) disconnect(connection!!)
-            }
-        }
+        withContext(NonCancellable) { disconnect(connection) }
     }
 }
 
 // WebView debugging is on for the whole app meanwhile, so it is turned off as soon as nothing needs it
-private suspend fun connect(origin: String): LocalSocket {
+private suspend fun connect(origin: String): LocalSocket = withContext(Dispatchers.IO) {
     val socket = LocalSocket()
     try {
-        withContext(Dispatchers.Main) { WebView.setWebContentsDebuggingEnabled(true) }
-        withContext(Dispatchers.IO) {
-            socket.connect()
-            socket.soTimeout = ANSWER_TIMEOUT
-            socket.setMidiPrompt(origin)
-        }
-        return socket
+        setDebugging(true)
+        socket.connect()
+        socket.soTimeout = ANSWER_TIMEOUT
+        socket.setMidiPrompt(origin)
+        socket
     } catch (e: Throwable) {
         withContext(NonCancellable) { disconnect(socket) }
         throw e
@@ -55,12 +50,15 @@ private suspend fun connect(origin: String): LocalSocket {
 
 private suspend fun disconnect(socket: LocalSocket) {
     runCatching { socket.close() }
-    withContext(Dispatchers.Main) { WebView.setWebContentsDebuggingEnabled(false) }
+    setDebugging(false)
+}
+
+private suspend fun setDebugging(enabled: Boolean) {
+    if (!wasDebugging) withContext(Dispatchers.Main) { WebView.setWebContentsDebuggingEnabled(enabled) }
 }
 
 // The socket opens a moment after debugging is turned on
 private suspend fun LocalSocket.connect() {
-    val address = LocalSocketAddress("webview_devtools_remote_${Process.myPid()}")
     repeat(CONNECT_ATTEMPTS) {
         try {
             return connect(address)

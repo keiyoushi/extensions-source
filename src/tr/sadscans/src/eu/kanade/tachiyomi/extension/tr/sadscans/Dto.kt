@@ -64,6 +64,7 @@ class SeriesDto(
     private val views: Long?,
     private val rating: RatingDto?,
     @SerialName("purchase_link") private val purchaseLink: String?,
+    private val stats: SeriesStatsDto?,
 ) {
     fun toSManga(baseUrl: String, genres: List<GenreDto> = emptyList()) = SManga(
         url = seriesUrl(slug),
@@ -84,7 +85,7 @@ class SeriesDto(
         genres = genres.map { it.name },
         externalLinks = listOf(SManga.ExternalLink("Satın al", purchaseLink)),
         extraInfo = listOf(SManga.ExtraInfo("Tür", type)),
-        stats = SManga.Stats(views = views),
+        stats = SManga.Stats(views = views, followers = stats?.reading),
         readingMode = when (type) {
             "Webtoon" -> SManga.ReadingMode.LongStrip
             else -> SManga.ReadingMode.RightToLeft
@@ -96,6 +97,9 @@ class SeriesDto(
 class RatingDto(private val average: Double, private val count: Int) {
     fun toRating() = if (count > 0) SManga.Rating.of(average, 5, count) else null
 }
+
+@Serializable
+class SeriesStatsDto(val reading: Long?)
 
 @Serializable
 class GenreDto(val id: Int, val name: String)

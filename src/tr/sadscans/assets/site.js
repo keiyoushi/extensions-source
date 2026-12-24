@@ -1,7 +1,10 @@
-// Answers the app with the site's own data, and hands it the pages of the open chapter
+// Answers the app with the site's own data, and hands it the pages of the chapter it asks for
 (() => {
     const bridge = window.sadscans;
     for (const name of ["sadscans", "android", "SharedWorker"]) delete window[name];
+    // The page's own frames get this script too
+    if (window !== top) return;
+
     const { fetch } = window;
     const { getContext } = HTMLCanvasElement.prototype;
     const { drawImage } = CanvasRenderingContext2D.prototype;
@@ -28,34 +31,63 @@
             if (component.child) stack.push([component.child, number]);
         }
     };
-    const findQuery = (test) => find(({ client }) => client?.getQueryCache?.().getAll().find(test));
+    const findClient = () => find(({ client }) => client?.getQueryCache && client);
+    const findQuery = (test) => findClient()?.getQueryCache().getAll().find(test);
+
+    const failure = (message, isRefused) => Object.assign(new Error(message), { isRefused });
+    const httpError = (status) => failure(`HTTP error ${status}`, [403, 429].includes(status));
+
+    let cover, copy, strip, copied;
+
+    // Moves to another page of the site as its links do
+    const goTo = (path) => {
+        cover?.remove();
+        copied = undefined;
+        if (location.pathname !== path) find(({ value }) => value?.prefetch && value).push(path);
+    };
 
     // The site names its queries anew with each release, except for their last part
     const queries = {};
     const ask = async ({ name, input, path }) => {
         const read = () => queries[name] ??= findQuery(({ queryKey, options }) => queryKey[0].at(-1) === name && options.queryFn);
         if (!read()) {
-            if (location.pathname !== path) find(({ value }) => value?.prefetch && value).push(path);
+            goTo(path);
             await until(read);
         }
-        const { queryKey, options } = queries[name];
-        return options.queryFn({ queryKey: [queryKey[0], { input, type: "query" }], signal: new AbortController().signal });
+        const { queryKey, options: { queryFn } } = queries[name];
+        try {
+            // Keeps the answer a while, so that a list cut short goes on from there
+            return await findClient().fetchQuery({
+                queryKey: [queryKey[0], { input, type: "query" }],
+                queryFn,
+                retry: false,
+                staleTime: 300000,
+            });
+        } catch (error) {
+            // The site's own errors have data
+            throw error.data ? error : failure("unreadable answer", true);
+        }
     };
 
     const readImage = async (path) => {
         const response = await fetch(path);
-        if (!response.ok) throw new Error(`HTTP error ${response.status}`);
+        if (!response.ok) throw httpError(response.status);
         const reader = new FileReader();
         reader.readAsDataURL(await response.blob());
         await new Promise((resolve) => { reader.onload = resolve; });
         return reader.result.split(",")[1];
     };
 
-    const countPages = () => until(() => find(({ chapter, nav }) => nav && chapter?.images?.length));
+    // The number of pages of a chapter, once the site shows it
+    const openChapter = (path) => {
+        const count = () => find(({ chapter, nav }) => nav && path.endsWith(`/${chapter?.id}`) && chapter.images?.length);
+        if (!count()) goTo(path);
+        return until(count);
+    };
 
     // Shows a page at its own size from the given point, above a strip of the given color
-    let cover, copy, strip, copied;
-    const showPage = async ({ page, left, top, color, stripHeight }) => {
+    const showPage = async ({ path, page, left, top, color, stripHeight }) => {
+        await openChapter(path);
         if (!cover) {
             [cover, copy, strip] = ["div", "canvas", "div"].map((name) => document.createElement(name));
             cover.append(copy, strip);
@@ -83,29 +115,28 @@
         return { width, height };
     };
 
+    const send = (answer) => bridge.postMessage(JSON.stringify(answer, (key, value) => typeof value === "bigint" ? Number(value) : value));
+    const sendError = (id, { message, isRefused }, status) => send({ id, error: `${message}`, isRefused, status });
+
     bridge.onmessage = async ({ data }) => {
         const { id, ...request } = JSON.parse(data);
-        const answer = { id };
-        // The site refuses some requests at random
-        for (let attempt = 1; attempt <= 3 && answer.result === undefined; attempt++) {
-            if (attempt > 1) await sleep(2000 * (attempt - 1));
-            try {
-                if (request.name) answer.result = await ask(request);
-                else if (request.image) answer.result = await readImage(request.image);
-                else if (request.page) answer.result = await showPage(request);
-                else answer.result = await countPages();
-                delete answer.error;
-            } catch (error) {
-                answer.error = `${error.message}`;
-                if (error.data?.code === "NOT_FOUND") break;
-            }
+        try {
+            let result;
+            if (request.name) result = await ask(request);
+            else if (request.image) result = await readImage(request.image);
+            else if (request.page) result = await showPage(request);
+            else result = await openChapter(request.path);
+            send({ id, result });
+        } catch (error) {
+            sendError(id, error);
         }
-        bridge.postMessage(JSON.stringify(answer, (key, value) => typeof value === "bigint" ? Number(value) : value));
     };
 
     addEventListener("load", () => {
-        const { responseStatus } = performance.getEntriesByType("navigation")[0];
-        if (responseStatus >= 400) bridge.postMessage(JSON.stringify({ id: 0, error: `HTTP error ${responseStatus}` }));
+        const { responseStatus: status } = performance.getEntriesByType("navigation")[0];
+        // Cloudflare's check, which sets up its options in an inline script, passes by itself on most connections
+        const isCheck = [...document.scripts].some((script) => script.textContent.includes("_cf_chl_opt"));
+        if (status >= 400 && !isCheck) sendError(0, httpError(status), status);
     });
-    until(() => findQuery(({ state }) => state.dataUpdateCount)).then(() => bridge.postMessage(JSON.stringify({ id: 0 })));
+    until(() => findQuery(({ state }) => state.dataUpdateCount)).then(() => send({ id: 0, result: true }));
 })();

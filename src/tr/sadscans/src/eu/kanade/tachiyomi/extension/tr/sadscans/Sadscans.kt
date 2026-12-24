@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.sadscans
 
-import android.util.Base64
-import android.util.LruCache
 import android.webkit.WebView
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -14,17 +12,19 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
+import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getString
-import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -60,16 +60,14 @@ abstract class Sadscans : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::siteImage)
 
-    // The catalogue's page, and the last chapters'
-    private val sessions = object : LruCache<String, SiteSession>(3) {
-        override fun entryRemoved(evicted: Boolean, key: String, oldValue: SiteSession, newValue: SiteSession?) = oldValue.close()
-    }
+    private var session: SiteSession? = null
 
+    // Only one page of the site is open at a time, first at the address it is needed for
     @Synchronized
-    private fun session(key: String, path: String): SiteSession = sessions[key]?.takeUnless { it.isClosed }
-        ?: SiteSession(scope, baseUrl, headers["User-Agent"]!!, webViewPatches, path).also { sessions.put(key, it) }
+    private fun session(path: String): SiteSession = session?.takeUnless { it.isClosed }
+        ?: SiteSession(scope, baseUrl, headers["User-Agent"]!!, webViewPatches, path).also { session = it }
 
-    private suspend inline fun <reified T> query(path: String, name: String, noinline input: JsonObjectBuilder.() -> Unit): T = session(CATALOGUE, path).query(path, name, input).parseAs()
+    private suspend inline fun <reified T> query(path: String, name: String, noinline input: JsonObjectBuilder.() -> Unit): T = session(path).query(path, name, input).parseAs()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = seriesList(page) { put("sortBy", "views") }
 
@@ -82,9 +80,16 @@ abstract class Sadscans : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = seriesList(page) {
-        if (query.isNotBlank()) put("search", query.trim())
-        put("sortBy", "name")
+        // Escaped as the site's own search box does
+        if (query.isNotBlank()) put("search", query.trim().replace("'", "&#039;"))
+        filters.firstInstance<TypeFilter>().toValue()?.let { put("type", it) }
+        filters.firstInstance<StatusFilter>().toValue()?.let { put("status", it) }
+        put("sortBy", filters.firstInstance<SortFilter>().toValue())
+        val genres = filters.firstInstance<GenreFilter>().toIds()
+        if (genres.isNotEmpty()) putJsonArray("turIds") { genres.forEach(::add) }
     }
+
+    override fun getFilterList(data: JsonElement?) = FilterList(SortFilter(), TypeFilter(), StatusFilter(), GenreFilter())
 
     private suspend fun seriesList(page: Int, search: JsonObjectBuilder.() -> Unit): MangasPage {
         val series = query<List<SeriesDto>>(SERIES_PATH, "getSeries") {
@@ -148,7 +153,7 @@ abstract class Sadscans : KeiSource() {
         return chapters.values.sortedByDescending { it.number }
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = List(session(chapter.path, chapter.path).ask { }.int) {
+    override suspend fun getPageList(chapter: SChapter): List<Page> = List(session(chapter.path).pageCount(chapter.path)) {
         Page(it, imageUrl = "http://$PAGE_HOST${chapter.path}#${it + 1}")
     }
 
@@ -159,8 +164,8 @@ abstract class Sadscans : KeiSource() {
         val image = try {
             runBlocking {
                 when (request.url.host) {
-                    PAGE_HOST -> session(path, path).page(request.url.fragment!!.toInt())
-                    siteHost -> Base64.decode(session(CATALOGUE, SERIES_PATH).ask { put("image", path) }.string, Base64.DEFAULT)
+                    PAGE_HOST -> session(path).page(path, request.url.fragment!!.toInt())
+                    siteHost -> session(SERIES_PATH).image(chain.call())
                     else -> null
                 }
             }
@@ -178,8 +183,6 @@ abstract class Sadscans : KeiSource() {
     }
 
     companion object {
-        private const val CATALOGUE = "catalogue"
-
         private const val SERIES_PATH = "/seriler"
 
         private const val SERIES_SIZE = 15
