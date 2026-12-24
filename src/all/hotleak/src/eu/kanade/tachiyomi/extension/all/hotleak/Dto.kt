@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.hotleak
 
 import keiyoushi.source.model.SChapter
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -8,16 +9,22 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 const val MEMO_CREATOR = "creator"
 const val MEMO_KIND = "kind"
 const val MEMO_IMAGE = "image"
 const val MEMO_THUMB = "thumb"
+const val MEMO_DEPTH = "depth"
+const val MEMO_VIDEOS = "videos"
 
 private const val KIND_PHOTO = "photo"
-private const val KIND_VIDEO = "video"
+const val KIND_VIDEO = "video"
 
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+val SChapter.isVideoPost: Boolean
+    get() = memo[MEMO_KIND]?.stringOrNull == KIND_VIDEO
+
+private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
 
 @Serializable
 class MediaDto(
@@ -30,7 +37,7 @@ class MediaDto(
 ) {
     val isVideo: Boolean get() = type == TYPE_VIDEO
 
-    fun toSChapter(creator: String): SChapter {
+    fun toSChapter(creator: String, depth: Int, includeVideos: Boolean): SChapter {
         val label = if (isVideo) "Video" else "Photo"
         return SChapter(
             url = id.toString(),
@@ -43,6 +50,8 @@ class MediaDto(
             memo = buildJsonObject {
                 put(MEMO_CREATOR, creator)
                 put(MEMO_KIND, if (isVideo) KIND_VIDEO else KIND_PHOTO)
+                put(MEMO_DEPTH, depth)
+                put(MEMO_VIDEOS, if (includeVideos) 1 else 0)
                 player?.let {
                     put(MEMO_IMAGE, it)
                     thumbnail?.let { thumb -> put(MEMO_THUMB, thumb) }

@@ -111,10 +111,7 @@ abstract class Hotleak :
     )
 
     private suspend fun fetchMangaDetails(slug: String): SManga? {
-        val document = client.get("$baseUrl/$slug", Fetch.DOCUMENT, ensureSuccess = false).use { response ->
-            if (!response.isSuccessful) return null
-            response.asJsoup()
-        }
+        val document = client.get("$baseUrl/$slug", Fetch.DOCUMENT).asJsoup()
         if (document.selectFirst("#media") == null) return null
 
         val title = document.selectFirst(".actor-name h1")?.text()?.takeIf { it.isNotBlank() } ?: return null
@@ -142,22 +139,37 @@ abstract class Hotleak :
         val pagesPref = preferences.getString(PAGES_PREF, PAGES_DEFAULT)
         val maxPages = pagesPref?.takeIf { it != PAGES_ALL }?.toIntOrNull() ?: Int.MAX_VALUE
         val includeVideos = preferences.getBoolean(INCLUDE_VIDEOS_PREF, false)
-        val knownUrls = known.mapTo(HashSet()) { it.url }
-        // Only stop at a known post when the stored list already covers the configured depth,
-        // so raising the limit still loads deeper posts.
-        val canStopEarly = maxPages != Int.MAX_VALUE && known.size >= maxPages * MEDIA_PAGE_SIZE
+        val knownChapters = if (includeVideos) known else known.filterNot { it.isVideoPost }
+        val knownUrls = knownChapters.mapTo(HashSet()) { it.url }
+        // Chapters remember how deep the list was loaded and whether videos were included, so a
+        // refresh that already covers the configured depth can stop at the first known post
+        // instead of walking the whole feed.
+        val deepest = knownChapters.maxByOrNull { it.memo[MEMO_DEPTH]?.stringOrNull?.toIntOrNull() ?: 0 }
+        val knownDepth = deepest?.memo[MEMO_DEPTH]?.stringOrNull?.toIntOrNull() ?: 0
+        val depthMatches = (deepest?.memo[MEMO_VIDEOS]?.stringOrNull == "1") == includeVideos
+        val stopAtKnown = depthMatches && knownDepth >= maxPages
 
-        val chapters = mutableListOf<SChapter>()
-        var page = 1
-        while (page <= maxPages) {
-            val items = fetchMediaPage(slug, page)
-            items.filter { includeVideos || !it.isVideo }.mapTo(chapters) { it.toSChapter(slug) }
-            if (items.size < MEDIA_PAGE_SIZE) break
-            if (canStopEarly && items.any { it.id.toString() in knownUrls }) break
-            page++
+        val fetched = mutableListOf<MediaDto>()
+        var pagesFetched = 0
+        var complete = false
+        while (pagesFetched < maxPages) {
+            val items = fetchMediaPage(slug, pagesFetched + 1)
+            pagesFetched++
+            fetched += items.filter { includeVideos || !it.isVideo }
+            if (items.size < MEDIA_PAGE_SIZE) {
+                complete = true
+                break
+            }
+            if (stopAtKnown && items.any { it.id.toString() in knownUrls }) break
         }
 
-        return (chapters + known)
+        val depth = when {
+            complete -> Int.MAX_VALUE
+            stopAtKnown -> knownDepth
+            else -> pagesFetched
+        }
+        val chapters = fetched.map { it.toSChapter(slug, depth, includeVideos) }
+        return (chapters + knownChapters)
             .distinctBy { it.url }
             .sortedByDescending { it.dateUpload }
     }
