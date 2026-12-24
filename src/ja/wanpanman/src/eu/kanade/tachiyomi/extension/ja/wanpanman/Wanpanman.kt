@@ -47,7 +47,7 @@ abstract class Wanpanman : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = SMangaUpdate(createManga()) { getChapterList(manga) }
+    ): SMangaUpdate = SMangaUpdate(createManga()) { if (fetchChapters) getChapterList(manga) else chapters }
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
