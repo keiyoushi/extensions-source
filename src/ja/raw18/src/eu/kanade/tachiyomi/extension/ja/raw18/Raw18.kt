@@ -6,6 +6,8 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.model.MangasPage
+import keiyoushi.utils.escapeMarkdown
+import keiyoushi.utils.textOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
@@ -29,7 +31,10 @@ abstract class Raw18 : WPComics() {
     override fun searchMangaSelector() = popularMangaSelector()
 
     override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
-        description = document.selectFirst("div.detail-content")?.text()
+        author = author?.takeIf { it != "更新中" }
+        altTitles = listOfNotNull(document.selectFirst("li.othername p:not(.name)")?.textOrNull())
+        // The second one lists search keywords
+        description = document.selectFirst("div.detail-content")?.select("p")?.text()?.escapeMarkdown()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
