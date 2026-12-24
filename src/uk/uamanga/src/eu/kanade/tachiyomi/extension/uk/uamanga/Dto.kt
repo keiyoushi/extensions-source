@@ -122,12 +122,15 @@ class Chapter(
     private val number: Double,
     private val name: String,
     @SerialName("created_at") private val createdAt: String,
+    private val views: Int,
 ) {
     fun toSChapter(slug: String) = SChapter(
         url = this@Chapter.number.toString().removeSuffix(".0"),
         name = this@Chapter.name,
         number = this@Chapter.number,
         dateUpload = Instant.tryParse(createdAt),
+        scanlators = listOf("Переклад з ШІ"),
+        stats = SChapter.Stats(views = views.toLong()),
         memo = buildJsonObject { put("slug", slug) },
     )
 }
