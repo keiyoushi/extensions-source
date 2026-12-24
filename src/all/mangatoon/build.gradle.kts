@@ -6,13 +6,16 @@ plugins {
 
 keiyoushi {
     name = "MangaToon (Limited)"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
-    listOf("zh", "en", "id", "vi", "es", "th", "fr", "pt-BR").forEach {
+    listOf("zh", "en", "id", "vi", "es", "th", "fr", "pt-BR", "de", "it", "ar").forEach {
         source {
             lang = it
-            baseUrl = "https://mangatoon.mobi"
+            baseUrl = when (it) {
+                "fr", "de", "it", "ar" -> "https://$it.mangatoon.mobi"
+                else -> "https://mangatoon.mobi"
+            }
             if (it == "pt-BR") id = 2064722193112934135
         }
     }

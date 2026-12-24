@@ -34,8 +34,8 @@ abstract class MangaToon : KeiSource() {
         lang
     }
 
-    // French lists moved to their own host, and the redirect there drops the page number
-    private val webUrl: String get() = if (lang == "fr") "https://fr.mangatoon.mobi" else "$baseUrl/$urlLang"
+    // Some languages have their own host, and the redirect there drops the page number
+    private val webUrl: String get() = if (baseUrl.startsWith("https://$lang.")) baseUrl else "$baseUrl/$urlLang"
 
     // Page images and covers come from the *-pic hosts, which have no limit
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(1, 1.seconds) { "-pic" !in it.host }
@@ -97,7 +97,8 @@ abstract class MangaToon : KeiSource() {
         setUrlWithoutDomain(element.absUrl("href"))
     }
 
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/$urlLang/detail/${manga.contentId}"
+    // The languages on their own host have no page for a bare id, the web app has one in every language
+    override fun getMangaUrl(manga: SManga): String = "$H5_URL/contents/detail/${manga.contentId}?_language=$urlLang"
 
     // The website cuts later free episodes short and lists no French episodes; the app API has them all
     override suspend fun getMangaUpdate(
