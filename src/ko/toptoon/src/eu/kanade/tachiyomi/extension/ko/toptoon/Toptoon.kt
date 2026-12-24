@@ -20,11 +20,10 @@ import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -35,7 +34,7 @@ import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
@@ -43,6 +42,7 @@ import kotlin.time.TimeSource
 abstract class Toptoon : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::renewImageLink)
+        .addNetworkInterceptor(::cacheCataloguePage)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
 
@@ -60,23 +60,21 @@ abstract class Toptoon : KeiSource() {
         )
     }
 
-    private val catalogueLock = Mutex()
-    private var catalogue: Catalogue? = null
-
     // A single file of several megabytes, that the pages of the site filter and sort themselves
-    private suspend fun getCatalogue(): List<MangaDto> = catalogueLock.withLock {
-        val recent = catalogue?.takeIf { it.readAt.elapsedNow() < 1.hours }
-        (recent ?: Catalogue(readCatalogue()).also { catalogue = it }).mangas
-    }
-
-    private suspend fun readCatalogue(): List<MangaDto> {
+    private suspend fun getCatalogue(): List<MangaDto> {
         val page = client.get("$baseUrl/hashtag", Fetch.DOCUMENT).body.string()
         val url = CATALOGUE_REGEX.find(page)!!.groupValues[1]
-        return client.get(url, Fetch.XHR).parseAs<List<MangaDto>>().filterNot { it.isAdult }
+        return client.get(url, Fetch.XHR, CATALOGUE_CACHE).parseAs<List<MangaDto>>().filterNot { it.isAdult }
     }
 
-    private class Catalogue(val mangas: List<MangaDto>) {
-        val readAt = TimeSource.Monotonic.markNow()
+    // The page that links to the file is sent no-store
+    private fun cacheCataloguePage(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        if (!response.isSuccessful || chain.request().url.encodedPath != "/hashtag") return response
+        return response.newBuilder()
+            .header("Cache-Control", "max-age=600")
+            .removeHeader("Pragma")
+            .build()
     }
 
     private suspend fun getManga(id: String): MangaDto = getCatalogue().find { it.id == id } ?: error("작품을 찾을 수 없습니다")
@@ -108,8 +106,7 @@ abstract class Toptoon : KeiSource() {
     private fun Element.toSChapter(seriesId: String): SChapter {
         val id = attr("data-episode-id")
         val title = selectFirst(".ep_title")!!.text()
-        // Some free episodes are for members only
-        val isOpen = attr("data-pay-type") == "0" && attr("data-sign-on") == "0"
+        val isFree = attr("data-pay-type") == "0"
         return SChapter(
             url = id,
             name = listOfNotNull(title, selectFirst(".ep_stitle")?.textOrNull()).joinToString(" - "),
@@ -117,10 +114,11 @@ abstract class Toptoon : KeiSource() {
             number = if (title.startsWith("시즌")) id.toDoubleOrNull() else Double.NaN,
             dateUpload = DATE_FORMAT.tryParseDate(selectFirst(".ep_date")?.text(), ZoneId.of("Asia/Seoul")),
             thumbnail = SChapter.Thumbnail(selectFirst(".ep_thumb")!!.absUrl("data-bg"), 2.0),
-            contentAccess = if (isOpen) SChapter.ContentAccess.Open else SChapter.ContentAccess.Locked,
+            // Some free episodes are for members only
+            contentAccess = if (isFree && attr("data-sign-on") == "0") SChapter.ContentAccess.Open else SChapter.ContentAccess.Locked,
             memo = buildJsonObject {
                 put("series", seriesId)
-                put("isOpen", isOpen)
+                put("isFree", isFree)
             },
         )
     }
@@ -128,8 +126,9 @@ abstract class Toptoon : KeiSource() {
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
-        val authors = getManga(manga.url).authors
-        return getCatalogue()
+        val catalogue = getCatalogue()
+        val authors = catalogue.find { it.id == manga.url }?.authors.orEmpty()
+        return catalogue
             .filter { it.id != manga.url && it.authors.any(authors::contains) }
             .map { it.toSManga() }
     }
@@ -139,18 +138,19 @@ abstract class Toptoon : KeiSource() {
     private fun getChapterUrl(seriesId: String, chapterId: String) = "$baseUrl/comic/ep_view/$seriesId/$chapterId"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (!chapter.memo.getBoolean("isOpen")) return emptyList()
+        if (!chapter.memo.getBoolean("isFree")) return emptyList()
         return getImages(chapter.memo.getString("series"), chapter.url).mapIndexed { index, image -> Page(index, imageUrl = image) }
     }
 
-    private suspend fun getImages(seriesId: String, chapterId: String): List<String> = client.get(getChapterUrl(seriesId, chapterId), Fetch.DOCUMENT)
-        .asJsoup()
-        .select("#viewerContentsWrap .document_img")
-        .mapIndexed { index, image ->
+    private suspend fun getImages(seriesId: String, chapterId: String): List<String> {
+        val document = client.get(getChapterUrl(seriesId, chapterId), Fetch.DOCUMENT).asJsoup()
+        if (document.selectFirst("script:containsData(/auth/login/?redirect=)") != null) throw Exception("WebView에서 로그인하세요")
+        return document.select("#viewerContentsWrap .document_img").mapIndexed { index, image ->
             // Only the first page is an <img>
             val url = image.absUrl("data-src").ifEmpty { image.absUrl("src") }
             "$url#$seriesId,$chapterId,$index"
         }
+    }
 
     // The links of the images expire after a few minutes
     private fun renewImageLink(chain: Interceptor.Chain): Response {
@@ -196,6 +196,9 @@ abstract class Toptoon : KeiSource() {
 
     companion object {
         private const val PAGE_SIZE = 30
+
+        // Each version of the file has its own name
+        private val CATALOGUE_CACHE = CacheControl.Builder().maxStale(1.days).build()
         private val CATALOGUE_REGEX = Regex("""fileUrl\s*:\s*'([^']+)'""")
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("yy.MM.dd", Locale.ROOT)
     }
