@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.golgebahcesi
+package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -6,10 +6,10 @@ import eu.kanade.tachiyomi.source.model.FilterList
 class SortFilter(state: Int = 0) :
     Filter.Select<String>(
         "Sıralama",
-        arrayOf("Varsayılan", "En Yeni", "Popüler", "Puan", "A-Z", "En Eski"),
+        arrayOf("Varsayılan", "En Yeni", "Popüler", "Puan", "A-Z"),
         state,
     ) {
-    fun toUriPart() = arrayOf("default", "updatedAt", "popular", "rating", "name", "createdAt")[state]
+    fun toUriPart() = arrayOf("default", "latest", "popular", "rating", "alphabetical")[state]
 
     companion object {
         val POPULAR = FilterList(SortFilter(2))
@@ -33,18 +33,23 @@ class TypeFilter :
     fun toUriPart() = arrayOf(null, "MANHWA", "MANHUA", "MANGA")[state]
 }
 
-class GenreFilter(genres: List<Pair<String, String>>) :
+// The API looks for the name, it finds nothing for most slugs
+class GenreFilter(genres: List<String>) :
     Filter.Select<String>(
         "Tür",
-        (listOf("Tümü") + genres.map { it.first }).toTypedArray(),
+        (listOf("Tümü") + genres).toTypedArray(),
     ) {
-    private val uriParts = listOf(null) + genres.map { it.second }
-
-    fun toUriPart() = uriParts[state]
+    fun toUriPart() = values[state].takeIf { state != 0 }
 }
 
 class MinChaptersFilter :
     Filter.Text(
         "Minimum Bölüm",
+        "",
+    )
+
+class CreatorFilter :
+    Filter.Text(
+        "Yapımcı",
         "",
     )

@@ -29,7 +29,30 @@ class MangaDto(
 }
 
 @Serializable
-class ChapterListProps(
+class ShieldChallenge(
+    val nonce: String,
+    private val ts: Long,
+    val difficulty: Int,
+    private val sig: String,
+) {
+    fun solve(solution: Int) = ShieldSolution(nonce, ts, solution.toString(), sig)
+}
+
+@Serializable
+class ShieldSolution(
+    private val nonce: String,
+    private val ts: Long,
+    private val sol: String,
+    private val sig: String,
+)
+
+@Serializable
+class SeriesChaptersProps(
+    val chaptersToken: String,
+)
+
+@Serializable
+class ChapterListResponse(
     val chapters: List<ChapterDto>,
 )
 
@@ -50,7 +73,17 @@ class ChapterDto(
 
 @Serializable
 class ReaderProps(
-    val imageUrls: List<String>,
+    val readerToken: String,
+)
+
+@Serializable
+class ReaderPages(
+    val pages: List<String>,
+)
+
+@Serializable
+class ApiError(
+    val error: String,
 )
 
 @Serializable

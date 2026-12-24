@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.de.mangatube
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -12,28 +13,13 @@ private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Loca
 
 @Serializable
 class Challenge(
-    val tk: String,
-    val arg1: String,
-    val arg2: String,
-    val arg3: String,
+    @SerialName("tk") val token: String,
+    @SerialName("d") val difficulty: Int,
 )
 
 @Serializable
-class QuickSearchResponse(private val data: List<QuickSearchResponseData> = emptyList()) {
+class QuickSearchResponse(private val data: List<MangaDto> = emptyList()) {
     val mangas get() = data.map { it.toSManga() }
-}
-
-@Serializable
-class QuickSearchResponseData(
-    private val title: String,
-    private val url: String,
-    private val cover: String,
-) {
-    fun toSManga() = SManga.create().apply {
-        title = this@QuickSearchResponseData.title
-        url = this@QuickSearchResponseData.url
-        thumbnailUrl = cover
-    }
 }
 
 @Serializable
@@ -45,20 +31,7 @@ class LatestUpdatesResponse(private val data: LatestUpdatesData) {
 class LatestUpdatesData(val published: List<LatestUpdatesEntry> = emptyList())
 
 @Serializable
-class LatestUpdatesEntry(val manga: LatestUpdatesManga)
-
-@Serializable
-class LatestUpdatesManga(
-    private val title: String,
-    private val cover: String,
-    private val url: String,
-) {
-    fun toSManga() = SManga.create().apply {
-        title = this@LatestUpdatesManga.title
-        url = this@LatestUpdatesManga.url
-        thumbnailUrl = cover
-    }
-}
+class LatestUpdatesEntry(val manga: MangaDto)
 
 @Serializable
 class TopMangaResponse(private val data: TopMangaData) {
@@ -66,19 +39,19 @@ class TopMangaResponse(private val data: TopMangaData) {
 }
 
 @Serializable
-class TopMangaData(val manga: List<TopMangaEntry> = emptyList())
+class TopMangaData(val manga: List<MangaDto> = emptyList())
 
 @Serializable
-class TopMangaEntry(
+class MangaDto(
     private val title: String,
     private val cover: String,
     private val url: String,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = this@TopMangaEntry.title
-        url = this@TopMangaEntry.url
-        thumbnailUrl = cover
-    }
+    fun toSManga() = SManga(
+        url = url,
+        title = title,
+        thumbnailUrl = cover,
+    )
 }
 
 @Serializable
@@ -99,19 +72,22 @@ class MangaDetailsManga(
     private val author: List<MangaDetailsPerson> = emptyList(),
     private val artist: List<MangaDetailsPerson> = emptyList(),
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = this@MangaDetailsManga.title
-        url = this@MangaDetailsManga.url
-        thumbnailUrl = cover
-        description = this@MangaDetailsManga.description
-        author = this@MangaDetailsManga.author.joinToString { it.name }
-        artist = this@MangaDetailsManga.artist.joinToString { it.name }
-        status = when (this@MangaDetailsManga.status) {
-            1 -> SManga.Status.ONGOING
-            2 -> SManga.Status.COMPLETED
+    fun toSManga() = SManga(
+        url = url,
+        title = title,
+        thumbnailUrl = cover,
+        artist = artist.joinToString { it.name },
+        author = author.joinToString { it.name },
+        status = when (status) {
+            0 -> SManga.Status.ONGOING
+            1 -> SManga.Status.ON_HIATUS
+            2 -> SManga.Status.LICENSED
+            3 -> SManga.Status.CANCELLED
+            4 -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
-        }
-    }
+        },
+        description = MarkdownDescription.Builder().description(description).build(),
+    )
 }
 
 @Serializable
@@ -134,27 +110,16 @@ class MangaChapter(
     private val name: String = "",
     private val publishedAt: String = "",
 ) {
-    fun toSChapter(slug: String) = SChapter.create().apply {
+    fun toSChapter(slug: String) = SChapter(
+        url = "/api/manga/$slug/chapter/$id",
         name = buildString {
-            if (this@MangaChapter.volume > 0) {
-                append("Vol. ")
-                append(this@MangaChapter.volume.toString().removeSuffix(".0"))
-                append(" ")
-            }
-            append("Ch. ")
-            append(this@MangaChapter.number.toString().removeSuffix(".0"))
-            if (subNumber > 0) {
-                append(".")
-                append(subNumber.toString().removeSuffix(".0"))
-            }
-            if (this@MangaChapter.name.isNotEmpty()) {
-                append(" - ")
-                append(this@MangaChapter.name)
-            }
-        }
-        url = "/api/manga/$slug/chapter/$id"
-        dateUpload = dateFormat.tryParseDateTime(publishedAt)
-    }
+            if (volume > 0) append("Vol. ", volume.toString().removeSuffix(".0"), " ")
+            append("Ch. ", number.toString().removeSuffix(".0"))
+            if (subNumber > 0) append(".", subNumber.toString().removeSuffix(".0"))
+            if (name.isNotEmpty()) append(" - ", name)
+        },
+        dateUpload = dateFormat.tryParseDateTime(publishedAt),
+    )
 }
 
 @Serializable
