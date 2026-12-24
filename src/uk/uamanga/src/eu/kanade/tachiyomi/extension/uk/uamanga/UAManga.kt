@@ -19,14 +19,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlin.collections.map
 
 @Source
 abstract class UAManga : KeiSource() {
-
-    private val apiHeaders: Headers get() = headersBuilder().set("accept", "application/json").build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalog("popular", page)
 
@@ -69,7 +67,7 @@ abstract class UAManga : KeiSource() {
             addQueryParameter("limit", CATALOG_PAGINATION.toString())
         }.build()
 
-        val response = client.get(url, apiHeaders, Fetch.XHR).parseAs<CatalogResponse>()
+        val response = client.get(url, Fetch.XHR).parseAs<CatalogResponse>()
 
         val manga = response.items.map { it.toSManga() }
         val hasNextPage = CATALOG_PAGINATION * page < response.total
@@ -98,7 +96,7 @@ abstract class UAManga : KeiSource() {
         manga = {
             if (fetchDetails) {
                 val url = "$baseUrl/api/titles/${manga.url}"
-                client.get(url, apiHeaders, Fetch.XHR).parseAs<FullManga>().toSManga()
+                client.get(url, Fetch.XHR).parseAs<FullManga>().toSManga()
             } else {
                 manga
             }
@@ -107,7 +105,7 @@ abstract class UAManga : KeiSource() {
             if (fetchChapters) {
                 val fetchedChapters = mutableListOf<SChapter>()
                 val chaptersUrl = "$baseUrl/api/titles/${manga.url}/chapters?page=1&sort=desc&perpage=$PAGES_PAGINATION"
-                val data = client.get(chaptersUrl, apiHeaders, Fetch.XHR).parseAs<ChaptersResponse>()
+                val data = client.get(chaptersUrl, Fetch.XHR).parseAs<ChaptersResponse>()
                 fetchedChapters.addAll(data.items.map { it.toSChapter(manga.url) })
 
                 if (data.pages > 1) {
@@ -115,7 +113,7 @@ abstract class UAManga : KeiSource() {
                         (2..data.pages).map { page ->
                             async {
                                 val url = "$baseUrl/api/titles/${manga.url}/chapters?page=$page&sort=desc&perpage=$PAGES_PAGINATION"
-                                client.get(url, apiHeaders, Fetch.XHR).parseAs<ChaptersResponse>().items
+                                client.get(url, Fetch.XHR).parseAs<ChaptersResponse>().items
                             }
                         }.awaitAll()
                     }.flatten().map { it.toSChapter(manga.url) }
@@ -132,7 +130,7 @@ abstract class UAManga : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val url = "$baseUrl/api/titles/${chapter.memo["slug"]!!.string}/chapters/${chapter.url}"
-        val data = client.get(url, apiHeaders, Fetch.XHR).parseAs<PagesResponse>()
+        val data = client.get(url, Fetch.XHR).parseAs<PagesResponse>()
 
         return data.pages.map { page ->
             Page(page.index, imageUrl = page.url)
@@ -145,21 +143,21 @@ abstract class UAManga : KeiSource() {
         val document = client.get("$baseUrl/catalog", Fetch.DOCUMENT).asJsoup()
         val script = document.selectFirst("script#catalog-data")?.data()
             ?: throw Exception("Не знайдено дані про жанри та теги")
-        val data = script.trim().parseAs<CatalogData>()
 
-        return FiltersDto(
-            genres = data.genres.map { it.name to it.slug },
-            tags = data.tags.map { it.name to it.slug },
-        ).toJsonElement()
+        return script.trim().parseAs<CatalogData>().toJsonElement()
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val filters = mutableListOf<Filter<*>>()
 
         filters.add(SortFilter())
-        data?.parseAs<FiltersDto>()?.let {
-            if (it.genres.isNotEmpty()) filters.add(GenresFilter(it.genres))
-            if (it.tags.isNotEmpty()) filters.add(TagsFilter(it.tags))
+        data?.parseAs<CatalogData>()?.let { data ->
+            data.genres.map { it.name to it.slug }.takeIf { it.isNotEmpty() }?.let {
+                filters.add(GenresFilter(it))
+            }
+            data.tags.map { it.name to it.slug }.takeIf { it.isNotEmpty() }?.let {
+                filters.add(TagsFilter(it))
+            }
         }
         filters.addAll(
             listOf(

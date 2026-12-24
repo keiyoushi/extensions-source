@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.uk.uamanga
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -49,8 +50,8 @@ class FullManga(
         url = slug,
         title = name,
         thumbnailUrl = cover,
-        altTitles = aliases.orEmpty(),
-        description = description,
+        altTitles = listOfNotNull(nameEn) + aliases.orEmpty(),
+        description = description.escapeMarkdown(),
         genres = buildList {
             addAll(genres.map { it.nameUk })
             addAll(tags.map { it.nameUk })
@@ -78,10 +79,10 @@ class FullManga(
         },
         extraInfo = listOf(
             SManga.ExtraInfo("Рік випуску", year.toString()),
-            SManga.ExtraInfo("Назва англійською", nameEn),
         ),
         externalLinks = this@FullManga.trackers.map {
-            SManga.ExternalLink("[${String.format(Locale.ROOT, "%.1f", it.score)}] ${it.name}", it.url)
+            val label = if (it.score > 0.0) "[${String.format(Locale.ROOT, "%.1f", it.score)}] ${it.name}" else it.name
+            SManga.ExternalLink(label, it.url)
         },
         trackers = SManga.Trackers(
             aniList = getTracker("anilist"),
@@ -156,10 +157,4 @@ class CatalogData(
 class CatalogElement(
     val slug: String,
     @SerialName("name_uk") val name: String,
-)
-
-@Serializable
-class FiltersDto(
-    val genres: List<Pair<String, String>>,
-    val tags: List<Pair<String, String>>,
 )
