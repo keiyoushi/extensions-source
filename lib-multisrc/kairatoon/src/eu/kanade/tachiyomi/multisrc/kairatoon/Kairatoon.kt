@@ -25,6 +25,9 @@ abstract class Kairatoon : KeiSource() {
 
     private val apiUrl get() = baseUrl.toHttpUrl().resolve("/api/")!!
 
+    /** Hosts whose links open in the source, without `www.`. */
+    protected open val linkHosts: Set<String> get() = setOf(baseUrl.toHttpUrl().host)
+
     override suspend fun getPopularMangaList(page: Int) = getWebtoons(page, "popular")
 
     override suspend fun getLatestMangaList(page: Int) = getWebtoons(page, "newest")
@@ -76,8 +79,7 @@ abstract class Kairatoon : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val slug = url.pathSegments.getOrNull(1)
         if (!url.isSite() || url.pathSegments[0] != "webtoon" || slug.isNullOrEmpty()) return null
-        val manga = SManga.create().apply { this.url = "/webtoon/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = "/webtoon/$slug", title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -86,20 +88,21 @@ abstract class Kairatoon : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val webtoonUrl = apiUrl.newBuilder().addPathSegment("webtoons").addPathSegment(manga.url.substringAfterLast('/')).build()
+        val detail = getDetail(manga)
+        return SMangaUpdate(detail.webtoon.toSManga(baseUrl.toHttpUrl()), detail.toSChapters(manga.url))
+    }
 
-        return SMangaUpdate(
-            manga = { if (fetchDetails) client.get(webtoonUrl, Fetch.XHR).parseAs<WebtoonDto>().toSManga(baseUrl.toHttpUrl()) else manga },
-            chapters = {
-                if (fetchChapters) {
-                    client.get(webtoonUrl.newBuilder().addPathSegment("chapters").build(), Fetch.XHR).parseAs<List<ChapterDto>>()
-                        .map { it.toSChapter(manga.url) }
-                        .reversed()
-                } else {
-                    chapters
-                }
-            },
-        )
+    override val supportsRelatedMangas = true
+
+    override suspend fun getRelatedMangaList(manga: SManga) = getDetail(manga).toRelatedMangas(baseUrl.toHttpUrl())
+
+    private suspend fun getDetail(manga: SManga): DetailDto {
+        val url = apiUrl.newBuilder()
+            .addPathSegment("webtoons")
+            .addPathSegment(manga.url.substringAfterLast('/'))
+            .addPathSegment("detail")
+            .build()
+        return client.get(url, Fetch.XHR).parseAs()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -133,8 +136,7 @@ abstract class Kairatoon : KeiSource() {
         .replace(MARKS, "")
         .replace(SPACES, "-")
 
-    // The site moved from kairatoon.com, which redirects here
-    private fun HttpUrl.isSite() = host.removePrefix("www.") in setOf(baseUrl.toHttpUrl().host, "kairatoon.com")
+    private fun HttpUrl.isSite() = host.removePrefix("www.") in linkHosts
 
     companion object {
         private const val LIMIT = 24
