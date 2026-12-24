@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.ko.jjaptoon
 
+import android.annotation.SuppressLint
 import android.util.Base64
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -30,6 +31,7 @@ class ImageApi(document: Document) {
 
     private fun config(name: String) = config.substringAfter("$name:\"").substringBefore('"')
 
+    @SuppressLint("KeiManualCrypto")
     private fun sign(publicKey: ByteArray): String {
         val cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding").apply {
             init(Cipher.ENCRYPT_MODE, KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(publicKey)))

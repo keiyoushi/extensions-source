@@ -13,6 +13,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.getString
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonArray
@@ -115,7 +116,7 @@ abstract class Jjaptoon : KeiSource() {
 
     private fun Document.parseSeries(): SeriesPageDto = parseNuxt("detail", "chapters")
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/reader/${chapter.url}"
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/reader/${chapter.memo.getString("series")}/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

@@ -8,6 +8,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okio.IOException
 
@@ -140,9 +142,10 @@ class ChapterDto(
     private val sorParams: String?,
 ) {
     fun toSChapter() = SChapter(
-        url = "$toonId/$ord",
+        url = ord.toString(),
         name = name,
         dateUpload = pubTime ?: 0L,
+        memo = buildJsonObject { put("series", toonId) },
     )
 
     fun toPages(imageUrl: HttpUrl): List<Page> {
