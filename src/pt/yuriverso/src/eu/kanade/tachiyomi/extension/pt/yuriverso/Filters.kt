@@ -29,17 +29,20 @@ internal class TypeFilter :
         ),
     )
 
-internal class AllGenresFilter : Filter.CheckBox("Exigir todos os gêneros marcados")
+internal open class TagCheckBox(name: String, val value: String) : Filter.CheckBox(name)
 
-internal class TagCheckBox(name: String, val value: String) : Filter.CheckBox(name)
+/** Sits inside the genre group but is not a genre, hence the empty value. */
+internal class AllGenresBox : TagCheckBox("Exigir todos os gêneros marcados", "")
 
-internal open class TagGroup(name: String, options: List<Pair<String, String>>) : Filter.Group<TagCheckBox>(name, options.map { TagCheckBox(it.first, it.second) }) {
-    fun checked() = state.filter { it.state }.map { it.value }
+internal open class TagGroup(name: String, options: List<Pair<String, String>>, leading: List<TagCheckBox> = emptyList()) : Filter.Group<TagCheckBox>(name, leading + options.map { TagCheckBox(it.first, it.second) }) {
+    fun checked() = state.filter { it.state && it.value.isNotEmpty() }.map { it.value }
 }
 
 internal class StatusFilter(name: String, options: List<Pair<String, String>>) : TagGroup(name, options)
 
-internal class GenreFilter(name: String, options: List<Pair<String, String>>) : TagGroup(name, options)
+internal class GenreFilter(name: String, options: List<Pair<String, String>>) : TagGroup(name, options, listOf(AllGenresBox())) {
+    fun requiresAll() = state.any { it is AllGenresBox && it.state }
+}
 
 /** Whether anything other than the sort order is set. */
 internal fun FilterList.narrows() = any {
@@ -60,7 +63,7 @@ internal fun FormBody.Builder.addFilters(filters: FilterList) {
     val genres = filters.firstInstanceOrNull<GenreFilter>()?.checked().orEmpty()
     if (genres.isNotEmpty()) {
         addTaxonomy("wp-manga-genre", "slug", genres)
-        if (filters.firstInstanceOrNull<AllGenresFilter>()?.state == true) {
+        if (filters.firstInstanceOrNull<GenreFilter>()?.requiresAll() == true) {
             add("vars[tax_query][wp-manga-genre][operator]", "AND")
         }
     }

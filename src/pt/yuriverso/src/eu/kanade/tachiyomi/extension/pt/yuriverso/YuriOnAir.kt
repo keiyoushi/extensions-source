@@ -70,7 +70,6 @@ abstract class YuriOnAir : MadaraNoAjax() {
                 add(TypeFilter())
                 if (genres.isNotEmpty()) {
                     add(GenreFilter(intl["genre_filter_title"], genres.map { it.name to it.slug }))
-                    add(AllGenresFilter())
                 }
                 add(StatusFilter(intl["status_filter_title"], statusFilterOptions))
                 add(AdultFilter(intl["adult_content_filter_title"], adultFilterOptions))
