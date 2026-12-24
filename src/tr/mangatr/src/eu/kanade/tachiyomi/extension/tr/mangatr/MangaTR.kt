@@ -17,6 +17,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonRequestBody
 import kotlinx.coroutines.sync.Mutex
@@ -35,6 +36,7 @@ import org.jsoup.nodes.Element
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MangaTR : KeiSource() {
@@ -158,8 +160,9 @@ abstract class MangaTR : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val chapterList = if (fetchChapters) getChapterList(document) else chapters
+        val url = getMangaUrl(manga)
+        val document = if (fetchChapters) loadSeries(url) else client.get(url, Fetch.DOCUMENT).asJsoup()
+        val chapterList = if (fetchChapters) document.chapterList() else chapters
         return SMangaUpdate(document.mangaDetails(manga.url), chapterList)
     }
 
@@ -189,29 +192,24 @@ abstract class MangaTR : KeiSource() {
 
     private fun Document.infoRow(label: String): String? = selectFirst(".bento-info-row:has(.bento-info-label:contains($label)) .bento-info-value")?.textOrNull()
 
-    private suspend fun getChapterList(document: Document): List<SChapter> {
-        val reader = document.reader15()
-        val from = Fetch.XHR.from(document.location())
-
-        val chapters = mutableListOf<SChapter>()
-        val seen = HashSet<String>()
-        var offset = 0
-        while (true) {
-            val response = client.post("$baseUrl/cek/fetch_pages_manga.php", reader15Headers, from, reader.chaptersBody(offset))
-            val page = Jsoup.parseBodyFragment(reader.decodeChapters(response.body.bytes()), "$baseUrl/")
-            val elements = page.select("article.bento-ep-card")
-            if (chapters.isEmpty() && elements.isEmpty() && page.selectFirst(".empty-state:contains(Türkçe basım)") != null) {
-                throw Exception("Türkçe basımı olduğu için bu seri sitede yayımlanmıyor")
+    // The initial HTML only previews the latest chapters. Wait for the site's full list and pagination.
+    private suspend fun loadSeries(url: String): Document {
+        val html = runWebView<String>(timeout = 60.seconds) {
+            loadUrl(url)
+            poll {
+                evaluateJs(CHAPTER_SCRIPT) { result ->
+                    if (result != "null") resolve(result.parseAs())
+                }
             }
-            val added = elements.map(::chapterFromElement).filter { seen.add(it.url) }
-            chapters += added
-
-            val batch = if (offset == 0) FIRST_BATCH else BATCH
-            if (added.isEmpty() || elements.size < batch || page.selectFirst("#has-more-chapters")?.attr("value") == "0") break
-            offset += batch
         }
+        return Jsoup.parse(html, url)
+    }
 
-        return chapters
+    private fun Document.chapterList(): List<SChapter> {
+        if (selectFirst("#results .empty-state:contains(Türkçe basım)") != null) {
+            throw Exception("Türkçe basımı olduğu için bu seri sitede yayımlanmıyor")
+        }
+        return select("#results article.bento-ep-card").map(::chapterFromElement).distinctBy { it.url }
     }
 
     // Stored urls keep the href's query (?fs_done=1), as earlier versions stored them
@@ -342,8 +340,21 @@ abstract class MangaTR : KeiSource() {
         private const val SITE_CHANGED = "Site yapısı değişmiş; eklentinin güncellenmesi gerekiyor."
         private const val PAGE_FAILED = "Sayfa yüklenemedi; bölümü yeniden açıp tekrar deneyin."
         private const val IMAGE_HOST = "image.mngtr.site"
-        private const val FIRST_BATCH = 20
-        private const val BATCH = 100
+        private val CHAPTER_SCRIPT = """
+            (() => {
+                const results = document.querySelector('#results');
+                if (!results || results.classList.contains('is-loading')) return null;
+                if (results.querySelector('.empty-state')) return document.body.outerHTML;
+                if (!results.querySelector('#has-more-chapters') || document.querySelector('#loading-div')?.offsetHeight) return null;
+                const more = document.querySelector('#btn-load-more');
+                if (more?.offsetHeight) {
+                    more.click();
+                    return null;
+                }
+                return document.body.outerHTML;
+            })()
+        """.trimIndent()
+
         private const val PANEL_SIZE = 3
         private const val MAX_PANELS = 64
     }

@@ -12,19 +12,11 @@ class Reader15(private val ticket: String, private val sid: String) {
         writeIntLe(fnv1a("$ticket:0:15:$timestamp$LIST_SUFFIX"))
     }
 
-    fun chaptersBody(offset: Int): RequestBody = request(Message.CHAPTERS) { timestamp ->
-        writeIntLe(fnv1a("$ticket:$offset:1:$timestamp$LIST_SUFFIX"))
-        writeIntLe(offset)
-        writeShortLe(1)
-    }
-
     fun panelBody(): RequestBody = request(Message.PANELS) { timestamp ->
         writeIntLe(fnv1a("$ticket:$timestamp$PANEL_SUFFIX"))
     }
 
     fun decodeCards(body: ByteArray) = response(Message.CARDS, body).decodeToString()
-
-    fun decodeChapters(body: ByteArray) = response(Message.CHAPTERS, body).decodeToString()
 
     fun decodePanels(body: ByteArray): List<Panel> {
         val buffer = Buffer().write(response(Message.PANELS, body))
@@ -68,7 +60,6 @@ class Reader15(private val ticket: String, private val sid: String) {
 
     private enum class Message(val type: Int, val requestMask: Int, val responseStep: Int, val responseOffset: Int) {
         CARDS(type = 0xC6, requestMask = 0x53, responseStep = 13, responseOffset = 0x5B),
-        CHAPTERS(type = 0xC5, requestMask = 0x6D, responseStep = 11, responseOffset = 0x3D),
         PANELS(type = 0x15, requestMask = 0x7A, responseStep = 7, responseOffset = 0),
     }
 
