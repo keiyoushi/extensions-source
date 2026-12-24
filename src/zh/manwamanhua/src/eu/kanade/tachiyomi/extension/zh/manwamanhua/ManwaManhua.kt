@@ -68,17 +68,18 @@ abstract class ManwaManhua :
         val urls = ENCODED_URL_REGEX.findAll(client.get(ADDRESS_PAGE, Fetch.DOCUMENT).body.string())
             .map { String(Base64.decode(it.groupValues[1], Base64.DEFAULT)) }
             .distinct()
-        val live = urls.firstOrNull { url ->
-            val check = withTimeoutOrNull(3.seconds) {
+        val live = urls.firstNotNullOfOrNull { url ->
+            withTimeoutOrNull(3.seconds) {
                 try {
-                    client.get("$url/check", Fetch.XHR.from(ADDRESS_PAGE), ensureSuccess = false).body.string()
+                    val response = client.get("$url/check", Fetch.XHR.from(ADDRESS_PAGE), ensureSuccess = false)
+                    // A retired domain 301s to its successor, and the POST to /api/cate does not survive that redirect
+                    response.request.url.takeIf { response.body.string().contains("mw") }
                 } catch (_: IOException) {
                     null
                 }
             }
-            check?.contains("mw") == true
         }
-        return listOfNotNull(live)
+        return listOfNotNull(live?.let { "${it.scheme}://${it.host}" })
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.POPULAR)
