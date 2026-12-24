@@ -57,6 +57,11 @@ abstract class LittleTyrant : Madara() {
     override val chapterNameSelector = "[class*=-chapter-name]"
     override val chapterDateSelector = "[class*=-chapter-date]"
 
+    // The theme takes the date from the first image's alt text, which here is the chapter thumbnail's
+    override fun chapterFromElement(element: Element, mangaPath: String) = super.chapterFromElement(element, mangaPath)?.apply {
+        dateUpload = parseChapterDate(element.selectFirst(chapterDateSelector)?.text())
+    }
+
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
@@ -111,7 +116,7 @@ abstract class LittleTyrant : Madara() {
             offset = if (dto.isEmpty()) null else offset + 12
         }
 
-        return chapters.sortedByDescending(SChapter::chapterNumber)
+        return chapters
     }
 
     // =============================== Pages =================================
