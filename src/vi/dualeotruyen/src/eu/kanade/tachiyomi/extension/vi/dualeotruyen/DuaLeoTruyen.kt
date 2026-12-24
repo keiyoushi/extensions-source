@@ -101,12 +101,12 @@ abstract class DuaLeoTruyen : KeiSource() {
         url = manga.url,
         title = document.selectFirst(".box_info_right h1")!!.text(),
     ).apply {
+        altTitles = document.infoItem("Tên Khác")?.split(",").orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Nhóm dịch", document.infoItem("Nhóm dịch")))
         genres = document.select(".list-tag-story a")
             .map { it.text() }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".story-detail-info"))
-            .field("Nhóm dịch", document.infoItem("Nhóm dịch"))
-            .altTitles(document.infoItem("Tên Khác")?.split(",").orEmpty(), "Tên khác")
             .build()
         status = parseStatus(document.infoItem("Tình trang"))
         thumbnailUrl = document.selectFirst(".box_info_left .img img")?.absUrl("src")
