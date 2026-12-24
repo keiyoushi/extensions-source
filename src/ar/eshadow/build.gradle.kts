@@ -6,11 +6,11 @@ plugins {
 
 keiyoushi {
     name = "EShadow"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
 
     source {
-        baseUrl = "https://eshadow.net"
+        baseUrl = "https://shadowss.net"
         lang = "ar"
     }
 }
