@@ -15,10 +15,13 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -75,7 +78,7 @@ abstract class Guoman8 : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}/"
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (!url.host.endsWith("guoman8.cc")) return null
+        if (url.topPrivateDomain() != baseUrl.toHttpUrl().topPrivateDomain()) return null
         val id = url.pathSegments.first().toIntOrNull() ?: return null
         return getMangaUpdate(SManga(url = id.toString(), title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
@@ -87,7 +90,7 @@ abstract class Guoman8 : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(document.toSManga(manga.url), document.toSChapters())
+        return SMangaUpdate(document.toSManga(manga.url), document.toSChapters(manga.url))
     }
 
     private fun Document.toSManga(id: String): SManga {
@@ -123,20 +126,20 @@ abstract class Guoman8 : KeiSource() {
 
     // Each list holds 90 chapters, newest first, but the lists go from the oldest to the newest.
     // The site only dates the series' last update, so only the newest chapter gets it
-    private fun Document.toSChapters(): List<SChapter> {
-        val newest = selectFirst(".status a")?.attr("href")
+    private fun Document.toSChapters(mangaId: String): List<SChapter> {
+        val newest = selectFirst(".detail-list .status a")?.attr("href")
         val updated = DATE_FORMAT.tryParseDate(select(".status .red").last()?.text(), ZONE)
         return select(".chapter-list ul").reversed().flatMap { it.select("a") }.map { link ->
-            val href = link.attr("href")
             SChapter(
-                url = href.removePrefix("/").removeSuffix(".html"),
+                url = link.absUrl("href").toHttpUrl().pathSegments.last().removeSuffix(".html"),
                 name = link.attr("title"),
-                dateUpload = if (href == newest) updated else 0L,
+                dateUpload = if (link.attr("href") == newest) updated else 0L,
+                memo = buildJsonObject { put("manga", mangaId) },
             )
         }
     }
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/${chapter.url}.html"
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/${chapter.memo.getString("manga")}/${chapter.url}.html"
 
     // Pictures are full addresses, or paths on the site's own image host. A chapter without any has an empty one
     override suspend fun getPageList(chapter: SChapter): List<Page> {
