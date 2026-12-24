@@ -140,7 +140,7 @@ abstract class Ikiru : KeiSource() {
     private inline fun <reified T> Response.parseData(): T = parseAs<IkiruResponseDto<T>>().requireData()
 
     companion object {
-        private const val DOMAIN = "ikiru.wtf"
+        private const val DOMAIN = "ikiru.ws"
 
         // anchored so a suffixed older key like "chapter-12-5" fails instead of opening chapter 12
         private val chapterKeyRegex = Regex("""/manga/([^/]+)/chapter-([\d.]+)/?$""")

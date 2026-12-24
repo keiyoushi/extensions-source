@@ -62,10 +62,10 @@ class IkiruSeriesDetailDto(
         return SManga.create().apply {
             this.title = this@IkiruSeriesDetailDto.title
             this.url = slug
+            this.altTitles = altTitles
             thumbnailUrl = coverUrl
             description = MarkdownDescription.Builder()
                 .description(synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-                .altTitles(altTitles)
                 .build()
             this.status = when (this@IkiruSeriesDetailDto.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
