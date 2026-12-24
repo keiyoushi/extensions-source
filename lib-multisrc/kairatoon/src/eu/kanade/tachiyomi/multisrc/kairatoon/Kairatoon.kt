@@ -113,8 +113,8 @@ abstract class Kairatoon : KeiSource() {
             .build()
         return client.get(url, Fetch.XHR.from(getChapterUrl(chapter)), ensureSuccess = false).use { response ->
             when (response.code) {
-                // Premium early access, and +18 series without an account logged in through WebView
-                401 -> emptyList()
+                // Early access, for paying members, comes with the date it ends; +18 series only need an account
+                401 -> if ("premium_until" in response.body.string()) emptyList() else throw Exception("Bu bölümü okumak için WebView üzerinden giriş yapın")
                 else -> {
                     if (!response.isSuccessful) throw HttpException(response.code)
                     response.parseAs<ReadDto>().toPages(baseUrl.toHttpUrl())

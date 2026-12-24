@@ -8,7 +8,7 @@ keiyoushi {
     name = "Kairatoon"
     theme = "kairatoon"
     versionCode = 2
-    contentWarning = ContentWarning.SAFE
+    contentWarning = ContentWarning.MIXED
 
     source {
         lang = "tr"
