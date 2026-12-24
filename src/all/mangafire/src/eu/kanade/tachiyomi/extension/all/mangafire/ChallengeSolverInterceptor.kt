@@ -16,8 +16,6 @@ class ChallengeSolverInterceptor(
     getCookieJar: () -> CookieJar,
     private val doSolve: () -> Boolean,
 ) : Interceptor {
-    private val html by lazy { javaClass.getResource("/assets/solver.html")!!.readText() }
-
     private val lock = ReentrantReadWriteLock()
 
     private val cookieJar by lazy(getCookieJar)
@@ -90,7 +88,7 @@ class ChallengeSolverInterceptor(
                     null
                 }
                 webMessageBridge("bridge", setOf("https://${url.host}")) { resolve(it == "true") }
-                loadData("https://${url.host}/@waf/solver", html)
+                loadData("https://${url.host}/@waf/solver", ChallengeSolverInterceptor::class.java.getResource("/assets/solver.html")!!.readText())
             }
         }
 
