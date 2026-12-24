@@ -58,7 +58,7 @@ abstract class YawarakaSpirits : KeiSource() {
         val document = client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup()
         // The lists and the news have the same form of address
         if (document.selectFirst("header.header h2") == null) return null
-        return parseUpdate(mangaUrl, document).manga()
+        return parseUpdate(SManga(url = mangaUrl, title = ""), document, fetchDetails = true).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -66,9 +66,12 @@ abstract class YawarakaSpirits : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = parseUpdate(manga.url, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
+    ): SMangaUpdate = parseUpdate(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup(), fetchDetails)
 
-    private fun parseUpdate(url: String, document: Document) = SMangaUpdate({ parseDetails(url, document) }, { parseChapters(url, document) })
+    private fun parseUpdate(manga: SManga, document: Document, fetchDetails: Boolean) = SMangaUpdate(
+        manga = { if (fetchDetails) parseDetails(manga.url, document) else manga },
+        chapters = { parseChapters(manga.url, document) },
+    )
 
     private suspend fun parseDetails(url: String, document: Document): SManga {
         val header = document.selectFirst("header.header")!!
