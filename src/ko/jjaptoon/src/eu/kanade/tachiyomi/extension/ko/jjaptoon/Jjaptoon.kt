@@ -28,6 +28,7 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Jjaptoon : KeiSource() {
@@ -72,9 +73,11 @@ abstract class Jjaptoon : KeiSource() {
 
     private fun Interceptor.Chain.getDocument(url: String): Document = proceed(Request.Builder().url(url).headers(headers).fetch(Fetch.DOCUMENT).build()).asJsoup()
 
+    // The first request waits for this lookup, and Korean networks block the address
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
+        val lookup = client.newBuilder().callTimeout(3.seconds).build()
         // 짭툰.com, the fixed address that links to the numbered domain in use
-        val document = client.get("https://xn--kd6b44m.com", Fetch.DOCUMENT).asJsoup()
+        val document = lookup.get("https://xn--kd6b44m.com", Fetch.DOCUMENT).asJsoup()
         return listOf(document.selectFirst("a.address")!!.absUrl("href"))
     }
 
