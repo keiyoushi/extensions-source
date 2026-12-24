@@ -6,6 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Holy Scans"
+    theme = "holytema"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
 

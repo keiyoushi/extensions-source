@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.holyscans
+package eu.kanade.tachiyomi.multisrc.holytema
 
 import eu.kanade.tachiyomi.source.model.Filter
 
