@@ -13,4 +13,11 @@ keiyoushi {
         baseUrl = "https://shadowss.net"
         lang = "ar"
     }
+
+    deeplink {
+        host("shadowss.net")
+        host("www.shadowss.net")
+        path("/manga/..*")
+        path("/read/..*")
+    }
 }
