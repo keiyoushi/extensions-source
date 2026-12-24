@@ -38,6 +38,22 @@ abstract class SummerToon : MangaThemesia() {
         "Bırakıldı" to "dropped",
     )
 
+    override val typeFilterOptions = arrayOf(
+        intl["type_filter_option_all"] to "",
+        intl["type_filter_option_manga"] to "manga",
+        intl["type_filter_option_manhwa"] to "manhwa",
+        intl["type_filter_option_manhua"] to "manhua",
+    )
+
+    override val orderByFilterOptions = arrayOf(
+        intl["order_by_filter_default"] to "",
+        intl["order_by_filter_az"] to "title",
+        intl["order_by_filter_za"] to "titlereverse",
+        intl["order_by_filter_latest_update"] to "update",
+        intl["order_by_filter_latest_added"] to "added",
+        intl["order_by_filter_popular"] to "popular",
+    )
+
     // The value comes after an icon that is also an <i>
     override val seriesStatusSelector = ".tsinfo .imptdt:contains(Durum) > i"
 
