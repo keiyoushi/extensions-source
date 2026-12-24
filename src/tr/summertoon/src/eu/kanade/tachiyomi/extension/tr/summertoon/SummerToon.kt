@@ -1,11 +1,14 @@
 package eu.kanade.tachiyomi.extension.tr.summertoon
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
+import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -15,6 +18,16 @@ import kotlin.time.Instant
 @Source
 abstract class SummerToon : MangaThemesia() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 1.seconds)
+
+    // The series list ignores the title, only the site search reads it
+    override fun searchMangaUrl(page: Int, query: String, filters: FilterList): HttpUrl.Builder {
+        if (query.isEmpty()) return super.searchMangaUrl(page, query, filters)
+        return baseUrl.toHttpUrl().newBuilder().apply {
+            if (page > 1) addPathSegments("page/$page/")
+            addQueryParameter("s", query)
+            addQueryParameter("post_type", "wp-manga")
+        }
+    }
 
     override val statusOptions = arrayOf(
         intl["status_filter_option_all"] to "",
