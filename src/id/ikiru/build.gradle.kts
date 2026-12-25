@@ -17,4 +17,9 @@ keiyoushi {
         }
         versionId = 2
     }
+
+    deeplink {
+        path("/series/..*")
+        path("/manga/..*")
+    }
 }
