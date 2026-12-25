@@ -95,13 +95,13 @@ class Genre(
 class Chapter(
     private val slug: String,
     private val number: String,
-    @SerialName("updated_at") private val updatedAt: Time,
+    @SerialName("created_at") private val createdAt: Time,
 ) {
     fun toSChapter() = SChapter.create().apply {
         // old urls compatibility
         url = "/$slug/"
         name = "Chapter ${this@Chapter.number}"
-        dateUpload = updatedAt.time * 1000
+        dateUpload = createdAt.time * 1000
     }
 }
 
