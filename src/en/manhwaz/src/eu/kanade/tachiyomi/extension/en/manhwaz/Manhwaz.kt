@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.manhwaz
 
-import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -16,71 +15,56 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 
 @Source
 abstract class Manhwaz : KeiSource() {
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this.rateLimit(2)
+    // Content API behind the site
+    private val apiUrl = "https://api.qtoon.ai/api/v1"
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        // The homepage "popular" grid is static across ?page=N, so only the first page is useful.
-        if (page > 1) {
-            return MangasPage(emptyList(), false)
-        }
-        val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("article.popular-card").map(::cardToManga)
-        return MangasPage(mangas, false)
-    }
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(15) { it.host == apiUrl.toHttpUrl().host }
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val document = client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("article.latest-card").map(::cardToManga)
-        return MangasPage(mangas, document.hasNextPage())
-    }
+    override suspend fun getPopularMangaList(page: Int) = getSeriesList(page, sort = "popular")
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val genreId = filters.firstInstanceOrNull<GenreFilter>()?.selected?.id.orEmpty()
-        val url = baseUrl.toHttpUrl().newBuilder().apply {
-            if (query.isNotBlank()) {
-                addPathSegment("search")
-                addQueryParameter("s", query.trim())
-            } else {
-                when (genreId) {
-                    "completed" -> addPathSegment("completed")
-                    "" -> Unit
-                    else -> addPathSegments(genreId)
+    override suspend fun getLatestMangaList(page: Int) = getSeriesList(page, sort = "latest")
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getSeriesList(
+        page = page,
+        sort = filters.firstInstanceOrNull<SortFilter>()?.value,
+        query = query.trim().ifEmpty { null },
+        status = filters.firstInstanceOrNull<StatusFilter>()?.value,
+        genre = filters.firstInstanceOrNull<GenreFilter>()?.value,
+    )
+
+    private suspend fun getSeriesList(
+        page: Int,
+        sort: String?,
+        query: String? = null,
+        status: String? = null,
+        genre: String? = null,
+    ): MangasPage {
+        val url = "$apiUrl/series".toHttpUrl().newBuilder()
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("page_size", "60")
+            .apply {
+                listOf("sort" to sort, "q" to query, "status" to status, "genre" to genre).forEach { (name, value) ->
+                    value?.let { addQueryParameter(name, it) }
                 }
             }
-            addQueryParameter("page", page.toString())
-        }.build()
-
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val selector = if (query.isBlank() && genreId.isEmpty()) {
-            "article.latest-card"
-        } else {
-            "article.popular-card"
-        }
-        val mangas = document.select(selector).map(::cardToManga)
-        return MangasPage(mangas, document.hasNextPage())
+            .build()
+        val result = client.get(url, Fetch.XHR).parseAs<SeriesListDto>()
+        return MangasPage(result.items.map { it.toSManga() }, page < result.totalPages)
     }
 
-    private fun cardToManga(element: Element): SManga = SManga.create().apply {
-        element.selectFirst("h3 a")!!.also {
-            title = it.text().trim()
-            setUrlWithoutDomain(it.attr("href"))
-        }
-        thumbnailUrl = element.selectFirst("img")?.let {
-            it.attr("abs:src").ifEmpty { it.attr("abs:data-src") }
-        }
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "webtoon") return null
+        val slug = url.pathSegments.getOrNull(1)?.ifEmpty { null } ?: return null
+        return getSeries(slug).apply { initialized = true }
     }
-
-    private fun Document.hasNextPage(): Boolean = selectFirst("nav.pagination a[aria-label=\"Next page\"]") != null
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -88,82 +72,61 @@ abstract class Manhwaz : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val firstDocument = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val details = parseMangaDetails(firstDocument)
+        val slug = manga.slug
+        return SMangaUpdate(
+            manga = { if (fetchDetails) getSeries(slug) else manga },
+            chapters = { if (fetchChapters) getChapters(slug) else chapters },
+        )
+    }
 
-        val chapterList = mutableListOf<SChapter>()
-        if (fetchChapters) {
-            // Chapters are server-paginated via ?chapterPage=N; follow "Next page" until exhausted.
-            var document = firstDocument
-            while (true) {
-                chapterList += document.select("a.release-row").map(::releaseRowToChapter)
-                val nextUrl = document.selectFirst("nav.pagination a[aria-label=\"Next page\"]")?.attr("abs:href")
-                    ?: break
-                document = client.get(nextUrl, Fetch.DOCUMENT).asJsoup()
+    private val SManga.slug get() = getMangaUrl(this).toHttpUrl().pathSegments[1]
+
+    private suspend fun getSeries(slug: String) = client.get("$apiUrl/series/$slug", Fetch.XHR).parseAs<SeriesDto>().toSManga()
+
+    private suspend fun getChapters(slug: String): List<SChapter> = buildList {
+        var page = 1
+        do {
+            val result = client.get("$apiUrl/series/$slug/chapters?page=$page&page_size=200&order=desc", Fetch.XHR)
+                .parseAs<ChapterListDto>()
+            addAll(result.items)
+        } while (page++ < result.totalPages)
+    }.newestFirst().map { it.toSChapter(slug) }
+
+    // By number, with side stories and notices, which have none, kept after the chapter they follow
+    private fun List<ChapterDto>.newestFirst(): List<ChapterDto> {
+        var number = -1.0
+        return sortedByDescending { it.sortOrder }
+            .map { chapter ->
+                number = chapter.chapterNumber ?: number
+                number to chapter
             }
-        }
-
-        return SMangaUpdate(manga = details, chapters = chapterList)
+            .sortedBy { it.first }
+            .map { it.second }
+            .asReversed()
     }
 
-    private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
-        val facts = document.select("div.series-facts dl > div").associate { row ->
-            val label = row.selectFirst("dt")?.text()?.trim()?.lowercase().orEmpty()
-            label to row.selectFirst("dd")
-        }
+    override val supportsRelatedMangas = true
 
-        title = document.selectFirst("section.profile-manga h1")!!
-            .let { it.ownText().trim().ifEmpty { it.text().trim() } }
-        author = facts["author(s)"]?.text()?.trim()
-        description = document.selectFirst("p.series-summary")?.text()?.trim()
-        genres = facts["genre(s)"]?.select("a")?.map { it.text() }.orEmpty()
-        val statusText = facts["status"]?.text().orEmpty()
-        status = when {
-            statusText.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING
-            statusText.contains("completed", ignoreCase = true) -> SManga.Status.COMPLETED
-            else -> SManga.Status.UNKNOWN
-        }
-        thumbnailUrl = document.selectFirst("div.series-cover-frame img")?.attr("abs:src")
-    }
-
-    private fun releaseRowToChapter(element: Element): SChapter = SChapter.create().apply {
-        setUrlWithoutDomain(element.attr("href"))
-        name = element.selectFirst("strong")?.text()?.trim().orEmpty()
-    }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get("$apiUrl/series/${manga.slug}/recommendations", Fetch.XHR)
+        .parseAs<RecommendationsDto>()
+        .items.map { it.toSManga() }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        return document.select("div.reader-pages figure.reader-page-image img").mapIndexed { index, img ->
-            val url = img.attr("abs:src").ifEmpty { img.attr("abs:data-src") }
-            Page(index, imageUrl = url)
-        }
+        val (_, slug, chapterSlug) = getChapterUrl(chapter).toHttpUrl().pathSegments
+        val chapterId = client.get("$apiUrl/series/$slug/chapters/$chapterSlug", Fetch.XHR).parseAs<ChapterDto>().id
+        return client.get("$apiUrl/chapters/$chapterId/pages", Fetch.XHR).parseAs<PageListDto>()
+            .pages.mapIndexed { index, page -> Page(index, imageUrl = page.imageUrl) }
     }
 
     override val supportsFilterFetching get() = true
 
-    override suspend fun fetchFilterData(): JsonElement {
-        val genres = client.get("$baseUrl/genre", Fetch.DOCUMENT).asJsoup()
-            .select(".genre-directory a")
-            .map { GenreOption(it.text().trim(), it.attr("href").removePrefix("/")) }
-        return genres.toJsonElement()
-    }
+    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/genre", Fetch.DOCUMENT).asJsoup()
+        .select("main a[href^=/genre/]")
+        .associate { it.text() to it.absUrl("href").toHttpUrl().pathSegments[1] }
+        .toJsonElement()
 
     override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = data?.parseAs<List<GenreOption>>().orEmpty()
-        val options = listOf(
-            GenreOption("All", ""),
-            GenreOption("Completed", "completed"),
-        ) + genres
-        return FilterList(
-            Filter.Header("Note: text search ignores the genre filter."),
-            GenreFilter(options),
-        )
-    }
-
-    @Serializable
-    class GenreOption(val name: String, val id: String)
-
-    private class GenreFilter(private val options: List<GenreOption>) : Filter.Select<String>("Genre", options.map { it.name }.toTypedArray()) {
-        val selected: GenreOption get() = options[state]
+        val genres = data?.parseAs<Map<String, String>>()?.toList()
+        return FilterList(listOfNotNull(SortFilter(), StatusFilter(), genres?.let(::GenreFilter)))
     }
 }
