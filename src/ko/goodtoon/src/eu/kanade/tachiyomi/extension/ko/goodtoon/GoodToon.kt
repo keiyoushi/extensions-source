@@ -23,6 +23,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -43,7 +44,7 @@ abstract class GoodToon : MadaraNoAjax() {
     override val searchQueryParameter = "q"
 
     override val mangaDetailsSelectorTitle = "h1.summary-title, div.post-title h3, div.post-title h1, #manga-title > h1"
-    override val mangaDetailsSelectorAuthor = "div.manga-summary-author .author-text, div.manga-summary-author"
+    override val mangaDetailsSelectorAuthor = "div.manga-summary-author .author-text"
     override val mangaDetailsSelectorStatus = "div.summary-meta-row .meta-value"
     override val mangaDetailsSelectorDescription = "div.manga-summary-desc"
     override val mangaDetailsSelectorThumbnail = "div.manga-summary-cover img"
@@ -62,7 +63,7 @@ abstract class GoodToon : MadaraNoAjax() {
     }
 
     override suspend fun getPopularMangaList(page: Int) = archivePage(page, "", "/recommend/")
-    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "", "/")
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "", LATEST_PATH)
 
     // The site ignores ?q= on genre pages, so the query always wins over the genre filter.
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -70,7 +71,7 @@ abstract class GoodToon : MadaraNoAjax() {
         return when {
             query.isNotBlank() -> archivePage(page, "", "/", query)
             genre != null -> archivePage(page, "", genre.second)
-            else -> archivePage(page, "", "/")
+            else -> archivePage(page, "", LATEST_PATH)
         }
     }
 
@@ -87,6 +88,13 @@ abstract class GoodToon : MadaraNoAjax() {
         }
     }
 
+    // Chapter pages are /manga/<slug>/<number>/
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        val segments = url.encodedPathSegments
+        if (segments[0] != "manga" || segments.size < 2) return null
+        return super.getMangaByUrl(url.newBuilder().encodedPath("/manga/${segments[1]}/").build())
+    }
+
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
         status = document.selectFirst(mangaDetailsSelectorStatus)?.text()?.toStatus() ?: SManga.Status.UNKNOWN
         genres = document.selectFirst("div.manga-summary-genres")?.text()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
@@ -98,8 +106,8 @@ abstract class GoodToon : MadaraNoAjax() {
         chapterNumberRegex.findAll(name).lastOrNull()?.groupValues?.get(1)?.toFloatOrNull()?.let { chapterNumber = it }
     }
 
-    // Images sit directly in div.reading-content without per-image wrappers.
-    override fun parsePages(document: Document): List<Page> = document.select("div.reading-content img").mapIndexedNotNull { index, element ->
+    // Images sit directly in div.reading-content without per-image wrappers, between ads.
+    override fun parsePages(document: Document): List<Page> = document.select("div.reading-content img.wp-manga-chapter-img").mapIndexedNotNull { index, element ->
         imageFromElement(element)?.let { Page(index, document.location(), it) }
     }
 
@@ -135,6 +143,11 @@ abstract class GoodToon : MadaraNoAjax() {
                 }
             },
         )
+    }
+
+    companion object {
+        // The home page redirects to its first page unless the category is set
+        private const val LATEST_PATH = "/?mcat=all"
     }
 }
 
