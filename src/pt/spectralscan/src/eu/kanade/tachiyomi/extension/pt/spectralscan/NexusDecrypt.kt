@@ -63,11 +63,6 @@ object NexusDecrypt {
         }
     }
 
-    private fun rotateRight(byte: Int, shift: Int): Int {
-        val s = shift % 8
-        return ((byte ushr s) or (byte shl (8 - s))) and 0xFF
-    }
-
     private fun decrypt(keyIndex: Int, base64Data: String): String {
         initialize()
 
@@ -98,7 +93,7 @@ object NexusDecrypt {
 
             val rotAmount = ((key[(i + 3) % keyLen].toInt() and 0xFF) + (i and 0xFF) and 0xFF) % 7 + 1
 
-            byte = rotateRight(byte, rotAmount)
+            byte = byte.toByte().rotateRight(rotAmount).toInt() and 0xFF
 
             byte = byte xor (key[i % keyLen].toInt() and 0xFF)
 

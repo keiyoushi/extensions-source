@@ -71,6 +71,6 @@ object OverlayCrypto {
     private fun leadingZeroBits(bytes: ByteArray): Int {
         val index = bytes.indexOfFirst { it.toInt() != 0 }
         if (index == -1) return bytes.size * 8
-        return index * 8 + Integer.numberOfLeadingZeros(bytes[index].toInt() and 0xFF) - 24
+        return index * 8 + (bytes[index].toInt() and 0xFF).countLeadingZeroBits() - 24
     }
 }

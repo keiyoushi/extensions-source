@@ -51,7 +51,7 @@ class ImageInterceptor : Interceptor {
     private fun <T> shiftRows(rows: List<List<T>>): List<List<T>> = rows.mapIndexed { i, row ->
         val step = if (i % 2 == 0) -(i + 1) else i + 1
         val shifted = MutableList(row.size) { row[it] }
-        row.forEachIndexed { j, cell -> shifted[Math.floorMod(j + step, row.size)] = cell }
+        row.forEachIndexed { j, cell -> shifted[(j + step).mod(row.size)] = cell }
         shifted
     }
 

@@ -44,8 +44,7 @@ internal fun decryptManifest(manifestKey: ByteArray, nonce: ByteArray, data: Byt
 internal fun readManifestKey(wasm: ByteArray): ByteArray {
     val blocks = WasmMemory(wasm).run { Array(3) { read(0x100020 + 32 * it, 32) } }
     return ByteArray(32) { g ->
-        val mixed = (blocks[0][g].toInt() xor blocks[1][g].toInt()) and 0xff
-        val rotated = ((mixed shl (g % 7 + 1)) or (mixed ushr (8 - (g % 7 + 1)))) and 0xff
+        val rotated = (blocks[0][g] xor blocks[1][g]).rotateLeft(g % 7 + 1).toInt() and 0xff
         ((((blocks[2][g].toInt() and 0xff) xor rotated) + ((g * 27 and 0xff) xor 0xa5)) xor 90).toByte()
     }
 }

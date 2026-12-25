@@ -974,8 +974,8 @@ class B2y {
         do {
             vUgh = vOgh(vUgh, vLgh, vMgh, vNgh)
             vTgh = vUgh - 1
-            vSgh = Integer.remainderUnsigned(vTgh, p1)
-        } while (Integer.compareUnsigned(vVgh, vTgh - vSgh) < 0)
+            vSgh = (vTgh.toUInt() % p1.toUInt()).toInt()
+        } while (vVgh.toUInt() < (vTgh - vSgh).toUInt())
 
         vJgh = vUgh
         return vSgh

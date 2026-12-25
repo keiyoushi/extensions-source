@@ -56,7 +56,7 @@ internal object ImageProtector {
         val scrambled = data.readByteArray(scrambleLen.toLong())
         for (i in 0 until scrambleLen) {
             val byte = (scrambled[i].toInt() and 0xFF) xor key[(i * 7 + 11) % key.length].code xor bodyMask[i]
-            scrambled[i] = ((byte shl 4) or (byte ushr 4)).toByte()
+            scrambled[i] = byte.toByte().rotateLeft(4)
         }
         val image = Buffer().apply {
             write(header)
