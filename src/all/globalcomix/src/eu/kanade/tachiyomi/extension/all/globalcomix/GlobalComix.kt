@@ -130,13 +130,23 @@ abstract class GlobalComix :
             .createManga()
     }
 
+    private suspend fun fetchMangaById(id: String): SManga {
+        val url = API_SEARCH_URL.toHttpUrl().newBuilder()
+            .addPathSegment(id)
+            .build()
+
+        return client.get(url, Fetch.XHR).parseAs<MangaDto>().payload!!
+            .results
+            .createManga()
+    }
+
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) fetchMangaBySlug(resolveSlug(manga)) else manga },
+        manga = { if (fetchDetails) fetchMangaById(manga.url) else manga },
         chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
     )
 
