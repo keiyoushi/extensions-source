@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -25,7 +26,7 @@ abstract class HentaiRead : KeiSource() {
         DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
     }
 
-    fun parseFilteredManga(document: Document): MangasPage {
+    protected fun parseFilteredManga(document: Document): MangasPage {
         val mangas = document.select("div.card:has(.jtip)").map { element ->
             SManga.create().apply {
                 val anchor = element.selectFirst(".title-manga a")!!
@@ -95,7 +96,7 @@ abstract class HentaiRead : KeiSource() {
 
     // ============================== Details ===============================
 
-    private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
+    protected fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1.title-detail")!!.text()
         author = document.selectFirst(".author p.col-8")?.text()
             ?.takeUnless { it.contains("Updating", ignoreCase = true) }
@@ -103,6 +104,11 @@ abstract class HentaiRead : KeiSource() {
         genres = document.select(".kind p.col-8 a").map { it.text() }
         description = document.selectFirst("#summary_shortened")?.text()
         thumbnailUrl = document.selectFirst(".col-image img")?.absUrl("src")
+        altTitles = document.selectFirst(".other-name")?.text()
+            ?.split("|")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && !it.contains("Updating", ignoreCase = true) }
+            .orEmpty()
         initialized = true
     }
 
@@ -132,23 +138,23 @@ abstract class HentaiRead : KeiSource() {
 
     // ============================== Chapters ==============================
 
-    private fun parseChapterList(document: Document): List<SChapter> = document
+    protected fun parseChapterList(document: Document): List<SChapter> = document
         .select("ul#list_chapter_id_detail li.wp-manga-chapter, ul.version-chap li.wp-manga-chapter")
-        .map { element ->
-            SChapter.create().apply {
-                val link = element.selectFirst("a")!!
-                setUrlWithoutDomain(link.attr("href"))
-                name = link.text()
-                dateUpload = runCatching {
-                    element.selectFirst(".chapter-release-date i")?.text()?.trim()?.let {
-                        LocalDate.parse(it, dateFormatter)
-                            .atStartOfDay(ZoneOffset.UTC)
-                            .toInstant()
-                            .toEpochMilli()
-                    }
-                }.getOrNull() ?: 0L
+        .map(::chapterFromElement)
+
+    protected fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
+        val link = element.selectFirst("a")!!
+        setUrlWithoutDomain(link.attr("href"))
+        name = link.text()
+        dateUpload = runCatching {
+            element.selectFirst(".chapter-release-date i")?.text()?.trim()?.let {
+                LocalDate.parse(it, dateFormatter)
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant()
+                    .toEpochMilli()
             }
-        }
+        }.getOrNull() ?: 0L
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
