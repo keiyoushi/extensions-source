@@ -6,14 +6,14 @@ plugins {
 
 keiyoushi {
     name = "Raw18"
-    versionCode = 17
+    versionCode = 18
     contentWarning = ContentWarning.NSFW
     theme = "wpcomics"
 
     source {
         lang = "ja"
         baseUrl {
-            custom("https://raw18.chat")
+            custom("https://raw18.moe")
         }
     }
 

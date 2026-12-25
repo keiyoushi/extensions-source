@@ -227,7 +227,7 @@ abstract class WPComics : KeiSource() {
         val dayWords = listOf("day", "ngày", "日")
         val weekWords = listOf("week", "tuần", "週間")
         val monthWords = listOf("month", "tháng", "月")
-        val yearWords = listOf("year", "năm")
+        val yearWords = listOf("year", "năm", "年")
         val agoWords = listOf("ago", "trước", "前")
 
         return try {
