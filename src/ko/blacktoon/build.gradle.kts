@@ -16,4 +16,9 @@ keiyoushi {
             custom("https://001.blacktoon573.com")
         }
     }
+
+    deeplink {
+        path("/webtoon/..*")
+        path("/webtoons/..*")
+    }
 }
