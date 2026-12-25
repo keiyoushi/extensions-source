@@ -13,6 +13,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -152,6 +153,8 @@ abstract class MangaTR : KeiSource() {
         if (!path.startsWith("manga-") || !path.endsWith(".html")) return null
 
         val document = client.get("$baseUrl/$path", Fetch.DOCUMENT).asJsoup()
+        // The series list's address starts with "manga-" too
+        if (document.selectFirst("h1.bento-hero-title") == null) return null
         return document.mangaDetails("/$path").apply { initialized = true }
     }
 
@@ -215,7 +218,7 @@ abstract class MangaTR : KeiSource() {
             if (offset == 0 && cards.isEmpty() && page.selectFirst(".empty-state:contains(Türkçe basım)") != null) {
                 throw Exception("Türkçe basımı olduğu için bu seri sitede yayımlanmıyor")
             }
-            chapters += cards.map(::chapterFromElement)
+            chapters += cards.flatMap(::chaptersFromCard)
             val batch = if (offset == 0) FIRST_BATCH else BATCH
             // Only the first and last responses carry the flag
             val more = page.selectFirst("#has-more-chapters")?.attr("value")?.let { it == "1" } ?: (cards.size >= batch)
@@ -226,18 +229,25 @@ abstract class MangaTR : KeiSource() {
     }
 
     // Stored urls keep the href's query (?fs_done=1), as earlier versions stored them
-    private fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
-        val link = element.selectFirst("a.bento-ep-title-link")!!
-        setUrlWithoutDomain(link.absUrl("href"))
+    private fun chaptersFromCard(card: Element): List<SChapter> {
+        val link = card.selectFirst("a.bento-ep-title-link")!!
         val number = link.selectFirst(".bento-ep-chapter-num")?.text()?.removeSuffix(".")
-        val subtitle = element.selectFirst(".bento-ep-subtitle")?.textOrNull()
-        name = listOfNotNull(number?.let { "Bölüm $it" }, subtitle).joinToString(" - ").ifEmpty { link.text() }
-        dateUpload = parseRelativeDate(element.selectFirst(".bento-ep-meta-time")?.text())
-        // Green dropdown entries are the translation groups, purple ones the uploading member
-        scanlators = element.select(".chapter-dropdown-content .dropdown-item-yesil")
-            .map { it.text() }
-            .ifEmpty { listOfNotNull(element.selectFirst(".chapter-dropdown-group-name")?.textOrNull()) }
-            .distinct()
+        // A chapter with several uploads has a row for each, the title links to the first
+        val uploads = card.select(".bento-ep-translation-row").ifEmpty { listOf(card) }
+        return uploads.mapIndexed { index, upload ->
+            val uploadLink = if (index == 0) link else upload.selectFirst("a.bento-ep-group-link")!!
+            val subtitle = upload.selectFirst(".bento-ep-subtitle, .bento-ep-row-name")?.textOrNull()?.removePrefix("└ ")
+            SChapter(
+                url = getUrlWithoutDomain(uploadLink.absUrl("href")),
+                name = listOfNotNull(number?.let { "Bölüm $it" }, subtitle).joinToString(" - ").ifEmpty { link.text() },
+                dateUpload = parseRelativeDate(upload.selectFirst(".bento-ep-meta-time")?.text()),
+                // Green dropdown entries are the translation groups, purple ones the uploading member
+                scanlators = upload.select(".chapter-dropdown-content .dropdown-item-yesil")
+                    .map { it.text() }
+                    .ifEmpty { listOfNotNull(upload.selectFirst(".chapter-dropdown-group-name")?.textOrNull()) }
+                    .distinct(),
+            )
+        }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
