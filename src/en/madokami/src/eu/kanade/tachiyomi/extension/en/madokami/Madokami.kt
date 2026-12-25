@@ -47,7 +47,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Semaphore
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 
 @Source
 abstract class Madokami :
@@ -96,7 +96,7 @@ abstract class Madokami :
             requestPermits.release()
             throw e
         }
-        val released = AtomicBoolean()
+        val released = AtomicBoolean(false)
         fun releasePermit() {
             if (released.compareAndSet(false, true)) requestPermits.release()
         }

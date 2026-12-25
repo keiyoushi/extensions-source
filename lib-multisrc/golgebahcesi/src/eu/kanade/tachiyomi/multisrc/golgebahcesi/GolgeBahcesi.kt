@@ -31,7 +31,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
@@ -188,7 +189,7 @@ abstract class GolgeBahcesi : KeiSource() {
         var challenged = false
         while (true) {
             val token = deviceToken()
-            val challenges = challengeCount.get()
+            val challenges = challengeCount.load()
             val response = client.get(url, readerHeaders(token), Fetch.XHR, CacheControl.FORCE_NETWORK, ensureSuccess = false)
             val code = response.code
             val body = try {
@@ -238,10 +239,10 @@ abstract class GolgeBahcesi : KeiSource() {
     }
 
     private val challengeMutex = Mutex()
-    private val challengeCount = AtomicInteger()
+    private val challengeCount = AtomicInt(0)
 
     private suspend fun passChallenge(challenge: ManifestResponse, chapterUrl: String, seen: Int) = challengeMutex.withLock {
-        if (challengeCount.get() != seen) return@withLock
+        if (challengeCount.load() != seen) return@withLock
         if (challenge.provider != "turnstile" || challenge.sitekey == null) {
             throw Exception("Desteklenmeyen doğrulama türü: ${challenge.provider}")
         }
@@ -252,7 +253,7 @@ abstract class GolgeBahcesi : KeiSource() {
             Fetch.XHR,
             ChallengeRequest(token, challenge.provider).toJsonRequestBody(),
         ).close()
-        challengeCount.incrementAndGet()
+        challengeCount.incrementAndFetch()
     }
 
     @SuppressLint("KeiBrowserManagedHeader")
