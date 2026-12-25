@@ -75,7 +75,7 @@ class Name(private val name: String) {
 @Serializable
 class Chapter(
     val id: Int,
-    val order: Float,
+    val order: Double,
     private val title: String,
     private val subtitle: String,
     override val isAccessible: Boolean,

@@ -14,14 +14,14 @@ class ChapterListDto(
 class ChapterDto(
     private val id: String,
     private val name: String,
-    private val number: Float,
+    private val number: Double,
     private val scanlator: String?,
     private val uploadedAt: Long?,
 ) {
     fun toSChapter() = SChapter(
         url = id,
         name = name,
-        chapterNumber = number,
+        number = number,
         scanlators = listOfNotNull(scanlator),
         dateUpload = uploadedAt ?: 0L,
     )

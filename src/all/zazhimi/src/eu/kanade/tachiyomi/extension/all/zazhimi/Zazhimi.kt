@@ -80,7 +80,7 @@ abstract class Zazhimi : KeiSource() {
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )
         // a chapter named after the issue shows blank in Mihon
-        val chapter = SChapter(url = manga.url, name = "全本", chapterNumber = 1F)
+        val chapter = SChapter(url = manga.url, name = "全本", number = 1.0)
         return SMangaUpdate(details, listOf(chapter))
     }
 

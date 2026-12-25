@@ -134,7 +134,7 @@ abstract class JeazScans : KeiSource() {
                     // Number format of the chapter links the site rendered before; the site redirects it
                     url = "/leer/$slug/capitulo-${chapter.number.toBigDecimal().setScale(2)}",
                     name = chapter.title.ifEmpty { "Capítulo ${chapter.number}" },
-                    chapterNumber = chapter.number.toFloat(),
+                    number = chapter.number.toDouble(),
                     dateUpload = parseChapterDate(chapter.publishedAt),
                 )
             }

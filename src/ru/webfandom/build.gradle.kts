@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Web Fandom"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     source {

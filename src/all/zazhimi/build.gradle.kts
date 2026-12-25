@@ -7,7 +7,7 @@ plugins {
 keiyoushi {
     name = "Zazhimi"
     pkgName = "zh.zazhimi"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {

@@ -181,7 +181,7 @@ abstract class MangaBlackCat : KeiSource() {
         SChapter(
             url = getUrlWithoutDomain(card.absUrl("href")),
             name = card.selectFirst("h4")!!.text(),
-            chapterNumber = card.attr("data-chapter-number").toFloatOrNull() ?: -1f,
+            number = card.attr("data-chapter-number").toDoubleOrNull() ?: Double.NaN,
             dateUpload = card.selectFirst("p")?.text().parseRelativeDate(),
         )
     }

@@ -126,7 +126,7 @@ abstract class MHScans : KeiSource() {
         SChapter(
             url = element.absUrl("href").toHttpUrl().pathSegments[1],
             name = element.attr("data-chapter-label"),
-            chapterNumber = element.attr("data-chapter-num").toFloatOrNull() ?: -1f,
+            number = element.attr("data-chapter-num").toDoubleOrNull() ?: Double.NaN,
             dateUpload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate(),
         )
     }

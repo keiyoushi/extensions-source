@@ -97,7 +97,7 @@ class DetailsResponseDto(
         SChapter(
             url = "/reader/$mangaSlugValue/${chapter.numero}/cascade",
             name = chapter.titulo?.takeUnless { it == titulo } ?: "Capítulo ${chapter.numero}",
-            chapterNumber = chapter.numero.toFloatOrNull() ?: -1f,
+            number = chapter.numero.toDoubleOrNull() ?: Double.NaN,
             dateUpload = Instant.tryParse(chapter.createdAt),
         )
     }

@@ -95,7 +95,7 @@ class Episode(
             append(data?.title ?: "$episodeLabel $ord")
             if (isLocked) append(" 🔒")
         },
-        chapterNumber = ord.toFloat(),
+        number = ord.toDouble(),
         dateUpload = Instant.tryParse(openAt).takeIf { it != 0L } ?: Instant.tryParse(createdAt),
     )
 }

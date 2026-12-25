@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Naver Comic"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     deeplink {

@@ -120,7 +120,7 @@ abstract class Ikmmh : KeiSource() {
             SChapter(
                 url = it.url,
                 name = it.name,
-                chapterNumber = it.num,
+                number = it.num,
                 dateUpload = DATE_FORMAT.tryParseDate(it.stime, SITE_ZONE),
             )
         }

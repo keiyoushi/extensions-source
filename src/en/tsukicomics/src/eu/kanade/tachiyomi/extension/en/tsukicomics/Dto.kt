@@ -76,7 +76,7 @@ class LatestChapterDto(val publishedAt: String?)
 class ChapterDto(
     private val id: String,
     private val title: String?,
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val publishedAt: String?,
 ) {
     fun toSChapter(seriesId: String, isSubscriber: Boolean): SChapter {
@@ -88,7 +88,7 @@ class ChapterDto(
                 append("Chapter ", chapterNumber.toString().removeSuffix(".0"))
                 if (!title.isNullOrBlank()) append(": ", title.trim())
             },
-            chapterNumber = chapterNumber,
+            number = chapterNumber,
             dateUpload = Instant.tryParse(publishedAt),
             memo = buildJsonObject {
                 put(TsukiComics.MEMO_SERIES, seriesId)
