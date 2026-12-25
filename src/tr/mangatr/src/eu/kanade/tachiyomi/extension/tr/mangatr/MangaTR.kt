@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.mangatr
 
-import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -17,11 +16,11 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.sha256
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import keiyoushi.utils.toJsonString
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -37,6 +36,7 @@ import org.jsoup.nodes.Element
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.UUID
 import kotlin.time.Clock
 
 @Source
@@ -241,58 +241,45 @@ abstract class MangaTR : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val pages = document.select(".chapter-content [data-page-index]")
-        if (pages.isEmpty() && document.selectFirst("h2.mtr-auth-title, div#uyari") != null) throw Exception(LOGIN_REQUIRED)
-        val tickets = document.readerTickets()
-        val sid = document.readerSid()
-        return List(pages.size) { index -> Page(index, url = "${document.location()}#${tickets[index / PANEL_SIZE]}:$sid") }
+        val chapterUrl = getChapterUrl(chapter)
+        val document = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
+        val ref = document.selectFirst("[data-ui-slot=frames]")?.attr("data-ui-ref")
+            ?: throw Exception(if (document.selectFirst("h2.mtr-auth-title, div#uyari") != null) LOGIN_REQUIRED else SITE_CHANGED)
+        // The site's reader asks for another script when an answer doesn't fit
+        return (0 until MAX_ATTEMPTS).firstNotNullOfOrNull { misses ->
+            val body = FramesRequestDto(ref, misses).toJsonRequestBody()
+            val frames = client.post("$baseUrl/app/manga/api/ui-sync.php?m=open", ajaxHeaders, Fetch.XHR.from(chapterUrl), body)
+                .parseAs<FramesDto>()
+            frames.pages(ref, measure(frames.script))
+        } ?: throw Exception(SITE_CHANGED)
     }
 
-    override suspend fun getImageUrl(page: Page): String {
-        val pageUrl = page.url.toHttpUrl()
-        val chapterUrl = pageUrl.newBuilder().fragment(null).build()
-        val (ticket, sid) = pageUrl.fragment!!.split(':')
-        val (usedTicket, panels) = getPanels(chapterUrl, ticket, sid, page.index / PANEL_SIZE)
-        val panel = panels.first { it.index == page.index }
-        return "${panel.url}#${ImageInterceptor.ImageKey(panel, usedTicket).toFragment()}"
-    }
-
+    // The site's reader loads its images with fetch()
     override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
-        .fetch(Fetch.XHR.from(page.url))
+        .fetch(Fetch.XHR)
         .build()
 
-    // Panels by the ticket the page list holds, with the ticket that fetched them
-    private val panels = object : LinkedHashMap<String, Pair<String, List<Reader15.Panel>>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, List<Reader15.Panel>>>) = size > MAX_PANELS
-    }
-
-    private val panelLock = Mutex()
-
-    private suspend fun getPanels(chapterUrl: HttpUrl, ticket: String, sid: String, group: Int): Pair<String, List<Reader15.Panel>> = panelLock.withLock {
-        panels[ticket]?.let { return it }
-        val result = fetchPanels(chapterUrl, ticket, sid)?.let { ticket to it }
-            ?: run {
-                // A page list from the app's cache holds tickets that have expired since
-                val document = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
-                val freshTicket = document.readerTickets()[group]
-                freshTicket to (fetchPanels(chapterUrl, freshTicket, document.readerSid()) ?: throw Exception(PAGE_FAILED))
+    /** Runs [script] as the site's reader does: on a hidden element's shadow root. It measures a layout. */
+    private suspend fun measure(script: String): String {
+        val bridge = "b" + UUID.randomUUID().toString().replace("-", "")
+        return runWebView {
+            userAgent = headers["User-Agent"]!!
+            webMessageBridge(bridge, setOf(baseUrl)) { resolve(it) }
+            onPageFinished {
+                evaluateJs(
+                    """
+                    (async () => {
+                        const host = document.createElement('div');
+                        host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
+                        document.documentElement.appendChild(host);
+                        return String(await new Function('h', ${script.toJsonString()})(host.attachShadow({ mode: 'closed' })));
+                    })().catch(() => '').then(answer => $bridge.postMessage(answer));
+                    """.trimIndent(),
+                )
             }
-        result.also { panels[ticket] = it }
-    }
-
-    private suspend fun fetchPanels(chapterUrl: HttpUrl, ticket: String, sid: String): List<Reader15.Panel>? {
-        val reader = Reader15(ticket, sid)
-        client.post("$baseUrl/reader/panel/", ajaxHeaders, Fetch.XHR.from(chapterUrl), reader.panelBody(), ensureSuccess = false).use { response ->
-            if (response.code == 403) return null
-            if (!response.isSuccessful) throw HttpException(response.code)
-            return reader.decodePanels(response.body.bytes())
+            loadData(baseUrl, "<!DOCTYPE html>")
         }
     }
-
-    private fun Document.readerTickets(): List<String> = TICKETS_REGEX.find(selectFirst("script:containsData(MTR15_TICKETS)")!!.data())!!.groupValues[1].parseAs()
-
-    private fun Document.readerSid(): String = SID_REGEX.find(selectFirst("script:containsData(MTR15_SID)")!!.data())!!.groupValues[1]
 
     private fun verifyChallengeInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -347,18 +334,15 @@ abstract class MangaTR : KeiSource() {
         private val CHALLENGE_REGEX = Regex("""challenge:\s*"([^"]+)"""")
         private val CHAPTER_URL_REGEX = Regex("""id-\d+-read-(.+)-chapter-[^/]+\.html""")
         private val TICKET_REGEX = Regex("""MTR15_[A-Z]+_T = "([^"]+)"""")
-        private val TICKETS_REGEX = Regex("""MTR15_TICKETS = (\[[^\]]*])""")
         private val SID_REGEX = Regex("""MTR15_(?:[A-Z]+_)?SID = "([^"]+)"""")
         private const val LOGIN_REQUIRED = "Bu bölümü okuyabilmek için WebView üzerinden üye girişi yapmanız gerekmektedir."
         private const val SITE_CHANGED = "Site yapısı değişmiş; eklentinin güncellenmesi gerekiyor."
-        private const val PAGE_FAILED = "Sayfa yüklenemedi; bölümü yeniden açıp tekrar deneyin."
         private const val IMAGE_HOST = "image.mngtr.site"
 
         // Sum of --mdx-white and --mdx-black in the site's stylesheet, which its script signs with
         private const val SIGNATURE_SEED = 111111
         private const val FIRST_BATCH = 20
         private const val BATCH = 100
-        private const val PANEL_SIZE = 3
-        private const val MAX_PANELS = 64
+        private const val MAX_ATTEMPTS = 3
     }
 }

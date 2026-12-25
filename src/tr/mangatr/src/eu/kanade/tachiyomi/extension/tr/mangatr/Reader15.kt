@@ -6,77 +6,44 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
 import kotlin.time.Clock
 
+/** The masked exchange that fills the series lists. */
 class Reader15(private val ticket: String, private val sid: String) {
 
-    fun cardsBody(): RequestBody = request(Message.CARDS) { timestamp ->
-        writeIntLe(fnv1a("$ticket:0:15:$timestamp$LIST_SUFFIX"))
-    }
-
-    fun panelBody(): RequestBody = request(Message.PANELS) { timestamp ->
-        writeIntLe(fnv1a("$ticket:$timestamp$PANEL_SUFFIX"))
-    }
-
-    fun decodeCards(body: ByteArray) = response(Message.CARDS, body).decodeToString()
-
-    fun decodePanels(body: ByteArray): List<Panel> {
-        val buffer = Buffer().write(response(Message.PANELS, body))
-        return List(buffer.readUByte()) {
-            Panel(
-                index = buffer.readUShortLe(),
-                cuts = List(3) { buffer.readUShortLe() },
-                meta = buffer.readUShortLe(),
-                key = buffer.readIntLe(),
-                url = buffer.readUtf8(buffer.readUShortLe().toLong()),
-            )
-        }
-    }
-
-    private fun request(message: Message, fields: Buffer.(timestamp: Long) -> Unit): RequestBody {
+    fun cardsBody(): RequestBody {
         val timestamp = Clock.System.now().epochSeconds
         val bytes = Buffer().apply {
-            writeByte(message.type)
+            writeByte(CARDS_MESSAGE)
             writeIntLe(timestamp.toInt())
-            fields(timestamp)
+            writeIntLe(fnv1a("$ticket:0:15:$timestamp$LIST_SUFFIX"))
             writeShortString(ticket)
             writeShortString(sid)
         }.readByteArray()
-        for (i in 1 until bytes.size) bytes[i] = (bytes[i].toInt() xor (message.requestMask + i)).toByte()
+        for (i in 1 until bytes.size) bytes[i] = (bytes[i].toInt() xor (REQUEST_MASK + i)).toByte()
         return bytes.toRequestBody(OCTET_STREAM)
     }
 
-    private fun response(message: Message, body: ByteArray) = ByteArray(body.size) { i ->
-        val mask = ticket[i % ticket.length].code xor (i * message.responseStep + message.responseOffset)
+    fun decodeCards(body: ByteArray): String = ByteArray(body.size) { i ->
+        val mask = ticket[i % ticket.length].code xor (i * RESPONSE_STEP + RESPONSE_OFFSET)
         (body[i].toInt() xor mask).toByte()
-    }
+    }.decodeToString()
 
     private fun Buffer.writeShortString(text: String) {
         writeByte(text.length)
         writeUtf8(text)
     }
 
-    private fun Buffer.readUByte() = readByte().toInt() and 0xFF
-
-    private fun Buffer.readUShortLe() = readShortLe().toInt() and 0xFFFF
-
-    private enum class Message(val type: Int, val requestMask: Int, val responseStep: Int, val responseOffset: Int) {
-        CARDS(type = 0xC6, requestMask = 0x53, responseStep = 13, responseOffset = 0x5B),
-        PANELS(type = 0x15, requestMask = 0x7A, responseStep = 7, responseOffset = 0),
+    private fun fnv1a(text: String): Int {
+        var hash = 0x811C9DC5.toInt()
+        text.encodeToByteArray().forEach { hash = (hash xor (it.toInt() and 0xFF)) * 0x01000193 }
+        return hash
     }
 
-    class Panel(val index: Int, val cuts: List<Int>, val meta: Int, val key: Int, val url: String)
-
     companion object {
+        private const val CARDS_MESSAGE = 0xC6
+        private const val REQUEST_MASK = 0x53
+        private const val RESPONSE_STEP = 13
+        private const val RESPONSE_OFFSET = 0x5B
         private const val LIST_SUFFIX = ":MangaTR_CL15_2026!"
-        private const val PANEL_SUFFIX = ":MangaTR_Wasm_Shield15_2026!"
-        private const val IMAGE_SALT = 0xA515C3F1.toInt()
         private val OCTET_STREAM = "application/octet-stream".toMediaType()
-
-        fun fnv1a(text: String): Int {
-            var hash = 0x811C9DC5.toInt()
-            text.encodeToByteArray().forEach { hash = (hash xor (it.toInt() and 0xFF)) * 0x01000193 }
-            return hash
-        }
-
-        fun imageSeed(index: Int, key: Int, ticket: String) = key xor fnv1a("$index:$ticket:k15") xor IMAGE_SALT
     }
 }
