@@ -23,6 +23,7 @@ abstract class AllPornComic : MadaraNoAjax() {
 
     override fun archiveSelector() = "div.page-item-detail, .mdr-sr-card"
     override val archiveUrlSelector = ".mdr-cg-title a, .mdr-sr-title a"
+    override val mangaDetailsSelectorTitle = ".mdr-ci-title"
     override val mangaDetailsSelectorThumbnail = ".mdr-ci-cover img"
     override val mangaDetailsSelectorStatus = ".mdr-ci-pill[class*=status-]"
     override val mangaDetailsSelectorGenre = ".mdr-ci-details dt:contains(Genre) + dd a"
