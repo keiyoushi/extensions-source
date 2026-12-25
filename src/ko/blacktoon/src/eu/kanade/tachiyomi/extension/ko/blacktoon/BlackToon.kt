@@ -22,9 +22,11 @@ import kotlin.random.Random
 
 @Source
 abstract class BlackToon : KeiSource() {
-    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
-        client.get(ENTRY_URL, Fetch.DOCUMENT).use { it.request.url.toString() },
-    )
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
+        val url = client.get(HUB_URL, Fetch.DOCUMENT).asJsoup().selectFirst("a[href*=blacktoon]")!!.absUrl("href")
+        // A domain the site has just left redirects to the next one
+        return listOf(client.get(url, Fetch.DOCUMENT).use { it.request.url.toString() })
+    }
 
     private var db: List<SeriesItem>? = null
     private val dbMutex = Mutex()
@@ -34,7 +36,7 @@ abstract class BlackToon : KeiSource() {
     }
 
     // Data scripts, chapter lists and images are served from separate hosts that the site
-    // declares in inline scripts (inc_url1/inc_url2) and /data/config.js (img_domain).
+    // declares in /data/config.js. The ones in the inline scripts of its pages are out of date.
     private class Hosts(val toonList: String, val webtoon: String, val image: String)
 
     private var hosts: Hosts? = null
@@ -42,14 +44,10 @@ abstract class BlackToon : KeiSource() {
 
     private suspend fun getHosts(): Hosts = hosts ?: hostsMutex.withLock {
         hosts ?: run {
-            val homeResponse = client.get(baseUrl, Fetch.DOCUMENT)
-            // Old hosts redirect every path to the home page of the current one
-            val configUrl = homeResponse.request.url.resolve("/data/config.js")!!
-            val home = homeResponse.body.string()
-            val config = client.get(configUrl, Fetch.SCRIPT).body.string()
+            val config = client.get("$baseUrl/data/config.js", Fetch.SCRIPT).body.string()
             Hosts(
-                toonList = INC_URL1_REGEX.find(home)!!.groupValues[1],
-                webtoon = INC_URL2_REGEX.find(home)!!.groupValues[1],
+                toonList = INC_URL1_REGEX.find(config)!!.groupValues[1],
+                webtoon = INC_URL2_REGEX.find(config)!!.groupValues[1],
                 image = IMG_DOMAIN_REGEX.find(config)!!.groupValues[1].removeSuffix("/") + "/",
             )
         }.also { hosts = it }
@@ -142,7 +140,8 @@ abstract class BlackToon : KeiSource() {
     }
 
     companion object {
-        private const val ENTRY_URL = "https://blacktoon.me"
+        // The site's own page of links, always up to date
+        private const val HUB_URL = "https://blackurls.com"
         private val INC_URL1_REGEX = Regex("""inc_url1\s*=\s*"([^"]+)"""")
         private val INC_URL2_REGEX = Regex("""inc_url2\s*=\s*"([^"]+)"""")
         private val IMG_DOMAIN_REGEX = Regex("""var img_domain\s*=\s*"([^"]+)"""")
