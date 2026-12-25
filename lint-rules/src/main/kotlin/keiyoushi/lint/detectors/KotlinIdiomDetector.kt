@@ -44,6 +44,7 @@ class KotlinIdiomDetector :
         "eu.kanade.tachiyomi.source.model.Page",
         "keiyoushi.source.model.Page",
         "java.lang.String",
+        "java.util.UUID",
     )
 
     override fun visitConstructor(context: JavaContext, node: UCallExpression, constructor: PsiMethod) {
@@ -80,8 +81,17 @@ class KotlinIdiomDetector :
                     "Use `bytes.decodeToString()`",
                 )
             }
+
+            "java.util.UUID" -> reportJavaUuid(context, node)
         }
     }
+
+    private fun reportJavaUuid(context: JavaContext, node: UCallExpression) = context.report(
+        JAVA_UUID,
+        node,
+        context.loc(node),
+        "Use `kotlin.uuid.Uuid` instead of `java.util.UUID`",
+    )
 
     private fun checkRegex(context: JavaContext, node: UCallExpression) {
         val pattern = node.valueArguments.firstOrNull() ?: return
@@ -126,6 +136,7 @@ class KotlinIdiomDetector :
         "d", "v", "i", "w", "e",
         "getSharedPreferences",
         "String",
+        "randomUUID", "fromString",
     )
 
     override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
@@ -237,6 +248,8 @@ class KotlinIdiomDetector :
                 context.loc(node),
                 "Use `getPreferences()`/`getPreferencesLazy()` from `keiyoushi.utils`",
             )
+
+            "randomUUID", "fromString" -> if (method.inClass("java.util.UUID")) reportJavaUuid(context, node)
         }
     }
 
@@ -439,10 +452,16 @@ class KotlinIdiomDetector :
             "Extensions throw `Exception`/`IOException` with a short message; custom exception classes add nothing for the app.",
         )
 
+        val JAVA_UUID = issue<KotlinIdiomDetector>(
+            "KeiJavaUuid",
+            "`java.util.UUID` instead of `kotlin.uuid.Uuid`",
+            "Use Kotlin's own `Uuid` instead of the Java class.",
+        )
+
         val ISSUES = listOf(
             REGEX_IN_FUNCTION, REGEX_ESCAPING, FILTER_IS_INSTANCE, JOIN_TO_STRING_SEPARATOR, STDLIB_ENCODING,
             MANUAL_CRYPTO, RUN_CATCHING, STRING_BUILDER, PAGE_EMPTY_URL, DEBUG_LOG, SHARED_PREFERENCES,
-            MARKDOWN_BULLET, HTTP_EXCEPTION, CUSTOM_EXCEPTION,
+            MARKDOWN_BULLET, HTTP_EXCEPTION, CUSTOM_EXCEPTION, JAVA_UUID,
         )
     }
 }

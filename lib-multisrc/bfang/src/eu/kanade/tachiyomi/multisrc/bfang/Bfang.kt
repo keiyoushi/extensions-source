@@ -34,12 +34,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Collections
 import java.util.LinkedHashMap
 import java.util.Locale
-import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 abstract class Bfang : KeiSource() {
 
@@ -332,7 +332,7 @@ abstract class Bfang : KeiSource() {
     }
 
     private suspend fun postChapterComment(previousChapterUrl: String, referer: String, content: String) {
-        val requestId = UUID.randomUUID().toString()
+        val requestId = Uuid.random().toString()
         val body = CommentRequest(content, requestId).toJsonRequestBody()
         val requestHeaders = headers.newBuilder()
             .set("Accept", "application/json")
