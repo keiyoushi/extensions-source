@@ -97,7 +97,7 @@ class Scramble(
             val position = (index * stride + start) % left
             val origin = cells[position]
             left--
-            System.arraycopy(cells, position + 1, cells, position, left - position)
+            cells.copyInto(cells, position, position + 1, left + 1)
 
             val sx = origin % columns * cell + margin
             val sy = origin / columns * cell + margin

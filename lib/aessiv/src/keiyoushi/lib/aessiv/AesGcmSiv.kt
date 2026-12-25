@@ -65,8 +65,8 @@ object AesGcmSiv {
             block[1] = (i ushr 8).toByte()
             block[2] = (i ushr 16).toByte()
             block[3] = (i ushr 24).toByte()
-            System.arraycopy(nonce, 0, block, 4, 12)
-            System.arraycopy(cipher.doFinal(block), 0, material, i * 8, 8)
+            nonce.copyInto(block, 4, 0, 12)
+            cipher.doFinal(block).copyInto(material, i * 8, 0, 8)
         }
         return material.copyOfRange(0, 16) to material.copyOfRange(16, 16 + encryptionKeySize)
     }
@@ -108,7 +108,7 @@ object AesGcmSiv {
             while (offset < data.size) {
                 val chunk = ByteArray(BLOCK)
                 val length = minOf(BLOCK, data.size - offset)
-                System.arraycopy(data, offset, chunk, 0, length)
+                data.copyInto(chunk, 0, offset, offset + length)
                 val x = toLongs(chunk)
                 val product = multiply(lo xor x[0], hi xor x[1], h[0], h[1])
                 lo = product[0]

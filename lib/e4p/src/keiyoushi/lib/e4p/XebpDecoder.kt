@@ -92,7 +92,7 @@ object XebpDecoder {
         val vp8RiffAsWebp = if (vp8Start >= 0) {
             val vp8ChunkEnd = vp8Start + 8 + vp8Len + (vp8Len and 1)
             val out = ByteArray(vp8ChunkEnd)
-            System.arraycopy(xebp, 0, out, 0, vp8ChunkEnd)
+            xebp.copyInto(out, 0, 0, vp8ChunkEnd)
             val newSize = vp8ChunkEnd - 8
             out.writeIntLittleEndian(4, newSize)
             out[8] = 'W'.code.toByte()
@@ -180,7 +180,7 @@ object XebpDecoder {
         while (pos < data.size) {
             state[12] = counter.toInt()
             state[13] = (counter ushr 32).toInt()
-            System.arraycopy(state, 0, work, 0, 16)
+            state.copyInto(work, 0, 0, 16)
             repeat(4) {
                 // column rounds
                 qround(work, 0, 4, 8, 12)
