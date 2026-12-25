@@ -75,6 +75,7 @@ abstract class CatharsisWorld :
     override val apiHeaders get() = headersBuilder()
         .set("Accept", "application/json, text/plain, */*")
         .set("System", "catharsis")
+        .set("X-Catharsis-Web", "1")
         .set("X-FK-Sistema", "3")
         .build()
 
