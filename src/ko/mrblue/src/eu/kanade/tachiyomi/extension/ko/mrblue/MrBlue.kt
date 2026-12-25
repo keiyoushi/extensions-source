@@ -34,7 +34,7 @@ import kotlinx.serialization.json.putJsonArray
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.util.Locale
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 @Source
 abstract class MrBlue :
@@ -51,7 +51,7 @@ abstract class MrBlue :
         .build()
 
     // The pages draw a new one for each call, the session is in the cookies
-    private fun randomToken() = UUID.randomUUID().toString().replace("-", "")
+    private fun randomToken() = Uuid.random().toHexString()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
