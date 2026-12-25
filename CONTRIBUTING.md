@@ -110,7 +110,7 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 | Next.js page data               | `extractNextJs`, `extractNextJsRsc`                                                                 | [`utils/NextJs.kt`](core/src/main/kotlin/keiyoushi/utils/NextJs.kt)                                   |
 | Dates                           | `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime`                     | [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt)                                       |
 | Descriptions (Markdown)         | `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars`                        | [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt)                               |
-| Manga language tags             | `languageTag`, `comicTypeLanguage`, `toMangaLanguage`                                               | [`utils/Language.kt`](core/src/main/kotlin/keiyoushi/utils/Language.kt)                               |
+| Manga language tags             | `languageTag`, `comicTypeLanguage`, `countryLanguage`, `toMangaLanguage`                            | [`utils/Language.kt`](core/src/main/kotlin/keiyoushi/utils/Language.kt)                               |
 | Tracker ids from links          | `toTrackers`                                                                                        | [`utils/Trackers.kt`](core/src/main/kotlin/keiyoushi/utils/Trackers.kt)                               |
 | View, like and follower counts  | `parseCount`                                                                                        | [`utils/Count.kt`](core/src/main/kotlin/keiyoushi/utils/Count.kt)                                     |
 | Legacy stored paths             | `getUrlWithoutDomain`                                                                               | [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt) |
@@ -289,7 +289,8 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - In a source with `lang = "all"`, set `SManga.language` to the manga's language as an IETF BCP 47 tag (`en`,
     `pt-BR`); other sources leave it `null`. Set `SManga.originalLanguage` when the source says what language the
     manga first came out in; a type of Manga, Manhwa or Manhua gives `ja`, `ko` or `zh`, which
-    `comicTypeLanguage(type)` maps for you ([older apps](#apps-without-tachiyomix-17)).
+    `comicTypeLanguage(type)` maps for you, and `countryLanguage(code)` does the same for a country (`KR`)
+    ([older apps](#apps-without-tachiyomix-17)).
   - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`) and keep
     any rating genre tags ([older apps](#apps-without-tachiyomix-17)).
   - If the source links the manga to trackers, set `SManga.trackers` to each tracker's id for it
