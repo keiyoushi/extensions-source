@@ -4,11 +4,6 @@ plugins {
     alias(kei.plugins.extension)
 }
 
-dependencies {
-    testImplementation(libs.bundles.common)
-    testImplementation(libs.junit)
-}
-
 keiyoushi {
     name = "Pratilipi Comics"
     versionCode = 0
@@ -24,16 +19,4 @@ keiyoushi {
     deeplink {
         path("/comic-series/..*")
     }
-}
-
-// Unit tests, not built in CI: ./gradlew :src:all:pratilipicomics:testDebugUnitTest
-android {
-    sourceSets.named("test") {
-        kotlin.directories.add("test")
-    }
-}
-
-// The @Source processor only applies to the main source set.
-tasks.matching { it.name.startsWith("ksp") && it.name.contains("UnitTest") }.configureEach {
-    enabled = false
 }
