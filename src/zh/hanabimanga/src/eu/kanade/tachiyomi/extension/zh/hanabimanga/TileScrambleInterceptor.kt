@@ -94,13 +94,13 @@ private class ChaCha8Rng(key: ByteArray) {
 
     private fun quarterRound(s: IntArray, a: Int, b: Int, c: Int, d: Int) {
         s[a] += s[b]
-        s[d] = Integer.rotateLeft(s[d] xor s[a], 16)
+        s[d] = (s[d] xor s[a]).rotateLeft(16)
         s[c] += s[d]
-        s[b] = Integer.rotateLeft(s[b] xor s[c], 12)
+        s[b] = (s[b] xor s[c]).rotateLeft(12)
         s[a] += s[b]
-        s[d] = Integer.rotateLeft(s[d] xor s[a], 8)
+        s[d] = (s[d] xor s[a]).rotateLeft(8)
         s[c] += s[d]
-        s[b] = Integer.rotateLeft(s[b] xor s[c], 7)
+        s[b] = (s[b] xor s[c]).rotateLeft(7)
     }
 }
 

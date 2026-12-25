@@ -269,12 +269,12 @@ private class ChaCha20Source(
 
     private fun quarterRound(state: IntArray, a: Int, b: Int, c: Int, d: Int) {
         state[a] += state[b]
-        state[d] = Integer.rotateLeft(state[d] xor state[a], 16)
+        state[d] = (state[d] xor state[a]).rotateLeft(16)
         state[c] += state[d]
-        state[b] = Integer.rotateLeft(state[b] xor state[c], 12)
+        state[b] = (state[b] xor state[c]).rotateLeft(12)
         state[a] += state[b]
-        state[d] = Integer.rotateLeft(state[d] xor state[a], 8)
+        state[d] = (state[d] xor state[a]).rotateLeft(8)
         state[c] += state[d]
-        state[b] = Integer.rotateLeft(state[b] xor state[c], 7)
+        state[b] = (state[b] xor state[c]).rotateLeft(7)
     }
 }

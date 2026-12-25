@@ -48,24 +48,18 @@ class SignInterceptor(private val apiHost: String) : Interceptor {
         var hash = INITIAL_HASH
 
         for (byte in key) {
-            hash = Integer.rotateLeft(hash xor (byte.toInt() and 0xFF), 7)
+            hash = (hash xor (byte.toInt() and 0xFF)).rotateLeft(7)
         }
 
         for ((i, byte) in "$data$timestamp$SALT".encodeToByteArray().withIndex()) {
             val k = key[i % key.size].toInt() and 0xFF
             val mix = if (i % 2 == 0) k * 8 else k shr 1
 
-            hash = Integer.rotateLeft(
-                hash xor (byte.toInt() and 0xFF),
-                5,
-            ) xor mix
+            hash = (hash xor (byte.toInt() and 0xFF)).rotateLeft(5) xor mix
         }
 
         for (byte in key) {
-            hash = Integer.rotateLeft(
-                hash xor ((byte.toInt() and 0xFF) * 16),
-                9,
-            )
+            hash = (hash xor ((byte.toInt() and 0xFF) * 16)).rotateLeft(9)
         }
 
         return String.format(Locale.ROOT, "%08x", hash)

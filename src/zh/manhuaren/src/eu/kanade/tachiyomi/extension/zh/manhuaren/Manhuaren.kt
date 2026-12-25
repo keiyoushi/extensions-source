@@ -81,7 +81,7 @@ abstract class Manhuaren :
     private fun addLuhnCheckDigit(str: String): String {
         var sum = 0
         str.toCharArray().forEachIndexed { i, it ->
-            var v = Character.getNumericValue(it)
+            var v = it.digitToInt()
             sum += if (i % 2 == 0) {
                 v
             } else {

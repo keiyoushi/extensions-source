@@ -205,7 +205,7 @@ abstract class Cgbum : KeiSource() {
     private fun ByteArray.leadingZeroBits(): Int {
         val index = indexOfFirst { it != 0.toByte() }
         if (index == -1) return size * 8
-        return index * 8 + Integer.numberOfLeadingZeros(this[index].toInt() and 0xFF) - 24
+        return index * 8 + (this[index].toInt() and 0xFF).countLeadingZeroBits() - 24
     }
 
     override val supportsFilterFetching: Boolean get() = true

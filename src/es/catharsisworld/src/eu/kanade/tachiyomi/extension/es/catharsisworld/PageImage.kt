@@ -55,7 +55,7 @@ internal fun scrambleRandom(key: String): () -> Double {
     for (char in key) {
         val c = char.code
         a = (a xor c) * 16777619
-        r = (r xor (c shl 5 or (c ushr 27))) * 1540483477
+        r = (r xor c.rotateLeft(5)) * 1540483477
     }
     var state = a xor (r ushr 16)
     val increment = r xor 0x6D2B79F5 or 1

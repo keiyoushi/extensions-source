@@ -210,7 +210,7 @@ abstract class JeazScans : KeiSource() {
     private fun ByteArray.leadingZeroBits(): Int {
         val firstNonZero = indexOfFirst { it.toInt() != 0 }
         if (firstNonZero == -1) return size * 8
-        return firstNonZero * 8 + Integer.numberOfLeadingZeros(this[firstNonZero].toInt() and 0xff) - 24
+        return firstNonZero * 8 + (this[firstNonZero].toInt() and 0xff).countLeadingZeroBits() - 24
     }
 
     private fun mangaPath(id: String) = "/manga.php?id=$id"

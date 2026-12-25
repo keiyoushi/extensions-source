@@ -276,14 +276,14 @@ private class Rabbit {
             g[i] = (gh xor (gl and 0xFFFFFFFFL).toInt())
         }
 
-        x[0] = g[0] + ((g[7] shl 16) or (g[7] ushr 16)) + ((g[6] shl 16) or (g[6] ushr 16))
-        x[1] = g[1] + ((g[0] shl 8) or (g[0] ushr 24)) + g[7]
-        x[2] = g[2] + ((g[1] shl 16) or (g[1] ushr 16)) + ((g[0] shl 16) or (g[0] ushr 16))
-        x[3] = g[3] + ((g[2] shl 8) or (g[2] ushr 24)) + g[1]
-        x[4] = g[4] + ((g[3] shl 16) or (g[3] ushr 16)) + ((g[2] shl 16) or (g[2] ushr 16))
-        x[5] = g[5] + ((g[4] shl 8) or (g[4] ushr 24)) + g[3]
-        x[6] = g[6] + ((g[5] shl 16) or (g[5] ushr 16)) + ((g[4] shl 16) or (g[4] ushr 16))
-        x[7] = g[7] + ((g[6] shl 8) or (g[6] ushr 24)) + g[5]
+        x[0] = g[0] + g[7].rotateLeft(16) + g[6].rotateLeft(16)
+        x[1] = g[1] + g[0].rotateLeft(8) + g[7]
+        x[2] = g[2] + g[1].rotateLeft(16) + g[0].rotateLeft(16)
+        x[3] = g[3] + g[2].rotateLeft(8) + g[1]
+        x[4] = g[4] + g[3].rotateLeft(16) + g[2].rotateLeft(16)
+        x[5] = g[5] + g[4].rotateLeft(8) + g[3]
+        x[6] = g[6] + g[5].rotateLeft(16) + g[4].rotateLeft(16)
+        x[7] = g[7] + g[6].rotateLeft(8) + g[5]
     }
 
     fun unsignedLessThan(a: Int, b: Int) = a.toUInt() < b.toUInt()
