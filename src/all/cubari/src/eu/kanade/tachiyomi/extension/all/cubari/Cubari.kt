@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.cubari
 
 import android.os.Build
-import android.util.Base64
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -20,6 +19,7 @@ import kotlinx.serialization.json.JsonArray
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -136,10 +136,7 @@ abstract class Cubari : KeiSource() {
 
     private fun gistSlug(url: HttpUrl): String {
         val location = url.host.substringBefore(".")
-        return Base64.encodeToString(
-            "$location${url.encodedPath}".encodeToByteArray(),
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
-        )
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode("$location${url.encodedPath}".encodeToByteArray())
     }
 }
 

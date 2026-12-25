@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.pt.kuromangas
 
-import android.util.Base64
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -21,6 +20,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.io.encoding.Base64
 
 private const val HOSTNAME_PART = "kuromangas.com::v2"
 private const val ANTIBOT = "x9_4v2_b"
@@ -114,7 +114,7 @@ internal class KuroMangasDecryptor(
 
     private fun decrypt(vSecure: String, dataKey: String): String? {
         val password = derivePassword()
-        val encrypted = Base64.decode(vSecure, Base64.DEFAULT)
+        val encrypted = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(vSecure)
         val salt = encrypted.copyOfRange(8, 16)
         val ciphertext = encrypted.copyOfRange(16, encrypted.size)
 

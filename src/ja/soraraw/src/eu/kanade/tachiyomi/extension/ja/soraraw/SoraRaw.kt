@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.ja.soraraw
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -39,6 +38,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Source
@@ -235,7 +235,7 @@ abstract class SoraRaw :
         }.let(screen::addPreference)
     }
 
-    private fun String.decodeBase64(): ByteArray = Base64.decode(replace('-', '+').replace('_', '/'), Base64.DEFAULT)
+    private fun String.decodeBase64(): ByteArray = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(replace('-', '+').replace('_', '/'))
 
     companion object {
         private const val PREF_ADULT = "show_adult"

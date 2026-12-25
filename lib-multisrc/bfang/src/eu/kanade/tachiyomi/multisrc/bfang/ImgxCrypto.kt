@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.bfang
 
-import android.util.Base64
 import keiyoushi.lib.aessiv.Aegis128l
 import keiyoushi.lib.aessiv.Aegis256
 import keiyoushi.lib.aessiv.AesCbcHmac
@@ -22,6 +21,7 @@ import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import kotlin.io.encoding.Base64
 
 internal object ImgxCrypto {
     private val secureRandom = SecureRandom()
@@ -29,12 +29,12 @@ internal object ImgxCrypto {
 
     fun randomBytes(size: Int): ByteArray = ByteArray(size).also(secureRandom::nextBytes)
 
-    fun base64UrlEncode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    fun base64UrlEncode(bytes: ByteArray): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
 
     fun base64UrlDecode(value: String): ByteArray {
         val normalized = value.replace('-', '+').replace('_', '/')
         val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
-        return Base64.decode(padded, Base64.DEFAULT)
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded)
     }
 
     fun aesGcmDecrypt(key: ByteArray, iv: ByteArray, aad: ByteArray, ciphertext: ByteArray): ByteArray = aesGcm(key, iv).run {

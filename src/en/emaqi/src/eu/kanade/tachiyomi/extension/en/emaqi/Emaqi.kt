@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.emaqi
 
 import android.text.InputType
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -39,6 +38,7 @@ import java.security.spec.MGF1ParameterSpec
 import javax.crypto.Cipher
 import javax.crypto.spec.OAEPParameterSpec
 import javax.crypto.spec.PSource
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
@@ -228,7 +228,7 @@ abstract class Emaqi :
         }
 
         val contentHeaders = apiHeaders().newBuilder()
-            .set("X-Hash", Base64.encodeToString(keyPair.public.encoded, Base64.NO_WRAP))
+            .set("X-Hash", Base64.encode(keyPair.public.encoded))
             .build()
 
         val contents = client.post(apiUrl, contentHeaders, Fetch.XHR, body).parseGraphQLAs<ViewerResponse>().chapter.contents
@@ -240,7 +240,7 @@ abstract class Emaqi :
 
         val key = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding").run {
             init(Cipher.DECRYPT_MODE, keyPair.private, OAEP_PARAMS)
-            doFinal(Base64.decode(contents.hash, Base64.DEFAULT))
+            doFinal(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(contents.hash))
         }.toHexString()
 
         return contents.pages.mapIndexed { i, page ->

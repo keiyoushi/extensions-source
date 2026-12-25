@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.lunaranime
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import app.cash.quickjs.QuickJsException
@@ -34,6 +33,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 @Source
@@ -315,7 +315,7 @@ abstract class LunarAnime :
     }
 
     private fun decodeGrant(raw: String): String? {
-        val bytes = Base64.decode(raw.trim(), Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(raw.trim())
         if (bytes.size < 4) return null
         val decoded = CharArray(bytes.size) { i ->
             val key = if (i < 4) 0 else bytes[(i - 4) % 4].toInt() and 0xFF

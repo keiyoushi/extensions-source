@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.ja.ebookjapan
 
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.inflate
 import keiyoushi.utils.sha256
 import java.nio.ByteBuffer
+import kotlin.io.encoding.Base64
 
 class Book(
     private val fileId: String,
@@ -53,8 +53,8 @@ fun decryptBook(
         offset += stride
     }
 
-    val stage = decryptGcm(derived, Base64.decode(openPayload, Base64.DEFAULT))
-    val blob = decryptGcm(stage, Base64.decode(drmPayload, Base64.DEFAULT))
+    val stage = decryptGcm(derived, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(openPayload))
+    val blob = decryptGcm(stage, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(drmPayload))
     return parseBook(blob.inflate(), fileId)
 }
 

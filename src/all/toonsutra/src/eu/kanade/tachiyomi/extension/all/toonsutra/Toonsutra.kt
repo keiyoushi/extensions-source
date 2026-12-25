@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.toonsutra
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
@@ -40,6 +39,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -346,7 +346,7 @@ abstract class Toonsutra :
     ) {
         // The access token is a JWT; the old api token has no expiry
         val expired get() = accessToken.split('.').getOrNull(1)
-            ?.let { Base64.decode(it, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP).decodeToString() }
+            ?.let { Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
             ?.parseAs<JwtPayloadDto>()?.exp
             ?.let { Clock.System.now().epochSeconds >= it } == true
     }

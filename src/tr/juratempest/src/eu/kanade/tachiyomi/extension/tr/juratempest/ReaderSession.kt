@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.juratempest
 
-import android.util.Base64
 import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
@@ -11,6 +10,7 @@ import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import kotlin.io.encoding.Base64
 
 class ReaderSession(
     private val readerPass: String,
@@ -42,7 +42,7 @@ class KeyExchange {
         .apply { initialize(ECGenParameterSpec("secp256r1")) }
         .generateKeyPair()
 
-    val publicKey: String = Base64.encodeToString(Ece.publicKeyToRaw(keyPair.public as ECPublicKey), Base64.NO_WRAP)
+    val publicKey: String = Base64.encode(Ece.publicKeyToRaw(keyPair.public as ECPublicKey))
 
     fun unwrap(dto: ChapterKeyDto): ByteArray {
         val shared = KeyAgreement.getInstance("ECDH").run {
@@ -54,7 +54,7 @@ class KeyExchange {
         return dto.wrappedKey.decodeBase64().aesDecrypt(aesGcm(wrappingKey, dto.iv.decodeBase64()))
     }
 
-    private fun String.decodeBase64() = Base64.decode(this, Base64.DEFAULT)
+    private fun String.decodeBase64() = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
 
     companion object {
         private val HKDF_INFO = "manga-reader chapter key v1".encodeToByteArray()

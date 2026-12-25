@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.gibiverso
 
 import android.os.SystemClock
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -36,6 +35,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
@@ -211,7 +211,7 @@ abstract class Gibiverso :
         val siteUrl = baseUrl.toHttpUrl()
         val sessions = client.cookieJar.loadForRequest(siteUrl).filter { it.name == "__session" || it.name.startsWith("__session_") }
         val token = sessions.firstOrNull()?.value ?: throw IOException(LOGIN_MESSAGE)
-        val sid = Base64.decode(token.split('.')[1], Base64.URL_SAFE).decodeToString().parseAs<JwtDto>().sid
+        val sid = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(token.split('.')[1]).decodeToString().parseAs<JwtDto>().sid
         val tokenUrl = "https://clerk.${siteUrl.host}/v1/client/sessions/$sid/tokens"
         val body = FormBody.Builder().add("organization_id", "").build()
         val response = client.post(tokenUrl, Fetch.XHR.from(baseUrl), body, ensureSuccess = false)

@@ -36,7 +36,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Source
@@ -497,7 +497,7 @@ abstract class YuriNeko : KeiSource() {
         val decoded = runCatching {
             val normalized = encoded.replace('-', '+').replace('_', '/')
             val padded = normalized.padEnd((normalized.length + 3) / 4 * 4, '=')
-            String(Base64.getDecoder().decode(padded))
+            String(Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded))
         }.getOrNull() ?: return null
 
         return decoded.substringBefore('|')

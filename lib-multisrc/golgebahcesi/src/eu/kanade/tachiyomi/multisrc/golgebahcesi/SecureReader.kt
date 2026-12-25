@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
-import android.util.Base64
 import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
@@ -17,6 +16,7 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 
 internal class ReaderKey {
@@ -207,8 +207,8 @@ private inline fun ByteArray.xorBlocks(keystream: (Int) -> ByteArray): ByteArray
     return this
 }
 
-internal fun String.decodeBase64Url(): ByteArray = Base64.decode(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+internal fun String.decodeBase64Url(): ByteArray = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
 
-internal fun ByteArray.toBase64Url(): String = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+internal fun ByteArray.toBase64Url(): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(this)
 
 internal val INTEGRITY_KEY = "a9852510fd84fd807a522038e8088930a01e1c9d77caf4ccb162bde7f815d948".decodeHex()

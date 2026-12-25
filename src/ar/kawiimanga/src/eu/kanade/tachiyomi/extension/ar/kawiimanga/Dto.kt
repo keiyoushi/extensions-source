@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ar.kawiimanga
 
-import android.util.Base64
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
@@ -13,6 +12,7 @@ import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Serializable
@@ -108,8 +108,8 @@ class Box(
 ) {
     fun decrypt(token: String): List<String> {
         val key = "$BOX_KEY|${token.takeLast(24)}".sha256()
-        val iv = Base64.decode(i, Base64.DEFAULT)
-        val plaintext = Base64.decode(d, Base64.DEFAULT).aesDecrypt(aesGcm(key, iv))
+        val iv = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(i)
+        val plaintext = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(d).aesDecrypt(aesGcm(key, iv))
         return plaintext.decodeToString().parseAs<Pages>().pages
     }
 }

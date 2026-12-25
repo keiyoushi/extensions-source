@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Serializable
@@ -129,6 +130,6 @@ object ChapterImageDecoder {
     private fun base64UrlDecode(s: String): ByteArray {
         val pad = (4 - s.length % 4) % 4
         val padded = s + "=".repeat(pad)
-        return android.util.Base64.decode(padded, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded)
     }
 }

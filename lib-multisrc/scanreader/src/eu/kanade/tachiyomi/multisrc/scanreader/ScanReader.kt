@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.scanreader
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -25,6 +24,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Serializable
 private class AjaxResponse(val data: String? = null)
@@ -227,7 +227,7 @@ abstract class ScanReader : KeiSource() {
         return imageItemRegex
             .findAll(arrayMatch.groupValues[1])
             .mapIndexed { index, match ->
-                val decoded = String(Base64.decode(match.groupValues[1], Base64.DEFAULT)).reversed()
+                val decoded = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(match.groupValues[1])).reversed()
                 Page(index, imageUrl = decoded)
             }
             .toList()

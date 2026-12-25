@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.pam
 
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonString
@@ -13,6 +12,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -82,7 +82,7 @@ internal class Covers(
                 val deferred = batch[cover.url] ?: return@webMessageBridge
                 if (cover.data != null && cover.type != null) {
                     val file = fileFor(cover.url)
-                    file.writeBytes(Base64.decode(cover.data, Base64.DEFAULT))
+                    file.writeBytes(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(cover.data))
                     typeFile(file).writeText(cover.type)
                     deferred.complete(Cover(file, cover.type))
                 } else {

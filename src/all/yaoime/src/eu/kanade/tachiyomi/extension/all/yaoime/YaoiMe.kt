@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.yaoime
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -32,6 +31,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class YaoiMe :
@@ -181,13 +181,13 @@ abstract class YaoiMe :
         val signature = "$path $time".hmacSha256(SIGN_KEY.decodeHex())
         val signedHeaders = headersBuilder()
             .set("x-yf-t", time)
-            .set("x-yf-s", Base64.encodeToString(signature, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+            .set("x-yf-s", Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(signature))
             .build()
         return client.get("$baseUrl$path", signedHeaders, Fetch.XHR).parseAs<ReaderDto>().chapter
     }
 
     private fun unseal(sealed: String): List<String> {
-        val data = Base64.decode(sealed, Base64.URL_SAFE)
+        val data = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed)
         val salt = data.copyOfRange(0, 16)
         val iv = data.copyOfRange(16, 28)
         val key = (SEAL_KEY.decodeHex() + salt).sha256()

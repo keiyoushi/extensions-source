@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.initmanga
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
@@ -55,6 +54,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 
 abstract class InitManga :
@@ -272,7 +272,7 @@ abstract class InitManga :
         } else {
             fetchChapterKey(payload, initMangaData.nonce, chapterUrl)
         }
-        val content = Base64.decode(payload.ciphertext, Base64.DEFAULT)
+        val content = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload.ciphertext)
             .aesDecrypt(aesCbc(key, payload.initVector.decodeHex()))
             .decodeToString()
 
@@ -316,14 +316,14 @@ abstract class InitManga :
     // Reader data is in inline scripts or base64 data: scripts
     private fun Document.scriptContents(): List<String> = select("script").map { script ->
         script.attr("src").substringAfter("base64,", "").takeIf { it.isNotEmpty() }
-            ?.let { Base64.decode(it, Base64.DEFAULT).decodeToString() }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
             ?: script.data()
     }
 
     private fun String.objectLiteral(): String = substring(indexOf('{'), lastIndexOf('}') + 1)
 
     private fun passphraseKey(decryptionKey: String, salt: String): ByteArray {
-        val passphrase = Base64.decode(decryptionKey, Base64.DEFAULT).decodeToString()
+        val passphrase = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(decryptionKey).decodeToString()
         val spec = PBEKeySpec(passphrase.toCharArray(), salt.decodeHex(), 999, 256)
         return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512").generateSecret(spec).encoded
     }
@@ -384,7 +384,7 @@ abstract class InitManga :
     private fun Elements.toPages(): List<Page> = mapNotNull { element ->
         when (element.tagName()) {
             // Site's initMangaResolveImgSrc
-            "canvas" -> Base64.decode(element.attr("data-enc"), Base64.DEFAULT).reversedArray().decodeToString()
+            "canvas" -> Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(element.attr("data-enc")).reversedArray().decodeToString()
             else -> element.imgAttr()
         }
     }.mapIndexed { i, imageUrl -> Page(i, imageUrl = imageUrl) }

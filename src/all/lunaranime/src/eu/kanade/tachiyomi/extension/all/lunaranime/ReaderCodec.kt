@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.lunaranime
 
-import android.util.Base64
 import app.cash.quickjs.QuickJs
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -11,6 +10,7 @@ import keiyoushi.utils.toJsonString
 import kotlinx.serialization.Serializable
 import org.jsoup.nodes.Document
 import java.security.GeneralSecurityException
+import kotlin.io.encoding.Base64
 
 // The module of the site that a page gives its keys to. It also holds the constants and the field names of the page lists.
 class ReaderModule private constructor(
@@ -75,7 +75,7 @@ class PageListCodec(
             val mask = digest[i % digest.size].toInt() xor (i * keyStep + keyOffset)
             axis[i % axis.length].code xor pitch[i % pitch.length].code xor mask
         }
-        val bytes = Base64.decode(token, Base64.URL_SAFE)
+        val bytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(token)
         val start = bytes[0].toInt() and 0xFF
         val text = CharArray(bytes.size - 1) { i ->
             val mask = key[(i + start) % key.size] xor (start + i * tokenStep)
@@ -85,7 +85,7 @@ class PageListCodec(
     }
 
     fun decrypt(sealed: String, nonce: String): String {
-        val bytes = Base64.decode(sealed, Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed)
         return listOf("$axis\u0001$nonce$secret", "$axis\u0001$nonce").firstNotNullOfOrNull { password ->
             try {
                 bytes.aesDecrypt(aesCbc(password.sha256(), ByteArray(16))).decodeToString().takeIf { it.startsWith("{") }

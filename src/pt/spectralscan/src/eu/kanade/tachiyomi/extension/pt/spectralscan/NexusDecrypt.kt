@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.pt.spectralscan
 
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.io.encoding.Base64
 
 object NexusDecrypt {
 
@@ -81,7 +81,7 @@ object NexusDecrypt {
         val key = keyData.key
         val rsbox = keyData.rsbox
 
-        val input = Base64.decode(base64Data, Base64.DEFAULT)
+        val input = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64Data)
         val output = ByteArray(input.size)
         val keyLen = key.size
 

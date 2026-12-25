@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.vinetheme
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -32,6 +31,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 
 abstract class VineTheme :
     KeiSource(),
@@ -245,7 +245,7 @@ abstract class VineTheme :
         return "$baseUrl/series/comic/$slug/chapter/$number"
     }
 
-    private fun String.decodeBase64(): ByteArray = Base64.decode(this, Base64.DEFAULT)
+    private fun String.decodeBase64(): ByteArray = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
 
     companion object {
         private const val HIDE_LOCKED_PREF = "pref_hide_locked_chapters"

@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.zh.hanabimanga
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.decodeHex
@@ -15,6 +14,7 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 class TileScrambleInterceptor : Interceptor {
 
@@ -42,8 +42,8 @@ private object TicketDecoder {
     private val STATIC_KEY = "bbbd0365d81d8dafda24f7f8d0c16974eaad26faf3610152af92f4571f6dcf45".decodeHex()
 
     fun decrypt(ticketB64: String, nonceB64: String): String {
-        val ticket = Base64.decode(ticketB64, Base64.DEFAULT)
-        val nonce = Base64.decode(nonceB64, Base64.DEFAULT)
+        val ticket = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(ticketB64)
+        val nonce = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(nonceB64)
 
         require(nonce.size == 12) { "nonce must be 12 bytes, got ${nonce.size}" }
         require(ticket.size >= 17) { "ticket too short: ${ticket.size}" }

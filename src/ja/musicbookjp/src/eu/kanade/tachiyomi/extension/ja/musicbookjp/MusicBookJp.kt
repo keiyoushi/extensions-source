@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.musicbookjp
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -34,6 +33,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MusicBookJp :
@@ -185,7 +185,7 @@ abstract class MusicBookJp :
 
     private fun String.decrypt(key: String): String {
         val md5Key = key.md5()
-        return Base64.decode(this, Base64.DEFAULT).aesDecrypt(aesCbc(md5Key, IV)).decodeToString()
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this).aesDecrypt(aesCbc(md5Key, IV)).decodeToString()
     }
 
     private fun Element.coverUrl() = absUrl("src").toHttpUrlOrNull()?.newBuilder()?.query(null)?.build()?.toString()

@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.ono
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.CheckBoxPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -33,6 +32,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Ono :
@@ -76,7 +76,7 @@ abstract class Ono :
 
     private fun isJwtExpired(jwt: String): Boolean = try {
         val payload = jwt.split('.')[1]
-        val json = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP))
+        val json = String(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload))
         val exp = Regex("\"exp\":(\\d+)").find(json)!!.groupValues[1].toLong()
         // Treat as expired slightly early to avoid mid-request expiry.
         System.currentTimeMillis() / 1000 >= exp - 30

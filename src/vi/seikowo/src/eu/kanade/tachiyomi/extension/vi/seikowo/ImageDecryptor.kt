@@ -1,18 +1,18 @@
 package eu.kanade.tachiyomi.extension.vi.seikowo
 
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
+import kotlin.io.encoding.Base64
 
 object ImageDecryptor {
     private const val ENCRYPTION_KEY = "super_secret_key_for_manga_app_1"
     private const val IV_SIZE = 12
 
     fun decryptPayload(base64Payload: String): String {
-        val combined = Base64.decode(base64Payload, Base64.DEFAULT)
+        val combined = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64Payload)
         require(combined.size > IV_SIZE) { "Invalid payload: Missing IV" }
 
         val iv = combined.copyOfRange(0, IV_SIZE)

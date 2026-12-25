@@ -18,7 +18,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -34,7 +34,7 @@ class AuthInterceptor(
         try {
             val b64 = SIGNING_SECRET_B64.replace(Regex("""\s+"""), "").replace("-", "+").replace("_", "/")
             val padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')
-            Base64.getDecoder().decode(padded).decodeToString().trim().encodeToByteArray()
+            Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded).decodeToString().trim().encodeToByteArray()
         } catch (_: Exception) {
             byteArrayOf()
         }
@@ -172,7 +172,7 @@ class AuthInterceptor(
         if (parts.size > 1) {
             val base64Payload = parts[1].replace("-", "+").replace("_", "/")
             val padded = base64Payload.padEnd(base64Payload.length + ((4 - (base64Payload.length % 4)) % 4), '=')
-            val payloadJson = Base64.getDecoder().decode(padded).decodeToString()
+            val payloadJson = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded).decodeToString()
             val jsonObject = payloadJson.parseAs<JsonObject>()
             jsonObject["exp"]?.longOrNull ?: Clock.System.now().plus(20.minutes).epochSeconds
         } else {

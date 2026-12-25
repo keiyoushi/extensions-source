@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.koakuma
 
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
@@ -42,6 +41,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -61,7 +61,7 @@ abstract class Koakuma :
     private val prefsCookie: String
         get() {
             val prefs = if (preferences.getBoolean(PREF_ORIGINAL, false)) """{"adult":true,"original":true}""" else """{"adult":true}"""
-            return Base64.encodeToString(prefs.encodeToByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(prefs.encodeToByteArray())
         }
 
     override fun OkHttpClient.Builder.configureClient() = apply {

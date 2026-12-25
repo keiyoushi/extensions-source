@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.manga18
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
@@ -23,6 +22,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 abstract class Manga18 : KeiSource() {
 
@@ -163,7 +163,7 @@ abstract class Manga18 : KeiSource() {
             .split(",")
 
         return encodedImages.mapIndexed { idx, encoded ->
-            val url = Base64.decode(encoded, Base64.DEFAULT).toString(Charsets.UTF_8)
+            val url = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).decodeToString()
             val imageUrl = when {
                 url.startsWith("/") -> "$baseUrl$url"
                 else -> url

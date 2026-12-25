@@ -3,8 +3,8 @@ package keiyoushi.lib.publus
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import keiyoushi.utils.rc4
+import kotlin.io.encoding.Base64
 import kotlin.math.floor
 
 class PublusPageAttributes(
@@ -89,7 +89,7 @@ class Decoder(private val data: String, private val filename: String = "configur
         }
 
         // Body Parsing
-        val payloadBytes = Base64.decode(dataStr.substring(128), Base64.DEFAULT)
+        val payloadBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataStr.substring(128))
         val payloadInts = IntArray(payloadBytes.size) { payloadBytes[it].toInt() and 0xFF }
 
         return State(payloadInts, payloadInts.size, key1, key2, key3)
