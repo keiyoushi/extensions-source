@@ -43,7 +43,6 @@ class TypeFilter :
             Pair("Manhwa", "Manhwa"),
             Pair("Manga", "Manga"),
             Pair("Manhua", "Manhua"),
-            Pair("Novel", "Novel"),
         ),
     )
 
@@ -55,6 +54,8 @@ class StatusFilter :
             Pair("Semua", ""),
             Pair("Ongoing", "Ongoing"),
             Pair("Completed", "Completed"),
+            Pair("Hiatus", "Hiatus"),
+            Pair("Cancelled", "Cancelled"),
         ),
     )
 

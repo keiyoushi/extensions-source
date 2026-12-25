@@ -34,7 +34,10 @@ class IkiruSeriesItemDto(
     private val title: String,
     private val slug: String,
     private val coverUrl: String? = null,
+    private val type: String?,
 ) {
+    val isNovel get() = type.equals("novel", ignoreCase = true)
+
     fun toSManga(): SManga = SManga.create().apply {
         this.title = this@IkiruSeriesItemDto.title
         this.url = slug
@@ -53,6 +56,9 @@ class IkiruSeriesDetailDto(
     private val author: String? = null,
     private val artist: String? = null,
     private val genreNames: List<String> = emptyList(),
+    private val type: String?,
+    private val rating: Double?,
+    private val viewsCount: Long?,
     val chapters: List<IkiruChapterItemDto> = emptyList(),
 ) {
     fun toSManga(baseUrl: String): SManga {
@@ -62,10 +68,10 @@ class IkiruSeriesDetailDto(
         return SManga.create().apply {
             this.title = this@IkiruSeriesDetailDto.title
             this.url = slug
+            this.altTitles = altTitles
             thumbnailUrl = coverUrl
             description = MarkdownDescription.Builder()
                 .description(synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-                .altTitles(altTitles)
                 .build()
             this.status = when (this@IkiruSeriesDetailDto.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
@@ -77,6 +83,14 @@ class IkiruSeriesDetailDto(
             this.author = this@IkiruSeriesDetailDto.author
             this.artist = this@IkiruSeriesDetailDto.artist
             genres = genreNames
+            originalLanguage = when (type?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
+            rating = SManga.Rating.of(this@IkiruSeriesDetailDto.rating?.takeIf { it > 0 }, 10)
+            stats = SManga.Stats(views = viewsCount)
         }
     }
 }
@@ -92,6 +106,7 @@ class IkiruChapterItemDto(
     private val chapterNumber: Float,
     private val title: String? = null,
     private val publishedAt: String? = null,
+    private val viewsCount: Long?,
 ) {
     // the key keeps the old site's path so existing library chapters stay matched
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
@@ -100,6 +115,7 @@ class IkiruChapterItemDto(
         this.name = cleanChapterName(number)
         this.chapterNumber = this@IkiruChapterItemDto.chapterNumber
         this.dateUpload = Instant.tryParse(publishedAt)
+        this.stats = SChapter.Stats(views = viewsCount)
     }
 
     private fun cleanChapterName(number: String): String {
