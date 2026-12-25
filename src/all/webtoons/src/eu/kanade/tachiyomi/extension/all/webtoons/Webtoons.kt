@@ -26,8 +26,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
-import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -43,6 +43,7 @@ import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.round
+import kotlin.math.roundToLong
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -57,6 +58,7 @@ abstract class Webtoons :
 
     private val mobileUrl get() = "https://m.${baseUrl.toHttpUrl().host.removePrefix("www.")}"
 
+    override val supportsRelatedMangas = true
     override val supportRelatedMangasBySearch = true
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -244,28 +246,68 @@ abstract class Webtoons :
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val detailElement = document.selectFirst(".detail_header .info")
         val infoElement = document.selectFirst("#_asideDetail")
-        val authorAreaText = detailElement?.selectFirst(".author_area")?.ownTextOrNull()
-        val author = detailElement?.selectFirst(".author:nth-of-type(1)")?.ownTextOrNull() ?: authorAreaText
+        // Originals name every creator below a role, "Art by"; Canvas pages only have the header's names
+        val creators = document.select(".ly_creator_in > p.by").mapNotNull { role -> role.nextElementSibling()?.let { role.text() to it.text() } }
+            .ifEmpty { detailElement?.select(".author_area .author").orEmpty().map { null to it.text() } }
+        val (artists, authors) = creators.partition { (role) -> role in ART_ROLES }
         val bannerFile = document.selectFirst(".detail_header .thmb img")?.absUrl("src")?.toHttpUrl()?.pathSegments?.last()
-        val dayInfo = infoElement?.selectFirst("p.day_info")?.text().orEmpty()
+        val state = document.selectFirst("script:containsData(episodeListParam)")?.data().orEmpty()
+        val regionalRatings = REGIONAL_RATINGS_REGEX.find(state)?.groupValues?.get(1)?.parseAs<Map<String, String>>().orEmpty().values
 
         return SManga(
-            url = getUrlWithoutDomain(document.location()),
+            url = getUrlWithoutDomain(document.location().toHttpUrl().newBuilder().removeAllQueryParameters("readingLanguageCode").build().toString()),
             title = document.selectFirst("h1.subj, h3.subj")!!.text(),
             thumbnailUrl = thumbnailUrl?.takeIf { it.toHttpUrl().pathSegments.last() != bannerFile }
                 ?: document.selectFirst("head meta[property=\"og:image\"]")?.attr("content"),
-            author = author,
-            artist = detailElement?.selectFirst(".author:nth-of-type(2)")?.ownTextOrNull() ?: authorAreaText ?: author,
+            banner = document.selectFirst(".detail_bg")?.attr("style")?.substringAfter("url('", "")?.substringBefore("')")?.ifEmpty { null },
+            author = authors.ifEmpty { artists }.names(),
+            artist = artists.ifEmpty { authors }.names(),
             genres = detailElement?.select(".genre").orEmpty().map { it.text() },
             description = MarkdownDescription.Builder()
                 .description(infoElement?.selectFirst("p.summary"))
                 .build(),
             status = when {
-                "UP" in dayInfo || "EVERY" in dayInfo || "NOUVEAU" in dayInfo -> SManga.Status.ONGOING
-                "END" in dayInfo || "COMPLETED" in dayInfo || "TERMINÉ" in dayInfo -> SManga.Status.COMPLETED
+                infoElement?.selectFirst(".txt_ico_up") != null -> SManga.Status.ONGOING
+                infoElement?.selectFirst(".txt_ico_completed") != null -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             },
+            // Only Canvas pages have it
+            originalLanguage = SOURCE_LANGUAGE_REGEX.find(state)?.groupValues?.get(1)?.let { Locale.forLanguageTag(it).toLanguageTag() },
+            // The site shows the rating of the reader's region, this is the strictest one
+            contentRating = when {
+                "isMatureTitle: true" in state || "MATURE" in regionalRatings -> SManga.ContentRating.Mature
+                "YOUNG_ADULT" in regionalRatings || "TEEN" in regionalRatings -> SManga.ContentRating.Teen
+                "ALL_AGES" in regionalRatings -> SManga.ContentRating.Everyone
+                else -> null
+            },
+            stats = SManga.Stats(
+                views = infoElement?.selectFirst(".ico_view + .cnt")?.text()?.parseSiteCount(),
+                followers = infoElement?.selectFirst(".ico_subscribe + .cnt")?.text()?.parseSiteCount(),
+            ),
         )
+    }
+
+    private fun List<Pair<String?, String>>.names() = map { it.second }.distinct().joinToString().ifEmpty { null }
+
+    // "1.3B", "154 960" (French), "31JT" and "1,2M" (Indonesian million and billion), "3,279.1萬" and "1.5億" (Chinese)
+    private fun String.parseSiteCount(): Long? {
+        val multiplier = when (last()) {
+            '萬' -> 10_000
+            '億' -> 100_000_000
+            else -> {
+                val count = if (lang == "id") replace("M", "B").replace("JT", "M") else this
+                return count.replace(" ", "").parseCount()
+            }
+        }
+        return (dropLast(1).replace(",", "").toDouble() * multiplier).roundToLong()
+    }
+
+    // "You may also like", which Canvas pages don't have
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        if ("/canvas/" in manga.url) return emptyList()
+        return client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+            .select(".detail_other a")
+            .map { element -> mangaFromElement(element).apply { thumbnailUrl = thumbnailUrl?.replace("?type=a92", "?type=q90") } }
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
@@ -483,6 +525,12 @@ private const val USE_SEQUENTIAL_NUMBERING_KEY = "useSequentialNumbering"
 
 // Episode thumbnails as the site's own episode list loads them: 160x151, cropped to fill
 private const val THUMBNAIL_HOST = "https://webtoon-phinf.pstatic.net"
+
+// The author info roles that mean drawing, in the site's languages
+private val ART_ROLES = setOf("Art by", "Zeichnungen von", "Dessin par", "Digambar oleh", "Arte por", "ภาพโดย", "繪圖")
+
+private val REGIONAL_RATINGS_REGEX = Regex("""regionalContentRatingMap:\s*(\{.*?\})""")
+private val SOURCE_LANGUAGE_REGEX = Regex("""sourceLanguageCode:\s*"([^"]+)"""")
 
 private val BGM_LIST_REGEX = Regex("""episodeBgmList:\s*(\[(?:\{.*?\})?\])""")
 
