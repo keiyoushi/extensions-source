@@ -12,10 +12,10 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -26,44 +26,29 @@ import org.jsoup.nodes.Document
 @Source
 abstract class LikeMangas : HentaiReadio() {
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val url = "$baseUrl/hot".toHttpUrl().newBuilder()
-            .addQueryParameter("sortby", "top-manga")
-            .addQueryParameter("page", page.toString())
-            .build()
-        return parseFilteredManga(client.get(url, Fetch.DOCUMENT).asJsoup())
-    }
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseFilteredManga(client.get(listUrl(page, "top-manga"), Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val url = "$baseUrl/hot".toHttpUrl().newBuilder()
-            .addQueryParameter("sortby", "lastest-chap")
-            .addQueryParameter("page", page.toString())
-            .build()
-        return parseFilteredManga(client.get(url, Fetch.DOCUMENT).asJsoup())
-    }
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseFilteredManga(client.get(listUrl(page, "lastest-chap"), Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = if (query.isBlank()) {
+        val keyword = query.ifBlank { null }
+        // Status is only honoured on the search endpoint.
+        val status = keyword?.let { filters.firstInstanceOrNull<StatusFilter>()?.toUriPart()?.takeUnless { it == "all" } }
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "lastest-chap"
+        return parseFilteredManga(client.get(listUrl(page, sort, keyword, status), Fetch.DOCUMENT).asJsoup())
+    }
+
+    private fun listUrl(page: Int, sort: String, keyword: String? = null, status: String? = null): HttpUrl {
+        val builder = if (keyword == null) {
             "$baseUrl/hot".toHttpUrl().newBuilder()
         } else {
-            "$baseUrl/search".toHttpUrl().newBuilder()
-                .addQueryParameter("keyword", query)
+            "$baseUrl/search".toHttpUrl().newBuilder().addQueryParameter("keyword", keyword)
         }
-        url.addQueryParameter("page", page.toString())
-
-        filters.forEach { filter ->
-            when (filter) {
-                // Status is only honoured on the search endpoint.
-                is StatusFilter -> if (query.isNotBlank()) {
-                    filter.toUriPart().takeUnless { it == "all" }
-                        ?.let { url.addQueryParameter("status", it) }
-                }
-                is SortFilter -> url.addQueryParameter("sortby", filter.toUriPart())
-                else -> {}
-            }
-        }
-
-        return parseFilteredManga(client.get(url.build(), Fetch.DOCUMENT).asJsoup())
+        return builder
+            .addQueryParameter("sortby", sort)
+            .apply { status?.let { addQueryParameter("status", it) } }
+            .addQueryParameter("page", page.toString())
+            .build()
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga {
@@ -78,7 +63,8 @@ abstract class LikeMangas : HentaiReadio() {
 
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return parseMangaDetails(document).apply {
-            setUrlWithoutDomain(url.toString())
+            this.url = getUrlWithoutDomain(url.toString())
+            initialized = true
         }
     }
 
@@ -88,8 +74,8 @@ abstract class LikeMangas : HentaiReadio() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(baseUrl + manga.url, Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseMangaDetails(document)) { fetchAllChapters(document) }
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        return SMangaUpdate(parseMangaDetails(document).apply { url = manga.url }) { fetchAllChapters(document) }
     }
 
     // The series page only embeds the newest chapters; older ones are paged in over this endpoint.
@@ -130,8 +116,3 @@ abstract class LikeMangas : HentaiReadio() {
         private const val CHAPTERS_PER_PAGE = 50
     }
 }
-
-@Serializable
-private class ChapterListDto(
-    @SerialName("list_chap") val listChap: String = "",
-)
