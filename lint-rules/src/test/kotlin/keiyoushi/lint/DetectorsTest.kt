@@ -585,6 +585,29 @@ class DetectorsTest {
     }
 
     @Test
+    fun javaUuid() {
+        check(
+            KotlinIdiomDetector.JAVA_UUID,
+            """
+            package test.pkg
+            import java.util.UUID
+            import java.util.UUID.randomUUID
+            import kotlin.uuid.ExperimentalUuidApi
+            import kotlin.uuid.Uuid
+            class Other { fun randomUUID() = ""; fun fromString(s: String) = s }
+            val a = UUID.randomUUID().toString()
+            val b = randomUUID().toString()
+            val c = UUID.fromString("00000000-0000-0000-0000-000000000000")
+            val d = UUID(0L, 0L)
+            val e = UUID.nameUUIDFromBytes(ByteArray(1))
+            val f = Other().randomUUID() + Other().fromString("")
+            @OptIn(ExperimentalUuidApi::class)
+            val g = Uuid.random().toString()
+            """,
+        ).count(4)
+    }
+
+    @Test
     fun pageEmptyUrl() {
         check(
             KotlinIdiomDetector.PAGE_EMPTY_URL,
