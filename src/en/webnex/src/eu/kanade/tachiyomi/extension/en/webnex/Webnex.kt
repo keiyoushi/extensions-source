@@ -22,7 +22,9 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.runWebViewBlocking
 import keiyoushi.utils.textOrNull
@@ -34,6 +36,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -106,12 +109,11 @@ abstract class Webnex :
     private suspend fun getCards(url: HttpUrl, section: String = ""): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asDocument()
         val mangas = document.select("$section li.card-item a.card-link").map { element ->
-            SManga.create().apply {
-                this.url = element.absUrl("href").toHttpUrl().pathSegments[1]
-                title = element.selectFirst(".card-title")!!.text()
-                thumbnailUrl = element.selectFirst("img.cover-img")?.absUrl("src")
-                genres = listOfNotNull(element.selectFirst(".card-kind")?.textOrNull())
-            }
+            SManga(
+                url = element.absUrl("href").toHttpUrl().pathSegments[1],
+                title = element.selectFirst(".card-title")!!.text(),
+                thumbnailUrl = element.selectFirst("img.cover-img")?.absUrl("src"),
+            )
         }
         val hasNextPage = document.selectFirst("a[aria-label=Next page]") != null
 
@@ -142,7 +144,7 @@ abstract class Webnex :
         }
 
         return getMangaUpdate(
-            manga = SManga.create().apply { this.url = slug },
+            manga = SManga(url = slug, title = ""),
             chapters = emptyList(),
             fetchDetails = true,
             fetchChapters = false,
@@ -159,36 +161,7 @@ abstract class Webnex :
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
         return SMangaUpdate(
-            manga = {
-                SManga.create().apply {
-                    url = manga.url
-                    title = document.selectFirst("h1.series-title")!!.text()
-                    thumbnailUrl = document.selectFirst(".series-top-cover img")?.absUrl("src")
-                    author = document.select(".series-credits a[href*=author=]").joinToString { it.text() }.ifEmpty { null }
-                    artist = document.select(".series-credits a[href*=artist=]").joinToString { it.text() }.ifEmpty { null }
-                    // Every genre and tag, including those behind the tag cloud's "+N more"
-                    val tags = document.extractNextJs<TagsDto> { it is JsonObject && "genres" in it && "tags" in it }!!
-                    genres = (document.select(".series-badges a[href*=kind=], .series-badges a[href*=demographic=]").map { it.text() } + tags.genres + tags.tags)
-                        .distinct()
-                    originalLanguage = comicTypeLanguage(document.selectFirst(".series-badges a[href*=kind=]")?.text())
-                    status = when (document.selectFirst(".series-badges li:has(.dot)")?.text()?.lowercase()) {
-                        "ongoing" -> SManga.Status.ONGOING
-                        "completed" -> SManga.Status.COMPLETED
-                        "hiatus" -> SManga.Status.ON_HIATUS
-                        "cancelled" -> SManga.Status.CANCELLED
-                        else -> SManga.Status.UNKNOWN
-                    }
-                    // Year, original language and content rating; type and demographic are in genres
-                    val facts = document.select(".series-badges > li:not(:has(.dot, a[href*=kind=], a[href*=demographic=]))").map { it.text() }
-                    description = MarkdownDescription.Builder().apply {
-                        info(*facts.toTypedArray())
-                        document.select(".series-desc p").forEach { description(it) }
-                    }.build()
-                    rating = SManga.Rating.of(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull(), max = 10)
-                    altTitles = document.select(".series-alt-name").map { it.text() }
-                    externalLinks = document.select(".tracker-row a").map { SManga.ExternalLink(it.attr("title"), it.absUrl("href")) }
-                }
-            },
+            manga = { parseDetails(document, manga.url) },
             chapters = {
                 if (!fetchChapters) {
                     chapters
@@ -209,6 +182,59 @@ abstract class Webnex :
         )
     }
 
+    private fun parseDetails(document: Document, slug: String): SManga {
+        val kind = document.selectFirst(".series-badges a[href*=kind=]")?.text()
+        // Original language and content rating, a safe series has no rating
+        val facts = document.select(".series-badges > li.series-badge:not(:has(.dot))").map { it.text() }
+        val (ratings, languages) = facts.partition { it in CONTENT_RATINGS }
+        // Every genre and tag, including those behind the tag cloud's "+N more"
+        val tags = document.extractNextJs<TagsDto> { it is JsonObject && "genres" in it && "tags" in it }
+        val links = document.select(".tracker-row a").associate { it.attr("title") to it.absUrl("href") }
+
+        return SManga(
+            url = slug,
+            title = document.selectFirst("h1.series-title")?.text() ?: throw Exception("Series not found"),
+            altTitles = document.select(".series-alt-name").map { it.text() },
+            thumbnailUrl = document.selectFirst(".series-top-cover img")?.absUrl("src"),
+            author = document.select(".series-credits a[href*=author=]").joinToString { it.text() }.ifEmpty { null },
+            artist = document.select(".series-credits a[href*=artist=]").joinToString { it.text() }.ifEmpty { null },
+            status = when (document.selectFirst(".series-badges li:has(.dot)")?.text()?.lowercase()) {
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
+            },
+            // "Chinese (Hong Kong)" is one of the site's languages
+            originalLanguage = languages.firstOrNull()?.let { languageTag(it.substringBefore(" (")) } ?: comicTypeLanguage(kind),
+            contentRating = CONTENT_RATINGS[ratings.firstOrNull()],
+            rating = SManga.Rating.of(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull(), max = 10),
+            description = MarkdownDescription.Builder().apply {
+                document.select(".series-desc p").forEach { description(it) }
+            }.build(),
+            genres = (listOfNotNull(kind) + document.select(".series-badges a[href*=demographic=]").map { it.text() } + tags?.genres.orEmpty() + tags?.tags.orEmpty()).distinct(),
+            externalLinks = links.map { (label, url) -> SManga.ExternalLink(label, url) },
+            extraInfo = listOf(
+                SManga.ExtraInfo("Year", document.selectFirst(".series-badges a[href*=from=]")?.text()),
+                SManga.ExtraInfo("Content rating", ratings.firstOrNull()),
+            ),
+            trackers = parseTrackers(links),
+            stats = SManga.Stats(views = document.selectFirst(".series-stats span[title*=view]")?.attr("title")?.parseCount()?.takeIf { it > 0 }),
+        )
+    }
+
+    private fun parseTrackers(links: Map<String, String>): SManga.Trackers {
+        fun id(label: String) = links[label]?.toHttpUrlOrNull()?.pathSegments?.last()
+        return SManga.Trackers(
+            aniList = id("AniList"),
+            comick = id("Comick"),
+            mangaBaka = id("MangaBaka"),
+            // Current ids are 7 characters in base 36, the site also links others
+            mangaUpdates = id("MangaUpdates")?.takeIf { it.length == 7 }?.toLongOrNull(36)?.toString(),
+            myAnimeList = id("MyAnimeList"),
+        )
+    }
+
     // Each row is one chapter: the upload the site picked, plus the other groups' uploads in its dropdown.
     private fun parseChapters(document: Document, knownDates: Map<String, Long>): List<SChapter> {
         val hiddenGroups = commaList(PREF_HIDDEN_GROUPS)
@@ -220,28 +246,31 @@ abstract class Webnex :
             val link = element.selectFirst("a.ch-link")!!
             val number = link.selectFirst(".ch-num")!!.ownText()
             val chapterName = link.selectFirst(".ch-title")?.let { "Chapter $number: ${it.text()}" } ?: "Chapter $number"
-            val chapterNumber = number.toDoubleOrNull()
+            val chapterNumber = number.toDoubleOrNull() ?: Double.NaN
 
             val picked = Upload(
-                SChapter.create().apply {
-                    url = link.absUrl("href").toHttpUrl().pathSegments[1]
-                    name = chapterName
-                    chapterNumber?.let { this.number = it }
+                SChapter(
+                    url = link.absUrl("href").toHttpUrl().pathSegments[1],
+                    name = chapterName,
+                    number = chapterNumber,
                     // Rows with a single upload use .ch-source, rows with several put the group in a dropdown trigger.
-                    scanlators = listOfNotNull(element.selectFirst(".ch-source, .ch-source-name")?.textOrNull())
-                    dateUpload = Instant.tryParse(element.selectFirst("time.ch-time")?.attr("datetime"))
-                },
+                    scanlators = listOfNotNull(element.selectFirst(".ch-source, .ch-source-name")?.textOrNull()),
+                    dateUpload = Instant.tryParse(element.selectFirst("time.ch-time")?.attr("datetime")),
+                    stats = SChapter.Stats(likes = element.selectFirst(".ch-likes")?.attr("title")?.parseCount()),
+                ),
                 warning = false,
             )
             val others = element.select(".ch-sources-menu a.ch-sources-item").map { item ->
+                val slug = item.absUrl("href").toHttpUrl().pathSegments[1]
                 Upload(
-                    SChapter.create().apply {
-                        url = item.absUrl("href").toHttpUrl().pathSegments[1]
-                        name = chapterName
-                        chapterNumber?.let { this.number = it }
-                        scanlators = listOfNotNull(item.selectFirst(".ch-sources-name")?.textOrNull())
-                        dateUpload = knownDates[url]?.takeIf { it != 0L } ?: item.selectFirst(".ch-sources-time")?.text().parseTimeAgo()
-                    },
+                    SChapter(
+                        url = slug,
+                        name = chapterName,
+                        number = chapterNumber,
+                        scanlators = listOfNotNull(item.selectFirst(".ch-sources-name")?.textOrNull()),
+                        dateUpload = knownDates[slug]?.takeIf { it != 0L } ?: item.selectFirst(".ch-sources-time")?.text().parseTimeAgo(),
+                        stats = SChapter.Stats(likes = item.selectFirst(".ch-sources-likes")?.attr("aria-label")?.parseCount()),
+                    ),
                     // The site's warning dot, drawn only on the dropdown's other uploads
                     warning = item.selectFirst(".dot-warn") != null,
                 )
@@ -377,6 +406,12 @@ abstract class Webnex :
 
         private const val ONE_PER_GROUP = "group"
         private const val ONE_PER_CHAPTER = "chapter"
+
+        private val CONTENT_RATINGS = mapOf(
+            "Suggestive" to SManga.ContentRating.Teen,
+            "Erotica" to SManga.ContentRating.Mature,
+            "Pornographic" to SManga.ContentRating.Adults,
+        )
 
         private val TIME_AGO_REGEX = Regex("""(\d+)(mo|y|w|d|h|m) ago""")
 
