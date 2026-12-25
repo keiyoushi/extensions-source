@@ -24,6 +24,30 @@ class CatalogDto(
 }
 
 @Serializable
+class ScanDto(
+    val slug: String,
+    val name: String,
+)
+
+@Serializable
+class ScanPageDto(
+    val projects: List<ProjectDto>,
+)
+
+@Serializable
+class ProjectDto(
+    private val slug: String,
+    private val title: String,
+    private val coverImage: String?,
+) {
+    fun toSManga() = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverImage,
+    )
+}
+
+@Serializable
 class MangaPageDto(
     val manga: MangaDto,
     val chapters: List<ChapterDto>,
