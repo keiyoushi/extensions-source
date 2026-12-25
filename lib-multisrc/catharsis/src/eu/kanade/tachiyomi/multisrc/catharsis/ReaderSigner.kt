@@ -3,11 +3,12 @@ package eu.kanade.tachiyomi.multisrc.catharsis
 import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.sha256
 
-// Proofs of the site's readers, derived like their own clients do: secret = sha256("t:s"), key = sha256("secret:p"),
+// Proofs of the site's readers, derived like their own clients do: key = sha256("secret:p"),
 // and the header names, build id and live path are cut from the secret.
 // The prefix tells the readers apart, e.g. "ax" for Aedex's chapter page, "bv" for its image host, "cw" for Catharsis World.
-class ReaderSigner(prefix: String, t: String, s: String) {
-    val secret = "$t:$s".sha256().toHexString()
+class ReaderSigner(prefix: String, val secret: String) {
+    constructor(prefix: String, t: String, s: String) : this(prefix, "$t:$s".sha256().toHexString())
+
     private val key = "$secret:p".sha256()
 
     private val proofName = "$prefix-sig-${secret.substring(7, 15)}"
