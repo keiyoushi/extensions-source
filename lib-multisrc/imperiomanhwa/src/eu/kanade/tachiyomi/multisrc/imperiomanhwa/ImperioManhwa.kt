@@ -42,7 +42,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.LocalDate
 import java.time.MonthDay
@@ -205,7 +204,7 @@ abstract class ImperioManhwa :
                 blockImages = true
                 interceptRequest { request ->
                     val host = request.url.host
-                    if (host == null || host == baseHttpUrl.host) null else WebResourceResponse("text/plain", null, 403, "Blocked", null, ByteArrayInputStream(ByteArray(0)))
+                    if (host == null || host == baseHttpUrl.host) null else WebResourceResponse("text/plain", null, 403, "Blocked", null, ByteArray(0).inputStream())
                 }
                 webMessageBridge(bridge, setOf(baseUrl)) { resolve(it.parseAs()) }
                 onPageFinished { evaluateJs(script) }

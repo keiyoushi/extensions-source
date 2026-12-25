@@ -10,7 +10,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicReference
@@ -134,9 +133,9 @@ internal class SitePages(
     private fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()
 
     // An empty 200: a failed script load fires the site's onerror handlers
-    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
 
-    private fun pixel() = WebResourceResponse("image/gif", null, ByteArrayInputStream(PIXEL))
+    private fun pixel() = WebResourceResponse("image/gif", null, PIXEL.inputStream())
 
     companion object {
         private const val TURNSTILE_HOST = "challenges.cloudflare.com"

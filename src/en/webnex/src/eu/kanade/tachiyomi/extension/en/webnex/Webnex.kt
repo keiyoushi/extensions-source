@@ -41,7 +41,6 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -83,7 +82,7 @@ abstract class Webnex :
     // Runs a page's inline scripts without any network, for the cookies they set
     private fun WebViewScope<Unit>.runScripts(url: HttpUrl, html: String) {
         userAgent = headers["User-Agent"]!!
-        interceptRequest { WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0))) }
+        interceptRequest { WebResourceResponse("text/plain", "UTF-8", ByteArray(0).inputStream()) }
         // Read back, so the cookies are stored before the next request
         onPageFinished { evaluateJs("document.cookie") { resolve(Unit) } }
         loadData(url.toString(), html)

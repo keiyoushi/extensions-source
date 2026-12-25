@@ -10,7 +10,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
-import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import kotlin.math.floor
@@ -61,7 +60,7 @@ object ScrambledImageInterceptor : Interceptor {
             buf.write(bytes)
             Pair(buf, gifMediaType)
         } else {
-            Pair(decodeImage(ByteArrayInputStream(bytes), getRows(aid, imgIndex)), jpegMediaType)
+            Pair(decodeImage(bytes.inputStream(), getRows(aid, imgIndex)), jpegMediaType)
         }
 
         return responseBuilder.body(buffer.asResponseBody(mediaType)).build()

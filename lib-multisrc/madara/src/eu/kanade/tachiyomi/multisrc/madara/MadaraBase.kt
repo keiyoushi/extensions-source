@@ -42,7 +42,6 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -447,7 +446,7 @@ abstract class MadaraBase : KeiSource() {
         val rendered = try {
             runWebView<String> {
                 interceptRequest { request ->
-                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                 }
                 var lastCount = 0
                 poll {
