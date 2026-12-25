@@ -28,11 +28,11 @@ class SeriesDto(
 
     fun matches(query: String) = (listOfNotNull(title, titleTr) + synonyms).any { it.contains(query, ignoreCase = true) }
 
-    fun toSManga() = SManga.create().apply {
-        url = "/detay/$slug-$key"
-        title = shownTitle(displayTitle, this@SeriesDto.title, titleTr)
-        thumbnailUrl = coverImage
-    }
+    fun toSManga() = SManga(
+        url = "/detay/$slug-$key",
+        title = shownTitle(displayTitle, title, titleTr),
+        thumbnailUrl = coverImage,
+    )
 }
 
 @Serializable
@@ -72,24 +72,29 @@ class SeriesDetailsDto(
 ) {
     private val pathKey get() = "$slug-${apiId ?: id}"
 
-    fun toSManga() = SManga.create().apply {
-        val shown = shownTitle(displayTitle, this@SeriesDetailsDto.title, titleTr)
-        url = "/detay/$pathKey"
-        title = shown
-        thumbnailUrl = coverImage
-        genres = this@SeriesDetailsDto.genres
-        status = when (this@SeriesDetailsDto.status) {
-            "RELEASING" -> SManga.Status.ONGOING
-            "FINISHED" -> SManga.Status.COMPLETED
-            "HIATUS" -> SManga.Status.ON_HIATUS
-            "CANCELLED" -> SManga.Status.CANCELLED
-            else -> SManga.Status.UNKNOWN
-        }
-        rating = SManga.Rating.of(score, max = 100)
-        altTitles = (listOfNotNull(this@SeriesDetailsDto.title, titleTr) + synonyms).filter { it != shown }
-        description = MarkdownDescription.Builder()
-            .description(this@SeriesDetailsDto.description)
-            .build()
+    fun toSManga(): SManga {
+        val shown = shownTitle(displayTitle, title, titleTr)
+
+        return SManga(
+            url = "/detay/$pathKey",
+            title = shown,
+            altTitles = (listOfNotNull(title, titleTr) + synonyms).filter { it != shown },
+            thumbnailUrl = coverImage,
+            status = when (status) {
+                "RELEASING" -> SManga.Status.ONGOING
+                "FINISHED" -> SManga.Status.COMPLETED
+                "HIATUS" -> SManga.Status.ON_HIATUS
+                "CANCELLED" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
+            },
+            rating = SManga.Rating.of(score, max = 100),
+            description = MarkdownDescription.Builder()
+                .description(description)
+                .build(),
+            genres = genres,
+            // The site takes its entries from AniList
+            trackers = SManga.Trackers(aniList = apiId?.toString()),
+        )
     }
 
     fun toSChapters() = episodes.reversed().map { it.toSChapter(pathKey) }
@@ -102,13 +107,16 @@ class EpisodeDto(
     private val translator: String? = null,
     private val createdAt: String? = null,
 ) {
-    fun toSChapter(pathKey: String) = SChapter.create().apply {
+    fun toSChapter(pathKey: String): SChapter {
         val numberString = episodeNum.toString().removeSuffix(".0")
-        url = "/oku/$pathKey/$numberString"
-        name = title ?: "Bölüm $numberString"
-        number = episodeNum
-        scanlators = listOfNotNull(translator)
-        dateUpload = Instant.tryParse(createdAt)
+
+        return SChapter(
+            url = "/oku/$pathKey/$numberString",
+            name = title ?: "Bölüm $numberString",
+            number = episodeNum,
+            scanlators = listOfNotNull(translator),
+            dateUpload = Instant.tryParse(createdAt),
+        )
     }
 }
 

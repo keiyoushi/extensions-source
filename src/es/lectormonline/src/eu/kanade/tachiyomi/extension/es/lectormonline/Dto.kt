@@ -89,8 +89,8 @@ class ComicDto(
         artist = artist,
         description = MarkdownDescription.Builder()
             .description(description)
-            .altTitles(listOfNotNull(titleAlternative), "Títulos alternativos")
             .build(),
+        altTitles = listOfNotNull(titleAlternative),
         genres = listOf(
             when (type) {
                 "manhwa" -> "Manhwa"

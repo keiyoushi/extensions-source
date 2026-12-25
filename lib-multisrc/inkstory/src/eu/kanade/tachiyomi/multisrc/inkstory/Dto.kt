@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.inkstory
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.toTrackers
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -73,12 +74,12 @@ class BookDto(
     private val relations: List<RelationDto> = emptyList(),
     private val externalLinks: List<String> = emptyList(),
 ) {
-    fun toSManga(titleLanguage: String) = SManga.create().apply {
-        url = slug
-        title = name.title(titleLanguage)
-        thumbnailUrl = poster
-        memo = buildJsonObject { put("id", id) }
-    }
+    fun toSManga(titleLanguage: String) = SManga(
+        url = slug,
+        title = name.title(titleLanguage),
+        thumbnailUrl = poster,
+        memo = buildJsonObject { put("id", id) },
+    )
 
     fun toSMangaDetails(titleLanguage: String) = toSManga(titleLanguage).apply {
         author = relations.publishers("AUTHOR")
@@ -114,6 +115,7 @@ class BookDto(
         )
         altTitles = (name.all + altNames.map { it.name }).filterNot { it == title }
         externalLinks = this@BookDto.externalLinks.mapNotNull { link -> link.toHttpUrlOrNull()?.let { SManga.ExternalLink(it.trackerName(), link) } }
+        trackers = this@BookDto.externalLinks.toTrackers()
     }
 }
 
@@ -186,15 +188,15 @@ class ChapterDto(
 ) {
     val key get() = volume to number
 
-    fun toSChapter(slug: String) = SChapter.create().apply {
-        url = id
-        name = listOfNotNull(this@ChapterDto.volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
-        volume = this@ChapterDto.volume?.toInt()
-        number = this@ChapterDto.number
-        dateUpload = Instant.tryParse(createdAt)
-        scanlators = publisherNames.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        memo = buildJsonObject { put("slug", slug) }
-    }
+    fun toSChapter(slug: String) = SChapter(
+        url = id,
+        name = listOfNotNull(volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" "),
+        volume = volume?.toInt(),
+        number = number,
+        scanlators = publisherNames.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() },
+        dateUpload = Instant.tryParse(createdAt),
+        memo = buildJsonObject { put("slug", slug) },
+    )
 }
 
 @Serializable

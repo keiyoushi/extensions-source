@@ -36,30 +36,36 @@ class Series(
     private val mangaBakaId: Long? = null,
     val publisherGroup: PublisherGroup? = null,
 ) {
-    fun toSManga() = SManga.create().apply {
-        val summary = detailedSummary.takeUnless { detailedSummaryHasSpoiler } ?: this@Series.description
-        url = slug
-        title = this@Series.title
-        thumbnailUrl = cover
-        author = this@Series.author
-        artist = this@Series.artist
-        description = MarkdownDescription.Builder()
-            .info(publisher)
-            .description(summary?.let { Jsoup.parseBodyFragment(it).body() })
-            .build()
-        rating = SManga.Rating.of(this@Series.rating?.takeIf { it > 0 }, max = 10)
-        altTitles = listOfNotNull(alternativeTitle)
-        externalLinks = listOf(
-            SManga.ExternalLink("MangaBaka", mangaBakaId?.let { "https://mangabaka.org/$it" }),
-            SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+    fun toSManga(): SManga {
+        val summary = detailedSummary.takeUnless { detailedSummaryHasSpoiler } ?: description
+        return SManga(
+            url = slug,
+            title = title,
+            altTitles = listOfNotNull(alternativeTitle),
+            thumbnailUrl = cover,
+            artist = artist,
+            author = author,
+            status = when (status) {
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            },
+            rating = SManga.Rating.of(rating?.takeIf { it > 0 }, max = 10),
+            description = MarkdownDescription.Builder()
+                .description(summary?.let { Jsoup.parseBodyFragment(it).body() })
+                .build(),
+            genres = (listOfNotNull(type) + genres + listOfNotNull("Adult".takeIf { isAdult })).distinct(),
+            externalLinks = listOf(
+                SManga.ExternalLink("MangaBaka", mangaBakaId?.let { "https://mangabaka.org/$it" }),
+                SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+            ),
+            extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher)),
+            trackers = SManga.Trackers(
+                mangaBaka = mangaBakaId?.toString(),
+                myAnimeList = malId?.toString(),
+            ),
         )
-        genres = (listOfNotNull(type) + this@Series.genres + listOfNotNull("Adult".takeIf { isAdult })).distinct()
-        status = when (this@Series.status) {
-            "ongoing" -> SManga.Status.ONGOING
-            "completed" -> SManga.Status.COMPLETED
-            "hiatus" -> SManga.Status.ON_HIATUS
-            else -> SManga.Status.UNKNOWN
-        }
     }
 }
 
@@ -82,18 +88,21 @@ class Chapter(
     private val releaseDate: String? = null,
     private val translation: Translation? = null,
 ) {
-    fun toSChapter(slug: String, group: String?) = SChapter.create().apply {
-        url = "$slug/$chapterKey"
+    fun toSChapter(slug: String, group: String?): SChapter {
         val numberString = publisherLabel ?: "Chapter $label"
-        name = when {
-            episodeTitleEn == null || episodeTitleEn in numberString -> numberString
-            episodeTitleEn.startsWith(numberString) -> episodeTitleEn
-            else -> "$numberString: $episodeTitleEn"
-        }
-        // chapterNo is a running count that drifts from the labels
-        number = CHAPTER_NUMBER.find(numberString)?.groupValues?.get(1)?.toDouble() ?: chapterNo
-        dateUpload = Instant.tryParse(releaseDate)
-        scanlators = listOfNotNull(if (translation?.isOfficial == false) "WebtoonLib AI" else group)
+
+        return SChapter(
+            url = "$slug/$chapterKey",
+            name = when {
+                episodeTitleEn == null || episodeTitleEn in numberString -> numberString
+                episodeTitleEn.startsWith(numberString) -> episodeTitleEn
+                else -> "$numberString: $episodeTitleEn"
+            },
+            // chapterNo is a running count that drifts from the labels
+            number = CHAPTER_NUMBER.find(numberString)?.groupValues?.get(1)?.toDouble() ?: chapterNo,
+            scanlators = listOfNotNull(if (translation?.isOfficial == false) "WebtoonLib AI" else group),
+            dateUpload = Instant.tryParse(releaseDate),
+        )
     }
 }
 

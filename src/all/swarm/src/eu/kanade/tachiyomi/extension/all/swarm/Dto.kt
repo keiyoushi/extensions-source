@@ -4,6 +4,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.toTrackers
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,11 +30,11 @@ class MangaDto(
     private val covers: List<String>? = null,
     val nsfw: Boolean? = null,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = slug
-        title = this@MangaDto.title
-        thumbnailUrl = coverUrl(baseUrl, covers?.firstOrNull() ?: cover)
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverUrl(baseUrl, covers?.firstOrNull() ?: cover),
+    )
 }
 
 @Serializable
@@ -48,11 +49,11 @@ class LatestMangaDto(
     @SerialName("url") private val slug: String,
     private val cover: String? = null,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = slug
-        title = this@LatestMangaDto.title
-        thumbnailUrl = coverUrl(baseUrl, cover)
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverUrl(baseUrl, cover),
+    )
 }
 
 // The comic page's `initialData`
@@ -84,37 +85,42 @@ class ComicDto(
     @SerialName("alt_titles") private val altTitles: List<String>? = null,
     private val urls: List<String>? = null,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = slug
-        title = this@ComicDto.title
-        thumbnailUrl = coverUrl(baseUrl, covers?.firstOrNull() ?: cover)
-        author = authors?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.author?.takeIf { it.isNotBlank() }
-        artist = artists?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.artist?.takeIf { it.isNotBlank() }
+    fun toSManga(baseUrl: String): SManga {
         val typeName = type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
-        originalLanguage = comicTypeLanguage(type)
         // Also holds numbers and the type ("1", "MANHWA")
         val demographicName = demographic?.takeIf { it.lowercase() in DEMOGRAPHICS }?.replaceFirstChar { it.uppercase() }
-        genres = (listOfNotNull(typeName, demographicName) + this@ComicDto.genres.orEmpty() + tags.orEmpty())
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .distinctBy(String::lowercase)
-        status = when (this@ComicDto.status?.lowercase()) {
-            "ongoing" -> SManga.Status.ONGOING
-            "completed" -> SManga.Status.COMPLETED
-            "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "discontinued" -> SManga.Status.CANCELLED
-            else -> SManga.Status.UNKNOWN
-        }
-        description = MarkdownDescription.Builder()
-            .description(this@ComicDto.description)
-            .build()
-        extraInfo = listOf(
-            SManga.ExtraInfo("Year", year?.takeIf { it > 0 }?.toString()),
-            SManga.ExtraInfo("Publishers", publishers.orEmpty()),
-            SManga.ExtraInfo("Anime", anime?.let { listOfNotNull(it.start, it.end).joinToString(" to ") }),
+        val externalLinks = urls.orEmpty().mapNotNull(::parseLink).distinctBy { it.second }.map { SManga.ExternalLink(it.first, it.second) }
+
+        return SManga(
+            url = slug,
+            title = title,
+            altTitles = altTitles.orEmpty().filter { it.trim() != title },
+            thumbnailUrl = coverUrl(baseUrl, covers?.firstOrNull() ?: cover),
+            artist = artists?.takeIf { it.isNotEmpty() }?.joinToString() ?: artist?.takeIf { it.isNotBlank() },
+            author = authors?.takeIf { it.isNotEmpty() }?.joinToString() ?: author?.takeIf { it.isNotBlank() },
+            status = when (status?.lowercase()) {
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled", "discontinued" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = comicTypeLanguage(type),
+            description = MarkdownDescription.Builder()
+                .description(description)
+                .build(),
+            genres = (listOfNotNull(typeName, demographicName) + genres.orEmpty() + tags.orEmpty())
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+                .distinctBy(String::lowercase),
+            externalLinks = externalLinks,
+            extraInfo = listOf(
+                SManga.ExtraInfo("Year", year?.takeIf { it > 0 }?.toString()),
+                SManga.ExtraInfo("Publishers", publishers.orEmpty()),
+                SManga.ExtraInfo("Anime", anime?.let { listOfNotNull(it.start, it.end).joinToString(" to ") }),
+            ),
+            trackers = externalLinks.map { it.url }.toTrackers(),
         )
-        altTitles = this@ComicDto.altTitles.orEmpty().filter { it.trim() != title }
-        externalLinks = urls.orEmpty().mapNotNull(::parseLink).distinctBy { it.second }.map { SManga.ExternalLink(it.first, it.second) }
     }
 }
 
@@ -166,18 +172,19 @@ class ChapterDto(
 
     val copyIndex get() = uploader.takeLastWhile { it.isDigit() }.toIntOrNull() ?: 1
 
-    fun toSChapter(slug: String) = SChapter.create().apply {
-        url = id
-        name = "Chapter ${this@ChapterDto.number}"
-        scanlators = listOf(uploader)
+    fun toSChapter(slug: String) = SChapter(
+        url = id,
+        name = "Chapter $number",
+        number = number.toDoubleOrNull() ?: Double.NaN,
+        scanlators = listOf(uploader),
         // "0001-01-01" marks an unknown date
-        dateUpload = DATE_FORMAT.tryParseDate(publishedDate).coerceAtLeast(0L)
+        dateUpload = DATE_FORMAT.tryParseDate(publishedDate).coerceAtLeast(0L),
         memo = buildJsonObject {
             put("slug", slug)
-            put("number", this@ChapterDto.number)
+            put("number", number)
             rank?.let { put("rank", it) }
-        }
-    }
+        },
+    )
 }
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd['T'HH:mm:ss.SSSX]", Locale.ROOT).withZone(ZoneOffset.UTC)

@@ -187,8 +187,8 @@ abstract class MangaCloud : KeiSource() {
         }
 
         val updatedChapters = data.chapters.map { chapter ->
-            SChapter.create().apply {
-                url = ChapterUrl(data.id, chapter.id).toJsonString()
+            SChapter(
+                url = ChapterUrl(data.id, chapter.id).toJsonString(),
                 name = buildString {
                     append("Chapter ")
                     append(chapter.number.toString().substringBefore(".0"))
@@ -196,10 +196,10 @@ abstract class MangaCloud : KeiSource() {
                         append(" - ")
                         append(it)
                     }
-                }
-                number = chapter.number
-                dateUpload = chapter.date
-            }
+                },
+                number = chapter.number,
+                dateUpload = chapter.date,
+            )
         }
 
         return SMangaUpdate(data.toSManga(), updatedChapters)
