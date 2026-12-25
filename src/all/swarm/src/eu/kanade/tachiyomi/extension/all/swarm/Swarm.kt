@@ -44,7 +44,7 @@ abstract class Swarm :
 
     private val showAdult get() = preferences.getBoolean(PREF_ADULT, false)
 
-    private val rscHeaders get() = headers.newBuilder().set("rsc", "1").build()
+    private val rscHeaders get() = headersBuilder().set("rsc", "1").build()
 
     // Chapter languages as the site's API names them
     private val siteLangs
