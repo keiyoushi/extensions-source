@@ -40,15 +40,15 @@ abstract class Ritto : KeiSource() {
             .addQueryParameter("pagina", page.toString())
             .build()
         val document = client.get(url, Fetch.DOCUMENT).asDocument()
-        return MangasPage(document.workCards(), document.extractNextJs<PaginationDto>()!!.hasNextPage())
+        return MangasPage(document.workCards(), document.extractNextJs<PaginationDto>()?.hasNextPage() ?: false)
     }
 
     // Catalogue, scan and author pages share these cards; the first label is the work's type
     private fun Document.workCards() = select("div.ot")
         .filterNot { card -> card.selectFirst(".ot__etq .etiqueta")?.text() == NOVEL }
-        .map { card ->
+        .mapNotNull { card ->
+            val link = card.selectFirst("a.ot__titulo") ?: return@mapNotNull null
             SManga.create().apply {
-                val link = card.selectFirst("a.ot__titulo")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
                 thumbnailUrl = card.selectFirst("img")?.absUrl("src")
@@ -93,14 +93,14 @@ abstract class Ritto : KeiSource() {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
         return SMangaUpdate(
             manga = document.toSMangaDetails(),
-            chapters = document.extractNextJs<ChapterListDto>()!!
-                .filas.flatMap { it.toSChapters() },
+            chapters = document.extractNextJs<ChapterListDto>()
+                ?.filas?.flatMap { it.toSChapters() } ?: emptyList(),
         )
     }
 
     private fun Document.toSMangaDetails() = SManga.create().apply {
         val info = info()
-        title = selectFirst("h1.obra-head__titulo")!!.text()
+        title = selectFirst("h1.obra-head__titulo")?.text().orEmpty()
         thumbnailUrl = selectFirst(".obra-head__cover img")?.absUrl("src")
         author = info["Autor"]
         artist = info["Arte"]
@@ -142,16 +142,17 @@ abstract class Ritto : KeiSource() {
             val action = if ("seguidores" in reason) "Inicia sesión y sigue al scan en WebView" else "Inicia sesión en WebView"
             throw Exception("$reason $action para leerlo.")
         }
-        return document.extractNextJs<ReaderDto>()!!
-            .servidores.first().paginas
-            .mapIndexed { i, url -> Page(i, imageUrl = url) }
+        return document.extractNextJs<ReaderDto>()
+            ?.servidores?.firstOrNull()?.paginas
+            ?.mapIndexed { i, url -> Page(i, imageUrl = url) } ?: emptyList()
     }
 
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/catalogo", Fetch.DOCUMENT).asJsoup()
-        .extractNextJs<FilterDataDto>()!!
-        .toJsonElement()
+        .extractNextJs<FilterDataDto>()
+        ?.toJsonElement()
+        ?: FilterDataDto(emptyList(), emptyList(), emptyList()).toJsonElement()
 
     override fun getFilterList(data: JsonElement?) = getFilters(data?.parseAs<FilterDataDto>())
 
