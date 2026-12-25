@@ -6,6 +6,7 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,7 +32,6 @@ abstract class SummerToon : MangaThemesia() {
 
     override val statusOptions = arrayOf(
         intl["status_filter_option_all"] to "",
-        "Devam Ediyor" to "ongoing",
         "Güncel" to "current",
         "Tamamlandı" to "completed",
         "Sezon Finali" to "season_final",
@@ -61,8 +61,18 @@ abstract class SummerToon : MangaThemesia() {
         "devam ediyor", "güncel" -> SManga.Status.ONGOING
         "tamamlandı" -> SManga.Status.COMPLETED
         "sezon finali" -> SManga.Status.ON_HIATUS
-        "bırakıldı" -> SManga.Status.CANCELLED
+        "bırakıldı" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
+    }
+
+    // The site's tags are search keywords
+    override val seriesGenreSelector = ".mauve-series-genres a[href*=/manga-genre/]"
+
+    override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
+        stats = SManga.Stats(
+            views = document.selectFirst(".mauve-info-views > i")?.text()?.parseCount(),
+            followers = document.selectFirst(".bmc")?.text()?.parseCount(),
+        )
     }
 
     override fun chapterFromElement(element: Element) = super.chapterFromElement(element).apply {
