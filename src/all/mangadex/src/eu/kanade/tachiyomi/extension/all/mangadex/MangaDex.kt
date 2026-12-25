@@ -58,6 +58,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 
 @Source
 class MangaDex(
@@ -491,12 +492,6 @@ class MangaDex(
     private fun Map<String, String>.toExternalLinks(): List<SManga.ExternalLink> = listOf(
         SManga.ExternalLink(intl["official_raw"], get("raw")),
         SManga.ExternalLink(intl["official_english"], get("engtl")),
-        SManga.ExternalLink("AniList", get("al")?.let { "https://anilist.co/manga/$it" }),
-        SManga.ExternalLink("MyAnimeList", get("mal")?.let { "https://myanimelist.net/manga/$it" }),
-        SManga.ExternalLink("MangaUpdates", get("mu")?.let { "https://www.mangaupdates.com/series/$it" }),
-        SManga.ExternalLink("Kitsu", get("kt")?.let { "https://kitsu.app/manga/$it" }),
-        SManga.ExternalLink("Anime-Planet", get("ap")?.let { "https://www.anime-planet.com/manga/$it" }),
-        SManga.ExternalLink("NovelUpdates", get("nu")?.let { "https://www.novelupdates.com/series/$it" }),
         SManga.ExternalLink("BookWalker", get("bw")?.let { "https://bookwalker.jp/$it" }),
         SManga.ExternalLink("Amazon", get("amz")),
         SManga.ExternalLink("CDJapan", get("cdj")),
@@ -601,8 +596,8 @@ class MangaDex(
             .ifEmpty { uploaders.map { intl.format("uploaded_by", it) } }
             .ifEmpty { listOf(intl["no_group"]) }
 
-        val unavailablePrefix = if (attr.isUnavailable) "${intl["chapter_unavailable_prefix"]} - " else ""
-        val languagePrefix = if (dexLang == ALL_LANGUAGES) "[${attr.translatedLanguage}] " else ""
+        val unavailablePrefix = if (attr.isUnavailable && !appHasLockedChapters) "${intl["chapter_unavailable_prefix"]} - " else ""
+        val languagePrefix = if (dexLang == ALL_LANGUAGES && !appHasChapterLanguage) "[${attr.translatedLanguage}] " else ""
 
         return SChapter(
             url = "/chapter/$id",
@@ -617,7 +612,13 @@ class MangaDex(
             volume = attr.volume?.toIntOrNull()
             number = attr.chapter?.toDoubleOrNull()
             if (dexLang == ALL_LANGUAGES) language = attr.translatedLanguage.toLanguageTag()
-            if (attr.isUnavailable) memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
+            if (attr.isUnavailable) {
+                memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
+                if (appHasLockedChapters) {
+                    contentAccess = SChapter.ContentAccess.Locked
+                    note = intl["chapter_unavailable"]
+                }
+            }
         }
     }
 
@@ -917,6 +918,12 @@ private const val API_URL = "https://api.mangadex.org"
 private const val LONG_STRIP_TAG = "3e2b8dae-350e-4ab8-a8ce-016e844b9f0d"
 
 private const val MEMO_UNAVAILABLE = "unavailable"
+
+// Apps without these tachiyomix 1.7 members get the language and "unavailable" in the scanlator instead
+private val appHasChapterLanguage = appHasChapterMember("getLanguage")
+private val appHasLockedChapters = appHasChapterMember("getContentAccess") && appHasChapterMember("getNote")
+
+private fun appHasChapterMember(getter: String) = runCatching { LibSChapter::class.java.getMethod(getter) }.isSuccess
 
 private const val PREFIX_ID_SEARCH = "id:"
 private const val PREFIX_CH_SEARCH = "ch:"
