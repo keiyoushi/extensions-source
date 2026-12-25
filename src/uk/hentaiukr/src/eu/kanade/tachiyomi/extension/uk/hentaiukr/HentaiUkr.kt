@@ -144,16 +144,8 @@ abstract class HentaiUkr : KeiSource() {
             add(
                 SChapter(
                     url = manga.url,
-                    name = if (chapterNumber >= 1.0) {
-                        "Розділ ${chapterNumber.toString().removeSuffix(".0")}"
-                    } else {
-                        "Розділ 1"
-                    },
-                    number = if (chapterNumber >= 1.0) {
-                        chapterNumber
-                    } else {
-                        1.0
-                    },
+                    name = "Розділ ${chapterNumber.toString().removeSuffix(".0")}",
+                    number = chapterNumber,
                     scanlators = listOfNotNull(translator),
                 ),
             )
@@ -166,16 +158,16 @@ abstract class HentaiUkr : KeiSource() {
                 add(
                     SChapter(
                         url = urlPath,
-                        name = if (chapterNumber >= 1.0) {
-                            "Розділ ${chapterNumber.toString().removeSuffix(".0")}"
-                        } else {
-                            "Розділ 1"
+                        name = buildString {
+                            append("Розділ ${chapterNumber.toString().removeSuffix(".0")}")
+                            if (chapterNumber == 1.0) {
+                                TITLE_SUFFIX_REGEX.replace(chapterTitle, "")
+                                    .replace(cleanTitle, "", ignoreCase = true)
+                                    .takeIf(String::isNotEmpty)
+                                    ?.let { append(" $it") }
+                            }
                         },
-                        number = if (chapterNumber >= 1.0) {
-                            chapterNumber
-                        } else {
-                            1.0
-                        },
+                        number = chapterNumber,
                         scanlators = listOfNotNull(translator),
                     ),
                 )
