@@ -31,6 +31,7 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.File
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -116,9 +117,9 @@ abstract class StoryAboutUs : KeiSource() {
             .build()
         val pdfCache = CacheControl.Builder().noStore().build()
         val file = pdfClient.get("$CDN_URL/${chapter.url}", Fetch.XHR, pdfCache).use { response ->
-            val expiredBefore = System.currentTimeMillis() - 1.hours.inWholeMilliseconds
+            val expiredBefore = Clock.System.now().toEpochMilliseconds() - 1.hours.inWholeMilliseconds
             cacheDir.listFiles()?.filter { it.lastModified() < expiredBefore }?.forEach { it.delete() }
-            File(cacheDir, "chapter_${System.currentTimeMillis()}.pdf").also { target ->
+            File(cacheDir, "chapter_${Clock.System.now().toEpochMilliseconds()}.pdf").also { target ->
                 response.body.byteStream().use { input -> target.outputStream().use { input.copyTo(it) } }
             }
         }

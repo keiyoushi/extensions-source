@@ -5,6 +5,7 @@ import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
 
 @Suppress("unused")
 @Serializable
@@ -120,14 +121,14 @@ class Episode(
     private val movieRentalStatus: MovieRentalStatus?,
 ) {
     private val isOpen: Boolean
-        get() = publishedDate != null && expiredDate != null && System.currentTimeMillis() / 1000 in publishedDate..<expiredDate
+        get() = publishedDate != null && expiredDate != null && Clock.System.now().epochSeconds in publishedDate..<expiredDate
 
     val isReleased: Boolean
-        get() = downloadableDate <= System.currentTimeMillis() / 1000
+        get() = downloadableDate <= Clock.System.now().epochSeconds
 
     val isLocked: Boolean
         get() {
-            val now = System.currentTimeMillis() / 1000
+            val now = Clock.System.now().epochSeconds
             val rentalExpiredDate = freeRentalStatus?.freeRentalExpiredDate ?: coinRentalStatus?.coinRentalExpiredDate
             return coinRentalStatus?.purchasedDate == null &&
                 !isOpen &&

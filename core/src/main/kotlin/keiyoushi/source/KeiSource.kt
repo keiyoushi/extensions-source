@@ -58,6 +58,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
@@ -354,7 +355,7 @@ abstract class KeiSource : HttpSource() {
         val file = filterCacheFile
         if (!file.exists()) return FilterCacheState(data = null, isFresh = false)
 
-        val age = System.currentTimeMillis() - file.lastModified()
+        val age = Clock.System.now().toEpochMilliseconds() - file.lastModified()
         val isFresh = age <= 3.days.inWholeMilliseconds
 
         val data = try {

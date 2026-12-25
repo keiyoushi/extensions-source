@@ -37,10 +37,10 @@ import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Date
 import javax.crypto.Cipher
 import kotlin.io.encoding.Base64
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 
@@ -122,7 +122,7 @@ abstract class Manhuaren :
         return token
     }
 
-    private fun generateLastUsedTime(): String = ((Date().time / 1000) * 1000).toString()
+    private fun generateLastUsedTime(): String = (Clock.System.now().epochSeconds * 1000).toString()
 
     private fun encrypt(message: String): String {
         val x509EncodedKeySpec = X509EncodedKeySpec(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encodedPublicKey))

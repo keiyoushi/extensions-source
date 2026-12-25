@@ -13,6 +13,7 @@ import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -43,7 +44,7 @@ internal class InkrAuth(
     private var paymentLoaded: Boolean = false
 
     suspend fun ensureLoaded() = mutex.withLock {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         when {
             accessToken != null && now < expiresAtMs - 30.seconds.inWholeMilliseconds -> Unit
             refreshToken != null && refreshAccessToken() -> Unit
@@ -88,9 +89,9 @@ internal class InkrAuth(
         expiresAtMs = when {
             sts.expirationTime > 1_000_000_000_000L -> sts.expirationTime
             sts.expirationTime > 0L -> sts.expirationTime * 1000
-            else -> System.currentTimeMillis() + 50.minutes.inWholeMilliseconds
+            else -> Clock.System.now().toEpochMilliseconds() + 50.minutes.inWholeMilliseconds
         }
-        if (System.currentTimeMillis() >= expiresAtMs - 30.seconds.inWholeMilliseconds && refreshToken != null) {
+        if (Clock.System.now().toEpochMilliseconds() >= expiresAtMs - 30.seconds.inWholeMilliseconds && refreshToken != null) {
             refreshAccessToken()
         }
         paymentLoaded = false
@@ -163,7 +164,7 @@ internal class InkrAuth(
             refreshToken = response.refreshToken
         }
         val expiresIn = response.expiresIn.toLongOrNull()?.seconds ?: 3600.seconds
-        expiresAtMs = System.currentTimeMillis() + expiresIn.inWholeMilliseconds
+        expiresAtMs = Clock.System.now().toEpochMilliseconds() + expiresIn.inWholeMilliseconds
         return true
     }
 

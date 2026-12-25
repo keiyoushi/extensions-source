@@ -22,7 +22,6 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -51,7 +50,7 @@ abstract class Topmanga : KeiSource() {
 
     // Domains get blocked in some countries: the first one that answers from the reader's network goes first.
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
-        val lookup = client.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
+        val lookup = client.newBuilder().callTimeout(3.seconds).build()
         val known = (fetchableBaseUrl as MirrorPreferences).mirrors.map { it.second }
         for (url in (listOf(baseUrl) + known).distinct()) {
             val listed = try {

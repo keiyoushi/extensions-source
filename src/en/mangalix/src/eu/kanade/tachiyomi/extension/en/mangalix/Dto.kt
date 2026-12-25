@@ -2,10 +2,8 @@ package eu.kanade.tachiyomi.extension.en.mangalix
 
 import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.time.Instant
 
 @Serializable
 internal class MangaDto(
@@ -56,8 +54,8 @@ internal class ChapterDto(
 )
 
 internal fun String?.toMangaTimestamp(): Long = this?.let { value ->
-    runCatching { Instant.parse(value).toEpochMilli() }
-        .recoverCatching { LocalDate.parse(value).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
+    runCatching { Instant.parse(value).toEpochMilliseconds() }
+        .recoverCatching { Instant.parse("${value}T00:00:00Z").toEpochMilliseconds() }
         .getOrDefault(0L)
 } ?: 0L
 

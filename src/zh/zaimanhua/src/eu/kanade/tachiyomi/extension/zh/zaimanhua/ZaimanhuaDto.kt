@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 
 @Serializable
 class MangaDto(
@@ -80,7 +81,7 @@ class ChapterGroupDto(
 ) {
     fun toSChapterList(mangaId: String, lastUpdateChapter: String, lastUpdateTime: Long): List<SChapter> {
         val groupName = title
-        val current = System.currentTimeMillis()
+        val current = Clock.System.now().toEpochMilliseconds()
         return data.map {
             it.toSChapterInternal().apply {
                 scanlators = listOf(groupName)

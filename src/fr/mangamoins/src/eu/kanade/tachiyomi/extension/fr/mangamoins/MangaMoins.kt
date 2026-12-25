@@ -17,6 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class MangaMoins : KeiSource() {
@@ -140,7 +141,7 @@ abstract class MangaMoins : KeiSource() {
     private var lastSaltFetch: Long = 0
 
     private suspend fun getSalts(pagesBaseUrl: String): List<String> {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         if (cachedSalts.isNotEmpty() && now - lastSaltFetch < SALT_EXPIRY) {
             return cachedSalts
         }

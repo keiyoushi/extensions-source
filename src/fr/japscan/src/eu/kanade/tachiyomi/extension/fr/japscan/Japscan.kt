@@ -499,7 +499,7 @@ abstract class Japscan :
     // Spooled pages must outlive the chapter being read (the reader may re-request them or
     // preload the next chapter), so only files older than a day are reaped.
     private fun sweepPageCache(cacheDir: File) {
-        val cutoff = System.currentTimeMillis() - 24.hours.inWholeMilliseconds
+        val cutoff = Clock.System.now().toEpochMilliseconds() - 24.hours.inWholeMilliseconds
         cacheDir.listFiles()?.forEach {
             if (it.name.startsWith(CACHE_FILE_PREFIX) && it.lastModified() < cutoff) it.delete()
         }

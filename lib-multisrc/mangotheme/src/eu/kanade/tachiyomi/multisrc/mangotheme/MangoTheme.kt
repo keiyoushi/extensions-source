@@ -37,6 +37,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.IOException
 import kotlin.math.abs
+import kotlin.time.Clock
 
 abstract class MangoTheme :
     KeiSource(),
@@ -416,7 +417,7 @@ abstract class MangoTheme :
 
     // Reproduces the 2-hour public web slug used by MangoTheme frontends.
     private fun createTimedWebUrlHash(mangaId: String, salt: String): String {
-        val timeWindow = System.currentTimeMillis() / webUrlWindowMillis
+        val timeWindow = Clock.System.now().toEpochMilliseconds() / webUrlWindowMillis
         val payload = "$mangaId-$timeWindow-$salt"
         var hash = 0
 

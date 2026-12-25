@@ -31,6 +31,7 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.File
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 @Source
@@ -85,7 +86,7 @@ abstract class JabraScan : KeiSource() {
     private suspend fun getChapters(workId: String): List<SChapter> {
         val path = client.get("$baseUrl/capitulos.json", Fetch.XHR).parseAs<Map<String, String>>()[workId]
             ?: return emptyList()
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         return client.get("$baseUrl/$path", Fetch.XHR).parseAs<Map<String, List<ChapterDto>>>()[workId].orEmpty()
             .filter { it.isPdf && it.uploadDate <= now }
             .sortedWith(compareByDescending<ChapterDto> { it.uploadDate }.thenByDescending { it.number.toFloatOrNull() })
@@ -112,12 +113,12 @@ abstract class JabraScan : KeiSource() {
                 if (!file.exists()) download(url, file)
             }
         }
-        file.setLastModified(System.currentTimeMillis())
+        file.setLastModified(Clock.System.now().toEpochMilliseconds())
         return file
     }
 
     private suspend fun download(url: HttpUrl, file: File) {
-        val expired = System.currentTimeMillis() - PDF_LIFETIME.inWholeMilliseconds
+        val expired = Clock.System.now().toEpochMilliseconds() - PDF_LIFETIME.inWholeMilliseconds
         pdfCache.listFiles()?.filter { it.lastModified() < expired }?.forEach { it.delete() }
 
         val part = File(pdfCache, "${file.name}.part")
@@ -135,7 +136,7 @@ abstract class JabraScan : KeiSource() {
         // getPageList downloaded the file: it's only gone if the chapter stayed open past the cache's lifetime
         val pdf = cachedPdf(request.url.newBuilder().fragment(null).build()).takeIf { it.exists() }
             ?: throw IOException("Open the chapter again to download it")
-        pdf.setLastModified(System.currentTimeMillis())
+        pdf.setLastModified(Clock.System.now().toEpochMilliseconds())
         val image = Buffer()
         pdf.openPdf { renderer ->
             renderer.openPage(index).use { page ->

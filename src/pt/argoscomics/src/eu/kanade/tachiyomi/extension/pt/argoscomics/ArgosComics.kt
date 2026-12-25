@@ -26,6 +26,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okio.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -189,9 +190,9 @@ abstract class ArgosComics : KeiSource() {
     class Token(
         val value: String,
         val url: String? = null,
-        val updatedAt: Long = System.currentTimeMillis(),
+        val updatedAt: Long = Clock.System.now().toEpochMilliseconds(),
     ) {
-        fun isExpired() = updatedAt + TTL < System.currentTimeMillis()
+        fun isExpired() = updatedAt + TTL < Clock.System.now().toEpochMilliseconds()
 
         companion object {
             val TTL = 1.days.inWholeMilliseconds

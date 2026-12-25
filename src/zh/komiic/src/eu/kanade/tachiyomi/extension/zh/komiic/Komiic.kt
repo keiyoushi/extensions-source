@@ -25,6 +25,7 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import java.io.IOException
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 @Source
 abstract class Komiic :
@@ -59,7 +60,7 @@ abstract class Komiic :
     private fun refreshToken(chain: Interceptor.Chain) {
         client.cookieJar.loadForRequest(chain.request().url).find { it.name == "komiic-access-token" }?.let {
             val payload = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it.value.split(".")[1]).decodeToString()
-            if (System.currentTimeMillis() + 3600_000 >= payload.parseAs<JwtPayload>().exp * 1000) {
+            if (Clock.System.now().toEpochMilliseconds() + 3600_000 >= payload.parseAs<JwtPayload>().exp * 1000) {
                 val response = chain.proceed(
                     Request.Builder()
                         .url("$baseUrl/auth/refresh")

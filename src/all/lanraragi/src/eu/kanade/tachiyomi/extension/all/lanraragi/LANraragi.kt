@@ -35,6 +35,7 @@ import java.io.IOException
 import java.net.URL
 import kotlin.io.encoding.Base64
 import kotlin.math.max
+import kotlin.time.Clock
 
 @Source
 class LANraragi(
@@ -206,7 +207,7 @@ class LANraragi(
         )
 
         url = "/reader?id=${archive.arcid}"
-        if (isRandom && preferences.getBoolean(REDUPE_KEY, REDUPE_DEFAULT)) url += "&ts" + System.currentTimeMillis()
+        if (isRandom && preferences.getBoolean(REDUPE_KEY, REDUPE_DEFAULT)) url += "&ts" + Clock.System.now().toEpochMilliseconds()
         title = archive.title
         description = if (archive.summary.isNullOrBlank()) archive.title else archive.summary
         thumbnailUrl = getThumbnailUri(archive.arcid)

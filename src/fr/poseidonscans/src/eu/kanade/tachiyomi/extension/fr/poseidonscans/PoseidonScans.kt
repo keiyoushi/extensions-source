@@ -27,6 +27,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class PoseidonScans :
@@ -132,7 +133,7 @@ abstract class PoseidonScans :
         if (chapters.isNotEmpty()) return chapters
 
         // RSC data can be partial on first load; retry with cache-busting
-        val retryUrl = url.newBuilder().addQueryParameter("_", System.currentTimeMillis().toString()).build()
+        val retryUrl = url.newBuilder().addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString()).build()
         val retryBody = client.get(retryUrl, rscHeaders, Fetch.XHR, CacheControl.Builder().noCache().build(), ensureSuccess = false)
             .use { it.body.string() }
         return chapterListRsc(retryBody)
