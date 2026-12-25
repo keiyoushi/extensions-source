@@ -16,6 +16,9 @@ class MangaAttributesDto(
     val title: Map<String, String>,
     val description: Map<String, String>,
     val originalLanguage: String?,
+    val year: Int?,
+    val bannerFileName: String?,
+    val readingMode: String?,
     val contentRating: ContentRatingDto? = null,
     val publicationStatus: StatusDto? = null,
 ) : AttributesDto

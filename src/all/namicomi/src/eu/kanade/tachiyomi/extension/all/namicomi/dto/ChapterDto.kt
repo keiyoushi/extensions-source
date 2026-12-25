@@ -15,4 +15,6 @@ class ChapterAttributesDto(
     val volume: String?,
     val chapter: String?,
     val publishAt: String,
+    val avatarFileName: String?,
+    val authorsNote: String?,
 ) : AttributesDto

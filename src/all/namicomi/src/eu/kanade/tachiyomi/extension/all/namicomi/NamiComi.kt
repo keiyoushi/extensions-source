@@ -18,7 +18,9 @@ import eu.kanade.tachiyomi.extension.all.namicomi.dto.MangaListDto
 import eu.kanade.tachiyomi.extension.all.namicomi.dto.OrganizationDto
 import eu.kanade.tachiyomi.extension.all.namicomi.dto.PageListDto
 import eu.kanade.tachiyomi.extension.all.namicomi.dto.PaginatedResponseDto
+import eu.kanade.tachiyomi.extension.all.namicomi.dto.RatingDto
 import eu.kanade.tachiyomi.extension.all.namicomi.dto.RefreshTokenResponse
+import eu.kanade.tachiyomi.extension.all.namicomi.dto.StatsDto
 import eu.kanade.tachiyomi.extension.all.namicomi.dto.StatusDto
 import eu.kanade.tachiyomi.extension.all.namicomi.dto.TagDto
 import eu.kanade.tachiyomi.extension.all.namicomi.dto.Token
@@ -145,7 +147,6 @@ abstract class NamiComi :
         val extLocale = Locale.forLanguageTag(extLang)
 
         return SManga.create().apply {
-            initialized = true
             url = id
             description = attr.description[lang] ?: attr.description["en"]
             author = relationships
@@ -183,9 +184,24 @@ abstract class NamiComi :
             }
 
             originalLanguage = attr.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() }
+            contentRating = when (attr.contentRating) {
+                ContentRatingDto.SAFE -> SManga.ContentRating.Everyone
+                ContentRatingDto.MATURE -> SManga.ContentRating.Mature
+                ContentRatingDto.RESTRICTED -> SManga.ContentRating.Adults
+                null -> null
+            }
+            readingMode = when (attr.readingMode) {
+                "vls" -> SManga.ReadingMode.LongStrip
+                "ltr" -> SManga.ReadingMode.LeftToRight
+                "rtl" -> SManga.ReadingMode.RightToLeft
+                else -> null
+            }
+            banner = attr.bannerFileName?.let { "$cdnUrl/media/manga/$id/banner/$it.1920.jpg" }
+            extraInfo = listOf(SManga.ExtraInfo("Year", attr.year?.toString()))
 
             attributes.title.let { titleMap ->
                 title = titleMap[extLang] ?: titleMap["en"] ?: titleMap.values.first()
+                altTitles = titleMap.values.toList()
             }
 
             relationships
@@ -302,18 +318,25 @@ abstract class NamiComi :
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
         manga = {
-            if (fetchDetails) {
-                val url = "$apiUrl/title/${manga.url}".toHttpUrl().newBuilder()
-                    .addCommonIncludeParameters()
-                    .build()
-
-                client.get(url, Fetch.XHR).parseAs<MangaDto>(json).data?.toSManga() ?: manga
-            } else {
-                manga
-            }
+            if (fetchDetails) getMangaDetails(manga) else manga
         },
         chapters = { if (fetchChapters) getChapterList(manga.url) else chapters },
     )
+
+    private suspend fun getMangaDetails(manga: SManga): SManga = coroutineScope {
+        val url = "$apiUrl/title/${manga.url}".toHttpUrl().newBuilder()
+            .addCommonIncludeParameters()
+            .build()
+
+        val stats = async { client.get("$apiUrl/statistics/title/${manga.url}", Fetch.XHR).parseAs<StatsDto>(json) }
+        val rating = async { client.get("$apiUrl/title/${manga.url}/rating", Fetch.XHR).parseAs<RatingDto>(json) }
+        val details = client.get(url, Fetch.XHR).parseAs<MangaDto>(json).data?.toSManga() ?: manga
+
+        details.apply {
+            stats.await().data?.attributes?.also { this.stats = it.toStats() }
+            this.rating = rating.await().data?.attributes?.toRating()
+        }
+    }
 
     private suspend fun getChapterList(mangaId: String): List<SChapter> {
         val firstPage = client.get(chapterListUrl(mangaId, 0), Fetch.XHR).parseAs<ChapterListDto>(json)
@@ -377,6 +400,11 @@ abstract class NamiComi :
                 }
                 dateUpload = Instant.tryParse(attr.publishAt)
                 volume = attr.volume?.toIntOrNull()
+                number = attr.chapter?.toDoubleOrNull()
+                thumbnail = attr.avatarFileName?.let { avatar ->
+                    SChapter.Thumbnail("$cdnUrl/media/chapter/${it.id}/avatar/$avatar.512.jpg", 1.5)
+                }
+                note = attr.authorsNote?.takeIf(String::isNotBlank)
                 contentAccess = access
                 if (access != SChapter.ContentAccess.Open) {
                     memo = buildJsonObject {
