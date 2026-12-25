@@ -157,7 +157,7 @@ internal class SiteView(
         return result
     }
 
-    private fun randomName() = "k" + ByteArray(8).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+    private fun randomName() = "k" + ByteArray(8).also(SecureRandom()::nextBytes).toHexString()
 
     fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()
 

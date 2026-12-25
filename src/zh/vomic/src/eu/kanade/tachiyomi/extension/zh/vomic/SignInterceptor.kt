@@ -5,7 +5,6 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
-import java.util.Locale
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
@@ -62,7 +61,7 @@ class SignInterceptor(private val apiHost: String) : Interceptor {
             hash = (hash xor ((byte.toInt() and 0xFF) * 16)).rotateLeft(9)
         }
 
-        return String.format(Locale.ROOT, "%08x", hash)
+        return hash.toHexString()
     }
 
     private companion object {

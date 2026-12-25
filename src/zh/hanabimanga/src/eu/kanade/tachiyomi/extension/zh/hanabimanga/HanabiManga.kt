@@ -36,7 +36,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
-import java.util.Locale
 import kotlin.time.Clock
 
 private const val ANONYMOUS_TOKEN =
@@ -240,7 +239,7 @@ abstract class HanabiManga :
 
         val comicId = chapter.memo["cid"]!!.int
         val ep = if (pref.getBoolean(PREF_AI_SR, false)) "hd" else "sd"
-        val pages = List(pageCount) { "%03d".format(Locale.ROOT, it + 1) }
+        val pages = List(pageCount) { (it + 1).toString().padStart(3, '0') }
 
         if (!signedClientDisabled) {
             try {
