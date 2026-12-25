@@ -72,14 +72,15 @@ abstract class ManwaManhua :
             withTimeoutOrNull(3.seconds) {
                 try {
                     val response = client.get("$url/check", Fetch.XHR.from(ADDRESS_PAGE), ensureSuccess = false)
-                    // A retired domain 301s to its successor, and the POST to /api/cate does not survive that redirect
-                    response.request.url.takeIf { response.body.string().contains("mw") }
+                    // Listed domains can redirect to the current one, which would turn the API's POST requests into GET
+                    val host = response.request.url.host
+                    if ("mw" in response.body.string()) "https://$host" else null
                 } catch (_: IOException) {
                     null
                 }
             }
         }
-        return listOfNotNull(live?.let { "${it.scheme}://${it.host}" })
+        return listOfNotNull(live)
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.POPULAR)
@@ -218,7 +219,7 @@ abstract class ManwaManhua :
 
         // Domains the site's address page links to
         private val MIRROR_HOSTS = setOf(
-            "manwadz.cc", "manwads.cc", "manwabb.cc", "manwacn.cc", "manwarr.cc",
+            "manwacx.cc", "manwadz.cc", "manwads.cc", "manwabb.cc", "manwacn.cc", "manwarr.cc",
             "manwaxu.cc", "manwayy.cc", "manwazz.cc", "mwmwbu.cc", "mwmwff.cc",
         )
 
