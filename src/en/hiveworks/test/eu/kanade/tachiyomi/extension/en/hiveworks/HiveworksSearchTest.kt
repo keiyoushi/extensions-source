@@ -30,7 +30,7 @@ class HiveworksSearchTest {
                 <div class="comicblock"><a class="comiclink" href="/hello"><h1>Hello</h1></a></div>
             """,
             "$base/originals" to """
-                <div class="originalsblock"><a href="$base/halos"><img><img></a><div class="header">Goodbye to Halos by A</div></div>
+                <div class="originalsblock"><a href="//hiveworkscomics.com/halos"><img><img></a><div class="header">Goodbye to Halos by A</div></div>
                 <div class="originalsblock"><a href="$base/again"><img><img></a><div class="header">a goodbye by B</div></div>
             """,
         )

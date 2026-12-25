@@ -328,11 +328,13 @@ internal suspend fun searchResults(
     return mangas.sortedWith(order.thenBy { it.url })
 }
 
+// Original comics link to their own sites.
+@Suppress("KeiAbsoluteStoredUrl")
 private fun searchOriginalMangaFromElement(element: Element): SManga {
     val header = element.select("div.header").text()
     val author = header.substringAfterLast(" by ", "").ifEmpty { null }
     return SManga(
-        url = element.selectFirst("a")!!.attr("href"),
+        url = element.selectFirst("a")!!.absUrl("href"),
         title = header.substringBeforeLast(" by "),
         thumbnailUrl = element.select("img").getOrNull(1)?.absUrl("src"),
         author = author,
