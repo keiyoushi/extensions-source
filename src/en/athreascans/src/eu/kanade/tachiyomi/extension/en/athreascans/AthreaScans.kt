@@ -8,6 +8,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
@@ -19,6 +20,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 
 @Source
 abstract class AthreaScans : MangaThemesia() {
@@ -70,6 +72,14 @@ abstract class AthreaScans : MangaThemesia() {
     }
 
     override fun chapterListSelector() = "#chapterlist li$FREE_CHAPTER"
+
+    override fun chapterFromElement(element: Element) = SChapter(
+        url = getUrlWithoutDomain(element.selectFirst(".eph-num a")!!.absUrl("href")),
+        name = element.selectFirst(".chapternum")!!.text(),
+        number = element.attr("data-num").toDoubleOrNull(),
+        dateUpload = element.selectFirst(".chapterdate")?.text().parseChapterDate(),
+        thumbnail = element.selectFirst(".ats-ch-art img")?.let { SChapter.Thumbnail(it.absUrl("src"), 4.0 / 3) },
+    )
 
     override fun pageListParse(document: Document) = super.pageListParse(document)
         .map { Page(it.index, url = document.location(), imageUrl = it.imageUrl) }
