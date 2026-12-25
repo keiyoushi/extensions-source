@@ -22,7 +22,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -56,7 +56,7 @@ abstract class Luvaholic : KeiSource() {
                 loadUrl("$baseUrl/")
             }
         } catch (e: Exception) {
-            needsVerification.set(false)
+            needsVerification.store(false)
             throw e
         }
     }

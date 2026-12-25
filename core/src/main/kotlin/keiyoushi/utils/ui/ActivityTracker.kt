@@ -7,7 +7,7 @@ import android.os.Bundle
 import android.util.Log
 import keiyoushi.utils.applicationContext
 import java.lang.ref.WeakReference
-import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.atomics.AtomicReference
 
 /**
  * The foreground Activity, ready to host a dialog.
@@ -58,15 +58,15 @@ private object ActivityTracker {
         applicationContext.registerActivityLifecycleCallbacks(
             object : Application.ActivityLifecycleCallbacks {
                 override fun onActivityResumed(a: Activity) {
-                    holder.set(WeakReference(a))
+                    holder.store(WeakReference(a))
                 }
 
                 override fun onActivityPaused(a: Activity) {
-                    if (holder.get()?.get() === a) holder.set(null)
+                    if (holder.load()?.get() === a) holder.store(null)
                 }
 
                 override fun onActivityDestroyed(a: Activity) {
-                    if (holder.get()?.get() === a) holder.set(null)
+                    if (holder.load()?.get() === a) holder.store(null)
                 }
 
                 override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
@@ -80,10 +80,10 @@ private object ActivityTracker {
     fun top(): Activity? {
         ensureRegistered()
         val holder = current ?: return null
-        holder.get()?.get()?.takeIf { it.usable() }?.let { return it }
+        holder.load()?.get()?.takeIf { it.usable() }?.let { return it }
         return findResumedActivity()
             ?.takeIf { it.usable() }
-            ?.also { holder.set(WeakReference(it)) }
+            ?.also { holder.store(WeakReference(it)) }
     }
 
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
