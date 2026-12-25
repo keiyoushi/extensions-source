@@ -400,6 +400,8 @@ class MangaDex(
             client.get(url, Fetch.XHR).parseAs<AggregateDto>().volumes
         }
 
+        val statistics = async { fetchStatistics(mangaId) }
+
         val url = "$API_URL/manga/$mangaId".toHttpUrl().newBuilder()
             .addQueryParameter("includes[]", COVER_ART)
             .addQueryParameter("includes[]", AUTHOR)
@@ -408,7 +410,23 @@ class MangaDex(
         val mangaDto = client.get(url, Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<DataDto<MangaDto>>().data
         val firstVolumeCover = fetchFirstVolumeCovers(listOf(mangaDto))[mangaDto.id]
 
-        mangaDto.toDetailedSManga(aggregate.await(), firstVolumeCover)
+        mangaDto.toDetailedSManga(aggregate.await(), firstVolumeCover).apply {
+            statistics.await()?.also {
+                rating = it.toRating()
+                stats = it.toStats()
+            }
+        }
+    }
+
+    private suspend fun fetchStatistics(mangaId: String): MangaStatisticsDto? {
+        // optional, so the details still load if this fails
+        val response = client.get("$API_URL/statistics/manga/$mangaId", Fetch.XHR, ensureSuccess = false)
+        if (!response.isSuccessful) {
+            response.close()
+            return null
+        }
+
+        return response.parseAs<StatisticsDto>().statistics[mangaId]
     }
 
     private fun MangaDto.toDetailedSManga(volumes: Map<String, AggregateVolumeDto>, firstVolumeCover: String?): SManga {
@@ -444,7 +462,20 @@ class MangaDex(
                 .markdown((attr.description[dexLang] ?: attr.description["en"])?.removeEntities()?.replace(htmlTagRegex, "\\\\<"))
                 .build()
             this.altTitles = altTitles
-            extraInfo = listOf(SManga.ExtraInfo(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter)))
+            extraInfo = listOf(
+                SManga.ExtraInfo(intl["sort_year"], attr.year?.toString()),
+                SManga.ExtraInfo(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter)),
+            )
+            externalLinks = attr.links.orEmpty().toExternalLinks()
+            trackers = attr.links.orEmpty().toTrackers()
+            contentRating = when (attr.contentRating) {
+                "safe" -> SManga.ContentRating.Everyone
+                "suggestive" -> SManga.ContentRating.Teen
+                "erotica" -> SManga.ContentRating.Mature
+                "pornographic" -> SManga.ContentRating.Adults
+                else -> null
+            }
+            if (attr.tags.any { it.id == LONG_STRIP_TAG }) readingMode = SManga.ReadingMode.LongStrip
             author = relationships.names(AUTHOR)
             artist = relationships.names(ARTIST)
             status = getPublicationStatus(attr, volumes)
@@ -456,6 +487,32 @@ class MangaDex(
             }
         }
     }
+
+    private fun Map<String, String>.toExternalLinks(): List<SManga.ExternalLink> = listOf(
+        SManga.ExternalLink(intl["official_raw"], get("raw")),
+        SManga.ExternalLink(intl["official_english"], get("engtl")),
+        SManga.ExternalLink("AniList", get("al")?.let { "https://anilist.co/manga/$it" }),
+        SManga.ExternalLink("MyAnimeList", get("mal")?.let { "https://myanimelist.net/manga/$it" }),
+        SManga.ExternalLink("MangaUpdates", get("mu")?.let { "https://www.mangaupdates.com/series/$it" }),
+        SManga.ExternalLink("Kitsu", get("kt")?.let { "https://kitsu.app/manga/$it" }),
+        SManga.ExternalLink("Anime-Planet", get("ap")?.let { "https://www.anime-planet.com/manga/$it" }),
+        SManga.ExternalLink("NovelUpdates", get("nu")?.let { "https://www.novelupdates.com/series/$it" }),
+        SManga.ExternalLink("BookWalker", get("bw")?.let { "https://bookwalker.jp/$it" }),
+        SManga.ExternalLink("Amazon", get("amz")),
+        SManga.ExternalLink("CDJapan", get("cdj")),
+        SManga.ExternalLink("eBookJapan", get("ebj")),
+    )
+
+    private fun Map<String, String>.toTrackers() = SManga.Trackers(
+        aniList = get("al"),
+        myAnimeList = get("mal"),
+        // a slug for some manga, while Kitsu's API takes the number
+        kitsu = get("kt")?.takeIf { it.toIntOrNull() != null },
+        // base 36 in links, decimal in MangaUpdates' API
+        mangaUpdates = get("mu")?.toLongOrNull(36)?.toString(),
+        animePlanet = get("ap"),
+        novelUpdates = get("nu"),
+    )
 
     /** MangaDex's language codes as BCP 47 tags. */
     private fun String.toLanguageTag(): String = when (this) {
@@ -562,6 +619,8 @@ class MangaDex(
             scanlators = listOf(languagePrefix + unavailablePrefix + credits),
         ).apply {
             volume = attr.volume?.toIntOrNull()
+            number = attr.chapter?.toDoubleOrNull()
+            if (dexLang == ALL_LANGUAGES) language = attr.translatedLanguage.toLanguageTag()
             if (attr.isUnavailable) memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
         }
     }
@@ -858,6 +917,8 @@ private const val MANGA_IDS_LIMIT = 100
 private const val LATEST_CHAPTER_LIMIT = 100
 
 private const val API_URL = "https://api.mangadex.org"
+
+private const val LONG_STRIP_TAG = "3e2b8dae-350e-4ab8-a8ce-016e844b9f0d"
 
 private const val MEMO_UNAVAILABLE = "unavailable"
 
