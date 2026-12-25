@@ -74,22 +74,24 @@ abstract class HentaiUkr : KeiSource() {
             when (filter) {
                 is TagsFilter -> {
                     filter.included?.let { included ->
-                        mutableList.removeIf { manga -> !manga.genres.containsAll(included) }
+                        mutableList.removeAll { manga -> !manga.genres.containsAll(included) }
                     }
                     filter.excluded?.let { excluded ->
-                        mutableList.removeIf { manga -> manga.genres.any { genre -> genre in excluded } }
+                        mutableList.removeAll { manga ->
+                            manga.genres.any { genre -> genre in excluded }
+                        }
                     }
                 }
                 is TypeFilter -> {
                     filter.included?.let { included ->
-                        mutableList.removeIf { manga -> manga.memo["type"]?.string !in included }
+                        mutableList.removeAll { manga -> manga.memo["type"]?.string !in included }
                     }
                     filter.excluded?.let { excluded ->
-                        mutableList.removeIf { manga -> manga.memo["type"]?.string in excluded }
+                        mutableList.removeAll { manga -> manga.memo["type"]?.string in excluded }
                     }
                 }
                 is FirstChapterFilter -> if (filter.state) {
-                    mutableList.removeIf { manga -> findNumber(manga.title) > 1.0 }
+                    mutableList.removeAll { manga -> findNumber(manga.title) > 1.0 }
                 }
                 else -> {}
             }

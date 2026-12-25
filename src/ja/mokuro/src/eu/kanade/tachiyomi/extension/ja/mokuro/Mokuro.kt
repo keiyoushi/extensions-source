@@ -298,7 +298,9 @@ abstract class Mokuro :
 
         init {
             for (entry in series) {
-                entry.cover?.let { covers.putIfAbsent(entry.name.lowercase(), it) }
+                entry.cover?.let { cover ->
+                    covers.getOrPut(entry.name.lowercase()) { cover }
+                }
             }
         }
 

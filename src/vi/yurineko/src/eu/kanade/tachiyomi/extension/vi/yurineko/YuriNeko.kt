@@ -190,7 +190,7 @@ abstract class YuriNeko : KeiSource() {
 
         pages.forEach { payload ->
             payload.data.forEach { item ->
-                items.putIfAbsent(item.id, FilterOption(item.name, item.slug))
+                items.getOrPut(item.id) { FilterOption(item.name, item.slug) }
             }
         }
 
@@ -214,7 +214,7 @@ abstract class YuriNeko : KeiSource() {
 
         pages.forEach { payload ->
             payload.data.forEach { doujin ->
-                doujins.putIfAbsent(doujin.id, FilterOption(doujin.displayName, doujin.id))
+                doujins.getOrPut(doujin.id) { FilterOption(doujin.displayName, doujin.id) }
             }
         }
 
@@ -238,7 +238,7 @@ abstract class YuriNeko : KeiSource() {
 
         pages.forEach { payload ->
             payload.items.forEach { group ->
-                groups.putIfAbsent(group.id, FilterOption(group.name, group.id))
+                groups.getOrPut(group.id) { FilterOption(group.name, group.id) }
             }
         }
 
@@ -346,7 +346,7 @@ abstract class YuriNeko : KeiSource() {
 
         pages.forEach { payload ->
             payload.data.forEach { chapter ->
-                chapters.putIfAbsent(chapter.id, chapter)
+                chapters.getOrPut(chapter.id) { chapter }
             }
         }
 
