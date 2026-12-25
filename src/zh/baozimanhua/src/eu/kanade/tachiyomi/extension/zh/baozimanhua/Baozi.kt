@@ -211,7 +211,15 @@ abstract class Baozi :
     // only the app reader still has the real pages
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(appChapterUrl(chapter.url), Fetch.DOCUMENT).asJsoup()
         .select(".comic-contain img[data-src]")
-        .mapIndexed { index, img -> Page(index, imageUrl = img.absUrl("data-src")) }
+        .mapIndexed { index, img ->
+            val imageUrl = img.absUrl("data-src")
+            val selectedImageUrl = if (preferences.getString(IMAGE_RESOURCE_PREF, IMAGE_RESOURCE_DEFAULT) == IMAGE_RESOURCE_STATIC_TW) {
+                rewriteImageResourceUrl(imageUrl.toHttpUrl()).toString()
+            } else {
+                imageUrl
+            }
+            Page(index, imageUrl = selectedImageUrl)
+        }
 
     override fun getChapterUrl(chapter: SChapter): String = appChapterUrl(chapter.url)
 
@@ -235,13 +243,28 @@ abstract class Baozi :
     // baozicdn.com geo-redirects to regional nodes that are sometimes unreachable, baozimh.com serves directly
     override fun getImageRequest(page: Page): Request {
         val url = page.imageUrl!!.toHttpUrl()
-        val host = url.host.replace(".baozicdn.com", ".baozimh.com")
+        val imageUrl = if (preferences.getString(IMAGE_RESOURCE_PREF, IMAGE_RESOURCE_DEFAULT) == IMAGE_RESOURCE_STATIC_TW) {
+            rewriteImageResourceUrl(url)
+        } else {
+            url.newBuilder()
+                .host(url.host.replace(".baozicdn.com", ".baozimh.com"))
+                .build()
+        }
         return Request.Builder()
-            .url(url.newBuilder().host(host).build())
+            .url(imageUrl)
             .headers(headers)
             .cacheControl(DEFAULT_CACHE_CONTROL)
             .tag(BaoziBannerInterceptor.ReaderPageImageTag::class.java, BaoziBannerInterceptor.ReaderPageImageTag)
             .build()
+    }
+
+    private fun rewriteImageResourceUrl(url: HttpUrl): HttpUrl {
+        val builder = url.newBuilder().host(IMAGE_RESOURCE_STATIC_TW)
+        val resizeSegment = url.pathSegments.indexOf("w640")
+        if (resizeSegment != -1) {
+            builder.removePathSegment(resizeSegment)
+        }
+        return builder.build()
     }
 
     override val supportsFilterFetching = true
@@ -298,6 +321,17 @@ abstract class Baozi :
         }.let(screen::addPreference)
 
         ListPreference(screen.context).apply {
+            key = IMAGE_RESOURCE_PREF
+            title = "圖源選擇"
+            summary = "已選擇：%s\n" +
+                "選擇圖源域名，默認為頁面獲取域名，static-tw 域名能提供原圖畫質，沒有水印。"
+
+            entries = arrayOf("默認", IMAGE_RESOURCE_STATIC_TW)
+            entryValues = arrayOf(IMAGE_RESOURCE_DEFAULT, IMAGE_RESOURCE_STATIC_TW)
+            setDefaultValue(IMAGE_RESOURCE_DEFAULT)
+        }.let(screen::addPreference)
+
+        ListPreference(screen.context).apply {
             key = CHAPTER_ORDER_PREF
             title = "修复章节顺序错误导致的错标已读"
             summary = "已选择：%s\n" +
@@ -322,6 +356,10 @@ abstract class Baozi :
         private val FILTER_ONCLICK_REGEX = Regex("""handle_change_filters\(this, '(\w+)', '([^']*)'\)""")
 
         private const val DEFAULT_LEVEL = BaoziBannerInterceptor.NORMAL.toString()
+
+        private const val IMAGE_RESOURCE_PREF = "IMAGE_RESOURCE"
+        private const val IMAGE_RESOURCE_DEFAULT = "default"
+        internal const val IMAGE_RESOURCE_STATIC_TW = "static-tw.baozimh.com"
 
         private const val CHAPTER_ORDER_PREF = "CHAPTER_ORDER"
         private const val CHAPTER_ORDER_DISABLED = "0"
