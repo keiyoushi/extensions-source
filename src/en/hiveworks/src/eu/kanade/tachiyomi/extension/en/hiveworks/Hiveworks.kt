@@ -12,19 +12,21 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -69,7 +71,7 @@ abstract class Hiveworks : KeiSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val targets = searchTargets(baseUrl, filters)
-        val mangas = searchResults(targets, query, filters) { url -> client.get(url, Fetch.DOCUMENT).parseSearchPage() }
+        val mangas = searchResults(targets, query, filters) { url -> client.get(url, Fetch.DOCUMENT).asJsoup() }
         return MangasPage(mangas, false)
     }
 
@@ -301,36 +303,21 @@ internal fun searchTargets(baseUrl: String, filters: FilterList): List<Pair<Stri
     )
 }
 
-internal const val MAX_SEARCH_PAGE_BYTES = 2L * 1024 * 1024
-
-internal fun Response.parseSearchPage(): Document = use {
-    if (body.source().request(MAX_SEARCH_PAGE_BYTES + 1)) {
-        throw IOException("Hiveworks search page exceeds 2 MiB")
-    }
-    asJsoup()
-}
-
 internal suspend fun searchResults(
     targets: List<Pair<String, Boolean>>,
     query: String,
     filters: FilterList,
     fetch: suspend (String) -> Document,
 ): List<SManga> {
-    var firstFailure: Exception? = null
-    val pages = targets.mapNotNull { (url, isOriginals) ->
-        val document = try {
-            fetch(url)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (firstFailure == null) firstFailure = e
-            return@mapNotNull null
-        }
-        document.select(if (isOriginals) "div.originalsblock" else "div.comicblock")
-            .filter { it.text().contains(query, ignoreCase = true) }
-            .map { if (isOriginals) searchOriginalMangaFromElement(it) else mangaFromElement(it) }
+    val pages = coroutineScope {
+        targets.map { (url, isOriginals) ->
+            async {
+                fetch(url).select(if (isOriginals) "div.originalsblock" else "div.comicblock")
+                    .filter { it.text().contains(query, ignoreCase = true) }
+                    .map { if (isOriginals) searchOriginalMangaFromElement(it) else mangaFromElement(it) }
+            }
+        }.awaitAll()
     }
-    if (pages.isEmpty()) firstFailure?.let { throw it }
 
     val mangas = pages.flatten().distinctBy { it.url }
     val sort = filters.filterIsInstance<SortFilter>().firstOrNull { it.isActive }
@@ -350,7 +337,7 @@ private fun searchOriginalMangaFromElement(element: Element): SManga {
         thumbnailUrl = element.select("img").getOrNull(1)?.absUrl("src"),
         author = author,
         artist = author,
-        description = element.select("div.description").text(),
+        description = MarkdownDescription.Builder().description(element.selectFirst("div.description")).build(),
     )
 }
 
@@ -364,7 +351,7 @@ private fun mangaFromElement(element: Element): SManga {
         thumbnailUrl = element.select("img").attr("abs:src"),
         artist = artist,
         author = artist,
-        description = element.select("div.description").text(),
+        description = MarkdownDescription.Builder().description(element.selectFirst("div.description")).build(),
         genres = element.select("div.comicrating").eachText(),
     )
 }
