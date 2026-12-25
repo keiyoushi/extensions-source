@@ -29,6 +29,8 @@ abstract class Zing : ZingBase() {
     // Synopsis on the series page
     protected open val descriptionSelector = ".z-single-mg .content-text p"
 
+    protected open val chapterLinkSelector = ".chapter-box h4 a"
+
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select(".hero-banners .swiper-slide").map(::mangaFromCard), false)
@@ -93,7 +95,7 @@ abstract class Zing : ZingBase() {
             .build()
     }
 
-    override fun parseChapters(document: Document) = document.select(".chapter-box h4 a").map { link ->
+    override fun parseChapters(document: Document) = document.select(chapterLinkSelector).map { link ->
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = chapterName(link).removeTitleSuffix()
