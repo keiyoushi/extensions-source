@@ -13,6 +13,8 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -39,9 +41,8 @@ abstract class PratilipiComics : KeiSource() {
     override val supportsLatest: Boolean
         get() = lang in LATEST_LANGS
 
-    @Volatile
     private var cachedToken: String? = null
-    private val tokenLock = Any()
+    private val tokenMutex = Mutex()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
@@ -52,13 +53,17 @@ abstract class PratilipiComics : KeiSource() {
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val trimmed = query.trim()
         if (trimmed.isNotEmpty()) {
+            val offset = (page - 1) * PAGE_SIZE
             val url = "$COMICS_API/comic-backend/v1.0/web/search".toHttpUrl().newBuilder()
                 .addQueryParameter("query", trimmed)
                 .addQueryParameter("language", apiLang)
+                .addQueryParameter("offset", offset.toString())
+                .addQueryParameter("limit", PAGE_SIZE.toString())
                 .build()
-            val response = getWithAuth(url).parseAs<SearchResponseDto>()
-            val mangas = response.hits?.data.orEmpty().mapNotNull { it.toSManga() }
-            return MangasPage(mangas, hasNextPage = false)
+            val hits = getWithAuth(url).parseAs<SearchResponseDto>().hits
+                ?: return MangasPage(emptyList(), hasNextPage = false)
+            val mangas = hits.data.mapNotNull { it.toSManga() }
+            return MangasPage(mangas, hasNextPage = !hits.nextSegment.isNullOrEmpty())
         }
         val listName = filters.firstInstanceOrNull<ListFilter>()?.toListName() ?: "comic-for-you"
         return fetchList(listName = listName, page = page)
@@ -68,9 +73,14 @@ abstract class PratilipiComics : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val segments = url.pathSegments
         if (segments.firstOrNull() != "comic-series") return null
-        val rawId = segments.getOrNull(1)?.substringAfterLast("-")?.takeIf { it.all(Char::isDigit) && it.isNotEmpty() }
+        val slugOrId = segments.getOrNull(1)?.substringAfterLast("-")?.takeIf(String::isNotEmpty)
             ?: return null
-        return fetchSeriesDetails(rawId).apply { initialized = true }
+        val details = if (slugOrId.all(Char::isDigit)) {
+            fetchSeriesDetails(id = slugOrId, slug = null)
+        } else {
+            fetchSeriesDetails(id = null, slug = slugOrId)
+        }
+        return details.apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comic-series/${manga.url}?language=$apiLang"
@@ -83,14 +93,15 @@ abstract class PratilipiComics : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) fetchSeriesDetails(manga.url) else manga },
+        manga = { if (fetchDetails) fetchSeriesDetails(id = manga.url, slug = null) else manga },
         chapters = { if (fetchChapters) fetchChapterList(manga.url) else chapters },
     )
 
-    private suspend fun fetchSeriesDetails(seriesId: String): SManga {
-        val url = "$COMICS_API/series/v1.2".toHttpUrl().newBuilder()
-            .addQueryParameter("id", seriesId)
-            .build()
+    private suspend fun fetchSeriesDetails(id: String?, slug: String?): SManga {
+        val url = "$COMICS_API/series/v1.2".toHttpUrl().newBuilder().apply {
+            if (id != null) addQueryParameter("id", id)
+            if (slug != null) addQueryParameter("slug", slug)
+        }.build()
         return getWithAuth(url).parseAs<SeriesResponseDto>().data.toSManga()
     }
 
@@ -173,19 +184,16 @@ abstract class PratilipiComics : KeiSource() {
         return response
     }
 
-    private suspend fun getOrFetchToken(forceRefresh: Boolean): String {
+    private suspend fun getOrFetchToken(forceRefresh: Boolean): String = tokenMutex.withLock {
         if (!forceRefresh) {
-            cachedToken?.let { return it }
+            cachedToken?.let { return@withLock it }
         }
         val token = client.get(ACCESS_TOKEN_URL, headers, Fetch.XHR).parseAs<AccessTokenDto>().accessToken
-        synchronized(tokenLock) {
-            cachedToken = token
-        }
-        return token
+        cachedToken = token
+        token
     }
 
     private fun authHeaders(token: String): Headers = headers.newBuilder()
-        .set("Origin", baseUrl)
         .set("access-token", token)
         .build()
 

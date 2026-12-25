@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.all.pratilipicomics
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -52,6 +54,7 @@ class SearchResponseDto(
 @Serializable
 class SearchHitsDto(
     val data: List<ComicCardWrapperDto> = emptyList(),
+    @SerialName("next_segment") val nextSegment: String?,
 )
 
 @Serializable
@@ -76,7 +79,7 @@ class SeriesDetailDto(
         url = seriesId.toString(),
         title = title,
         thumbnailUrl = coverImageUrl,
-        description = summary?.takeIf { it.isNotBlank() },
+        description = MarkdownDescription.Builder().description(summary).build(),
         author = author?.fullName ?: author?.displayName ?: author?.name,
         genres = category?.system.orEmpty().mapNotNull { it.attributes?.name?.trim()?.takeIf(String::isNotEmpty) },
         status = when (state?.lowercase()) {
@@ -138,13 +141,15 @@ class EpisodeWrapperDto(
     fun toSChapter(): SChapter? {
         val attr = attributes ?: return null
         val id = attr.pratilipiId ?: return null
+        val published = attr.publishedAt ?: return null
         val nameText = attr.title ?: attr.displayTitle ?: return null
-        val locked = attr.dailyPassLock == true && attr.dailyPassAccessible != true
+        val locked = (attr.part ?: Int.MAX_VALUE) > 3 ||
+            (attr.dailyPassLock == true && attr.dailyPassAccessible != true)
         return SChapter(
             url = id.toString(),
             name = nameText,
             number = attr.part?.toDouble() ?: Double.NaN,
-            dateUpload = attr.publishedAt ?: 0L,
+            dateUpload = published,
             contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
         )
     }
