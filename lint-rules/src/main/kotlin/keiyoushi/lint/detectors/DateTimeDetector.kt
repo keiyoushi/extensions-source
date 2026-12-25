@@ -25,19 +25,10 @@ class DateTimeDetector :
         )
     }
 
-    override fun getApplicableMethodNames(): List<String> = listOf("currentTimeMillis", "ofPattern")
+    override fun getApplicableMethodNames(): List<String> = listOf("ofPattern")
 
     override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
         when (method.name) {
-            "currentTimeMillis" -> if (method.inClass("java.lang.System")) {
-                context.report(
-                    CURRENT_TIME_MILLIS,
-                    node,
-                    context.loc(node),
-                    "Use `kotlin.time` (`Clock.System.now()`, `Duration`) instead of `System.currentTimeMillis()` and millisecond arithmetic",
-                )
-            }
-
             "ofPattern" -> if (method.inClass("java.time.format.DateTimeFormatter")) {
                 val pattern = node.valueArguments.firstOrNull().stringValue() ?: return
                 val unquoted = pattern.replace(QUOTED, "")
@@ -75,12 +66,6 @@ class DateTimeDetector :
             """,
         )
 
-        val CURRENT_TIME_MILLIS = issue<DateTimeDetector>(
-            "KeiCurrentTimeMillis",
-            "`System.currentTimeMillis()` instead of `kotlin.time`",
-            "`Clock.System.now()` with `Duration` (`5.minutes`, `1.days`) reads better than milliseconds and magic numbers.",
-        )
-
         val PATTERN_LOCALE = issue<DateTimeDetector>(
             "KeiDatePatternLocale",
             "Locale-sensitive date pattern without a `Locale`",
@@ -93,6 +78,6 @@ class DateTimeDetector :
             "Offset letters must not be quoted; use `XXX`, or `Instant.tryParse` for ISO-8601 instants.",
         )
 
-        val ISSUES = listOf(SIMPLE_DATE_FORMAT, CURRENT_TIME_MILLIS, PATTERN_LOCALE, QUOTED_OFFSET)
+        val ISSUES = listOf(SIMPLE_DATE_FORMAT, PATTERN_LOCALE, QUOTED_OFFSET)
     }
 }
