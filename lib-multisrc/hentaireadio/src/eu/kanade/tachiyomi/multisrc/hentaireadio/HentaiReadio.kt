@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.multisrc.hentairead
+package eu.kanade.tachiyomi.multisrc.hentaireadio
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
@@ -20,7 +20,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-abstract class HentaiRead : KeiSource() {
+abstract class HentaiReadio : KeiSource() {
 
     private val dateFormatter by lazy {
         DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)

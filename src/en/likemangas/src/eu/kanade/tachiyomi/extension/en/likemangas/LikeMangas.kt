@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.likemangas
 
-import eu.kanade.tachiyomi.multisrc.hentairead.HentaiRead
-import eu.kanade.tachiyomi.multisrc.hentairead.SortFilter
-import eu.kanade.tachiyomi.multisrc.hentairead.StatusFilter
+import eu.kanade.tachiyomi.multisrc.hentaireadio.HentaiReadio
+import eu.kanade.tachiyomi.multisrc.hentaireadio.SortFilter
+import eu.kanade.tachiyomi.multisrc.hentaireadio.StatusFilter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -24,7 +24,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 
 @Source
-abstract class LikeMangas : HentaiRead() {
+abstract class LikeMangas : HentaiReadio() {
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/hot".toHttpUrl().newBuilder()

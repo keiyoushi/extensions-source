@@ -8,7 +8,7 @@ keiyoushi {
     name = "LikeMangas (unoriginal)"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    theme = "hentairead"
+    theme = "hentaireadio"
 
     source {
         lang = "en"

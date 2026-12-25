@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.multisrc.hentairead
+package eu.kanade.tachiyomi.multisrc.hentaireadio
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList

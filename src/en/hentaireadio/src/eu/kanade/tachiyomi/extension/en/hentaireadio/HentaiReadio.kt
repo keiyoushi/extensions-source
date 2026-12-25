@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.hentaireadio
 
-import eu.kanade.tachiyomi.multisrc.hentairead.HentaiRead
+import eu.kanade.tachiyomi.multisrc.hentaireadio.HentaiReadio
 import keiyoushi.annotation.Source
 
 @Source
-abstract class HentaiReadio : HentaiRead()
+abstract class HentaiReadio : HentaiReadio()
