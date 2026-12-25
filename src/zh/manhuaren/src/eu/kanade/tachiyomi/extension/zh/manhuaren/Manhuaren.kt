@@ -164,7 +164,7 @@ abstract class Manhuaren :
         }
 
         var str = gsnSalt + request.method
-        params.toSortedSet().forEach {
+        params.sorted().forEach {
             if (it != "gsn") {
                 val value = if (isPost && it == "body") bodyBuffer.readUtf8() else request.url.queryParameter(it)
                 str += "$it${urlEncode(value)}"

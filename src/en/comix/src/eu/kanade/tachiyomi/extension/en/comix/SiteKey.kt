@@ -41,7 +41,7 @@ class SiteKey private constructor(private val id: String, private val inner: Int
                     val value = url.queryParameterValue(i).orEmpty()
                     val base = name.substringBefore('[')
                     if (name.endsWith("[]")) {
-                        val index = indexes.getOrDefault(base, 0)
+                        val index = indexes[base] ?: 0
                         indexes[base] = index + 1
                         Param(base, "", index, "$base[$index]=$value")
                     } else {
