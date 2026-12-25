@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.golgebahcesi
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -47,12 +48,7 @@ class SeriesDto(
         author = author?.ifEmpty { null },
         artist = artist?.ifEmpty { null },
         status = parseStatus(status),
-        originalLanguage = when (type) {
-            "MANHWA" -> "ko"
-            "MANHUA" -> "zh"
-            "MANGA" -> "ja"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(type),
         contentRating = when {
             isAdult -> SManga.ContentRating.Adults
             isEcchi -> SManga.ContentRating.Mature

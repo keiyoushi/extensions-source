@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.libgroup
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -158,12 +159,7 @@ class Manga(
         status = parseStatus(isLicensed, scanlateStatus.label, this@Manga.status.label)
         genres = listOf(type.label.ifBlank { "Манга" }, ageRestriction.label) +
             this@Manga.genres.map { it.name.trim() } + tags.map { it.name.trim() }
-        originalLanguage = when (type.label.lowercase()) {
-            "манга" -> "ja"
-            "манхва" -> "ko"
-            "маньхуа" -> "zh"
-            else -> null
-        }
+        originalLanguage = comicTypeLanguage(type.label)
         description = summary.parseSummary()
         altTitles = listOfNotNull(getOppositeLanguage(isEng, rusName, engName)) + otherNames
         rating = SManga.Rating.of(this@Manga.rating.average, max = 10, votes = this@Manga.rating.votes)

@@ -19,6 +19,7 @@ import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.evpBytesToKey
 import keiyoushi.utils.getStringOrNull
@@ -260,12 +261,7 @@ abstract class MadaraBase : KeiSource() {
                 addAll(document.select(mangaDetailsSelectorTag).eachText())
                 type?.let(::add)
             }.distinctBy(String::lowercase),
-            originalLanguage = when (type?.lowercase()) {
-                "manga", "mangá", "มังงะ", "مانجا", "مانغا" -> "ja"
-                "manhwa", "มังฮวา", "مانهوا" -> "ko"
-                "manhua", "มังฮัว", "مانها" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             memo = mangaMemo(
                 path = mangaPath,
                 genres = genres,

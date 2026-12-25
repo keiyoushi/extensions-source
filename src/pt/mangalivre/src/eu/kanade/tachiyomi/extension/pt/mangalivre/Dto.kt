@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.mangalivre
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.obj
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.Serializable
@@ -66,12 +67,7 @@ class MangaDto(
             rating = SManga.Rating.of(rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount),
             stats = SManga.Stats(views = viewCount),
             extraInfo = listOf(SManga.ExtraInfo("Ano", releaseYear)),
-            originalLanguage = when (type) {
-                "Manga" -> "ja"
-                "Manhwa" -> "ko"
-                "Manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             description = MarkdownDescription.Builder().description(description).build(),
         )
     }

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.en.iromanga
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -68,12 +69,7 @@ class DetailsDto(
             "Announced" -> SManga.Status.UPCOMING
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (type) {
-            "Manga" -> "ja"
-            "Manhwa" -> "ko"
-            "Manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(type),
         rating = SManga.Rating.of(score, max = 10, votes = ratingCount),
         stats = SManga.Stats(views = views, followers = memberCount),
         description = MarkdownDescription.Builder().description(synopsis).build(),

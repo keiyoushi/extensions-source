@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.senkuro
 
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -87,12 +88,9 @@ class TachiyomiMangaDto(
             .filter { it.isNotEmpty() }
             .map { it.replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() } }
         originalLanguage = when (type) {
-            "MANGA" -> "ja"
-            "MANHWA" -> "ko"
-            "MANHUA" -> "zh"
             "OEL_MANGA" -> "en"
             "RU_MANGA" -> "ru"
-            else -> null
+            else -> comicTypeLanguage(type)
         }
     }
 }

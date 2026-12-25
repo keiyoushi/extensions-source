@@ -10,6 +10,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -129,13 +130,10 @@ abstract class MangaWorld : KeiSource() {
             genres = listOf("a[href*='type=']", ".hero-chips a").flatMap {
                 infoElement.select(it)
             }.map { it.text() }
-            originalLanguage = when (infoElement.selectFirst("a[href*='type=']")?.absUrl("href")?.toHttpUrlOrNull()?.queryParameter("type")) {
-                "manga" -> "ja"
-                "manhwa" -> "ko"
-                "manhua" -> "zh"
+            originalLanguage = when (val type = infoElement.selectFirst("a[href*='type=']")?.absUrl("href")?.toHttpUrlOrNull()?.queryParameter("type")) {
                 "thai" -> "th"
                 "vietnamese" -> "vi"
-                else -> null
+                else -> comicTypeLanguage(type)
             }
 
             val statusText = infoElement.selectFirst(".manga-facts a[href*='status=']")?.text()

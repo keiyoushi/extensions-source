@@ -18,6 +18,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesCtr
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.parseAs
@@ -158,9 +159,7 @@ abstract class HolyTema : KeiSource() {
             },
             originalLanguage = when (type) {
                 "Webtoon" -> "ko"
-                "Manga" -> "ja"
-                "Manhua" -> "zh"
-                else -> null
+                else -> comicTypeLanguage(type)
             },
             contentRating = selectFirst("[id$=AdultPopup]")?.let { SManga.ContentRating.Adults },
             rating = votes?.takeIf { it > 0 }?.let { SManga.Rating.of(selectFirst(".rating-val")?.text()?.toDoubleOrNull(), max = 5, votes = it) },

@@ -13,6 +13,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -113,12 +114,7 @@ abstract class MerlinShoujo : KeiSource() {
                 "Yakında başlayacak" -> SManga.Status.UPCOMING
                 else -> SManga.Status.UNKNOWN
             },
-            originalLanguage = when (format) {
-                "Manhwa" -> "ko"
-                "Manga" -> "ja"
-                "Manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(format),
             rating = SManga.Rating.of(selectFirst(".nk-rating small")?.text()?.trim('(', ')')?.toDoubleOrNull(), max = 10),
             description = MarkdownDescription.Builder().description(selectFirst(".nk-series-desc")).build(),
             genres = (listOfNotNull(format) + select(".nk-genres a").eachText()).distinct(),

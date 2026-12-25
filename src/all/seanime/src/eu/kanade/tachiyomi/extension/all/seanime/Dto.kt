@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.all.seanime
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.countryLanguage
 import keiyoushi.utils.tryParseDate
 import keiyoushi.utils.tryParseZonedDateTime
 import kotlinx.serialization.SerialName
@@ -159,13 +160,7 @@ class MediaDto(
             SManga.ExtraInfo("Volumes", volumes?.toString()),
         )
         manga.rating = SManga.Rating.of(meanScore?.div(10.0), max = 10)
-        manga.originalLanguage = when (countryOfOrigin) {
-            "JP" -> "ja"
-            "KR" -> "ko"
-            "CN" -> "zh"
-            "TW" -> "zh-Hant"
-            else -> null
-        }
+        manga.originalLanguage = countryLanguage(countryOfOrigin)
         manga.altTitles = titles.filter { it != manga.title }
         manga.externalLinks = listOf(
             SManga.ExternalLink("AniList", siteUrl),

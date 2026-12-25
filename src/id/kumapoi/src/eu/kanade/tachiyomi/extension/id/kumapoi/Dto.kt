@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.kumapoi
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -75,12 +76,7 @@ class SeriesDetailsDto(
             "Hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (type) {
-            "Manga", "Doujinshi" -> "ja"
-            "Manhwa" -> "ko"
-            "Manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = if (type == "Doujinshi") "ja" else comicTypeLanguage(type),
         stats = SManga.Stats(views = views),
         description = MarkdownDescription.Builder().description(synopsis).build(),
     )

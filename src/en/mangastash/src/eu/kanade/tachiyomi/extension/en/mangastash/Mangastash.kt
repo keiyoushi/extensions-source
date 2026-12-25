@@ -20,6 +20,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -127,14 +128,7 @@ abstract class Mangastash :
                 .flatMap { group -> group.select("a.tag-chip").map { it.text() } }
                 .distinct()
             originalLanguage = page.select(".series-tags .tag-group:has(.tag-category:containsOwn(Formats:)) a.tag-chip")
-                .firstNotNullOfOrNull {
-                    when (it.text().lowercase()) {
-                        "manga" -> "ja"
-                        "manhwa" -> "ko"
-                        "manhua" -> "zh"
-                        else -> null
-                    }
-                }
+                .firstNotNullOfOrNull { comicTypeLanguage(it.text()) }
             val rating = page.selectFirst(".rating-average")?.text()?.let(RATING_REGEX::find)
             description = MarkdownDescription.Builder()
                 .info(*(badges.filter { it.lowercase() !in STATUSES } + page.select(".series-rankings span").map { it.text() }).toTypedArray())

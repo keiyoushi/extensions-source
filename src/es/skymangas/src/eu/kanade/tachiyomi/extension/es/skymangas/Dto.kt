@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.es.skymangas
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.countryLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -70,12 +72,7 @@ class MangaDetails(
         status = parseStatus(statusId)
         genres = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + this@MangaDetails.genres.map { it.name } + tags.map { it.name })
             .distinct()
-        originalLanguage = when (originationName?.lowercase()) {
-            "manga", "jp" -> "ja"
-            "manhwa", "kr" -> "ko"
-            "manhua", "cn" -> "zh"
-            else -> null
-        }
+        originalLanguage = comicTypeLanguage(originationName) ?: countryLanguage(originationName)
         description = synopsis?.trim()
         altTitles = listOfNotNull(titleOriginal) + titleAlt?.split('\n').orEmpty()
         rating = SManga.Rating.of(ratingAvg, max = 5, votes = ratingCount).takeIf { ratingCount > 0 }

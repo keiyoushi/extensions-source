@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.extension.ar.procomic
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -75,13 +77,7 @@ class ContentDto(
         banner = metadata?.coverBackdrop.toImageUrl(siteHost)
         author = metadata?.author
         artist = metadata?.artist
-        originalLanguage = when (metadata?.origin ?: type) {
-            "japanese", "manga" -> "ja"
-            "korean", "manhwa" -> "ko"
-            "chinese", "manhua" -> "zh"
-            "english" -> "en"
-            else -> null
-        }
+        originalLanguage = (metadata?.origin ?: type).let { languageTag(it) ?: comicTypeLanguage(it) }
         stats = SManga.Stats(followers = favorites)
         description = MarkdownDescription.Builder()
             .description(metadata?.descriptions?.arabic?.ifBlank { null } ?: this@ContentDto.description)

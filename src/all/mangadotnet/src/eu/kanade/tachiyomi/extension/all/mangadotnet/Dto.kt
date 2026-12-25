@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.all.mangadotnet
 
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.countryLanguage
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -220,11 +221,8 @@ class Manga(
             else -> SManga.Status.UNKNOWN
         },
         originalLanguage = when (origin) {
-            "JP" -> "ja"
-            "KR" -> "ko"
-            "CN" -> "zh"
             "EN" -> "en"
-            else -> null
+            else -> countryLanguage(origin)
         },
         contentRating = when (contentRating?.lowercase()) {
             "safe" -> SManga.ContentRating.Everyone

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.natsuid
 
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -51,14 +52,7 @@ class Manga(
             addAll(embedded.getTerms("genre"))
             addAll(embedded.getTerms("type"))
         }.toList()
-        originalLanguage = embedded.getTerms("type").firstNotNullOfOrNull {
-            when (it.lowercase()) {
-                "manga" -> "ja"
-                "manhwa" -> "ko"
-                "manhua" -> "zh"
-                else -> null
-            }
-        }
+        originalLanguage = embedded.getTerms("type").firstNotNullOfOrNull(::comicTypeLanguage)
         status = with(embedded.getTerms("status")) {
             when {
                 contains("Ongoing") -> SManga.Status.ONGOING

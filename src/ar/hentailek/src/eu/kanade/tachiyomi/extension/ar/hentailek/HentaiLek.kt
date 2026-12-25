@@ -11,6 +11,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -111,11 +112,7 @@ abstract class HentaiLek : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         genres = (genres() + listOfNotNull(info("النوع")))
-        originalLanguage = when (info("النوع")) {
-            "مانجا" -> "ja"
-            "مانهوا" -> "ko"
-            else -> null
-        }
+        originalLanguage = comicTypeLanguage(info("النوع"))
         initialized = true
     }
 

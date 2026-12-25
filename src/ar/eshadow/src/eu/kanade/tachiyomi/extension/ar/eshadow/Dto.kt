@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.ar.eshadow
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -61,12 +62,7 @@ class Manga(
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (type) {
-            "manga" -> "ja"
-            "manhwa" -> "ko"
-            "manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(type),
         rating = SManga.Rating.of(rating.takeIf { it > 0 }, 10),
         description = MarkdownDescription.Builder().description(description).build(),
         genres = genres.flatMap { it.split('،') }.map { it.trim() } + listOfNotNull(

@@ -12,6 +12,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
@@ -270,14 +271,7 @@ abstract class ZeistManga : KeiSource() {
             genres = profileManga.select(mangaDetailsSelectorGenres)
                 .map { it.text() }
             // The type filter's labels
-            originalLanguage = genres.firstNotNullOfOrNull {
-                when (it.lowercase()) {
-                    "manga" -> "ja"
-                    "manhwa" -> "ko"
-                    "manhua" -> "zh"
-                    else -> null
-                }
-            }
+            originalLanguage = genres.firstNotNullOfOrNull(::comicTypeLanguage)
             author = profileManga.selectFirst(mangaDetailsSelectorAuthor)?.text()
             artist = profileManga.selectFirst(mangaDetailsSelectorArtist)?.text()
             status = parseStatus(profileManga.selectFirst(mangaDetailsSelectorStatus)?.text() ?: "")

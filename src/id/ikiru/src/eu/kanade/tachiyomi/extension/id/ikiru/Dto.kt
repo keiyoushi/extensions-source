@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.ikiru
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -83,12 +84,7 @@ class IkiruSeriesDetailDto(
             this.author = this@IkiruSeriesDetailDto.author
             this.artist = this@IkiruSeriesDetailDto.artist
             genres = genreNames
-            originalLanguage = when (type?.lowercase()) {
-                "manga" -> "ja"
-                "manhwa" -> "ko"
-                "manhua" -> "zh"
-                else -> null
-            }
+            originalLanguage = comicTypeLanguage(type)
             rating = SManga.Rating.of(this@IkiruSeriesDetailDto.rating?.takeIf { it > 0 }, 10)
             stats = SManga.Stats(views = viewsCount)
         }

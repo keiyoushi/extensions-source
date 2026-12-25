@@ -13,6 +13,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -179,12 +180,7 @@ abstract class FuzzyDoodle : KeiSource() {
             artist = (info?.getInfo("Artist") ?: info?.getInfo("المؤلف") ?: info?.getInfo("Artiste")).removePlaceHolder(),
             author = (info?.getInfo("Author") ?: info?.getInfo("الرسام") ?: info?.getInfo("Auteur")).removePlaceHolder(),
             genres = genres,
-            originalLanguage = when (type?.trim()?.lowercase()) {
-                "manga", "مانجا", "مانغا" -> "ja"
-                "manhwa", "مانهوا" -> "ko"
-                "manhua", "مانها" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
         )
     }
 

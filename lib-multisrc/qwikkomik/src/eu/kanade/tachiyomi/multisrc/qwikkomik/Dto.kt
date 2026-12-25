@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.qwikkomik
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getObject
 import keiyoushi.utils.obj
 import keiyoushi.utils.parseAs
@@ -76,12 +77,7 @@ class SeriesDto(
             "upcoming" -> SManga.Status.UPCOMING
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (type) {
-            "Manga" -> "ja"
-            "Manhwa" -> "ko"
-            "Manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(type),
         contentRating = if (isAdult) SManga.ContentRating.Adults else null,
         description = MarkdownDescription.Builder()
             .description(synopsis?.unescapeEntities()?.replace(INDENTATION, " ")?.takeIf { it.any(Char::isLetterOrDigit) })

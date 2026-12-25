@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.all.comicomoe
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -60,7 +61,7 @@ class MangaDto(
             )
             .description(metadata?.description?.takeIf(String::isNotBlank) ?: this@MangaDto.description)
             .build()
-        originalLanguage = this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() } ?: FORMAT_LANGUAGES[format]
+        originalLanguage = this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() } ?: comicTypeLanguage(format)
         contentRating = when (this@MangaDto.contentRating) {
             "safe" -> SManga.ContentRating.Everyone
             "suggestive" -> SManga.ContentRating.Teen
@@ -88,8 +89,6 @@ class MangaDto(
             "hiatus" to SManga.Status.ON_HIATUS,
             "cancelled" to SManga.Status.CANCELLED,
         )
-
-        private val FORMAT_LANGUAGES = mapOf("manga" to "ja", "manhwa" to "ko", "manhua" to "zh")
 
         // Covers on the site's own host come from its resizing proxy (256 px by default)
         private fun coverUrl(baseUrl: String, path: String): String {

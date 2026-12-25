@@ -3,7 +3,9 @@ package eu.kanade.tachiyomi.multisrc.vinetheme
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getStringOrNull
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -198,17 +200,7 @@ class MangaDto(
             addAll(this@MangaDto.genres.map { it.displayName })
             addAll(tags.map { it.displayName })
         }.distinct()
-        originalLanguage = when (origin) {
-            "JAPANESE" -> "ja"
-            "KOREAN" -> "ko"
-            "CHINESE" -> "zh"
-            else -> when (type) {
-                "MANGA" -> "ja"
-                "MANHWA" -> "ko"
-                "MANHUA" -> "zh"
-                else -> null
-            }
-        }
+        originalLanguage = languageTag(origin) ?: comicTypeLanguage(type)
         altTitles = (listOfNotNull(originalTitle) + aliases).filterNot { it.trim().equals(title, ignoreCase = true) }
         rating = SManga.Rating.of(this@MangaDto.rating.takeIf { it > 0 }, max = 10, votes = ratingCount)
         description = MarkdownDescription.Builder()
