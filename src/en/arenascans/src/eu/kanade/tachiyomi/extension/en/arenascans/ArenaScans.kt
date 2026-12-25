@@ -2,7 +2,10 @@ package eu.kanade.tachiyomi.extension.en.arenascans
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.parseCount
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 
@@ -24,6 +27,12 @@ abstract class ArenaScans : MangaThemesia() {
         val type = document.selectFirst(".tsinfo a[href*='type=']")?.absUrl("href")?.toHttpUrl()?.queryParameter("type")
         genres = (genres + listOfNotNull(type?.replaceFirstChar(Char::uppercase))).distinct()
         originalLanguage = comicTypeLanguage(type)
+        altTitles = altTitles.mapNotNull { it.removeEmptyPlaceholder() }
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(seriesDescriptionSelector))
+            .build()
+        stats = SManga.Stats(followers = document.selectFirst(".mrc-fact--saved dd")?.text()?.parseCount())
+        extraInfo = listOf(SManga.ExtraInfo("Serialization", document.selectFirst(".tsinfo .imptdt:contains(Serialization) i")?.text()))
     }
 
     override val statusOptions = arrayOf(
