@@ -252,7 +252,7 @@ abstract class Swarm :
         private const val POPULAR_LIMIT = 100
         private const val SEARCH_LIMIT = 20
         private const val BROWSE_LIMIT = 50
-        private const val PAYLOAD_SECRET = "e3bca6f9a7e64e369ddc450bb7ff295b3d78e7d4fcb148c10d10ae9385476a5f"
+        private const val PAYLOAD_SECRET = "swarm-browser-payload-v1"
         private const val PREF_ADULT = "pref_show_adult"
         private const val PREF_CHAPTER_LIST = "pref_chapter_list"
         private const val PREF_PREFERRED_GROUPS = "pref_preferred_groups"
