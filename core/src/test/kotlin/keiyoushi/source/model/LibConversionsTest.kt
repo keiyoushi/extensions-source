@@ -120,7 +120,6 @@ class LibConversionsTest {
         chapter.chapterNumber = -2f
         assertEquals(null, chapter.number)
         assertEquals(-2.0f, chapter.chapterNumber)
-        assertEquals(3.5, SChapter("/a", "Chapter 3.5", chapterNumber = 3.5f).number)
     }
 
     @Test
@@ -133,7 +132,8 @@ class LibConversionsTest {
     @Test
     @Suppress("DEPRECATION")
     fun `chapterNumber keeps the float's shortest decimal`() {
-        val chapter = SChapter("/a", "Chapter 1.1", chapterNumber = 1.1f)
+        val chapter = SChapter("/a", "Chapter 1.1")
+        chapter.chapterNumber = 1.1f
         assertEquals(1.1, chapter.number)
         assertEquals("1.1", chapter.number!!.toLibNumber())
     }
