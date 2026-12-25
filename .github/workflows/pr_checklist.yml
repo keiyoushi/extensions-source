@@ -1,0 +1,57 @@
+name: PR checklist
+
+on:
+  # Runs without approval for first-time contributors. Never check out or run the PR's code here.
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [ opened, edited, reopened, ready_for_review ]
+    paths:
+      - 'src/**'
+      - 'lib-multisrc/**'
+      - 'lib/**'
+      - 'core/**'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checklist:
+    name: Tested in the app
+    # Removals have nothing to test
+    if: >-
+      github.repository == 'keiyoushi/extensions-source'
+      && !github.event.pull_request.draft
+      && github.event.pull_request.additions > 0
+      && github.event.pull_request.user.type != 'Bot'
+      && !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # Comment on the PR
+    steps:
+      - name: Check the testing box
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          marker='<!-- pr-checklist -->'
+          comment=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")
+
+          if grep -qiE '^\s*[-*] \[x\] Have tested the modifications' <<< "$BODY"; then
+            if [ -n "$comment" ]; then
+              gh api --method DELETE "repos/$REPO/issues/comments/$comment"
+            fi
+            exit 0
+          fi
+
+          if [ -z "$comment" ]; then
+            gh api --silent "repos/$REPO/issues/$PR/comments" -f body="$marker
+          Please test your changes in the app, then fill out [the PR checklist](https://github.com/$REPO/blob/main/.github/pull_request_template.md) in the description. This check passes once the testing box is ticked."
+          fi
+          echo "::error::The testing box in the PR checklist isn't ticked"
+          exit 1
