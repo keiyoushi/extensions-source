@@ -47,7 +47,7 @@ abstract class Cyrisia : KeiSource() {
     // The site sends it no-cache, and changes it every few minutes to update the view counts
     private fun cacheLibrary(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        if (chain.request().url.encodedPath != LIBRARY_PATH) return response
+        if (chain.request().url.encodedPath != LIBRARY_PATH || response.code != 200) return response
         return response.newBuilder().header("Cache-Control", "max-age=600").build()
     }
 
@@ -56,11 +56,10 @@ abstract class Cyrisia : KeiSource() {
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val foldedQuery = query.fold()
         val conditions = filters.filterIsInstance<ComicFilter>()
         val sort = filters.firstInstanceOrNull<SortFilter>() ?: SortFilter()
         val comics = getCatalogue()
-            .filter { comic -> comic.matches(foldedQuery) && conditions.all { it.matches(comic) } }
+            .filter { comic -> comic.matches(query) && conditions.all { it.matches(comic) } }
             .sortedWith(sort.comparator)
         return MangasPage(
             comics.drop((page - 1) * PAGE_SIZE).take(PAGE_SIZE).map { it.series.toSManga(baseUrl) },
@@ -107,7 +106,10 @@ abstract class Cyrisia : KeiSource() {
         // The page of a renamed series redirects to its new name
         val name = document.location().toHttpUrl().pathSegments[1]
         val metadata = requireAvailable(name)
-        return SMangaUpdate(document.toSManga(name, metadata), document.toChapters(name))
+        return SMangaUpdate(
+            document.toSManga(name, metadata),
+            if (fetchChapters) document.toChapters(name) else chapters,
+        )
     }
 
     private fun Document.toSManga(name: String, metadata: MetadataDto) = SManga(
@@ -134,7 +136,7 @@ abstract class Cyrisia : KeiSource() {
         stats = SManga.Stats(views = selectFirst(".sh-stat[title=views]")?.text()?.parseCount()),
     )
 
-    private fun Document.toChapters(name: String): List<SChapter> = selectFirst("#ch-data")!!.data().parseAs<ChapterListDto>().rows
+    private fun Document.toChapters(name: String): List<SChapter> = selectFirst("#ch-data")?.data()?.parseAs<ChapterListDto>()?.rows.orEmpty()
         .map { (file, label, date) ->
             SChapter(
                 url = file,
@@ -150,6 +152,7 @@ abstract class Cyrisia : KeiSource() {
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        requireAvailable(document.location().toHttpUrl().pathSegments[1])
         val catalogue = getCatalogue().associate { it.series.name to it.series }
         return document.select("a.related-card").mapNotNull { link ->
             catalogue[link.absUrl("href").toHttpUrl().pathSegments[1]]?.toSManga(baseUrl)

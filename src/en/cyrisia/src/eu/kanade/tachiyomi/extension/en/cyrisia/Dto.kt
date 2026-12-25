@@ -13,7 +13,16 @@ class Comic(val rank: Int, val series: SeriesDto, private val metadata: Metadata
 
     fun hasStatus(status: String) = metadata.status.equals(status, ignoreCase = true)
 
-    fun matches(foldedQuery: String) = foldedQuery.isEmpty() || (metadata.altTitles + series.title).any { foldedQuery in it.fold() }
+    fun matches(query: String): Boolean {
+        if (query.isBlank()) return true
+        val titles = metadata.altTitles + series.title
+        val folded = query.fold()
+        return if (folded.isEmpty()) {
+            titles.any { query.lowercase() in it.lowercase() }
+        } else {
+            titles.any { folded in it.fold() }
+        }
+    }
 }
 
 @Serializable
