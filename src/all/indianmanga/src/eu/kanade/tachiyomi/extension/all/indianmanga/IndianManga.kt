@@ -85,7 +85,7 @@ abstract class IndianManga : KeiSource() {
         return client.get(url, Fetch.XHR)
             .parseAs<ChapterListResponseDto>()
             .items
-            .filterNot { it.isHidden || it.isScheduled }
+            .filterNot { it.isHidden }
             .sortedByDescending { it.order }
             .map { it.toSChapter(slug) }
     }

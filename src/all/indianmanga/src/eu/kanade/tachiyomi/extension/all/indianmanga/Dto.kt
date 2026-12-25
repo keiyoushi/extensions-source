@@ -2,9 +2,11 @@ package eu.kanade.tachiyomi.extension.all.indianmanga
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -32,7 +34,7 @@ class MangaDto(
         url = slug,
         title = title,
         thumbnailUrl = coverImageUrl,
-        description = synopsis?.takeIf(String::isNotBlank),
+        description = MarkdownDescription.Builder().description(synopsis).build(),
         author = creator?.name?.takeIf(String::isNotBlank) ?: creator?.username,
         genres = genres.ifEmpty { listOfNotNull(genre) },
         status = when (status?.lowercase()) {
@@ -74,24 +76,29 @@ class ChapterDto(
     @SerialName("is_free") private val isFree: Boolean = true,
     @SerialName("is_premium") private val isPremium: Boolean = false,
     @SerialName("is_hidden") val isHidden: Boolean = false,
-    @SerialName("is_scheduled") val isScheduled: Boolean = false,
     @SerialName("published_at") private val publishedAt: String?,
+    @SerialName("early_access_until") private val earlyAccessUntil: String?,
     @SerialName("view_count") private val viewCount: Long?,
     @SerialName("like_count") private val likeCount: Long?,
 ) {
     fun toSChapter(slug: String): SChapter {
         val formattedNumber = chapterNumber.toString().removeSuffix(".0")
         val chapterName = title?.trim()?.takeIf(String::isNotEmpty) ?: "Chapter $formattedNumber"
+        val earlyAccessMs = Instant.tryParse(earlyAccessUntil)
+        val earlyAccessAt = earlyAccessMs.takeIf { it > 0L }?.let(Instant::fromEpochMilliseconds)
+        val contentAccess = when {
+            earlyAccessAt != null && earlyAccessAt > Clock.System.now() -> {
+                SChapter.ContentAccess.Scheduled(earlyAccessAt)
+            }
+            isPremium && !isFree -> SChapter.ContentAccess.Locked
+            else -> SChapter.ContentAccess.Open
+        }
         return SChapter(
             url = "$slug/$formattedNumber",
             name = chapterName,
             number = chapterNumber,
-            dateUpload = publishedAt?.let(Instant::tryParse) ?: 0L,
-            contentAccess = if (isPremium && !isFree) {
-                SChapter.ContentAccess.Locked
-            } else {
-                SChapter.ContentAccess.Open
-            },
+            dateUpload = Instant.tryParse(publishedAt),
+            contentAccess = contentAccess,
             stats = SChapter.Stats(views = viewCount, likes = likeCount),
         )
     }
