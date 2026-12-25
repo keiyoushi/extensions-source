@@ -18,9 +18,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 import org.jsoup.nodes.Document
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.io.encoding.Base64
 
 @Source
@@ -114,8 +115,9 @@ abstract class Kotokotek : KeiSource() {
     }
 
     private fun String.gzipBase64Url(): String {
-        val bytes = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(toByteArray()) } }.toByteArray()
-        return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
+        val compressed = Buffer()
+        GzipSink(compressed).buffer().use { it.writeUtf8(this) }
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(compressed.readByteArray())
     }
 
     private class Comic(val slug: String, val title: String, private val cover: String) {

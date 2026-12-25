@@ -8,7 +8,7 @@ import okhttp3.Interceptor
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.crypto.Cipher
@@ -62,14 +62,14 @@ fun replaceJpeg(image: ByteArray, key: ByteArray): ByteArray {
     canvas.drawBitmap(base, 0f, 0f, null)
     canvas.drawBitmap(overlay, x.toFloat(), y.toFloat(), null)
 
-    val stream = ByteArrayOutputStream()
-    result.compress(Bitmap.CompressFormat.JPEG, 90, stream)
+    val output = Buffer()
+    result.compress(Bitmap.CompressFormat.JPEG, 90, output.outputStream())
 
     base.recycle()
     overlay.recycle()
     result.recycle()
 
-    return stream.toByteArray()
+    return output.readByteArray()
 }
 
 // Extract the cipher section in a 0xFFEA marker

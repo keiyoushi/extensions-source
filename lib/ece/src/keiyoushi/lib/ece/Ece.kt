@@ -1,6 +1,6 @@
 package keiyoushi.lib.ece
 
-import java.io.ByteArrayOutputStream
+import okio.Buffer
 import java.math.BigInteger
 import java.nio.ByteBuffer
 import java.security.AlgorithmParameters
@@ -35,7 +35,7 @@ object Ece {
 
         val key = SecretKeySpec(hkdf(ikm, salt, ECE_KEY_INFO, 16), "AES")
         val nonce = hkdf(ikm, salt, ECE_NONCE_INFO, 12)
-        val out = ByteArrayOutputStream()
+        val out = Buffer()
         var sequence = 0
 
         while (pos < payload.size) {
@@ -66,7 +66,7 @@ object Ece {
             sequence++
         }
 
-        return out.toByteArray()
+        return out.readByteArray()
     }
 
     /**
@@ -87,10 +87,10 @@ object Ece {
         require(length <= 255 * mac.macLength) { "hkdf: length exceeds 255 * HashLen" }
 
         mac.init(SecretKeySpec(prk, algorithm))
-        val okm = ByteArrayOutputStream()
+        val okm = Buffer()
         var previous = ByteArray(0)
         var counter = 1
-        while (okm.size() < length) {
+        while (okm.size < length) {
             mac.update(previous)
             mac.update(info)
             mac.update(counter.toByte())
@@ -98,7 +98,7 @@ object Ece {
             okm.write(previous)
             counter++
         }
-        return okm.toByteArray().copyOf(length)
+        return okm.readByteArray(length.toLong())
     }
 
     /**
