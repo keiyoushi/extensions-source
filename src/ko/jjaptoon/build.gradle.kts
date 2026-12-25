@@ -6,21 +6,22 @@ plugins {
 
 keiyoushi {
     name = "Jjaptoon"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {
         name = "짭툰"
         lang = "ko"
         baseUrl {
-            custom("https://www.jjaptoon008.com")
+            custom("https://www.jjaptoon011.com")
         }
+        versionId = 2
     }
 
     deeplink {
-        host("www.jjaptoon008.com")
-        host("jjaptoon008.com")
+        host("www.jjaptoon011.com")
+        host("jjaptoon011.com")
         path("/comics/..*")
-        path("/chapters/..*")
+        path("/reader/..*")
     }
 }
