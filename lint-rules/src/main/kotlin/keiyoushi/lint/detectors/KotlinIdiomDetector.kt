@@ -44,7 +44,6 @@ class KotlinIdiomDetector :
         "eu.kanade.tachiyomi.source.model.Page",
         "keiyoushi.source.model.Page",
         "java.lang.String",
-        "java.util.UUID",
     )
 
     override fun visitConstructor(context: JavaContext, node: UCallExpression, constructor: PsiMethod) {
@@ -73,7 +72,7 @@ class KotlinIdiomDetector :
                 }
             }
 
-            "java.lang.String" -> if (node.valueArguments.size == 2 && node.valueArguments[1].sourcePsi?.text?.endsWith("UTF_8") == true) {
+            "java.lang.String" -> if (node.decodesUtf8()) {
                 context.report(
                     STDLIB_ENCODING,
                     node,
@@ -81,17 +80,11 @@ class KotlinIdiomDetector :
                     "Use `bytes.decodeToString()`",
                 )
             }
-
-            "java.util.UUID" -> reportJavaUuid(context, node)
         }
     }
 
-    private fun reportJavaUuid(context: JavaContext, node: UCallExpression) = context.report(
-        JAVA_UUID,
-        node,
-        context.loc(node),
-        "Use `kotlin.uuid.Uuid` instead of `java.util.UUID`",
-    )
+    private fun UCallExpression.decodesUtf8() = valueArguments.firstOrNull()?.getExpressionType()?.canonicalText == "byte[]" &&
+        (valueArguments.size == 1 || (valueArguments.size == 2 && valueArguments[1].sourcePsi?.text?.endsWith("UTF_8") == true))
 
     private fun checkRegex(context: JavaContext, node: UCallExpression) {
         val pattern = node.valueArguments.firstOrNull() ?: return
@@ -136,7 +129,6 @@ class KotlinIdiomDetector :
         "d", "v", "i", "w", "e",
         "getSharedPreferences",
         "String",
-        "randomUUID", "fromString",
     )
 
     override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
@@ -206,13 +198,14 @@ class KotlinIdiomDetector :
             }
 
             "format" -> {
-                val receiver = node.receiver.stringValue() ?: return
-                if (receiver.matches(HEX_FORMAT)) {
+                // `"%02x".format(byte)`, `String.format("%02x", byte)` or `String.format(locale, "%02x", byte)`
+                val pattern = node.receiver.stringValue() ?: node.valueArguments.take(2).firstNotNullOfOrNull { it.stringValue() } ?: return
+                if (pattern.matches(HEX_FORMAT)) {
                     context.report(
                         STDLIB_ENCODING,
                         node,
                         context.loc(node),
-                        "Use the stdlib `ByteArray.toHexString()` instead of formatting each byte",
+                        "Use the stdlib `toHexString()` of `ByteArray`, `Int` or `Long`",
                     )
                 }
             }
@@ -235,10 +228,7 @@ class KotlinIdiomDetector :
                 )
             }
 
-            "String" -> if (method.inClass("kotlin.text.StringsKt", "kotlin.text.StringsKt__StringsJVMKt") &&
-                node.valueArguments.size == 2 &&
-                node.valueArguments[1].sourcePsi?.text?.endsWith("UTF_8") == true
-            ) {
+            "String" -> if (method.inClass("kotlin.text.StringsKt", "kotlin.text.StringsKt__StringsJVMKt") && node.decodesUtf8()) {
                 context.report(STDLIB_ENCODING, node, context.loc(node), "Use `bytes.decodeToString()`")
             }
 
@@ -248,8 +238,6 @@ class KotlinIdiomDetector :
                 context.loc(node),
                 "Use `getPreferences()`/`getPreferencesLazy()` from `keiyoushi.utils`",
             )
-
-            "randomUUID", "fromString" -> if (method.inClass("java.util.UUID")) reportJavaUuid(context, node)
         }
     }
 
@@ -355,7 +343,7 @@ class KotlinIdiomDetector :
         // A list item: the bullet starts a line, unlike a `" • "` separator
         private val BULLET_ITEM = Regex("""(^|\n)• """)
         private val RESULT_FALLBACKS = setOf("getOrNull", "getOrDefault", "getOrElse")
-        private val HEX_FORMAT = Regex("%0?2[xX]")
+        private val HEX_FORMAT = Regex("%0?2[xX]|%0(8|16)[xX]")
         private val HTTP_MESSAGE = Regex("""^"HTTP (error )?\$\{?[\w.]*code""", RegexOption.IGNORE_CASE)
 
         val REGEX_IN_FUNCTION = issue<KotlinIdiomDetector>(
@@ -452,16 +440,10 @@ class KotlinIdiomDetector :
             "Extensions throw `Exception`/`IOException` with a short message; custom exception classes add nothing for the app.",
         )
 
-        val JAVA_UUID = issue<KotlinIdiomDetector>(
-            "KeiJavaUuid",
-            "`java.util.UUID` instead of `kotlin.uuid.Uuid`",
-            "Use Kotlin's own `Uuid` instead of the Java class.",
-        )
-
         val ISSUES = listOf(
             REGEX_IN_FUNCTION, REGEX_ESCAPING, FILTER_IS_INSTANCE, JOIN_TO_STRING_SEPARATOR, STDLIB_ENCODING,
             MANUAL_CRYPTO, RUN_CATCHING, STRING_BUILDER, PAGE_EMPTY_URL, DEBUG_LOG, SHARED_PREFERENCES,
-            MARKDOWN_BULLET, HTTP_EXCEPTION, CUSTOM_EXCEPTION, JAVA_UUID,
+            MARKDOWN_BULLET, HTTP_EXCEPTION, CUSTOM_EXCEPTION,
         )
     }
 }
