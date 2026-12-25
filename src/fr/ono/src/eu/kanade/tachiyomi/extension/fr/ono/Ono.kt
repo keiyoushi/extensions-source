@@ -30,7 +30,6 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.IOException
-import java.net.HttpURLConnection
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
@@ -344,7 +343,7 @@ abstract class Ono :
     // Chapter slug/num is embedded as a URL fragment (never sent to server).
     private fun imageRetryInterceptor(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        if (response.code != HttpURLConnection.HTTP_FORBIDDEN) return response
+        if (response.code != 403) return response
 
         val fragment = chain.request().url.fragment ?: return response
         val parts = fragment.split('/')
