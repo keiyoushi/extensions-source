@@ -6,14 +6,17 @@ plugins {
 
 keiyoushi {
     name = "DDToon"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {
         name = "뚜툰"
         lang = "ko"
         baseUrl {
-            custom("https://ddtoon33.com")
+            mirrors(
+                "뚜툰" to "https://ddtoon36.com",
+                "별툰" to "https://btoon6.com",
+            )
         }
     }
 

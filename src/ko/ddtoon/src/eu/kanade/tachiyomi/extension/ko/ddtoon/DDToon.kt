@@ -5,6 +5,7 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
+import keiyoushi.source.MirrorPreferences
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
@@ -13,11 +14,15 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
+import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -25,10 +30,21 @@ import java.util.Locale
 @Source
 abstract class DDToon : KeiSource() {
 
-    // Old domains redirect to the current one
-    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
-        client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() },
-    )
+    private val fronts get() = (fetchableBaseUrl as MirrorPreferences).mirrors.map { it.second.toHttpUrl() }
+
+    // The number in each front's domain goes up with each move, and its old domains redirect to the current one.
+    // Networks can block one front and not the other: the blocked one keeps its address
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = coroutineScope {
+        fronts.map { front ->
+            async {
+                try {
+                    client.get(front, Fetch.DOCUMENT).use { it.request.url.toString() }
+                } catch (_: IOException) {
+                    front.toString()
+                }
+            }
+        }.awaitAll()
+    }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(popular = true)))
 
@@ -59,16 +75,18 @@ abstract class DDToon : KeiSource() {
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host) return null
+        if (fronts.none { it.nameWithoutNumber() == url.nameWithoutNumber() }) return null
         val id = url.queryParameter("id")?.takeIf { it.all(Char::isDigit) } ?: return null
         val seriesId = when (url.pathSegments.lastOrNull()) {
             "mview1.php" -> id
-            "mview2.php" -> client.get(url, Fetch.DOCUMENT).asJsoup().selectFirst("#cookies_toonnum")?.attr("value") ?: return null
+            "mview2.php" -> client.get("$baseUrl/mview2.php?id=$id", Fetch.DOCUMENT).asJsoup().selectFirst("#cookies_toonnum")?.attr("value") ?: return null
             else -> return null
         }
         val manga = SManga.create().apply { this.url = seriesId }
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
+
+    private fun HttpUrl.nameWithoutNumber() = host.filterNot(Char::isDigit)
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/mview1.php?id=${manga.url}"
 
