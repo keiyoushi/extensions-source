@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.webnex
 
 import android.content.SharedPreferences
+import android.webkit.WebResourceResponse
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
@@ -16,11 +17,14 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.WebViewScope
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
+import keiyoushi.utils.runWebViewBlocking
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
@@ -28,13 +32,13 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -49,25 +53,37 @@ abstract class Webnex :
     ConfigurableSource {
     private val preferences by getPreferencesLazy()
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::seriesCookieInterceptor)
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::scriptPageInterceptor)
 
-    // "Opening series" page: sets wnx_series from a script, then reloads
-    private fun seriesCookieInterceptor(chain: Interceptor.Chain): Response {
-        val response = chain.proceed(chain.request())
-        if (response.body.contentType()?.subtype != "html") return response
-        val body = response.peekBody(4096).string()
-        if ("<title>Opening series</title>" !in body) return response
-        response.close()
-        if (!saveScriptCookie(response.request.url, body)) throw IOException("Open in WebView to load the series")
-        return chain.proceed(chain.request())
+    // Script-only page: sets a cookie for the client it was sent to, then reloads
+    private fun scriptPageInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        if (!response.isScriptPage()) return response
+        val html = response.body.string()
+        try {
+            runWebViewBlocking<Unit>(chain.call()) { runScripts(response.request.url, html) }
+        } catch (e: Exception) {
+            throw e as? IOException ?: IOException("Open in WebView, then try again", e)
+        }
+        val retry = chain.proceed(request)
+        if (retry.isScriptPage()) {
+            retry.close()
+            throw IOException("Open in WebView, then try again")
+        }
+        return retry
     }
 
-    // Either "name=value; Path=..." or ["name=value", "Path=...", ...].join("; ")
-    private fun saveScriptCookie(url: HttpUrl, html: String): Boolean {
-        val match = SCRIPT_COOKIE_REGEX.find(html) ?: return false
-        val cookie = Cookie.parse(url, STRING_LITERAL_REGEX.findAll(match.value).joinToString("; ") { it.groupValues[1] }) ?: return false
-        client.cookieJar.saveFromResponse(url, listOf(cookie))
-        return true
+    // The site's real pages load /_next/ assets from their head
+    private fun Response.isScriptPage() = isSuccessful && body.contentType()?.subtype == "html" && "/_next/" !in peekBody(16 * 1024).string()
+
+    // Runs a page's inline scripts without any network, for the cookies they set
+    private fun WebViewScope<Unit>.runScripts(url: HttpUrl, html: String) {
+        userAgent = headers["User-Agent"]!!
+        interceptRequest { WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0))) }
+        // Read back, so the cookies are stored before the next request
+        onPageFinished { evaluateJs("document.cookie") { resolve(Unit) } }
+        loadData(url.toString(), html)
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("coverage"), RatingFilter(preferences.rating)))
@@ -159,7 +175,7 @@ abstract class Webnex :
                         "ongoing" -> SManga.Status.ONGOING
                         "completed" -> SManga.Status.COMPLETED
                         "hiatus" -> SManga.Status.ON_HIATUS
-                        "dropped" -> SManga.Status.DROPPED
+                        "cancelled" -> SManga.Status.CANCELLED
                         else -> SManga.Status.UNKNOWN
                     }
                     // Year, original language and content rating; type and demographic are in genres
@@ -264,7 +280,7 @@ abstract class Webnex :
         // The page list needs the cookie the reader page sets from a script, on its final url after redirects
         val readerUrl = response.request.url
         val html = response.body.string()
-        saveScriptCookie(readerUrl, html)
+        runWebView { runScripts(readerUrl, html) }
         val props = html.asJsoup(readerUrl.toString()).readerProps()!!
         val reader = client.get(readerUrl.resolve(props.pagesUrl)!!, Fetch.XHR.from(readerUrl)).parseAs<ReaderDto>()
 
@@ -361,9 +377,6 @@ abstract class Webnex :
 
         private const val ONE_PER_GROUP = "group"
         private const val ONE_PER_CHAPTER = "chapter"
-
-        private val SCRIPT_COOKIE_REGEX = Regex(""""wnx_\w+=[^"]+"(?:\s*,\s*"[^"]*")*""")
-        private val STRING_LITERAL_REGEX = Regex(""""([^"]*)"""")
 
         private val TIME_AGO_REGEX = Regex("""(\d+)(mo|y|w|d|h|m) ago""")
 
