@@ -130,7 +130,7 @@ class Chapter(
         name = this@Chapter.name,
         number = this@Chapter.number,
         dateUpload = Instant.tryParse(createdAt),
-        scanlators = listOf("Перекладено ШІ"),
+        note = "Перекладено ШІ",
         stats = SChapter.Stats(views = views.toLong()),
         memo = buildJsonObject { put("slug", slug) },
     )
