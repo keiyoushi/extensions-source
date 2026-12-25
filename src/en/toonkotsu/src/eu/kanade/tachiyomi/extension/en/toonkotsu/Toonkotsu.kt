@@ -178,7 +178,7 @@ abstract class Toonkotsu :
         if (page.select("script").none { "self.__next_f" in it.data() }) throw Exception("The site didn't return this title, try again")
         val synopsis = page.extractNextJs<DescriptionDto> { it is JsonObject && it.keys == setOf("text") }
         val tags = page.extractNextJs<TagListDto> { it is JsonObject && ((it["tags"] as? JsonArray)?.firstOrNull() as? JsonObject)?.containsKey("spoiler") == true }
-        val trackers = page.extractNextJs<JsonObject> { it is JsonObject && it["data-links"]?.stringOrNull == "trackers" }
+        val links = page.extractNextJs<JsonObject> { it is JsonObject && it["data-links"]?.stringOrNull == "trackers" }
         val ldJson = page.selectFirst("script[type=application/ld+json]")?.data()?.parseAs<LdJsonDto>()
         val showSpoilers = preferences.getBoolean(PREF_SPOILER_TAGS, false)
         return card.toSManga(imageUrl, englishCovers).apply {
@@ -187,7 +187,8 @@ abstract class Toonkotsu :
             description = MarkdownDescription.Builder().markdown(synopsis?.text).build()
             rating = SManga.Rating.of(card.rating, max = 10)
             extraInfo = listOf(SManga.ExtraInfo("Year", card.year?.toString()))
-            externalLinks = trackers?.findLinks().orEmpty()
+            externalLinks = links?.findLinks().orEmpty()
+            trackers = externalLinks.toTrackers()
             altTitles = listOfNotNull(card.altTitle, card.native) + ldJson?.alternateName.orEmpty()
         }
     }
@@ -201,6 +202,19 @@ abstract class Toonkotsu :
         }
         is JsonArray -> flatMap { it.findLinks() }
         else -> emptyList()
+    }
+
+    // The links end in the tracker's id, apart from Kitsu's, which end in a slug
+    private fun List<SManga.ExternalLink>.toTrackers(): SManga.Trackers {
+        val ids = associate { it.label to it.url?.toHttpUrl()?.pathSegments?.last() }
+        return SManga.Trackers(
+            aniList = ids["AniList"],
+            mangaBaka = ids["MangaBaka"],
+            // Base 36 in links, decimal in the API
+            mangaUpdates = ids["MangaUpdates"]?.toLongOrNull(36)?.toString(),
+            myAnimeList = ids["MyAnimeList"],
+            animePlanet = ids["Anime-Planet"],
+        )
     }
 
     private suspend fun fetchChapters(id: String): ChaptersDto = client.get("$baseUrl/api/chapters/$id", Fetch.XHR.from("/manga/$id")).parseAs()

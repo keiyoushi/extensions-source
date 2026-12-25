@@ -53,7 +53,7 @@ class SlicedPageInterceptor : Interceptor {
         }
 
         val buffer = Buffer()
-        val encoded = bitmap.compress(Bitmap.CompressFormat.JPEG, 90, buffer.outputStream())
+        val encoded = bitmap.compress(Bitmap.CompressFormat.JPEG, 95, buffer.outputStream())
         bitmap.recycle()
         if (!encoded) throw IOException("Couldn't encode this page")
         return buffer
