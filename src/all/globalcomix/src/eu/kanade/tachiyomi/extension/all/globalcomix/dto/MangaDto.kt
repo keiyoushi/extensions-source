@@ -4,6 +4,8 @@ import eu.kanade.tachiyomi.extension.all.globalcomix.COMIC
 import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 typealias MangaDto = ResponseDto<MangaDataDto>
 typealias MangasDto = PaginatedResponseDto<MangaDataDto>
@@ -18,6 +20,7 @@ class MangaDataDto(
     val category_name: String?,
     val image_url: String?,
     val artist: ArtistDto,
+    val slug: String,
 ) : EntityDto() {
     companion object {
         /**
@@ -32,6 +35,7 @@ class MangaDataDto(
             it.genres = listOfNotNull(category_name)
             it.title = name
             it.thumbnailUrl = image_url
+            it.memo = buildJsonObject { put("slug", slug) }
         }
 
         private fun convertStatus(status: String): SManga.Status = when (status) {
