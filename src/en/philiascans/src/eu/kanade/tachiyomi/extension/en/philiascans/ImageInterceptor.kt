@@ -57,9 +57,8 @@ class ImageInterceptor : Interceptor {
         if (!source.request(if (hasSchemeMagic) 6L else 4L)) return response
         if (hasSchemeMagic) source.skip(2)
 
-        val header = ByteBuffer.wrap(source.readByteArray(4)).order(ByteOrder.BIG_ENDIAN)
-        val originalWidth = header.short.toInt() and 0xFFFF
-        val originalHeight = header.short.toInt() and 0xFFFF
+        val originalWidth = source.readShort().toInt() and 0xFFFF
+        val originalHeight = source.readShort().toInt() and 0xFFFF
 
         val plainSource: Source = when {
             isAes4Scheme -> source.cipherSource(aesCtrCipher(chapterKey, pageIndex, "aesctr4:"))

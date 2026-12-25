@@ -38,11 +38,13 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.ByteString.Companion.encodeUtf8
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
+import okio.buffer
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -250,16 +252,19 @@ abstract class Onvatrad : KeiSource() {
 
     // Offset and length of each page's embedded JPEG, in page order (object order equals page order on this
     // site), for a plaintext classic-xref PDF; null for anything else, which PdfRenderer then handles
-    private fun jpegRanges(file: File, pageCount: Int): List<Pair<Long, Int>>? = RandomAccessFile(file, "r").use { pdf ->
+    private fun jpegRanges(file: File, pageCount: Int): List<Pair<Long, Int>>? = FileSystem.SYSTEM.openReadOnly(file.toOkioPath()).use { pdf ->
+        val fileSize = pdf.size()
+
         // One byte per character, so positions in the text are positions in the file
         fun read(offset: Long, size: Long): String {
-            if (offset < 0 || offset >= pdf.length()) return ""
-            pdf.seek(offset)
-            return ByteArray(minOf(size, pdf.length() - offset).toInt()).also { pdf.readFully(it) }.toString(Charsets.ISO_8859_1)
+            if (offset < 0 || offset >= fileSize) return ""
+            return pdf.source(offset).buffer().use {
+                it.readString(minOf(size, fileSize - offset), Charsets.ISO_8859_1)
+            }
         }
 
-        val tableOffset = STARTXREF.find(read(maxOf(0L, pdf.length() - 1024), 1024L))?.groupValues?.get(1)?.toLong() ?: return null
-        val table = read(tableOffset, pdf.length())
+        val tableOffset = STARTXREF.find(read(maxOf(0L, fileSize - 1024), 1024L))?.groupValues?.get(1)?.toLong() ?: return null
+        val table = read(tableOffset, fileSize)
         if (!table.startsWith("xref") || "/Encrypt" in table) return null
         XREF_ENTRY.findAll(table).mapNotNull { entry ->
             val offset = entry.groupValues[1].toLong()
@@ -284,11 +289,8 @@ abstract class Onvatrad : KeiSource() {
         when (mode) {
             "jpeg=" -> {
                 val (offset, length) = value.split("-").map { it.toLong() }
-                RandomAccessFile(file, "r").use { raf ->
-                    raf.seek(offset)
-                    val bytes = ByteArray(length.toInt())
-                    raf.readFully(bytes)
-                    body.write(bytes)
+                FileSystem.SYSTEM.openReadOnly(file.toOkioPath()).use { pdf ->
+                    pdf.source(offset).use { body.write(it, length) }
                 }
             }
             else -> renderPdfPage(file, value.toInt(), body)

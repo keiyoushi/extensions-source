@@ -2,9 +2,9 @@ package eu.kanade.tachiyomi.extension.vi.seikowo
 
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPInputStream
+import okio.Buffer
+import okio.GzipSource
+import okio.buffer
 import kotlin.io.encoding.Base64
 
 object ImageDecryptor {
@@ -31,17 +31,5 @@ object ImageDecryptor {
         return normalized.encodeToByteArray()
     }
 
-    private fun decompressGzip(compressed: ByteArray): String {
-        GZIPInputStream(ByteArrayInputStream(compressed)).use { gzipInput ->
-            ByteArrayOutputStream().use { output ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var read = gzipInput.read(buffer)
-                while (read >= 0) {
-                    output.write(buffer, 0, read)
-                    read = gzipInput.read(buffer)
-                }
-                return output.toByteArray().decodeToString()
-            }
-        }
-    }
+    private fun decompressGzip(compressed: ByteArray): String = GzipSource(Buffer().write(compressed)).buffer().use { it.readUtf8() }
 }

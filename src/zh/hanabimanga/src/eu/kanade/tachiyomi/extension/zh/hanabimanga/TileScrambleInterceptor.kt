@@ -12,7 +12,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.io.encoding.Base64
 
@@ -156,11 +155,11 @@ private object TileRestorer {
             }
         }
 
-        val out = ByteArrayOutputStream()
+        val out = Buffer()
         try {
             bitmap.setPixels(dst, 0, w, 0, 0, w, h)
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            return out.toByteArray()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out.outputStream())
+            return out.readByteArray()
         } finally {
             bitmap.recycle()
         }

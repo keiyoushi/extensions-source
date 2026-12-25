@@ -9,7 +9,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
-import java.nio.ByteBuffer
 import kotlin.io.encoding.Base64
 
 class ImageInterceptor : Interceptor {
@@ -48,15 +47,15 @@ class Scramble(
     private val table: ByteArray,
 ) {
     fun encode(): String {
-        val buffer = ByteBuffer.allocate(HEADER_SIZE + table.size)
-            .putShort(width.toShort())
-            .putShort(height.toShort())
-            .put(margin.toByte())
-            .put(unit.toByte())
-            .put(if (generated) 1.toByte() else 0.toByte())
-            .put(table)
+        val buffer = Buffer()
+            .writeShort(width)
+            .writeShort(height)
+            .writeByte(margin)
+            .writeByte(unit)
+            .writeByte(if (generated) 1 else 0)
+            .write(table)
 
-        return BASE64.encode(buffer.array())
+        return BASE64.encode(buffer.readByteArray())
     }
 
     fun unscramble(source: Bitmap): Bitmap {
@@ -157,17 +156,16 @@ class Scramble(
     }
 
     companion object {
-        private const val HEADER_SIZE = 7
         private val BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
 
         fun decode(fragment: String): Scramble {
-            val buffer = ByteBuffer.wrap(BASE64.decode(fragment))
-            val width = buffer.short.toInt() and 0xFFFF
-            val height = buffer.short.toInt() and 0xFFFF
-            val margin = buffer.get().toInt() and 0xFF
-            val unit = buffer.get().toInt() and 0xFF
-            val generated = buffer.get().toInt() != 0
-            val table = ByteArray(buffer.remaining()).also(buffer::get)
+            val buffer = Buffer().write(BASE64.decode(fragment))
+            val width = buffer.readShort().toInt() and 0xFFFF
+            val height = buffer.readShort().toInt() and 0xFFFF
+            val margin = buffer.readByte().toInt() and 0xFF
+            val unit = buffer.readByte().toInt() and 0xFF
+            val generated = buffer.readByte().toInt() != 0
+            val table = buffer.readByteArray()
             return Scramble(width, height, margin, unit, generated, table)
         }
     }

@@ -10,8 +10,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import okio.buffer
+import okio.gzip
 import java.io.InputStream
-import java.util.zip.GZIPInputStream
 import kotlin.math.floor
 
 object ScrambledImageInterceptor : Interceptor {
@@ -46,13 +47,13 @@ object ScrambledImageInterceptor : Interceptor {
                     .removeAll("Content-Length")
                     .build(),
             )
-            GZIPInputStream(response.body.byteStream())
+            response.body.source().gzip().buffer()
         } else {
-            response.body.byteStream()
+            response.body.source()
         }
 
         // gzip 压缩过的 GIF：解压后字节原样透传（保留动画）；非 GIF 才走切片还原。
-        val bytes = input.use { it.readBytes() }
+        val bytes = input.use { it.readByteArray() }
         val isGif = bytes.size >= 3 && bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 'F'.code.toByte()
 
         val (buffer, mediaType) = if (isGif) {

@@ -5,8 +5,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import okhttp3.Interceptor
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
 
 object ScrambledImageInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -37,11 +37,11 @@ object ScrambledImageInterceptor : Interceptor {
             subBitmap.recycle()
         }
 
-        val output = ByteArrayOutputStream()
-        image.compress(Bitmap.CompressFormat.JPEG, 90, output)
+        val output = Buffer()
+        image.compress(Bitmap.CompressFormat.JPEG, 90, output.outputStream())
 
         return response.newBuilder()
-            .body(output.toByteArray().toResponseBody(response.body.contentType()))
+            .body(output.asResponseBody(response.body.contentType(), output.size))
             .build()
     }
 }
