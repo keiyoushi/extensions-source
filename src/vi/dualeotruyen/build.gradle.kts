@@ -6,14 +6,14 @@ plugins {
 
 keiyoushi {
     name = "Dua Leo Truyen"
-    versionCode = 43
+    versionCode = 44
     contentWarning = ContentWarning.NSFW
 
     source {
         name = "Dưa Leo Truyện"
         lang = "vi"
         baseUrl {
-            custom("https://dualeotruyenzp.com")
+            custom("https://dualeotruyenet.com")
         }
     }
 
