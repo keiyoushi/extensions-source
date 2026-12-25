@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.komiwa
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -31,6 +30,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -214,6 +214,6 @@ abstract class Komiwa : KeiSource() {
         private val READER_TIMEOUT = 30.seconds
 
         // A 1x1 transparent GIF, served for the reader's images instead of downloading them
-        private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", Base64.DEFAULT)
+        private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
     }
 }

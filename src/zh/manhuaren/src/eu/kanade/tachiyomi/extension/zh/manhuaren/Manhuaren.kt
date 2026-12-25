@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.manhuaren
 
 import android.os.Build
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -40,6 +39,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import javax.crypto.Cipher
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
@@ -125,12 +125,12 @@ abstract class Manhuaren :
     private fun generateLastUsedTime(): String = ((Date().time / 1000) * 1000).toString()
 
     private fun encrypt(message: String): String {
-        val x509EncodedKeySpec = X509EncodedKeySpec(Base64.decode(encodedPublicKey, Base64.DEFAULT))
+        val x509EncodedKeySpec = X509EncodedKeySpec(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encodedPublicKey))
         val publicKey = KeyFactory.getInstance("RSA").generatePublic(x509EncodedKeySpec)
         val cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding")
         cipher.init(Cipher.ENCRYPT_MODE, publicKey)
 
-        return Base64.encodeToString(cipher.doFinal(message.toByteArray()), Base64.NO_WRAP)
+        return Base64.encode(cipher.doFinal(message.encodeToByteArray()))
     }
 
     private suspend fun getAnonyUser(): Response {

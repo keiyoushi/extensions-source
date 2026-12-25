@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.imperiomanhwa
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import android.widget.Toast
 import androidx.preference.PreferenceScreen
@@ -48,6 +47,7 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.MonthDay
 import java.time.ZoneOffset
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 import kotlin.time.Instant
 
@@ -248,8 +248,8 @@ abstract class ImperioManhwa :
         if (manifest.c != chapterId) throw IOException("Manifest for another chapter")
         val pages = when (reader.v % 3) {
             0 -> manifest.d
-            1 -> Base64.decode(manifest.d, Base64.URL_SAFE).decodeToString()
-            else -> Base64.decode(manifest.d, Base64.URL_SAFE).xor(reader.k.decodeHex()).decodeToString()
+            1 -> Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(manifest.d).decodeToString()
+            else -> Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(manifest.d).xor(reader.k.decodeHex()).decodeToString()
         }
         // Rows without a page number are skipped, as on the site
         return pages.parseAs<List<JsonElement>>()

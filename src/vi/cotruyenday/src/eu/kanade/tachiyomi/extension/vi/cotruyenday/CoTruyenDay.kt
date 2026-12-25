@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.vi.cotruyenday
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -25,12 +24,13 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class CoTruyenDay : KeiSource() {
     private val bootstrapApi = "https://api.truyenday3.work/api.php"
 
-    private val aesKey = Base64.decode("SGVsbG8gQUVTIDI1NiBTYW1wbGUgS2V5IEZvciBZb3U=", Base64.DEFAULT)
+    private val aesKey = Base64.decode("SGVsbG8gQUVTIDI1NiBTYW1wbGUgS2V5IEZvciBZb3U=")
 
     private var cachedApiBase: String? = null
 
@@ -159,8 +159,8 @@ abstract class CoTruyenDay : KeiSource() {
     }
 
     private fun decryptImageUrls(encrypted: EncryptedDto): List<String> {
-        val cipher = aesCbc(aesKey, Base64.decode(encrypted.iv, Base64.DEFAULT))
-        val plain = Base64.decode(encrypted.encryptedData, Base64.DEFAULT).aesDecrypt(cipher)
+        val cipher = aesCbc(aesKey, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encrypted.iv))
+        val plain = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encrypted.encryptedData).aesDecrypt(cipher)
         return plain.decodeToString().parseAs<List<String>>()
     }
 

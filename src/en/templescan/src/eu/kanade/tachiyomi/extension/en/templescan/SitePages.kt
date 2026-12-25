@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.templescan
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.parseAs
@@ -15,6 +14,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -148,7 +148,7 @@ internal class SitePages(
         private const val REPORT_PATH = "/api/reader/report"
 
         /** A 1x1 transparent GIF, served for the site's images instead of downloading them. */
-        private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", Base64.DEFAULT)
+        private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 
         private val POLL_INTERVAL = 250.milliseconds
 

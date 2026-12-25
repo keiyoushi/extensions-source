@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.vi.minotruyen
 
-import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -25,6 +24,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MinoTruyen : KeiSource() {
@@ -202,7 +202,7 @@ abstract class MinoTruyen : KeiSource() {
     }
 
     private fun decodeDrmMap(drmData: String): List<StripInfo> {
-        val encrypted = Base64.decode(drmData, Base64.DEFAULT)
+        val encrypted = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(drmData)
 
         val key = drmXorKey.encodeToByteArray()
         val plainBytes = ByteArray(encrypted.size)

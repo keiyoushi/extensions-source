@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.balcony
 
-import android.util.Base64
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
@@ -10,6 +9,7 @@ import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.io.encoding.Base64
 
 const val MEMO_ID = "id"
 
@@ -44,7 +44,7 @@ class ImageDto(
     val line: String?,
     private val point: String?,
 ) {
-    fun getOrder(key: ByteArray): List<Int> = Base64.decode(point, Base64.DEFAULT)
+    fun getOrder(key: ByteArray): List<Int> = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(point!!)
         .aesDecrypt(aesCbc(key, iv = key.copyOf(16)))
         .decodeToString()
         .parseAs()

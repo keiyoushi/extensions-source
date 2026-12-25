@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.comix
 
-import android.util.Base64
 import keiyoushi.utils.inflate
 import keiyoushi.utils.readIntBigEndian
 import okhttp3.HttpUrl
+import kotlin.io.encoding.Base64
 
 class SiteKey private constructor(private val id: String, private val inner: IntArray, private val outer: IntArray, private val mask: ByteArray) {
 
     fun sign(url: HttpUrl): String {
         val digest = compress(outer, compress(inner, (SIGNED_PREFIX + canonical(url)).encodeToByteArray()))
-        return id + "~" + Base64.encodeToString(digest.copyOf(12), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        return id + "~" + Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(digest.copyOf(12))
     }
 
     fun decrypt(data: ByteArray): String {

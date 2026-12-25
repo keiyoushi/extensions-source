@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.pt.randomscan
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -30,6 +29,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 // Geo-blocked: the site only serves Brazilian IPs
 @Source
@@ -187,7 +187,7 @@ abstract class LuraToon :
         .addPathSegment("")
         .build()
 
-    private fun String.readerToken(): ReaderToken = Base64.decode(split('.')[1], Base64.URL_SAFE).decodeToString().parseAs()
+    private fun String.readerToken(): ReaderToken = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(split('.')[1]).decodeToString().parseAs()
 
     private class ReaderPage(val userId: String, val mangaSlug: String, val chapterSlug: String, val obraId: String, val index: Int)
 

@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.zh.vomic
 
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
 import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 class SignInterceptor(private val apiHost: String) : Interceptor {
@@ -26,10 +26,7 @@ class SignInterceptor(private val apiHost: String) : Interceptor {
             .filterValues(String::isNotEmpty)
             .entries.joinToString("&") { (key, value) -> "$key=$value" }
 
-        val encoded = Base64.encodeToString(
-            "$payload$timestamp$SALT".encodeToByteArray(),
-            Base64.NO_WRAP,
-        )
+        val encoded = Base64.encode("$payload$timestamp$SALT".encodeToByteArray())
 
         val signature = hash(encoded, timestamp)
 

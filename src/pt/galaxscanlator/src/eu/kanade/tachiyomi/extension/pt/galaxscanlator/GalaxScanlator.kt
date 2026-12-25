@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.galaxscanlator
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
@@ -19,6 +18,7 @@ import org.jsoup.nodes.Document
 import javax.crypto.AEADBadTagException
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -64,7 +64,7 @@ abstract class GalaxScanlator :
 
     // base64(salt[16] | iv[12] | AES-256-GCM ciphertext), keyed by PBKDF2 over a password the site hands out on Discord
     private fun decrypt(encrypted: String): List<String> {
-        val data = Base64.decode(encrypted, Base64.DEFAULT)
+        val data = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encrypted)
         val salt = data.copyOfRange(0, 16)
         val iv = data.copyOfRange(16, 28)
         val ciphertext = data.copyOfRange(28, data.size)

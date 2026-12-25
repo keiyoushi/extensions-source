@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.vi.lxhentai
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
@@ -44,6 +43,7 @@ import org.jsoup.parser.Parser
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Source
@@ -509,7 +509,7 @@ abstract class LxHentai : KeiSource() {
     private fun xorB64Decode(payload: String, key: String, scheme: XorScheme): String? {
         if (payload.isEmpty() || key.isEmpty()) return null
         return try {
-            val data = Base64.decode(payload, Base64.DEFAULT)
+            val data = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload)
             val keyBytes = key.encodeToByteArray()
             val out = ByteArray(data.size) { i ->
                 val keyByte = keyBytes[(i * scheme.a + scheme.b) % keyBytes.size].toInt() and 0xFF

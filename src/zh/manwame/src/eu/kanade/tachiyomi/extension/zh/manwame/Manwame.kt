@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.manwame
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -30,6 +29,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
@@ -125,7 +125,7 @@ abstract class Manwame : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val html = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).body.string()
         // A JS string literal with \u002b and \/ escapes
-        val params = Base64.decode("\"${PARAMS_REGEX.find(html)!!.groupValues[1]}\"".parseAs<String>(), Base64.DEFAULT)
+        val params = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode("\"${PARAMS_REGEX.find(html)!!.groupValues[1]}\"".parseAs<String>())
         val data = params.copyOfRange(16, params.size)
             .aesDecrypt(aesCbc(PARAMS_KEY, params.copyOfRange(0, 16)))
             .decodeToString()

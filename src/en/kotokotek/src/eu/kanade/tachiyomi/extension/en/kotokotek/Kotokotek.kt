@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.kotokotek
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -22,6 +21,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Kotokotek : KeiSource() {
@@ -115,7 +115,7 @@ abstract class Kotokotek : KeiSource() {
 
     private fun String.gzipBase64Url(): String {
         val bytes = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(toByteArray()) } }.toByteArray()
-        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
     }
 
     private class Comic(val slug: String, val title: String, private val cover: String) {

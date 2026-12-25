@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.qtcms
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
@@ -21,6 +20,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 /** Sites made with qingtiancms, "qTcms" in their scripts. */
 abstract class QTcms : KeiSource() {
@@ -136,7 +136,7 @@ abstract class QTcms : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val html = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).body.string()
         val encoded = IMAGES_REGEX.find(html)?.groupValues?.get(1) ?: throw Exception("找不到图片列表，页面结构可能已更改")
-        val images = Base64.decode(encoded, Base64.DEFAULT).decodeToString()
+        val images = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).decodeToString()
         if ("+http://" in images || "+https://" in images) throw Exception("该章节已下架")
 
         // The site takes one of the newer hosts at random, the id keeps a page's address the same

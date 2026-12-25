@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.lectorjpg
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -27,6 +26,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -148,7 +148,7 @@ abstract class LectorJpg : KeiSource() {
     private fun createLatestCursor(): String {
         val now: String? = cursorDateFormat.format(Instant.now())
         val json = """{"last_update_at":"$now","id":0,"_pointsToNextItems":true}"""
-        return Base64.encodeToString(json.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        return Base64.encode(json.encodeToByteArray())
     }
 
     private fun Element?.parseStatus(): SManga.Status = when (this?.text()) {

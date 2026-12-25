@@ -1,6 +1,5 @@
 package keiyoushi.lib.e4p
 
-import android.util.Base64
 import keiyoushi.utils.decodeProto
 import keiyoushi.utils.inflate
 import keiyoushi.utils.rc4
@@ -9,6 +8,7 @@ import keiyoushi.utils.readIntLittleEndian
 import keiyoushi.utils.writeIntBigEndian
 import org.kotlincrypto.hash.blake2.BLAKE2b
 import java.security.MessageDigest
+import kotlin.io.encoding.Base64
 
 class DecodedManifest(val pub: ProtoPub, val pbexSeed: ByteArray?)
 
@@ -200,8 +200,8 @@ class E4PDecoder {
         private class BlowfishTables(val p: IntArray, val s: Array<IntArray>)
 
         private val BLOWFISH: BlowfishTables by lazy {
-            val sBytes = Base64.decode(BLOWFISH_S_B64, Base64.NO_WRAP).rc4(UNDEFINED_KEY, 769)
-            val pBytes = Base64.decode(BLOWFISH_P_B64, Base64.NO_WRAP).rc4(UNDEFINED_KEY, 769)
+            val sBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(BLOWFISH_S_B64).rc4(UNDEFINED_KEY, 769)
+            val pBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(BLOWFISH_P_B64).rc4(UNDEFINED_KEY, 769)
             val p = IntArray(18) { i -> pBytes.readIntLittleEndian(i * 4) }
             val s = Array(4) { box -> IntArray(256) { i -> sBytes.readIntLittleEndian((box * 256 + i) * 4) } }
             BlowfishTables(p, s)

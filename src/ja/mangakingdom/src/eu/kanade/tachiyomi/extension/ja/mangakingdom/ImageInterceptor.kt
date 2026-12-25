@@ -4,13 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import kotlin.io.encoding.Base64
 
 class ImageInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -23,7 +23,7 @@ class ImageInterceptor : Interceptor {
         val sceneNo = fragment.toInt()
         val content = response.parseAs<ContentResponse>()
         val image = content.scenes.first { it.sceneNo == sceneNo }.images.first()
-        val rawBytes = Base64.decode(image.imgBase64, Base64.DEFAULT)
+        val rawBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(image.imgBase64)
         val buffer = Buffer()
         val bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
         val result = unscramble(bitmap, image.key, image.width, image.height)

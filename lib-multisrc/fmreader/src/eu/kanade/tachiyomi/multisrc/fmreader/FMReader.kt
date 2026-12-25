@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.fmreader
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
@@ -20,10 +19,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
-import java.nio.charset.Charset
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 /**
  * For sites based on the Flat-Manga CMS
@@ -348,7 +347,7 @@ abstract class FMReader : KeiSource() {
                     else -> "src"
                 }
             return if (!this.attr(attr).contains(".")) {
-                Base64.decode(this.attr(attr), Base64.DEFAULT).toString(Charset.defaultCharset())
+                Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this.attr(attr)).decodeToString()
             } else {
                 this.attr("abs:$attr")
             }

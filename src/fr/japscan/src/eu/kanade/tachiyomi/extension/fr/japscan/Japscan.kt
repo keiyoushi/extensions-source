@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.fr.japscan
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
@@ -55,6 +54,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -486,7 +486,7 @@ abstract class Japscan :
         val commaIdx = dataUri.indexOf(',')
         if (commaIdx <= 0) return null
         return runCatching {
-            val bytes = Base64.decode(dataUri.substring(commaIdx + 1), Base64.DEFAULT)
+            val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataUri.substring(commaIdx + 1))
             // Written aside, then renamed: the interceptor may be waiting for this file
             val file = pageFile(sessionTag, index)
             val part = File(file.path + ".part")
