@@ -648,7 +648,7 @@ abstract class XCOMIC :
         private const val MEMO_CHAPTER_DATA_VERSION = "chapterDataVersion"
         private const val MEMO_DEDUPLICATE = "chapterDeduplicate"
         private const val MEMO_SOURCES_FILTER = "sourcesFilter"
-        private const val CHAPTER_DATA_VERSION = 1
+        private const val CHAPTER_DATA_VERSION = 2
 
         private val titleRegex = Regex(
             """\([^()]*\)|\{[^{}]*\}|\[(?:(?!]).)*]|«[^»]*»|〘[^〙]*〙|「[^」]*」|『[^』]*』|≪[^≫]*≫|﹛[^﹜]*﹜|〖[^〖〗]*〗|\x{1690D}.+?\x{1690D}|《[^》]*》|⌜.+?⌝|⟨[^⟩]*⟩|/Official|/ Official""",

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.vi.mimihentai
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -14,18 +15,23 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.toMarkdown
+import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MiMiHentai : KeiSource() {
@@ -40,6 +46,55 @@ abstract class MiMiHentai : KeiSource() {
             response
         }
         rateLimit(14, 1.minutes) { it.host == baseUrl.toHttpUrl().host }
+        addInterceptor(::gatekeeperIntercept)
+    }
+
+    // Every page is replaced by a "Gatekeeper" Livewire form until the session has submitted
+    // the password, which the page itself fills in after the video is clicked five times.
+    private fun gatekeeperIntercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        val gate = gatekeeperForm(response) ?: return response
+        response.close()
+
+        val component = gate.form.attr("wire:initial-data").parseAs<LivewireComponent>()
+        val update = LivewireUpdate(
+            fingerprint = component.fingerprint,
+            serverMemo = component.serverMemo,
+            updates = listOf(
+                LivewireAction("syncInput", SyncInput("password", "password", gate.password).toJsonElement()),
+                LivewireAction("callMethod", CallMethod("submit", "submit", emptyList()).toJsonElement()),
+            ),
+        )
+        val submit = request.newBuilder()
+            .url("$baseUrl/livewire/message/enter-secret")
+            .post(update.toJsonRequestBody())
+            .header("X-CSRF-TOKEN", gate.token)
+            .header("X-Livewire", "true")
+            .fetch(Fetch.XHR)
+            .build()
+        chain.proceed(submit).close()
+
+        val retried = chain.proceed(request)
+        if (gatekeeperForm(retried) != null) {
+            retried.close()
+            throw IOException("Không vượt qua được Gatekeeper, hãy mở WebView")
+        }
+        return retried
+    }
+
+    private class Gatekeeper(val form: Element, val password: String, val token: String)
+
+    private fun gatekeeperForm(response: Response): Gatekeeper? {
+        if (response.request.url.host != baseUrl.toHttpUrl().host) return null
+        if (response.body.contentType()?.subtype != "html") return null
+        val html = response.peekBody(64L * 1024).string()
+        if (!html.contains("enter-secret")) return null
+        val document = Jsoup.parse(html, baseUrl)
+        val form = document.selectFirst("form[wire:initial-data*=enter-secret]") ?: return null
+        val password = gatePasswordRegex.find(html)!!.groupValues[1]
+        val token = livewireTokenRegex.find(html)!!.groupValues[1]
+        return Gatekeeper(form, password, token)
     }
 
     // ============================== Popular ===============================
@@ -126,21 +181,26 @@ abstract class MiMiHentai : KeiSource() {
         )
     }
 
-    private fun mangaDetailsParse(document: Document, manga: SManga): SManga = SManga.create().apply {
-        setUrlWithoutDomain(manga.url)
-        title = document.selectFirst("div.title p")!!.text()
-        thumbnailUrl = document.selectFirst("img.rounded.shadow-md.w-full")?.let(::imageUrl)
-        author = document.selectFirst("a[href*='/tac-gia/']")?.text()
-        genres = document.select("a[href*='/the-loai/']").map { it.text() }
-
+    private fun mangaDetailsParse(document: Document, manga: SManga): SManga {
         val bodyText = document.body().text()
-        status = when {
-            bodyText.contains("Đã hoàn thành") -> SManga.Status.COMPLETED
-            bodyText.contains("Đang tiến hành") -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
-        }
-
-        description = document.selectFirst("div.mt-4")?.ownText()
+        return SManga(
+            url = manga.url,
+            title = document.selectFirst("div.title p")!!.text(),
+            altTitles = document.selectFirst("div.title > div[title]")?.text()?.split(" | ").orEmpty(),
+            thumbnailUrl = document.selectFirst("img.rounded.shadow-md.w-full")?.let(::imageUrl),
+            author = document.selectFirst("a[href*='/tac-gia/']")?.text(),
+            status = when {
+                bodyText.contains("Đã hoàn thành") -> SManga.Status.COMPLETED
+                bodyText.contains("Đang tiến hành") -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
+            },
+            stats = SManga.Stats(
+                views = document.selectFirst("[style*=buttons] .abbreviation-number")?.attr("abbreviation")?.toLongOrNull(),
+                followers = document.selectFirst("[wire:click=toggleFavorite] span.text-xl")?.text()?.toLongOrNull(),
+            ),
+            description = document.selectFirst("[style*=synopsis] .md-md-container")?.toMarkdown(),
+            genres = document.select("a[href*='/the-loai/']").map { it.text() },
+        )
     }
 
     // ============================== Chapters ==============================
@@ -152,26 +212,8 @@ abstract class MiMiHentai : KeiSource() {
                 ?: element.attr("title").takeIf(String::isNotEmpty)
                 ?: element.text()
 
-            val dateText = element.parent()?.selectFirst("span.timeago")?.text()
-                ?: element.parent()?.parent()?.selectFirst("span.timeago")?.text()
-            dateUpload = parseRelativeDate(dateText)
+            dateUpload = DATE_FORMAT.tryParseDateTime(element.parent()?.selectFirst("span.timeago")?.attr("datetime"))
         }
-    }
-
-    private fun parseRelativeDate(value: String?): Long {
-        if (value == null) return 0L
-        val amount = numberRegex.find(value)?.value?.toIntOrNull() ?: return 0L
-        val duration = when {
-            "giây" in value -> amount.seconds
-            "phút" in value -> amount.minutes
-            "giờ" in value -> amount.hours
-            "ngày" in value -> amount.days
-            "tuần" in value -> (amount * 7).days
-            "tháng" in value -> (amount * 30).days
-            "năm" in value -> (amount * 365).days
-            else -> return 0L
-        }
-        return (Clock.System.now() - duration).toEpochMilliseconds()
     }
 
     // =============================== Pages ================================
@@ -227,6 +269,11 @@ abstract class MiMiHentai : KeiSource() {
     private fun imageUrl(element: Element): String = element.absUrl("data-src")
         .ifEmpty { element.absUrl("src") }
 
-    private val numberRegex = Regex("\\d+")
+    private val gatePasswordRegex = Regex("""input\.value = '([^']+)'""")
+    private val livewireTokenRegex = Regex("""livewire_token = '([^']+)'""")
     private val genreIdRegex = Regex("""toggleGenre\('([^']+)'\)""")
+
+    companion object {
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT).withZone(ZoneId.of("Asia/Ho_Chi_Minh"))
+    }
 }

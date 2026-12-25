@@ -157,13 +157,9 @@ abstract class MangaFire :
 
         if (!mergeChapters) return chapters
 
-        return chapters
-            .sortedBy { chapter ->
-                val isOfficial = "official" in chapter.scanlators
-                if (preferOfficial) !isOfficial else isOfficial
-            }
-            .distinctBy { it.chapterNumber }
-            .sortedByDescending { it.chapterNumber }
+        return chapters.groupBy { it.number }.values.map { uploads ->
+            uploads.maxBy { ("official" in it.scanlators) == preferOfficial }
+        }
     }
 
     private suspend fun <T> fetchAllPages(endpoint: String, parse: (Response) -> ApiResponse<T>): List<T> = coroutineScope {

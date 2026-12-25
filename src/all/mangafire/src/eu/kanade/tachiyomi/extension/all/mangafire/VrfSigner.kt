@@ -1,9 +1,11 @@
 package eu.kanade.tachiyomi.extension.all.mangafire
 
+import android.os.SystemClock
 import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
+import keiyoushi.utils.JSON_MEDIA_TYPE
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.decodeHex
@@ -13,12 +15,10 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebViewBlocking
 import kotlinx.serialization.Serializable
 import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
 class VrfSigner(private val client: () -> OkHttpClient) {
@@ -60,7 +60,7 @@ class VrfSigner(private val client: () -> OkHttpClient) {
     private fun sign(request: Request, keys: Keys): Request {
         val url = request.url
         // Number of 10-minute periods since the epoch, in base 36
-        val period = (Clock.System.now().epochSeconds / 10.minutes.inWholeSeconds).toString(36)
+        val period = ((SystemClock.elapsedRealtime() + serverTimeOffset) / 10.minutes.inWholeMilliseconds).toString(36)
         val target = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
         val mac = "$period\n$target".hmacSha256(keys.sign.decodeHex())
         val vrf = "${keys.prefix}.$period." + Base64.encodeToString(mac, Base64.URL_SAFE or Base64.NO_WRAP).take(16)
@@ -78,6 +78,7 @@ class VrfSigner(private val client: () -> OkHttpClient) {
             request.newBuilder().url("$origin/").removeHeader("Accept").fetch(Fetch.DOCUMENT).build(),
         ).use { response ->
             if (!response.isSuccessful) throw HttpException(response.code)
+            serverTimeOffset = response.headers.getDate("Date")!!.time - SystemClock.elapsedRealtime()
             response.body.string()
         }
         return runWebViewBlocking<String>(chain.call()) {
@@ -108,11 +109,13 @@ class VrfSigner(private val client: () -> OkHttpClient) {
         // Shared by the sources of every language
         private var siteKeys: Keys? = null
 
+        // The site refuses requests signed with a time more than one period off its own, so the device's clock isn't used
+        private var serverTimeOffset = 0L
+
         private const val ERROR_PEEK = 1024L
         private const val KEY_RETIRED = "\"key_retired\""
 
         private val SCRIPT_REGEX = Regex("""https:[^"]+/polyfill-[^"]+\.js""")
         private const val IV_SIZE = 12
-        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }
