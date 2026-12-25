@@ -150,12 +150,14 @@ class MediaDto(
             .info(
                 formatName,
                 countryOfOrigin?.let { COUNTRIES[it] },
-                startDate?.year?.toString(),
-                chapters?.let { "$it chapters" },
-                volumes?.let { "$it volumes" },
             )
             .description(description?.let { Jsoup.parseBodyFragment(it).body() })
             .build()
+        manga.extraInfo = listOf(
+            SManga.ExtraInfo("Year", startDate?.year?.toString()),
+            SManga.ExtraInfo("Chapters", chapters?.toString()),
+            SManga.ExtraInfo("Volumes", volumes?.toString()),
+        )
         manga.rating = SManga.Rating.of(meanScore?.div(10.0), max = 10)
         manga.originalLanguage = when (countryOfOrigin) {
             "JP" -> "ja"
@@ -169,6 +171,7 @@ class MediaDto(
             SManga.ExternalLink("AniList", siteUrl),
             SManga.ExternalLink("MyAnimeList", idMal?.let { "https://myanimelist.net/manga/$it" }),
         )
+        manga.trackers = SManga.Trackers(aniList = id.toString().takeIf { siteUrl?.startsWith("https://anilist.co/") == true }, myAnimeList = idMal?.toString())
         manga.genres = (listOfNotNull(formatName) + genres.orEmpty())
         manga.status = when (status) {
             "RELEASING" -> SManga.Status.ONGOING

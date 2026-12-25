@@ -9,6 +9,7 @@ import kotlinx.serialization.json.put
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 const val MEMO_SERVICE = "service"
 const val MEMO_CREATOR = "creator"
@@ -19,7 +20,7 @@ const val CDN_URL = "https://cdn.cum.st"
 private const val CHAPTER_NAME_LENGTH = 100
 
 private val WHITESPACE = Regex("""\s+""")
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
 fun avatarUrl(service: String, id: String) = "$IMG_URL/creator/$service/$id/avatar.webp"
 
@@ -70,11 +71,13 @@ class CreatorProfile(
         genres = communityTags.map { it.label },
         description = MarkdownDescription.Builder()
             .info(serviceLabel(service), gender?.replace('_', ' '))
-            .field("Posts", postCount?.toString())
-            .field("Media", mediaSummary())
-            .field("Bookmarks", bookmarked.takeIf { it > 0 }?.toString())
-            .field("Last updated", (contentUpdated.takeIf { it > 0 } ?: updated).toDate())
             .build(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Posts", postCount?.toString()),
+            SManga.ExtraInfo("Media", mediaSummary()),
+            SManga.ExtraInfo("Last updated", (contentUpdated.takeIf { it > 0 } ?: updated).toDate()),
+        ),
+        stats = SManga.Stats(followers = bookmarked.takeIf { it > 0 }),
         memo = buildJsonObject { put(MEMO_SERVICE, service) },
     )
 

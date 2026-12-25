@@ -62,7 +62,7 @@ abstract class Chikari : KeiSource() {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) return null
         if (url.pathSegments.firstOrNull() != "series") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
-        val manga = SManga.create().apply { this.url = "/series/$slug" }
+        val manga = SManga(url = "/series/$slug", title = "")
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 

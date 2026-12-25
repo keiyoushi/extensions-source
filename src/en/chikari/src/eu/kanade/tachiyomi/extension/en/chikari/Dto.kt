@@ -21,11 +21,11 @@ class SeriesDto(
     private val title: String,
     @SerialName("cover_url") private val coverUrl: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = "/series/$slug"
-        title = this@SeriesDto.title
-        thumbnailUrl = coverUrl
-    }
+    fun toSManga() = SManga(
+        url = "/series/$slug",
+        title = title,
+        thumbnailUrl = coverUrl,
+    )
 }
 
 @Serializable
@@ -46,33 +46,38 @@ class SeriesDetailsDto(
     @SerialName("mal_id") private val malId: Int?,
     @SerialName("mangaupdates_id") private val mangaUpdatesId: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = "/series/$slug"
-        title = this@SeriesDetailsDto.title
-        thumbnailUrl = coverUrl
-        author = authors.filter { it.role != "artist" }.joinToString { it.name }.ifEmpty { null }
-        artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null }
-        genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDetailsDto.genres.map { it.name })
-        originalLanguage = comicTypeLanguage(type)
-        status = when (this@SeriesDetailsDto.status) {
+    fun toSManga(): SManga = SManga(
+        url = "/series/$slug",
+        title = title,
+        altTitles = altTitles,
+        thumbnailUrl = coverUrl,
+        artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null },
+        author = authors.filter { it.role != "artist" }.joinToString { it.name }.ifEmpty { null },
+        status = when (status) {
             "releasing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
-        }
+        },
+        originalLanguage = comicTypeLanguage(type),
+        rating = SManga.Rating.of(rating, max = 10, votes = ratingCount),
         description = MarkdownDescription.Builder()
-            .info(year?.toString())
-            .markdown(this@SeriesDetailsDto.description)
-            .build()
-        rating = SManga.Rating.of(this@SeriesDetailsDto.rating, max = 10, votes = ratingCount)
-        altTitles = this@SeriesDetailsDto.altTitles
+            .markdown(description)
+            .build(),
+        genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + genres.map { it.name }),
         externalLinks = listOf(
             SManga.ExternalLink("AniList", anilistId?.let { "https://anilist.co/manga/$it" }),
             SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
             SManga.ExternalLink("MangaUpdates", mangaUpdatesId?.let { "https://www.mangaupdates.com/series/$it" }),
-        )
-    }
+        ),
+        extraInfo = listOf(SManga.ExtraInfo("Year", year?.toString())),
+        trackers = SManga.Trackers(
+            aniList = anilistId?.toString(),
+            mangaUpdates = mangaUpdatesId?.toLongOrNull(36)?.toString(),
+            myAnimeList = malId?.toString(),
+        ),
+    )
 }
 
 @Serializable
@@ -100,25 +105,25 @@ class ChapterDto(
     // A chapter some groups translated is listed once per group, as the site's reader offers them
     fun toSChapters(seriesUrl: String): List<SChapter> {
         val token = number?.toString()?.removeSuffix(".0") ?: "oneshot"
-        val chapter = SChapter.create().apply {
-            url = "$seriesUrl/$token"
+        val chapter = SChapter(
+            url = "$seriesUrl/$token",
             name = buildString {
-                append(if (this@ChapterDto.number == null) "Oneshot" else "Chapter $token")
+                append(if (number == null) "Oneshot" else "Chapter $token")
                 // Titles often repeat the number ("Chapter 1 Prologue"), which the site leaves out too
                 title?.replace(TITLE_PREFIX_REGEX, "")?.takeIf { it.isNotBlank() }?.let { append(": ", it.trim()) }
-            }
-            this@ChapterDto.number?.let { number = it }
-            dateUpload = Instant.tryParse(createdAt)
-        }
+            },
+            number = number ?: Double.NaN,
+            dateUpload = Instant.tryParse(createdAt),
+        )
         if (scans.isEmpty()) return listOf(chapter)
         return scans.map { scan ->
-            SChapter.create().apply {
-                url = "${chapter.url}?scan=${scan.slug}"
-                name = chapter.name
-                number = chapter.number
-                dateUpload = chapter.dateUpload
-                scanlators = listOf(scan.name)
-            }
+            SChapter(
+                url = "${chapter.url}?scan=${scan.slug}",
+                name = chapter.name,
+                number = chapter.number,
+                scanlators = listOf(scan.name),
+                dateUpload = chapter.dateUpload,
+            )
         }
     }
 

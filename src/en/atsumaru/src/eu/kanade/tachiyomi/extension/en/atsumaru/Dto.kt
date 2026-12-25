@@ -56,11 +56,11 @@ class MangaDto(
     private val posterMedium: String?,
     val medium: String?,
 ) {
-    fun toSManga(baseUrl: String): SManga = SManga.create().apply {
-        url = id
-        title = this@MangaDto.title
-        thumbnailUrl = (largeImage ?: posterMedium?.replace("-medium.", "-large."))?.let { cdnUrl(baseUrl, it) }
-    }
+    fun toSManga(baseUrl: String): SManga = SManga(
+        url = id,
+        title = title,
+        thumbnailUrl = (largeImage ?: posterMedium?.replace("-medium.", "-large."))?.let { cdnUrl(baseUrl, it) },
+    )
 }
 
 @Serializable
@@ -91,26 +91,22 @@ class MangaPageDto(
     private val recommendations: List<MangaDto>?,
     private val similarManga: List<MangaDto>?,
 ) {
-    fun toSManga(baseUrl: String): SManga = SManga.create().apply {
-        url = id
-        title = this@MangaPageDto.title
-        thumbnailUrl = cdnUrl(baseUrl, poster.largeImage)
-        author = authors.filter { it.type != "Artist" }.joinToString { it.name }.ifEmpty { null }
-        artist = authors.filter { it.type == "Artist" }.joinToString { it.name }.ifEmpty { null }
-        genres = buildList {
-            // The site's data spells Manhwa "Manwha"
-            type?.let { add(if (it == "Manwha") "Manhwa" else it) }
-            this@MangaPageDto.genres.mapTo(this) { it.name }
-            tags.mapTo(this) { it.name }
-        }.distinct()
-        originalLanguage = comicTypeLanguage(type)
-        status = when (this@MangaPageDto.status?.lowercase()) {
+    fun toSManga(baseUrl: String): SManga = SManga(
+        url = id,
+        title = title,
+        altTitles = otherNames.filter { it != title },
+        thumbnailUrl = cdnUrl(baseUrl, poster.largeImage),
+        artist = authors.filter { it.type == "Artist" }.joinToString { it.name }.ifEmpty { null },
+        author = authors.filter { it.type != "Artist" }.joinToString { it.name }.ifEmpty { null },
+        status = when (status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
             "canceled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
-        }
+        },
+        originalLanguage = comicTypeLanguage(type),
+        rating = SManga.Rating.of(avgRating?.takeIf { it > 0 }, max = 10),
         description = MarkdownDescription.Builder()
             .markdown(synopsis)
             .links(
@@ -118,12 +114,13 @@ class MangaPageDto(
                     .map { "${it.typeName()}: ${it.manga.title}" to "$baseUrl/manga/${it.manga.id}" },
                 label = "Related",
             )
-            .build()
-        rating = SManga.Rating.of(avgRating?.takeIf { it > 0 }, max = 10)
-        stats = SManga.Stats(views = views?.parseCount())
-        extraInfo = listOf(
-            SManga.ExtraInfo("Year", released?.takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it).toJavaInstant().atZone(ZoneOffset.UTC).year.toString() }),
-        )
+            .build(),
+        genres = buildList {
+            // The site's data spells Manhwa "Manwha"
+            type?.let { add(if (it == "Manwha") "Manhwa" else it) }
+            genres.mapTo(this) { it.name }
+            tags.mapTo(this) { it.name }
+        }.distinct(),
         externalLinks = listOf(
             SManga.ExternalLink("AniList", anilistId?.let { "https://anilist.co/manga/$it" }),
             SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
@@ -133,9 +130,20 @@ class MangaPageDto(
             SManga.ExternalLink("AnimeNewsNetwork", annId?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" }),
             SManga.ExternalLink("AnimePlanet", apId?.let { "https://www.anime-planet.com/manga/$it" }),
             SManga.ExternalLink("Kenmei", kenmeiUrl),
-        )
-        altTitles = otherNames.filter { it != this@MangaPageDto.title }
-    }
+        ),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", released?.takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it).toJavaInstant().atZone(ZoneOffset.UTC).year.toString() }),
+        ),
+        trackers = SManga.Trackers(
+            aniList = anilistId,
+            kitsu = kitsuId,
+            mangaBaka = mangaBakaId,
+            mangaUpdates = mangaUpdatesId?.toLongOrNull(36)?.toString(),
+            myAnimeList = malId,
+            animePlanet = apId,
+        ),
+        stats = SManga.Stats(views = views?.parseCount()),
+    )
 
     fun relatedManga(baseUrl: String): List<SManga> = (relations.orEmpty().map { it.manga } + recommendations.orEmpty() + similarManga.orEmpty())
         .filter { it.medium != "Novel" }
@@ -199,13 +207,13 @@ class ChapterDto(
         else -> 0L
     }
 
-    fun toSChapter(slug: String, scanlatorName: String? = null): SChapter = SChapter.create().apply {
-        url = "$slug/$id"
-        number = this@ChapterDto.number
-        name = title
-        scanlators = listOfNotNull(scanlatorName)
-        date?.let { dateUpload = dateUploadMillis() }
-    }
+    fun toSChapter(slug: String, scanlatorName: String? = null): SChapter = SChapter(
+        url = "$slug/$id",
+        name = title,
+        number = number,
+        scanlators = listOfNotNull(scanlatorName),
+        dateUpload = dateUploadMillis(),
+    )
 }
 
 @Serializable

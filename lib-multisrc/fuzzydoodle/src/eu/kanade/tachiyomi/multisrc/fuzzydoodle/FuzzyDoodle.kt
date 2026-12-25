@@ -11,6 +11,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.getUrlWithoutDomain
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -169,7 +170,7 @@ abstract class FuzzyDoodle : KeiSource() {
             description = details.selectFirst("div:has(> p#description)")?.let {
                 it.selectFirst("span.font-semibold")?.remove()
                 it.select("#show-more").remove()
-                it.text()
+                MarkdownDescription.Builder().description(it.text()).build()
             },
             altTitles = listOfNotNull(
                 details.selectFirst("div.flex > h1 + div > span.text-sm, div.flex > h2 + div > span.text-sm")?.text(),
@@ -192,7 +193,8 @@ abstract class FuzzyDoodle : KeiSource() {
 
         return when {
             listOf("ongoing", "مستمر", "en cours").any { contains(it, true) } -> SManga.Status.ONGOING
-            listOf("dropped", "cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
+            contains("dropped", true) -> SManga.Status.DROPPED
+            listOf("cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
             listOf("completed", "مكتمل", "terminé").any { contains(it, true) } -> SManga.Status.COMPLETED
             listOf("hiatus").any { contains(it, true) } -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN

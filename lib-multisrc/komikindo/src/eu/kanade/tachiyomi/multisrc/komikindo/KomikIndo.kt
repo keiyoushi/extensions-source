@@ -15,11 +15,11 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toTrackers
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -119,7 +119,7 @@ abstract class KomikIndo : KeiSource() {
                 SManga.ExtraInfo("Rilis", document.info("Rilis")),
                 SManga.ExtraInfo("Serialisasi", document.info("Serialisasi")),
             ),
-            trackers = parseTrackers(links.mapNotNull { it.url?.toHttpUrlOrNull() }),
+            trackers = links.map { it.url }.toTrackers(),
             // "481 rb orang", "1.9 jt orang"
             stats = SManga.Stats(views = document.info("Jumlah Pembaca")?.replace("rb", "K")?.replace("jt", "M")?.parseCount()),
             // Webtoons are said to read left to right
@@ -146,18 +146,6 @@ abstract class KomikIndo : KeiSource() {
         val votes = element.attr("title").substringBefore(' ').toIntOrNull()
         // A series nobody rated shows a 7
         return if (value == 7.0 && votes == null) null else SManga.Rating.of(value, max = 10, votes = votes)
-    }
-
-    private fun parseTrackers(links: List<HttpUrl>): SManga.Trackers {
-        fun id(site: String) = links.firstOrNull { it.host.removePrefix("www.") == site }?.pathSegments?.getOrNull(1)
-        return SManga.Trackers(
-            aniList = id("anilist.co"),
-            // Some are slugs
-            kitsu = id("kitsu.io")?.takeIf { it.toIntOrNull() != null },
-            mangaUpdates = id("mangaupdates.com")?.toLongOrNull(36)?.toString(),
-            myAnimeList = id("myanimelist.net"),
-            animePlanet = id("anime-planet.com"),
-        )
     }
 
     private fun parseChapters(document: Document) = document.select("#chapter_list li").map { element ->

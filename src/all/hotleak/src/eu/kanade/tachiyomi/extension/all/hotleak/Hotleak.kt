@@ -128,9 +128,8 @@ abstract class Hotleak :
             thumbnailUrl = document.selectFirst("img.model-thumbnail")?.absUrl("src"),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("meta[name=description]")?.attr("content"))
-                .field("Handle", handle)
-                .apply { counts.forEach { (label, count) -> field(label, count) } }
                 .build(),
+            extraInfo = listOf(SManga.ExtraInfo("Handle", handle)) + counts.map { (label, count) -> SManga.ExtraInfo(label, count) },
             contentRating = SManga.ContentRating.Adults,
         )
     }

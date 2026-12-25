@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -56,11 +57,14 @@ class SeriesDto(
         },
         description = MarkdownDescription.Builder()
             .description(description)
-            .field("Publisher", publisher)
-            .field("Staff", staff)
-            .field("Updates", updateSchedule)
-            .altTitles(alternativeTitles.splitList())
             .build(),
+        altTitles = alternativeTitles.splitList(),
+        originalLanguage = comicTypeLanguage(type),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Staff", staff),
+            SManga.ExtraInfo("Updates", updateSchedule),
+        ),
         genres = listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + genre.splitList() + tags.splitList(),
     )
 

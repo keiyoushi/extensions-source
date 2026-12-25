@@ -109,6 +109,10 @@ class Manga(
             SManga.ExtraInfo("Magazine", magazine),
         ),
         readingMode = if ("format:long_strip" in tags.orEmpty()) SManga.ReadingMode.LongStrip else null,
+        externalLinks = listOf(
+            SManga.ExternalLink("AniList", aniListId?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+        ),
         trackers = SManga.Trackers(aniList = aniListId, myAnimeList = malId),
         memo = buildJsonObject {
             relatedMangas?.also { put("relatedMangas", it.toJsonElement()) }
