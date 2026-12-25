@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "NexusScanlation"
-    versionCode = 8
+    versionCode = 9
     contentWarning = ContentWarning.NSFW
 
     source {
@@ -17,7 +17,7 @@ keiyoushi {
     deeplink {
         host("nexusscanlation.com")
         host("www.nexusscanlation.com")
-        path("/series/.*")
+        path("/series/..*")
     }
 }
 
