@@ -40,12 +40,12 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlin.uuid.Uuid
 
 @Source
 abstract class Toonsutra :
@@ -310,7 +310,7 @@ abstract class Toonsutra :
 
     private suspend fun signUpGuest(): Session {
         val deviceId = preferences.getString(PREF_DEVICE_ID, null)
-            ?: UUID.randomUUID().toString().also { preferences.edit().putString(PREF_DEVICE_ID, it).apply() }
+            ?: Uuid.random().toString().also { preferences.edit().putString(PREF_DEVICE_ID, it).apply() }
         val url = apiUrl.newBuilder().addPathSegments("v4.0/user/sign-up-guest-user").build()
         val tokens = client.post(url, Fetch.XHR, GuestRequestDto(deviceId).toJsonRequestBody()).parseAs<DataDto<GuestDataDto>>().data.tokens
         return Session(tokens.accessToken, tokens.oldApiAccessToken, tokens.refreshToken)

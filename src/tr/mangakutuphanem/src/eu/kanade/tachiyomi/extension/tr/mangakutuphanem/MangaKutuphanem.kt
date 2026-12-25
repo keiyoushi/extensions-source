@@ -30,11 +30,11 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
-import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 @Source
 abstract class MangaKutuphanem : KeiSource() {
@@ -173,7 +173,7 @@ abstract class MangaKutuphanem : KeiSource() {
 
     private val deviceId: String
         get() = preferences.getString(DEVICE_ID_PREF, null)
-            ?: UUID.randomUUID().toString().also { preferences.edit().putString(DEVICE_ID_PREF, it).apply() }
+            ?: Uuid.random().toString().also { preferences.edit().putString(DEVICE_ID_PREF, it).apply() }
 
     // Page signatures expire after a few hours and belong to the session that fetched them, and the app caches
     // page lists: an expired or refused page gets a fresh manifest, kept for the chapter's other pages so a long
