@@ -48,7 +48,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.apache.commons.text.StringSubstitutor
-import java.util.Locale
 
 @Source
 class Komga(
@@ -325,7 +324,7 @@ class Komga(
             fun addOptions(name: String, options: List<MultiSelectOption>?, appliesToBooks: Boolean = true, toCondition: (String) -> ConditionDto) {
                 if (!options.isNullOrEmpty()) add(MultiSelectFilter(name, options, appliesToBooks, toCondition))
             }
-            val status = listOf("Ongoing", "Ended", "Abandoned", "Hiatus").map { MultiSelectOption(it, it.uppercase(Locale.ROOT)) }
+            val status = listOf("Ongoing", "Ended", "Abandoned", "Hiatus").map { MultiSelectOption(it, it.uppercase()) }
             addOptions("Status", status, appliesToBooks = false) { ConditionDto(seriesStatus = OperatorDto("is", it)) }
             addOptions("Genres", filterData?.genres?.map(::MultiSelectOption), appliesToBooks = false) { ConditionDto(genre = OperatorDto("is", it)) }
             addOptions("Tags", filterData?.tags?.map(::MultiSelectOption)) { ConditionDto(tag = OperatorDto("is", it)) }

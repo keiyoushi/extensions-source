@@ -34,7 +34,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.parser.Parser
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.time.Instant
 
@@ -147,7 +146,7 @@ abstract class Seikowo : KeiSource() {
     }
 
     private fun statusTerm(entry: FeedEntryDto, metadata: SeriesMetadataDto): String? {
-        val normalizedStatus = metadata.status?.lowercase(Locale.ROOT)
+        val normalizedStatus = metadata.status?.lowercase()
         if (normalizedStatus != null) {
             if (normalizedStatus.contains("complete")) return "Status_Completed"
             if (normalizedStatus.contains("ongoing")) return "Status_Ongoing"
@@ -200,7 +199,7 @@ abstract class Seikowo : KeiSource() {
             .let { entries ->
                 when (sort) {
                     "published" -> entries.sortedByDescending { it.publishedAt }
-                    "title" -> entries.sortedBy { it.title.lowercase(Locale.ROOT) }
+                    "title" -> entries.sortedBy { it.title.lowercase() }
                     "popular" -> entries.sortedWith(
                         compareByDescending<CatalogueEntry> { it.commentsCount }
                             .thenByDescending { it.updatedAt },
@@ -372,7 +371,7 @@ abstract class Seikowo : KeiSource() {
     }
 
     private fun parseStatus(status: String?): SManga.Status {
-        val normalized = status?.lowercase(Locale.ROOT) ?: return SManga.Status.UNKNOWN
+        val normalized = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
             "complete" in normalized -> SManga.Status.COMPLETED
             "ongoing" in normalized -> SManga.Status.ONGOING
@@ -513,8 +512,8 @@ abstract class Seikowo : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement = fetchCatalogueEntries()
         .flatMap { it.genres }
-        .distinctBy { it.lowercase(Locale.ROOT) }
-        .sortedBy { it.lowercase(Locale.ROOT) }
+        .distinctBy { it.lowercase() }
+        .sortedBy { it.lowercase() }
         .toJsonElement()
 
     override fun getFilterList(data: JsonElement?): FilterList {

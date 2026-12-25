@@ -159,7 +159,7 @@ internal fun ChapterSummary.toSChapter(): SChapter = SChapter.create().apply {
 
 internal fun PageInfo.toPage(index: Int): Page = Page(index, imageUrl = url)
 
-private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING
     "finished" -> SManga.Status.COMPLETED
     "hiatus" -> SManga.Status.ON_HIATUS

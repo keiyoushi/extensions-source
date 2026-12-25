@@ -82,7 +82,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
     ): String = "$baseUrl/biblioteca"
         .toHttpUrl()
         .newBuilder()
-        .addQueryParameter("title", title.lowercase(Locale.ROOT))
+        .addQueryParameter("title", title.lowercase())
         .apply { type?.let { addQueryParameter("type", it) } }
         .build()
         .toString()

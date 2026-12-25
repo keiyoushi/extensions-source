@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.en.multporn
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import java.util.Locale
 
 const val LATEST_DEFAULT_SORT_BY_FILTER_STATE = 3
 const val POPULAR_DEFAULT_SORT_BY_FILTER_STATE = 0
@@ -41,7 +40,7 @@ open class TextSearchFilter(name: String, val uri: String) : Filter.Text(name) {
         get() = state.split(",").filter { it.isNotEmpty() }.map {
             nonAlphanumericRegex.replace(it, " ").trim()
                 .replace(whitespaceRegex, "_")
-                .lowercase(Locale.ROOT)
+                .lowercase()
         }.distinct()
 }
 

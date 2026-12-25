@@ -15,7 +15,6 @@ import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Element
-import java.util.Locale
 
 @Source
 abstract class MangaPill : KeiSource() {
@@ -77,8 +76,8 @@ abstract class MangaPill : KeiSource() {
     }
 
     private fun parseStatus(element: String): SManga.Status = when {
-        element.lowercase(Locale.ENGLISH).contains("publishing") -> SManga.Status.ONGOING
-        element.lowercase(Locale.ENGLISH).contains("finished") -> SManga.Status.COMPLETED
+        element.lowercase().contains("publishing") -> SManga.Status.ONGOING
+        element.lowercase().contains("finished") -> SManga.Status.COMPLETED
         else -> SManga.Status.UNKNOWN
     }
 

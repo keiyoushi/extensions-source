@@ -127,13 +127,13 @@ abstract class LectorTmoUnoriginal : KeiSource() {
         thumbnailUrl = selectFirst("main section img")?.absUrl("src")
 
         val badges = select("main div:has(> h1) > div:first-child > span").map { it.text() }
-        status = badges.firstNotNullOfOrNull { statuses[it.lowercase(Locale.ROOT)] } ?: SManga.Status.UNKNOWN
+        status = badges.firstNotNullOfOrNull { statuses[it.lowercase()] } ?: SManga.Status.UNKNOWN
         genres = (
-            badges.filter { it.lowercase(Locale.ROOT) !in statuses } +
+            badges.filter { it.lowercase() !in statuses } +
                 select("main div:has(> h1) ~ div a[href*=/manga-genre/]").map { it.text() }
             )
 
-        originalLanguage = comicTypeLanguage(badges.firstOrNull()?.lowercase(Locale.ROOT))
+        originalLanguage = comicTypeLanguage(badges.firstOrNull()?.lowercase())
 
         val synopsis = selectFirst("main h2:contains(Sinopsis) + div")
         description = (synopsis?.selectFirst("[data-syn-full]") ?: synopsis)

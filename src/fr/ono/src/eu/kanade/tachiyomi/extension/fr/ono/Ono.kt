@@ -31,7 +31,6 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.util.Locale
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
@@ -210,7 +209,7 @@ abstract class Ono :
             ).joinToString("\n\n").ifBlank { null }
             genres = (series.genres.map { it.label } + series.tags.map { it.label })
                 .mapNotNull { it.trim().takeIf { g -> g.isNotEmpty() } }
-                .map { it.replaceFirstChar { c -> c.titlecase(Locale.FRENCH) } }
+                .map { it.replaceFirstChar { c -> c.titlecase() } }
             status = parseStatus(series.publicationStatus)
             setUrlWithoutDomain("/$path/${series.slug}")
         }

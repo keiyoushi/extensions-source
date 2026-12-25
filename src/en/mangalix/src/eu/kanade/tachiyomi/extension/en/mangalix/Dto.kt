@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.en.mangalix
 
 import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -60,7 +59,7 @@ internal fun String?.toMangaTimestamp(): Long = this?.let { value ->
 } ?: 0L
 
 private fun String.toMangaStatus(): SManga.Status = when (
-    lowercase(Locale.ROOT)
+    lowercase()
         .trim()
         .replace("-", " ")
         .replace(Regex("""\s+"""), " ")
