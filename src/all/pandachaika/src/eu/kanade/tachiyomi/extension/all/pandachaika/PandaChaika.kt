@@ -26,7 +26,6 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.buffer
-import java.lang.String.CASE_INSENSITIVE_ORDER
 
 @Source
 abstract class PandaChaika : KeiSource() {
@@ -243,7 +242,7 @@ abstract class PandaChaika : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val url = "$baseUrl${chapter.url}/download/"
         val dir = client.zipDirectory(url, headers)
-        return dir.entries.sortedWith(compareBy(CASE_INSENSITIVE_ORDER) { it.name }).mapIndexed { index, entry ->
+        return dir.entries.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).mapIndexed { index, entry ->
             val data = ImageRequest(
                 url,
                 entry.name,

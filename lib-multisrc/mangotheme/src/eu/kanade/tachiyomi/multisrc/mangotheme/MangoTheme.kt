@@ -36,6 +36,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.IOException
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.time.Clock
 
@@ -349,7 +350,7 @@ abstract class MangoTheme :
             return
         }
 
-        Thread {
+        thread {
             val token = login(email, password)
             if (token.isNotEmpty()) {
                 Handler(Looper.getMainLooper()).post {
@@ -360,7 +361,7 @@ abstract class MangoTheme :
                     ).show()
                 }
             }
-        }.start()
+        }
     }
 
     private fun Request.requiresAuthorization(): Boolean {

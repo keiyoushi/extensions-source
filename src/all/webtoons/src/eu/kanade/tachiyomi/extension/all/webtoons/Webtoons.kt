@@ -37,8 +37,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.net.SocketException
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.io.encoding.Base64
@@ -402,11 +400,12 @@ abstract class Webtoons :
             }
         }
 
-        val numberFormatter = DecimalFormat("#.##", DecimalFormatSymbols.getInstance(Locale.ROOT))
         return chapters.map { episode ->
+            // Adding a season's offset can drift as a Double (3.3000000000000003)
+            val number = (round(episode.chapterNumber * 100) / 100).toString().removeSuffix(".0")
             SChapter(
                 url = episode.viewerLink,
-                name = "${Parser.unescapeEntities(episode.episodeTitle, false)} (ch. ${numberFormatter.format(episode.chapterNumber)})",
+                name = "${Parser.unescapeEntities(episode.episodeTitle, false)} (ch. $number)",
                 number = episode.chapterNumber,
                 dateUpload = episode.exposureDateMillis,
                 thumbnail = episode.thumbnail?.let { SChapter.Thumbnail("$THUMBNAIL_HOST$it?type=f160_151", 160.0 / 151) },
