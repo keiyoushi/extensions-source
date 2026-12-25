@@ -111,6 +111,7 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 | Dates                           | `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime`                     | [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt)                                       |
 | Descriptions (Markdown)         | `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars`                        | [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt)                               |
 | Manga language tags             | `languageTag`, `comicTypeLanguage`, `toMangaLanguage`                                               | [`utils/Language.kt`](core/src/main/kotlin/keiyoushi/utils/Language.kt)                               |
+| Tracker ids from links          | `toTrackers`                                                                                        | [`utils/Trackers.kt`](core/src/main/kotlin/keiyoushi/utils/Trackers.kt)                               |
 | View, like and follower counts  | `parseCount`                                                                                        | [`utils/Count.kt`](core/src/main/kotlin/keiyoushi/utils/Count.kt)                                     |
 | Legacy stored paths             | `getUrlWithoutDomain`                                                                               | [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt) |
 | Filters                         | `firstInstance`, `firstInstanceOrNull`                                                              | [`utils/Collections.kt`](core/src/main/kotlin/keiyoushi/utils/Collections.kt)                         |
@@ -292,7 +293,8 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`) and keep
     any rating genre tags ([older apps](#apps-without-tachiyomix-17)).
   - If the source links the manga to trackers, set `SManga.trackers` to each tracker's id for it
-    (`SManga.Trackers(myAnimeList = "21")`), the id as the tracker's API uses it ([older apps](#apps-without-tachiyomix-17)).
+    (`SManga.Trackers(myAnimeList = "21")`), the id as the tracker's API uses it, or `links.toTrackers()` when the
+    source gives links ([older apps](#apps-without-tachiyomix-17)).
   - If the source has a wide header image, set `SManga.banner` to its URL ([older apps](#apps-without-tachiyomix-17)).
   - If the source states how its entries read, set `SManga.readingMode` (`RightToLeft`, `LeftToRight` or
     `LongStrip`). Leave it `null` when the source doesn't say ([older apps](#apps-without-tachiyomix-17)).
