@@ -228,7 +228,7 @@ abstract class MangaReader : KeiSource() {
 
         val ajaxHeaders = headersBuilder()
             .add("Accept", "application/json, text/javascript, */*; q=0.01")
-            .set("Referer", URLEncoder.encode(baseUrl + chapter.url.substringBeforeLast("#"), "utf-8"))
+            .set("Referer", URLEncoder.encode(baseUrl + chapter.url.substringBeforeLast("#"), Charsets.UTF_8.name()))
             .add("X-Requested-With", "XMLHttpRequest")
             .build()
 

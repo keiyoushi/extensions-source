@@ -159,7 +159,7 @@ abstract class DuckScans : KeiSource() {
         get() = baseUrl.toHttpUrl().newBuilder().addPathSegment("api").build()
 
     private fun pageNumber(path: String): Long {
-        val name = URLDecoder.decode(path.substringBefore('?').substringAfterLast('/'), "UTF-8").substringBeforeLast('.')
+        val name = URLDecoder.decode(path.substringBefore('?').substringAfterLast('/'), Charsets.UTF_8.name()).substringBeforeLast('.')
         val number = TRAILING_NUMBER_REGEX.find(name)?.groupValues?.get(1) ?: NUMBER_REGEX.findAll(name).lastOrNull()?.value
         return number?.toLongOrNull() ?: 0L
     }

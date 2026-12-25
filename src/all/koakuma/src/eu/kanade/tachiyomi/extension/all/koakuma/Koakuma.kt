@@ -122,7 +122,7 @@ abstract class Koakuma :
                 addPathSegment("browse")
                 val q = terms + excludedTags.map { "-tag:\"$it\"" }
                 // written as the site writes it, which it redirects other forms to
-                if (q.isNotEmpty()) addEncodedQueryParameter("q", URLEncoder.encode(q.joinToString(" "), "UTF-8").replace("%3A", ":").replace("%24", "$"))
+                if (q.isNotEmpty()) addEncodedQueryParameter("q", URLEncoder.encode(q.joinToString(" "), Charsets.UTF_8.name()).replace("%3A", ":").replace("%24", "$"))
                 // the site redirects its default sort away: best for words, newest for tags alone or no query
                 val words = query.isNotEmpty() && query.toSearchTerm() == query && query.replace(QUOTED_REGEX, "\"\"").split(' ').any { ':' !in it }
                 if (sort != (if (words) "best" else "newest") && (q.isNotEmpty() || sort != "best")) addQueryParameter("sort", sort)

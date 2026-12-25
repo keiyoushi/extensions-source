@@ -162,7 +162,7 @@ abstract class PeachBL : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/webtoon/", Fetch.DOCUMENT).asJsoup()
         .select("button.rf-chip[data-slug]")
-        .associate { it.ownText() to URLDecoder.decode(it.attr("data-slug"), "UTF-8") }
+        .associate { it.ownText() to URLDecoder.decode(it.attr("data-slug"), Charsets.UTF_8.name()) }
         .toJsonElement()
 
     override fun getFilterList(data: JsonElement?) = FilterList(

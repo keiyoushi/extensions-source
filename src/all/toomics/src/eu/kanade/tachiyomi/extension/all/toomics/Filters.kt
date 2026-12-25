@@ -30,5 +30,5 @@ class Tag(
     @SerialName("tag_idx") val id: String,
     @SerialName("name") private val encodedName: String,
 ) {
-    val name: String get() = URLDecoder.decode(encodedName, "UTF-8")
+    val name: String get() = URLDecoder.decode(encodedName, Charsets.UTF_8.name())
 }

@@ -292,7 +292,7 @@ abstract class Manhuaren :
         add("X-Yq-Yqpp", yqpp.toString())
     }
 
-    private fun urlEncode(str: String?): String = URLEncoder.encode(str ?: "", "UTF-8")
+    private fun urlEncode(str: String?): String = URLEncoder.encode(str ?: "", Charsets.UTF_8.name())
         .replace("+", "%20")
         .replace("%7E", "~")
         .replace("*", "%2A")

@@ -182,7 +182,7 @@ abstract class Alphapolis :
     private fun xsrfToken(): String? {
         val cookies = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
         return cookies.firstOrNull { it.name == "XSRF-TOKEN" }?.value?.let {
-            URLDecoder.decode(it, "UTF-8")
+            URLDecoder.decode(it, Charsets.UTF_8.name())
         }
     }
 

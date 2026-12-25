@@ -234,7 +234,7 @@ abstract class PoseidonScans :
             val title = element.selectFirst("h2")?.text()!!
 
             val thumbnailUrlPath = element.selectFirst("img[alt]")?.attr("srcset")?.substringBefore(" ")?.let {
-                URLDecoder.decode(it, "UTF-8").substringAfter("url=").substringBefore("&")
+                URLDecoder.decode(it, Charsets.UTF_8.name()).substringAfter("url=").substringBefore("&")
             }
 
             SManga.create().apply {

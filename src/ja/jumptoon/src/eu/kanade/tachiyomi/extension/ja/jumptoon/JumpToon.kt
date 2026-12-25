@@ -174,7 +174,7 @@ abstract class JumpToon :
 
     private suspend fun getToken(): String? = tokenMutex.withLock {
         val cookie = client.cookieJar.loadForRequest(baseUrl.toHttpUrl()).firstOrNull { it.name == "session" } ?: return null
-        val refreshToken = URLDecoder.decode(cookie.value, "UTF-8").parseAs<SessionCookie>().refreshToken
+        val refreshToken = URLDecoder.decode(cookie.value, Charsets.UTF_8.name()).parseAs<SessionCookie>().refreshToken
         if (refreshToken == tokenSource && Clock.System.now().toEpochMilliseconds() < tokenExpires) return token
 
         val url = "https://securetoken.googleapis.com/v1/token".toHttpUrl().newBuilder()

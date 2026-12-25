@@ -189,7 +189,7 @@ abstract class Cartoon18 :
             val name = btn.text().trim()
             if (name.isEmpty() || href.isEmpty()) return@mapNotNull null
             val value = runCatching {
-                URLDecoder.decode(href.substringAfterLast('/'), "UTF-8")
+                URLDecoder.decode(href.substringAfterLast('/'), Charsets.UTF_8.name())
             }.getOrDefault(href.substringAfterLast('/'))
             KeywordDto(name, value)
         }
