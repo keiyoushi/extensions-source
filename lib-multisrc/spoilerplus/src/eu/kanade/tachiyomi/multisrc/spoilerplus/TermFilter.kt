@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.ja.spoilerplus
+package eu.kanade.tachiyomi.multisrc.spoilerplus
 
 import eu.kanade.tachiyomi.source.model.Filter
 
