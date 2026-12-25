@@ -36,7 +36,6 @@ import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -303,7 +302,7 @@ abstract class BiliManga :
 
     private fun String.toHalfWidthDigits() = map { if (it in '０'..'９') it - 65248 else it }.joinToString("")
 
-    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
 
     companion object {
         private val NEWLINE_REGEX = Regex("(?:\n\r\n)+")

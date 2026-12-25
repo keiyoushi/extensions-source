@@ -28,7 +28,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
@@ -182,7 +181,7 @@ abstract class Komiwa : KeiSource() {
         return pages.mapIndexed { index, url -> Page(index, imageUrl = url) }
     }
 
-    private fun pixel() = WebResourceResponse("image/gif", null, ByteArrayInputStream(PIXEL))
+    private fun pixel() = WebResourceResponse("image/gif", null, PIXEL.inputStream())
 
     override val supportsFilterFetching = true
 

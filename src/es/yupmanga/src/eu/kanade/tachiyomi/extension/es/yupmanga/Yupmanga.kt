@@ -30,7 +30,6 @@ import okhttp3.OkHttpClient
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
@@ -265,7 +264,7 @@ abstract class Yupmanga : KeiSource() {
                     if (request.isForMainFrame || request.url.host == null) {
                         null
                     } else {
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
                 webMessageBridge(bridge, setOf(baseUrl)) { resolve(it) }

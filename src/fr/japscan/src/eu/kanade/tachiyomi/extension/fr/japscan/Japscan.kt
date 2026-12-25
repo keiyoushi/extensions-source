@@ -43,7 +43,6 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
@@ -455,7 +454,7 @@ abstract class Japscan :
                         null
                     } else {
                         // A null body keeps some WebView builds pending, stalling the capture
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
 
