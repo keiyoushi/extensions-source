@@ -1,0 +1,56 @@
+name: APK moderator
+
+on:
+  issues:
+    types: [ opened, edited ]
+  # Never check out or run anything from the comment here.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [ created, edited ]
+
+permissions: {}
+
+jobs:
+  remove:
+    name: Remove shared builds
+    if: >-
+      github.repository == 'keiyoushi/extensions-source'
+      && !github.event.issue.pull_request
+      && (github.event.comment || github.event.issue).user.type != 'Bot'
+      && !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), (github.event.comment || github.event.issue).author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # Delete comments, edit issues, post the warning
+    steps:
+      - name: Check for APKs, archives and file hosts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          COMMENT: ${{ github.event.comment.id }}
+          AUTHOR: ${{ (github.event.comment || github.event.issue).user.login }}
+          BODY: ${{ (github.event.comment || github.event.issue).body }}
+        run: |
+          url='[^][\s<>()"]'
+          files="[^][\s<>()\"/]+/$url*\.(apk|apks|apkm|xapk)\b|github\.com/$url*/files/$url*\.(zip|7z|rar|tar|gz|tgz|jar)\b"
+          hosts='([a-z0-9-]+\.)*(drive\.google\.com|drive\.usercontent\.google\.com|mega\.nz|mediafire\.com|gofile\.io|dropbox\.com|1drv\.ms|onedrive\.live\.com|pixeldrain\.com|wetransfer\.com|we\.tl|workupload\.com)/'
+          export LINKS="https?://(?!(github|raw\.githubusercontent)\.com/keiyoushi/extensions/)($files|$hosts)$url*"
+
+          if ! grep -qiP "$LINKS" <<< "$BODY"; then
+            exit 0
+          fi
+
+          if [ -n "$COMMENT" ]; then
+            what="Your comment was removed"
+            gh api --method DELETE "repos/$REPO/issues/comments/$COMMENT"
+          else
+            what="The link was removed from this issue"
+            perl -pe 's~$ENV{LINKS}~removed~gi' <<< "$BODY" > body.md
+            gh api --silent --method PATCH "repos/$REPO/issues/$ISSUE" -F body=@body.md
+          fi
+
+          gh api --silent "repos/$REPO/issues/$ISSUE/comments" -f body="@$AUTHOR $what: don't share APKs, archives or file host links here. To share a test build, link the pull request's CI run. Attach logs as \`.txt\` and recordings directly.
+
+          > [!WARNING]
+          > An APK that Keiyoushi didn't distribute can run any code on your device. If you installed one from this issue, uninstall it.
+          > CI builds of pull requests aren't reviewed either: only install one if you trust its author or have read the code."
