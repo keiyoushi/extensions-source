@@ -10,7 +10,9 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -136,9 +138,21 @@ abstract class MangaPoisk : KeiSource() {
 
                     SManga.create().apply {
                         url = mangaSlug
-                        title = infoElement.selectFirst(".text-base span")?.text() ?: ""
+                        title = infoElement.selectFirst(".text-base span")!!.text()
                         genres = infoElement.select("span:contains(Жанр:) a").map { it.text() }
-                        description = infoElement.select(".manga-description").text()
+                        altTitles = listOfNotNull(
+                            infoElement.selectFirst(".text-base span + span")?.text(),
+                            infoElement.selectFirst("h2")?.text(),
+                        ).flatMap { it.split("/") }
+                        rating = SManga.Rating.of(
+                            infoElement.selectFirst("b:has(+ small:contains(голосов))")?.text()?.toDoubleOrNull()?.takeIf { it > 0 },
+                            5,
+                            infoElement.selectFirst("small:contains(голосов) span")?.text()?.parseCount(),
+                        )
+                        extraInfo = listOf(SManga.ExtraInfo("Год", infoElement.selectFirst("a[href^=/year/]")?.text()))
+                        description = MarkdownDescription.Builder()
+                            .description(infoElement.selectFirst(".manga-description"))
+                            .build()
                         status = parseStatus(infoElement.selectFirst("span:contains(Статус:)")?.text() ?: "")
                         thumbnailUrl = infoElement.selectFirst("img.w-full")?.attr("abs:src")
                     }
