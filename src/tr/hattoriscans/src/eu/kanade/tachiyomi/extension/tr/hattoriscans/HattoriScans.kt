@@ -19,6 +19,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
+import keiyoushi.utils.writeIntBigEndian
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
@@ -29,7 +30,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.nio.ByteBuffer
 import java.text.Collator
 import java.util.Locale
 import kotlin.experimental.xor
@@ -161,11 +161,10 @@ abstract class HattoriScans : KeiSource() {
         val encrypted = data.copyOfRange(16, data.size)
 
         val block = key + salt + ByteArray(4)
-        val counter = ByteBuffer.wrap(block)
         val decrypted = ByteArray(encrypted.size)
 
         for (offset in encrypted.indices step 32) {
-            counter.putInt(block.size - 4, offset / 32)
+            block.writeIntBigEndian(block.size - 4, offset / 32)
             val stream = block.sha256()
 
             for (i in 0 until minOf(32, encrypted.size - offset)) {

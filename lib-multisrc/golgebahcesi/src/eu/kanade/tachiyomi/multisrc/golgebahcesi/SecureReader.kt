@@ -5,12 +5,12 @@ import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.hmacSha256
+import keiyoushi.utils.readLongBigEndian
 import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.writeIntBigEndian
 import keiyoushi.utils.xor
 import kotlinx.serialization.json.JsonPrimitive
-import java.nio.ByteBuffer
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
@@ -109,7 +109,7 @@ private class WasmMemory(private val wasm: ByteArray) {
 internal fun solveProof(nonce: String, bits: Int): String {
     if (bits <= 0) return ""
     var counter = 0L
-    while (ByteBuffer.wrap("$nonce:$counter".sha256()).long.countLeadingZeroBits() < bits) {
+    while ("$nonce:$counter".sha256().readLongBigEndian(0).countLeadingZeroBits() < bits) {
         counter++
     }
     return counter.toString()
