@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Toonkor"
-    versionCode = 14
+    versionCode = 15
     contentWarning = ContentWarning.MIXED
 
     deeplink {
@@ -17,8 +17,8 @@ keiyoushi {
         lang = "ko"
         baseUrl {
             mirrors(
-                "툰코" to "https://009.toonkor.net",
-                "펀비" to "https://009.funbe.org",
+                "툰코" to "https://019.toonkor.net",
+                "펀비" to "https://019.funbe.org",
             )
         }
     }
