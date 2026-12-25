@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.ko.lezhincomics
+package eu.kanade.tachiyomi.multisrc.lezhincomics
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
