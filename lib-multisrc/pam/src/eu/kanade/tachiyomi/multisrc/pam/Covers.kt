@@ -71,7 +71,7 @@ internal class Covers(
 
     private suspend fun fetch(batch: Map<String, CompletableDeferred<Cover>>) {
         dir.mkdirs()
-        val bridge = "k" + ByteArray(8).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+        val bridge = "k" + ByteArray(8).also(SecureRandom()::nextBytes).toHexString()
         val script = "(${javaClass.getResource("/assets/covers.js")!!.readText()})(\"$bridge\", ${batch.keys.toList().toJsonString()})"
         val origin = baseUrl.toHttpUrl().let { "${it.scheme}://${it.host}" }
         runWebView<Unit>(timeout = BATCH_TIMEOUT) {
