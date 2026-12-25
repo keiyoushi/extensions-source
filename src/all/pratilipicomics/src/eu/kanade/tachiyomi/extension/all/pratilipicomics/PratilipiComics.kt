@@ -245,7 +245,7 @@ abstract class PratilipiComics :
             key = PREF_USER_ACCESS_TOKEN
             title = "Pratilipi Access Token (optional)"
             dialogTitle = "Pratilipi Access Token"
-            dialogMessage = "Optional user-authorized Pratilipi access token for reading eligible episodes via the Android reader API. Leave blank to use email/password login or guest web mode."
+            dialogMessage = "Sign in at english.pratilipi.com (or hindi.pratilipi.com), open DevTools → Storage/Application → Cookies, and copy the access_token cookie value. Leave blank to use email/password login or guest web mode (first 3 episodes)."
             summary = tokenSummary(preferences.getString(PREF_USER_ACCESS_TOKEN, null))
             setOnBindEditTextListener {
                 it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
