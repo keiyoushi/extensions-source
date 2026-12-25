@@ -15,6 +15,17 @@ private val ENGLISH_LANGUAGE_TAGS by lazy {
  */
 fun languageTag(englishName: String): String? = ENGLISH_LANGUAGE_TAGS[englishName.trim().lowercase()]
 
+/**
+ * The language a comic type implies (`"Manhwa"` → `"ko"`, any case), for `SManga.originalLanguage`.
+ * Returns `null` for a type that implies none, or for no type at all.
+ */
+fun comicTypeLanguage(type: String?): String? = when (type?.trim()?.lowercase()) {
+    "manga" -> "ja"
+    "manhwa", "manwha" -> "ko"
+    "manhua" -> "zh"
+    else -> null
+}
+
 /** The `SManga.language` of a manga in these languages: the one tag, `"mul"` for several, `null` for none. */
 fun Iterable<String>.toMangaLanguage(): String? = distinct().let {
     when (it.size) {

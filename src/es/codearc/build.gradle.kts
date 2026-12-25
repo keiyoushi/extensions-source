@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Code Arc Mangas"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.NSFW
 
     source {

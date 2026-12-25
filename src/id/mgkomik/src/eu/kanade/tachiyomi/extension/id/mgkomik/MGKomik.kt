@@ -91,14 +91,14 @@ abstract class MGKomik : KeiSource() {
             artist = info["Artist"],
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".info-syn .syn-body"))
-                .rating(
-                    document.selectFirst("#rateAvg")?.text()?.toDoubleOrNull(),
-                    max = 5,
-                    votes = document.selectFirst("#rateVotes")?.text()?.substringBefore(" ")?.toIntOrNull(),
-                )
-                .field("Rilis", info["Rilis"])
-                .altTitles(document.select(".info-alts li").map { it.text() })
                 .build(),
+            rating = SManga.Rating.of(
+                document.selectFirst("#rateAvg")?.text()?.toDoubleOrNull(),
+                max = 5,
+                votes = document.selectFirst("#rateVotes")?.text()?.substringBefore(" ")?.toIntOrNull(),
+            ),
+            extraInfo = listOf(SManga.ExtraInfo("Rilis", info["Rilis"])),
+            altTitles = document.select(".info-alts li").map { it.text() },
             genres = document.select(".d-genres a.chip").map { it.text() },
             status = when (document.selectFirst(".d-badges [class*=st-txt-]")?.text()?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
@@ -114,7 +114,7 @@ abstract class MGKomik : KeiSource() {
         SChapter(
             url = link.absUrl("href").toHttpUrl().encodedPath,
             name = link.selectFirst(".ch-name")!!.text(),
-            chapterNumber = item.attr("data-n").toFloatOrNull() ?: -1f,
+            number = item.attr("data-n").toDoubleOrNull() ?: Double.NaN,
             dateUpload = Instant.tryParse(link.selectFirst("time")?.attr("datetime")),
         )
     }

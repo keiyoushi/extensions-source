@@ -120,7 +120,7 @@ abstract class Toptoon :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_LOCKED_PREF
             title = "Show locked episodes"
-            summary = "Episodes that need coins or a membership, marked 🔒"
+            summary = "Episodes that need coins or a membership are shown as locked."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

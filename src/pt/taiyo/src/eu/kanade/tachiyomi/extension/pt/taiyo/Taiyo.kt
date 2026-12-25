@@ -211,8 +211,8 @@ abstract class Taiyo : KeiSource() {
 
             description = MarkdownDescription.Builder()
                 .description(synopsisText)
-                .altTitles(altTitles)
                 .build()
+            this.altTitles = altTitles
         }
     }
 
@@ -237,7 +237,8 @@ abstract class Taiyo : KeiSource() {
                         .filter { !it.isExternal && it.language.equals("pt_br", ignoreCase = true) }
                         .map {
                             SChapter.create().apply {
-                                chapterNumber = it.number
+                                number = it.number
+                                volume = it.volume?.toIntOrNull()
                                 name = buildString {
                                     it.volume?.takeIf { v -> v.isNotBlank() }?.let { v -> append("Vol.$v ") }
                                     append("Cap.${it.number.toString().removeSuffix(".0")}")
@@ -256,7 +257,7 @@ abstract class Taiyo : KeiSource() {
             } while (hasNext)
         }
 
-        return chapters.sortedByDescending { it.chapterNumber }
+        return chapters.sortedByDescending { it.number!! }
     }
 
     // =============================== Pages ================================

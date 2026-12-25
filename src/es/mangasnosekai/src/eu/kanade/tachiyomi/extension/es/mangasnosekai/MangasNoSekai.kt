@@ -105,7 +105,7 @@ abstract class MangasNoSekai : MadaraNoAjax() {
         return SChapter(
             url = baseUrl.toHttpUrl().resolve(url)!!.encodedPath.removeSuffix("/"),
             name = if (nameExtend.isEmpty()) name else "$name - $nameExtend",
-            chapterNumber = number.toFloat(),
+            number = number.toDouble(),
             dateUpload = parseChapterDate(dateElement.selectFirst("a.c-new-tag")?.attrOrNull("title") ?: dateElement.wholeText()),
         )
     }

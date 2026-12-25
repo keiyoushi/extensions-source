@@ -54,13 +54,15 @@ class Product(
         description = MarkdownDescription.Builder()
             .description(headline?.let { Jsoup.parseBodyFragment(it).body() })
             .description(detail?.introduction?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("角色設定", info?.characterSetting)
-            .field("機械設定", info?.mechanicalSetting)
-            .field("攝影", info?.photographer)
-            .field("監製", info?.producer)
-            .field("譯者", info?.translator)
-            .field("出版社", publisher?.text)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("角色設定", info?.characterSetting),
+            SManga.ExtraInfo("機械設定", info?.mechanicalSetting),
+            SManga.ExtraInfo("攝影", info?.photographer),
+            SManga.ExtraInfo("監製", info?.producer),
+            SManga.ExtraInfo("譯者", info?.translator),
+            SManga.ExtraInfo("出版社", publisher?.text),
+        )
         if (!isSeries) {
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
@@ -130,7 +132,7 @@ class Episode(
     @SerialName("is_owned") private val isOwned: Boolean,
 ) {
     fun toSChapter() = bookChapter(id, name, seriesName, isOwned, isPreview == 1).apply {
-        episode?.toFloatOrNull()?.let { chapterNumber = it }
+        episode?.toDoubleOrNull()?.let { number = it }
         dateUpload = DATE_TIME_FORMAT.tryParseDateTime(sellDate, TAIPEI)
     }
 }
@@ -143,11 +145,8 @@ private val SELL_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy年M月d日")
 private fun bookChapter(id: Int, name: String, seriesName: String?, isOwned: Boolean, isPreview: Boolean) = SChapter.create().apply {
     url = "/product/$id"
     val shortName = seriesName?.takeIf(String::isNotEmpty)?.let { name.removePrefix(it).trim() }?.ifEmpty { null } ?: name
-    this.name = when {
-        isOwned -> shortName
-        isPreview -> "🔒 (Preview) $shortName"
-        else -> "🔒 $shortName"
-    }
+    this.name = if (isPreview && !isOwned) "(Preview) $shortName" else shortName
+    if (!isOwned) contentAccess = SChapter.ContentAccess.Locked
     val viewer = when {
         isOwned -> "read"
         isPreview -> "trial"

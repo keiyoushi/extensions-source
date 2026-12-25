@@ -72,6 +72,10 @@ class SortFilter :
 
 class ReverseFilter : Filter.CheckBox("Invertir orden")
 
+class ScanFilter(private val scans: List<ScanDto>) : Filter.Select<String>("Scan", arrayOf("Todos") + scans.map { it.name }) {
+    val selected get() = scans.getOrNull(state - 1)?.slug
+}
+
 class GenreCheckBox(name: String) : Filter.CheckBox(name)
 
 class GenreFilter : Filter.Group<GenreCheckBox>("Géneros", GENRES.map(::GenreCheckBox))
@@ -80,7 +84,6 @@ private val GENRES = listOf(
     "Acción",
     "Artes Marciales",
     "Aventuras",
-    "Carreras",
     "Ciencia Ficción",
     "Comedia",
     "Demencia",

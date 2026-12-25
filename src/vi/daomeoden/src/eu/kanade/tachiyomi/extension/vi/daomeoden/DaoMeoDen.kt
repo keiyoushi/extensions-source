@@ -165,7 +165,7 @@ abstract class DaoMeoDen : KeiSource() {
                         .parseAs<ChapterListResponse>()
                         .data
                         .map { it.toSChapter() }
-                        .sortedByDescending { it.chapterNumber }
+                        .sortedByDescending { it.number!! }
                 } else {
                     chapters
                 }

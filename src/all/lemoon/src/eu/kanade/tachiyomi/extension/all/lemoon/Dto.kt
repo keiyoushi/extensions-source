@@ -60,8 +60,9 @@ class ComicDetailsDto(
         author = comic.createdBy.profile?.displayName
         description = MarkdownDescription.Builder()
             .description(this@ComicDetailsDto.description)
-            .field("Language", Locale.forLanguageTag(locale).getDisplayLanguage(Locale.ENGLISH))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Language", Locale.forLanguageTag(locale).getDisplayLanguage(Locale.ENGLISH)))
+        language = locale
         genres = comic.categories.map { genreName(it) }
         status = when (this@ComicDetailsDto.status) {
             "published" -> SManga.Status.ONGOING
@@ -103,8 +104,9 @@ class EpisodeDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = "/series/$comicId/$publicId"
-        name = if (isLocked || isMemberLocked || isMature) "🔒 $title" else title
-        chapterNumber = position.toFloat()
+        name = title
+        number = position.toDouble()
+        contentAccess = if (isLocked || isMemberLocked || isMature) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("locked", isLocked || isMemberLocked)

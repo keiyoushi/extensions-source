@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.io.IOException
-import java.util.UUID.randomUUID
+import kotlin.uuid.Uuid
 
 @Source
 abstract class ReaderStore :
@@ -144,7 +144,7 @@ abstract class ReaderStore :
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = coroutineScope {
         val token = tokenResponse(chapter).token
-        val nmr = randomUUID().toString()
+        val nmr = Uuid.random().toString()
         val viewerHeaders = headersBuilder()
             .set(HEADER_NMR, nmr)
             .set(HEADER_TOKEN, token.authToken)

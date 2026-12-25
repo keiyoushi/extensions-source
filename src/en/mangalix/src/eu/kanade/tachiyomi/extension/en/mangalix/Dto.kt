@@ -70,6 +70,7 @@ private fun String.toMangaStatus(): SManga.Status = when (
     "ongoing", "publishing", "releasing", "active" -> SManga.Status.ONGOING
     "completed", "complete", "finished" -> SManga.Status.COMPLETED
     "hiatus", "on hiatus", "paused" -> SManga.Status.ON_HIATUS
-    "cancelled", "canceled", "dropped", "axed", "discontinued" -> SManga.Status.CANCELLED
+    "cancelled", "canceled", "axed", "discontinued" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }

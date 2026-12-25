@@ -42,6 +42,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.round
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -319,10 +320,10 @@ abstract class Webtoons :
                 ?.groupValues
                 ?.takeIf { it[6].isEmpty() } // skip mini/bonus episodes
 
-            episode.chapterNumber = match?.get(11)?.toFloat() ?: -1f
+            episode.chapterNumber = match?.get(11)?.toDouble() ?: -1.0
             episode.seasonNumber = match?.get(4)?.takeIf(String::isNotBlank)?.toInt() ?: 1
 
-            if (episode.chapterNumber == -1f) {
+            if (episode.chapterNumber == -1.0) {
                 unrecognized++
             } else {
                 recognized++
@@ -331,15 +332,15 @@ abstract class Webtoons :
 
         if (useSequentialNumberingPref() || unrecognized > recognized) {
             chapters.forEachIndexed { index, chapter ->
-                chapter.chapterNumber = (index + 1).toFloat()
+                chapter.chapterNumber = (index + 1).toDouble()
             }
         } else {
-            var maxChapterNumber = 0f
+            var maxChapterNumber = 0.0
             var currentSeason = 1
-            var seasonOffset = 0f
+            var seasonOffset = 0.0
 
             chapters.forEachIndexed { idx, chapter ->
-                if (chapter.chapterNumber != -1f) {
+                if (chapter.chapterNumber != -1.0) {
                     val originalNumber = chapter.chapterNumber
 
                     // Check if we've moved to a new season
@@ -353,18 +354,18 @@ abstract class Webtoons :
                     chapter.chapterNumber = seasonOffset + originalNumber
                     maxChapterNumber = maxOf(maxChapterNumber, chapter.chapterNumber)
                 } else {
-                    chapter.chapterNumber = chapters.getOrNull(idx - 1)?.chapterNumber?.plus(0.01f) ?: 0f
+                    // rounded because 0.01 steps drift as a Double (3.0299999999999994)
+                    chapter.chapterNumber = chapters.getOrNull(idx - 1)?.let { round((it.chapterNumber + 0.01) * 100) / 100 } ?: 0.0
                 }
             }
         }
 
-        // Rounds the +0.01 steps, which toString() would print as 3.0300002
         val numberFormatter = DecimalFormat("#.##", DecimalFormatSymbols.getInstance(Locale.ROOT))
         return chapters.map { episode ->
             SChapter(
                 url = episode.viewerLink,
                 name = "${Parser.unescapeEntities(episode.episodeTitle, false)} (ch. ${numberFormatter.format(episode.chapterNumber)})",
-                chapterNumber = episode.chapterNumber,
+                number = episode.chapterNumber,
                 dateUpload = episode.exposureDateMillis,
                 thumbnail = episode.thumbnail?.let { SChapter.Thumbnail("$THUMBNAIL_HOST$it?type=f160_151", 160.0 / 151) },
                 hasMusic = episode.hasBgm,

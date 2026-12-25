@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.es.aquellosquetraducen
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -46,6 +47,7 @@ class WorkDto(
             .description(sinopsis)
             .build()
         genres = (listOfNotNull(tipo) + this@WorkDto.genres)
+        originalLanguage = comicTypeLanguage(tipo)
         status = when (estado) {
             "emision" -> SManga.Status.ONGOING
             "pausa" -> SManga.Status.ON_HIATUS

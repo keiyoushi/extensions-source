@@ -111,7 +111,14 @@ abstract class MultiChan : KeiSource() {
 
         title = document.selectFirst("title")!!.text().substringBefore(" »")
         author = info["Автор"]?.cleanText()
-        genres = (listOfNotNull(info["Тип"]?.cleanText()) + document.select(".sidetags ul a:last-child").eachText())
+        val type = info["Тип"]?.cleanText()
+        genres = (listOfNotNull(type) + document.select(".sidetags ul a:last-child").eachText())
+        originalLanguage = when (type?.lowercase()) {
+            "манга" -> "ja"
+            "манхва" -> "ko"
+            "маньхуа" -> "zh"
+            else -> null
+        }
         status = parseStatus(info["Загружено"]?.text())
         description = MarkdownDescription.Builder()
             .description(
@@ -120,11 +127,12 @@ abstract class MultiChan : KeiSource() {
                     select("div:has(> a[href^=/description])").remove()
                 },
             )
-            .altTitles(listOfNotNull(info["Другие названия"]?.cleanText()), "Другие названия")
             .apply {
-                INFO_FIELDS.forEach { label -> field(label, info[label]?.cleanText()) }
+                STAT_FIELDS.forEach { label -> field(label, info[label]?.cleanText()) }
             }
             .build()
+        altTitles = listOfNotNull(info["Другие названия"]?.cleanText())
+        extraInfo = INFO_FIELDS.map { label -> SManga.ExtraInfo(label, info[label]?.cleanText()) }
         thumbnailUrl = document.selectFirst("img#cover")?.attr("abs:src")
     }
 
@@ -134,7 +142,7 @@ abstract class MultiChan : KeiSource() {
         val urlElement = element.selectFirst("a")!!
         setUrlWithoutDomain(urlElement.attr("abs:href"))
         name = urlElement.text()
-        chapterNumber = chapterNumberRegex.find(name)?.groupValues?.get(2)?.toFloat() ?: -1F
+        number = chapterNumberRegex.find(name)?.groupValues?.get(2)?.toDouble() ?: Double.NaN
         dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("div.date")?.text())
     }
 
@@ -166,6 +174,7 @@ abstract class MultiChan : KeiSource() {
         private val robotsHostRegex = """(?im)^host:\s*(\S+)""".toRegex()
 
         // Info rows shown under the description, by the site's label
-        private val INFO_FIELDS = listOf("Аниме/манга", "Цикл/Группа", "Статус (Томов)", "Переводчик", "Переводчики", "Язык")
+        private val INFO_FIELDS = listOf("Аниме/манга", "Цикл/Группа", "Переводчик", "Переводчики")
+        private val STAT_FIELDS = listOf("Статус (Томов)", "Язык")
     }
 }

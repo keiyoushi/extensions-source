@@ -110,7 +110,7 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 | Next.js page data               | `extractNextJs`, `extractNextJsRsc`                                                                 | [`utils/NextJs.kt`](core/src/main/kotlin/keiyoushi/utils/NextJs.kt)                                   |
 | Dates                           | `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime`                     | [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt)                                       |
 | Descriptions (Markdown)         | `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars`                        | [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt)                               |
-| Manga language tags             | `languageTag`, `toMangaLanguage`                                                                    | [`utils/Language.kt`](core/src/main/kotlin/keiyoushi/utils/Language.kt)                               |
+| Manga language tags             | `languageTag`, `comicTypeLanguage`, `toMangaLanguage`                                               | [`utils/Language.kt`](core/src/main/kotlin/keiyoushi/utils/Language.kt)                               |
 | View, like and follower counts  | `parseCount`                                                                                        | [`utils/Count.kt`](core/src/main/kotlin/keiyoushi/utils/Count.kt)                                     |
 | Legacy stored paths             | `getUrlWithoutDomain`                                                                               | [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt) |
 | Filters                         | `firstInstance`, `firstInstanceOrNull`                                                              | [`utils/Collections.kt`](core/src/main/kotlin/keiyoushi/utils/Collections.kt)                         |
@@ -287,7 +287,8 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
     `SManga.ExtraInfo(label, value)` or `SManga.ExtraInfo(label, values)`, the label in the source's language ([older apps](#apps-without-tachiyomix-17)).
   - In a source with `lang = "all"`, set `SManga.language` to the manga's language as an IETF BCP 47 tag (`en`,
     `pt-BR`); other sources leave it `null`. Set `SManga.originalLanguage` when the source says what language the
-    manga first came out in; a type of Manga, Manhwa or Manhua gives `ja`, `ko` or `zh` ([older apps](#apps-without-tachiyomix-17)).
+    manga first came out in; a type of Manga, Manhwa or Manhua gives `ja`, `ko` or `zh`, which
+    `comicTypeLanguage(type)` maps for you ([older apps](#apps-without-tachiyomix-17)).
   - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`) and keep
     any rating genre tags ([older apps](#apps-without-tachiyomix-17)).
   - If the source links the manga to trackers, set `SManga.trackers` to each tracker's id for it
@@ -442,7 +443,6 @@ The notes below go beyond what lint checks.
 - **`supportsLatest` convention:** If a source only has the latest listing, use that for the popular listing and set `supportsLatest = false`.
 - **When to bump `source { versionId = ... }`:** The `versionId` field in the `source {}` block dictates how the source's ID is auto-computed. **Only bump it if the source's URL structure fundamentally changes** (e.g., old manga URLs no longer work and there is no way to create a redirect). Bumping this forces all users to re-migrate their bookmarks.
 - **Self-hosted sources:** If you are adding a source for a self-hosted server (e.g., StashApp, Komga, Suwayomi), implement the `UnmeteredSource` interface in your class. This tells the app not to apply standard rate-limiting to the user's local server.
-- **Preference listeners:** When implementing `ConfigurableSource`, you do not need to manually save values inside `setOnPreferenceChangeListener`. The Android preference framework saves the value to `SharedPreferences` automatically.
 - **Update Strategy:** For gallery sources or sources where entries are completed upon upload, set `SManga.updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE` so library updates skip them. The default is `ALWAYS_UPDATE`.
 - **Preserving Source ID:** If you change a source's `name` or `lang`, its auto-generated `id` changes, disconnecting existing users' libraries. To prevent this, set `id` explicitly to the old value (found in `index.json`) in the `source {}` block in `build.gradle.kts`. Do NOT override `id` in your source class, as doing so throws a fatal KSP compiler error. See [Renaming existing sources](docs/extension-module.md#renaming-existing-sources).
 - **Empty lists:** when the site lists no chapters or a chapter has no pages (locked, empty), return an empty list
@@ -456,8 +456,25 @@ The notes below go beyond what lint checks.
 
 #### Configurable Sources and Preferences
 
-- **Base URL and Mirrors:** Custom base URLs and mirror selectors are generated automatically by the `baseUrl { mirrors(...) }` and `baseUrl { custom(...) }` DSL blocks in `build.gradle.kts`. **Do not** implement these manually using `SharedPreferences` or `ListPreference`, as the KSP codegen handles preference migration, index coercion, and property overriding automatically.
-- **Other preferences:** For other custom settings (like image quality or language), implement the `ConfigurableSource` interface and use the `getPreferences()` or `getPreferencesLazy()` helpers to manage your settings.
+Always try to avoid adding preferences. Pick the behavior that works best and hardcode it. In particular:
+
+- **An option that is better for everyone:** make it the behavior. If one image host serves higher quality or
+  unwatermarked images, use that host instead of adding a setting to pick it.
+- **Base URL and mirrors:** use `baseUrl { mirrors(...) }` or `baseUrl { custom(...) }` in `build.gradle.kts`, which
+  generate the preference. Don't write your own.
+- **Rate limits, retries and fetch methods:** hardcode a value that works, and keep one way of fetching the data.
+- **Narrowing a search:** use a [filter](#filters).
+- **Filtering the chapter list:** set `scanlator`; users can filter by it in the app.
+
+Don't filter a listing on the client: a page left with no entries ends the list, even when the site has more pages.
+
+If a preference really can't be avoided:
+
+- Implement `ConfigurableSource` and read the values through `getPreferences()` or `getPreferencesLazy()`.
+- Read a value where it is used or in a `get()` property, not in a `val` or `by lazy`, so a change applies without
+  restarting the app.
+- When you rename a key or change what its value means, migrate the old value in the `getPreferencesLazy { }` block.
+- Don't save the value in `setOnPreferenceChangeListener`; Android does that when the listener returns `true`.
 
 ## Submitting the changes
 
@@ -471,4 +488,4 @@ Build your changes in Android Studio and test them in the app before submitting;
 ### Pull Request checklist
 
 The PR body starts with the checklist from [the PR template](.github/pull_request_template.md). Tick every item
-that applies.
+that applies. A check fails until the testing box is ticked.

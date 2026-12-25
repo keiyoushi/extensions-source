@@ -106,16 +106,8 @@ abstract class Komiku : KeiSource() {
     }
 
     private fun parseDetails(document: Document, manga: SManga): SManga = manga.apply {
-        description = buildString {
-            document.selectFirst("#Sinopsis > p, p.desc[itemprop=description]")?.text()?.let { append(it) }
-
-            document.selectFirst("table.inftable tr:contains(Judul Indonesia) td + td, table.inftable tr:contains(Judul Alternatif) td + td")?.text()?.let {
-                if (it.isNotEmpty()) {
-                    if (isNotEmpty()) append("\n\n")
-                    append("Judul Alternatif: $it")
-                }
-            }
-        }
+        description = document.selectFirst("#Sinopsis > p, p.desc[itemprop=description]")?.text()
+        altTitles = listOfNotNull(document.selectFirst("table.inftable tr:contains(Judul Indonesia) td + td, table.inftable tr:contains(Judul Alternatif) td + td")?.text())
 
         author = document.selectFirst("table.inftable td:contains(Pengarang)+td, table.inftable td:contains(Komikus)+td, table.inftable td:contains(Author)+td")?.text()
         genres = document.select("ul.genre li.genre a span").map { it.text() }

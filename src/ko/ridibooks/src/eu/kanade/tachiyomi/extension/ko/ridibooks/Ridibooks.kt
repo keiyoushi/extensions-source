@@ -21,7 +21,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 @Source
 abstract class Ridibooks : KeiSource() {
@@ -102,7 +102,7 @@ abstract class Ridibooks : KeiSource() {
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
         // The site sends a random UUID per page load as the cell id.
-        val cellId = UUID.randomUUID().toString()
+        val cellId = Uuid.random().toString()
         val chapters = mutableListOf<SChapter>()
         var offset: Int? = 0
         while (offset != null) {

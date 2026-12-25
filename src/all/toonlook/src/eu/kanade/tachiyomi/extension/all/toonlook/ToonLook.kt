@@ -17,6 +17,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -132,18 +133,8 @@ abstract class ToonLook : KeiSource() {
         title = document.selectFirst(".manga-titles h1")!!.text()
         thumbnailUrl = document.selectFirst("img[src*='/img/cover/']")?.absUrl("src")
 
-        description = buildString {
-            document.selectFirst(".manga-desc__content")?.text()?.let { append(it) }
-
-            document.selectFirst(".manga-titles h2")?.textOrNull()?.let {
-                if (isNotEmpty()) {
-                    appendLine()
-                    appendLine()
-                }
-                appendLine("Alternative Titles:")
-                it.split(", ").forEach { title -> appendLine("- $title") }
-            }
-        }
+        description = document.selectFirst(".manga-desc__content")?.text()
+        altTitles = document.selectFirst(".manga-titles h2")?.textOrNull()?.split(", ").orEmpty()
 
         genres = document.select(".manga-genres a").map { it.text() }
         author = document.select("div.items-start a[rel=tag][href*='/manga-author/'] > span:first-child").joinToString { it.text() }.ifEmpty { null }
@@ -153,8 +144,12 @@ abstract class ToonLook : KeiSource() {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
+        }
+
+        if (lang == "all") {
+            language = document.select("a.chapter-item").flatMap { it.attr("data-langs").split(" ") }.filter { it.isNotEmpty() }.toMangaLanguage()
         }
 
         val relatedMangas = document.select("#relatedMangaSection .manga-item")

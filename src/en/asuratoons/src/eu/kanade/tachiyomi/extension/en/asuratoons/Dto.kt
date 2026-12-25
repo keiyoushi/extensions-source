@@ -64,8 +64,8 @@ class MangaDetailsDto(
         artist = this@MangaDetailsDto.artist?.ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(this@MangaDetailsDto.description)
-            .altTitles(alternativeName?.split(", ").orEmpty())
             .build()
+        altTitles = alternativeName?.split(", ").orEmpty()
         genres = this@MangaDetailsDto.genres
         status = when (this@MangaDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
@@ -87,7 +87,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/chapter/$slug"
         name = title
-        this@ChapterDto.chapterNumber?.toFloatOrNull()?.let { chapterNumber = it }
+        this@ChapterDto.chapterNumber?.toDoubleOrNull()?.let { number = it }
         dateUpload = Instant.tryParse(createdAt)
     }
 }

@@ -33,12 +33,12 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.buffer
 import okio.cipherSource
 import okio.source
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 @Source
 abstract class Mojoin : KeiSource() {
 
-    private val visitorId by lazy { UUID.randomUUID().toString() }
+    private val visitorId by lazy { Uuid.random().toString() }
 
     override fun Headers.Builder.configureHeaders() = set("device", "web").set("uuid", visitorId)
 

@@ -88,9 +88,9 @@ abstract class Gafeland : KeiSource() {
             artist = info?.infoValue("Çizer"),
             status = parseStatus(document.selectFirst(".ymk-qm-item:has(.ymk-qm-label:contains(Durum)) .ymk-qm-value")?.text()),
             genres = document.select(".ymk-series-genre-pill span").map { it.text() },
+            altTitles = listOfNotNull(alternative),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".ymk-series-synopsis-content"))
-                .altTitles(listOfNotNull(alternative), "Alternatif isim")
                 .build(),
         )
     }
@@ -103,7 +103,7 @@ abstract class Gafeland : KeiSource() {
         "Devam Ediyor", "Yeni Başladı", "Güncel" -> SManga.Status.ONGOING
         "Tamamlandı" -> SManga.Status.COMPLETED
         "Ara Verildi", "Sezon Finali" -> SManga.Status.ON_HIATUS
-        "Bırakıldı" -> SManga.Status.CANCELLED
+        "Bırakıldı" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -113,7 +113,7 @@ abstract class Gafeland : KeiSource() {
         SChapter(
             url = getUrlWithoutDomain(item.absUrl("href")),
             name = if (title.isBlank()) label.text() else "${label.text()} - $title",
-            chapterNumber = item.attr("data-ch-num").toFloatOrNull() ?: -1f,
+            number = item.attr("data-ch-num").toDoubleOrNull() ?: Double.NaN,
             dateUpload = parseRelativeDate(label.parent()!!.nextElementSibling()?.text()),
         )
     }

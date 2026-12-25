@@ -17,6 +17,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
@@ -151,12 +152,11 @@ abstract class DeDe : KeiSource() {
             author = document.infoValue("Tác giả"),
             genres = document.genres(),
             status = status,
+            rating = SManga.Rating.of(document.ratingScore(), max = 5),
             description = MarkdownDescription.Builder()
-                .rating(document.ratingScore(), max = 5)
-                .info(document.viewCount()?.let { "Lượt xem: $it" })
-                .separator()
                 .description(document.sectionElement("Tóm tắt"))
                 .build(),
+            stats = SManga.Stats(views = document.viewCount()?.parseCount()),
             memo = existing.memo,
         )
     }

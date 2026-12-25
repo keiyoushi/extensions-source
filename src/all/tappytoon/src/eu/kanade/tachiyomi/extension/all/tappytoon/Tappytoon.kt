@@ -204,7 +204,7 @@ abstract class Tappytoon :
             SChapter(
                 url = it.id.toString(),
                 name = if (!canUserRead || it.isLocked) "$it \uD83D\uDD12" else it.toString(),
-                chapterNumber = it.order + 1f,
+                number = it.order + 1,
                 dateUpload = Instant.tryParse(it.willAccessibleAt),
             )
         }.asReversed()

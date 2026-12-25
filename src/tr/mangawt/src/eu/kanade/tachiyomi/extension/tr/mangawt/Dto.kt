@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.tr.mangawt
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,14 +42,9 @@ class MangaDto(
             type?.let(::add)
             addAll(this@MangaDto.genres)
         }
-        description = buildString {
-            this@MangaDto.description?.let { append(it.trim()) }
-            if (this@MangaDto.altTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternatif isimler: ")
-                append(this@MangaDto.altTitles.joinToString())
-            }
-        }.ifBlank { null }
+        originalLanguage = comicTypeLanguage(type)
+        description = this@MangaDto.description?.trim()
+        altTitles = this@MangaDto.altTitles
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -61,7 +57,7 @@ class MangaDto(
 @Serializable
 class ChapterDto(
     @SerialName("_id") private val id: String,
-    val number: Float,
+    val number: Double,
     private val title: String,
     private val locked: Boolean = false,
     private val lockExpiresAt: String? = null,
@@ -76,8 +72,9 @@ class ChapterDto(
             put("number", this@ChapterDto.number.toString().removeSuffix(".0"))
             if (locked) put("lockedUntil", Instant.tryParse(lockExpiresAt))
         }
-        name = if (locked) "$title 🔒" else title
-        chapterNumber = this@ChapterDto.number
+        name = title
+        contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishAt ?: createdAt)
     }
 }

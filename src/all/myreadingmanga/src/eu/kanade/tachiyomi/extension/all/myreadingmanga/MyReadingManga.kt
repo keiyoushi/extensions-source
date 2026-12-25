@@ -168,15 +168,16 @@ abstract class MyReadingManga : KeiSource() {
             "Completed" -> SManga.Status.COMPLETED
             "Licensed" -> SManga.Status.LICENSED
             "Hiatus" -> SManga.Status.ON_HIATUS
-            "Dropped", "Discontinued" -> SManga.Status.CANCELLED
+            "Discontinued" -> SManga.Status.CANCELLED
+            "Dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(heading)
-            // Groups aren't listed per part
-            .field("Scanlated by", header.select("a[href*=/group/]").map { it.text() })
             .description(document.select(".entry-content p:not(p:containsOwn(|)):not(.chapter-class + p)").joinToString("\n\n") { it.text() })
             .build()
+        // Groups aren't listed per part
+        extraInfo = listOf(SManga.ExtraInfo("Scanlated by", header.select("a[href*=/group/]").map { it.text() }))
         genres = header.select(".entry-categories a, a[href*=/genre/], .entry-tags a").map { it.text() }
     }
 

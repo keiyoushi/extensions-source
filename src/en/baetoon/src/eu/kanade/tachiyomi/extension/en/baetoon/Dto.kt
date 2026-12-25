@@ -72,8 +72,8 @@ class DetailDto(
                 "Anime adaptation".takeIf { animeAdaptation },
             )
             .description(this@DetailDto.description)
-            .altTitles(alternativeNames.filter { it != title })
             .build()
+        altTitles = alternativeNames.filter { it != title }
     }
 }
 
@@ -93,7 +93,7 @@ class UploadDto(
     fun toSChapter(chapter: ChapterDto, label: String = sourceName) = SChapter.create().apply {
         url = id
         name = chapter.title
-        chapter.number.toFloatOrNull()?.let { chapterNumber = it }
+        chapter.number.toDoubleOrNull()?.let { number = it }
         scanlators = listOf(label)
         dateUpload = Instant.tryParse(datetime)
     }

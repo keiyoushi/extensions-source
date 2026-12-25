@@ -33,13 +33,8 @@ class DetailsDto(val manga: MangaDto) {
             title = this@MangaDto.title
             author = authors.joinToString { it.name }.ifEmpty { null }
             artist = artists.joinToString { it.name }.ifEmpty { null }
-            description = buildString {
-                synopsis?.let { append(it) }
-                altTitles().takeIf { it.isNotEmpty() }?.let {
-                    if (isNotEmpty()) append("\n\n")
-                    append("أسماء أخرى:\n", it.joinToString("\n"))
-                }
-            }.ifEmpty { null }
+            description = synopsis
+            altTitles = this@MangaDto.altTitles()
             genres = this@MangaDto.genres.map { it.name }
             thumbnailUrl = coverUrl?.let { "$apiUrl$it" }
             status = when (this@MangaDto.status) {
@@ -77,7 +72,7 @@ class ChapterListDto(val mangaSlug: String, val chapters: List<ChapterDto>) {
         fun toSChapter(slug: String) = SChapter.create().apply {
             url = "/manga/$slug/chapter/${this@ChapterDto.number}"
             name = "الفصل ${this@ChapterDto.number}" + (title?.takeIf { it.isNotBlank() }?.let { " - $it" } ?: "")
-            chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
+            number = this@ChapterDto.number.toDoubleOrNull() ?: Double.NaN
             dateUpload = Instant.tryParse(createdAt)
         }
     }

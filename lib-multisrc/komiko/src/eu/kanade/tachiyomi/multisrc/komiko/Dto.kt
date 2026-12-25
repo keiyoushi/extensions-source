@@ -92,8 +92,8 @@ class ProductDetailsDto(
         description = MarkdownDescription.Builder()
             .info(type, age)
             .description(this@ProductDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(listOfNotNull(originalTitle?.takeIf(String::isNotBlank)))
             .build()
+        altTitles = listOfNotNull(originalTitle?.takeIf(String::isNotBlank))
         genres = this@ProductDetailsDto.genres.map { it.name }
         thumbnailUrl = images.cover
         // A volume yet to be released gets its preview later

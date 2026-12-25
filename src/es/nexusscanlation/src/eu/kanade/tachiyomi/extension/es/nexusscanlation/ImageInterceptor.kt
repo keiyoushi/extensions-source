@@ -9,62 +9,40 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
-import java.util.Base64
+import okio.IOException
 
+internal const val SCRAMBLE_PREFIX = "scramble="
+
+/** Decrypts and unscrambles the pages whose url carries their parameters in the fragment. */
 class ImageInterceptor : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val fragment = request.url.fragment ?: return chain.proceed(request)
+        val fragment = request.url.fragment?.takeIf { it.startsWith(SCRAMBLE_PREFIX) } ?: return chain.proceed(request)
 
-        if (!fragment.startsWith("scramble=")) {
-            return chain.proceed(request)
-        }
-
-        val parts = fragment
-            .removePrefix("scramble=")
-            .split(',')
-
-        val cols = parts[0].toInt()
-        val rows = parts[1].toInt()
-        val seed = parts[2].toUInt()
-        val version = parts.getOrNull(3)?.toIntOrNull() ?: 1
-        val pageKey = parts.getOrNull(4)?.takeIf { it.isNotEmpty() }
+        val (cols, rows, seed, version, pageKey) = fragment.removePrefix(SCRAMBLE_PREFIX).split(',')
 
         val response = chain.proceed(request)
         if (!response.isSuccessful) return response
 
-        val raw = response.body.bytes()
-        val bytes = pageKey
-            ?.let { Ece.decrypt(raw, Base64.getUrlDecoder().decode(it)) }
-            ?: raw
-
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return response
-
-        val decoded = if (cols > 0 && rows > 0) {
-            descramble(
-                bitmap = bitmap,
-                cols = cols,
-                rows = rows,
-                seed = seed,
-                version = version,
-            ).also { bitmap.recycle() }
-        } else {
-            bitmap
+        val body = response.body.bytes()
+        val image = if (pageKey.isEmpty()) body else Ece.decrypt(body, base64Url.decode(pageKey))
+        if (cols == "0") {
+            return response.newBuilder().body(image.toResponseBody()).build()
         }
 
-        val buffer = Buffer()
+        val bitmap = BitmapFactory.decodeByteArray(image, 0, image.size) ?: throw IOException("Imagen dañada")
+        val descrambled = descramble(bitmap, cols.toInt(), rows.toInt(), seed.toUInt(), version.toInt())
+        bitmap.recycle()
 
-        decoded.compress(
-            Bitmap.CompressFormat.PNG,
-            90,
-            buffer.outputStream(),
-        )
-        decoded.recycle()
+        val buffer = Buffer()
+        descrambled.compress(Bitmap.CompressFormat.JPEG, 95, buffer.outputStream())
+        descrambled.recycle()
 
         return response.newBuilder()
-            .body(buffer.asResponseBody("image/png".toMediaType()))
+            .body(buffer.asResponseBody("image/jpeg".toMediaType()))
             .build()
     }
 

@@ -71,18 +71,13 @@ class MangaDetailsResponse(
         url = "/titles/$id"
         title = getSelectedLanguage(lang, engName, name)
         thumbnailUrl = "$imgUrl/$coverImg"
-        description = buildString {
-            append(this@MangaDetailsResponse.description)
-            append("\n")
-            if (lang == "ua") {
-                append("\nАльтернативні назви:")
-                engName?.let { append(" $it,") }
-                originalName?.let { append(" $it") }
-            }
-            likesCount?.let { append("\nВподобайок: $it ") }
-            viewsCount?.let { append("\nПереглядів: $it ") }
-            bookmarksCount?.let { append("\nВ закладинках у: $it ") }
-        }
+        description = this@MangaDetailsResponse.description
+        altTitles = listOfNotNull(name, engName, originalName)
+        stats = SManga.Stats(
+            views = viewsCount?.toLong(),
+            likes = likesCount?.toLong(),
+            followers = bookmarksCount?.toLong(),
+        )
         genres = buildList {
             ageLimit?.takeIf { it != 0 }?.let { add("$it+") }
             this@MangaDetailsResponse.genres?.map { it.name }?.let { addAll(it) }
@@ -108,7 +103,7 @@ class ChapterResponseItem(
         name = StringProcessor.format(this@ChapterResponseItem.name)
         dateUpload = createdAt?.secToMs() ?: 0L
         scanlators = listOfNotNull(publisher?.name)
-        chapterNumber = StringProcessor.number(this@ChapterResponseItem.name)
+        number = StringProcessor.number(this@ChapterResponseItem.name)
     }
 }
 

@@ -6,8 +6,13 @@ import eu.kanade.tachiyomi.multisrc.catharsis.READER_CHANGED
 import eu.kanade.tachiyomi.multisrc.catharsis.ReaderSigner
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
+import keiyoushi.utils.decodeHex
+import keiyoushi.utils.hmacSha256
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
-import kotlinx.serialization.json.JsonPrimitive
+import keiyoushi.utils.toJsonString
+import kotlinx.serialization.Serializable
+import org.jsoup.nodes.Document
 import java.io.IOException
 
 // The chapter loader's field name, cut from the signer's secret
@@ -22,9 +27,22 @@ internal fun ReaderSigner.decryptLoader(blob: String): String {
 
 private const val IV_SIZE = 12
 
-// The reader build's 32-hex h, which the bundle hashes as "<h>:<the chapter page's seed>"
+// A reader build's secret, with the elements of the chapter page it comes from
+@Serializable
+internal class ReaderBuild(
+    private val bundleUrl: String,
+    val secret: String,
+    private val elements: Map<String, Map<String, String>?>,
+) {
+    fun fits(bundleUrl: String, document: Document) = this.bundleUrl == bundleUrl &&
+        elements.all { (selector, attributes) -> document.attributesOf(selector) == attributes }
+}
+
+private fun Document.attributesOf(selector: String): Map<String, String>? = selectFirst(selector)?.attributes()?.associate { it.key to it.value }
+
+// The secret, as the bundle's own function returns it for a chapter page
 internal object ReaderSecret {
-    fun bundleHash(bundle: String, seed: String): String {
+    fun read(bundleUrl: String, bundle: String, document: Document): ReaderBuild {
         val module = Module(bundle)
 
         // The module functions that touch WebCrypto
@@ -37,9 +55,8 @@ internal object ReaderSecret {
         val provided = setOf("window", "document", "TextEncoder")
         val seen = provided.toMutableSet()
 
-        val suffix = ":$seed"
         val script = buildString {
-            append(STUBS.replace(SEED_PLACEHOLDER, jsString(seed))).append('\n')
+            append(STUBS).append('\n')
             // Their module-level dependencies, string tables and decoders included
             module.definitionsFor(secretFns, seen, this)
             // The rotation of each string table they use, with its loops bounded
@@ -47,55 +64,84 @@ internal object ReaderSecret {
                 if (name !in module.tableFunctions) continue
                 iifeOrNull(bundle, name)?.let { append(boundLoops(it)).append(";\n") }
             }
-            // Each called until one hashes "<hex>:<seed>"
-            for (name in secretFns) {
-                append("if(!__done){try{var __r_$name=$name();if(__r_$name&&__r_$name.then)__r_$name.catch(function(){});}catch(e){}")
-                    .append("if(__pre.some(function(p){return p.slice(-${suffix.length})===${jsString(suffix)}}))__done=true;}\n")
-            }
-            append("__pre.join(\"\\n\")")
+            append("null")
         }
 
-        return evaluate(script).split("\n")
-            .firstOrNull { it.endsWith(suffix) && HEX_32_REGEX.matches(it.dropLast(suffix.length)) }
-            ?.dropLast(suffix.length)
-            ?: throw IOException(READER_CHANGED)
+        val elements = mutableMapOf<String, Map<String, String>?>()
+        val secret = try {
+            QuickJs.create().use { engine ->
+                engine.evaluate(script)
+                module.withoutParameters(seen).firstNotNullOfOrNull { name ->
+                    engine.call(name) { question ->
+                        when (question[0]) {
+                            "digest" -> question[1].decodeHex().sha256().toHexString().toJsonString()
+                            "sign" -> question[2].decodeHex().hmacSha256(question[1].decodeHex()).toHexString().toJsonString()
+                            else -> elements.getOrPut(question[1]) { document.attributesOf(question[1]) }.toJsonString()
+                        }
+                    }.takeIf(HEX_64_REGEX::matches)
+                }
+            }
+        } catch (e: Exception) {
+            throw IOException(READER_CHANGED, e)
+        }
+        return ReaderBuild(bundleUrl, secret ?: throw IOException(READER_CHANGED), elements)
     }
 
-    private const val SEED_PLACEHOLDER = "__SEED__"
+    // What a function returns, called again with each answer it asks for
+    private fun QuickJs.call(function: String, answer: (List<String>) -> String): String {
+        var script = "__call($function)"
+        repeat(MAX_QUESTIONS) {
+            val result = evaluate(script) as String
+            if (!result.startsWith('?')) return result
+            val question = result.drop(1)
+            script = "__answers[${question.toJsonString()}]=${answer(question.parseAs<List<String>>())};__call($function)"
+        }
+        throw IOException(READER_CHANGED)
+    }
+
+    private const val MAX_QUESTIONS = 20
 
     // WebCrypto names, of which a build keeps at least one as a literal
     private val CRYPTO_REGEX = Regex("""\bsubtle\b|\bcrypto\b|\bdigest\b|\bimportKey\b|"SHA-256"""")
-    private val HEX_32_REGEX = Regex("""[0-9a-f]{32}""")
+    private val HEX_64_REGEX = Regex("""[0-9a-f]{64}""")
     private val FOREVER_FOR_REGEX = Regex("""for\s*\(\s*;\s*;\s*\)""")
     private val FOREVER_WHILE_REGEX = Regex("""while\s*\(\s*(?:!!\[\]|!0|true)\s*\)""")
-    private val ASYNC_REGEX = Regex("""async\s+$""")
 
     // `for(;;)` and `while(true)` capped far above one rotation of the table
     private fun boundLoops(src: String): String = src
         .replace(FOREVER_FOR_REGEX, "for(var __rc=0;__rc<1000000;__rc++)")
         .replace(FOREVER_WHILE_REGEX, "for(var __rc2=0;__rc2<1000000;__rc2++)")
 
-    // A page whose vault holds the seed, and a digest that records its input
+    // The page and WebCrypto, which QuickJS lacks: the source answers for both
     private val STUBS = """
-        var __pre=[],__done=false;
-        function TextEncoder(){} TextEncoder.prototype.encode=function(s){return s;};
+        var __answers={},__question;
+        function __ask(){
+            var question=JSON.stringify(Array.from(arguments));
+            if(question in __answers)return __answers[question];
+            __question=question;
+            throw new Error(question);
+        }
+        function __call(f){
+            __question="";
+            var result;
+            try{result=f();}catch(e){}
+            return __question?"?"+__question:String(result);
+        }
+        function __hex(data){return Array.from(new Uint8Array(data),function(b){return b.toString(16).padStart(2,"0");}).join("");}
+        function __bytes(hex){return new Uint8Array(hex.match(/../g).map(function(b){return parseInt(b,16);})).buffer;}
+        function __element(selector){
+            var attributes=__ask("element",selector);
+            return attributes&&{content:attributes.content,getAttribute:function(name){return name in attributes?attributes[name]:null;}};
+        }
+        function TextEncoder(){} TextEncoder.prototype.encode=function(s){return Uint8Array.from(unescape(encodeURIComponent(s)),function(c){return c.charCodeAt(0);});};
         var window={crypto:{subtle:{
-            digest:function(a,d){__pre.push(String(d));return Promise.resolve([]);},
-            importKey:function(){return Promise.resolve({});},
-            sign:function(){return Promise.resolve([]);},
-            decrypt:function(){return Promise.resolve([]);}}}};
+            digest:function(algorithm,data){return __bytes(__ask("digest",__hex(data)));},
+            importKey:function(format,key){return key;},
+            sign:function(algorithm,key,data){return __bytes(__ask("sign",__hex(key),__hex(data)));}}}};
         var document={createElement:function(){return {};},documentElement:{},
-            getElementById:function(){return {getAttribute:function(){return $SEED_PLACEHOLDER;}};},
-            querySelector:function(){return {getAttribute:function(){return $SEED_PLACEHOLDER;},content:$SEED_PLACEHOLDER};}};
+            getElementById:function(id){return __element("#"+id);},
+            querySelector:__element};
     """.trimIndent()
-
-    private fun jsString(s: String): String = JsonPrimitive(s).toString()
-
-    private fun evaluate(script: String): String = try {
-        QuickJs.create().use { it.evaluate(script) as String }
-    } catch (e: Exception) {
-        throw IOException(READER_CHANGED, e)
-    }
 
     private const val FUNCTION_KEYWORD = "function "
     private const val TABLE_PREFIX = "(){const "
@@ -123,9 +169,6 @@ internal object ReaderSecret {
                 i = bundle.indexOf("function ", i + 1)
             }
         }
-        val asyncFunctions = functions.filter { (_, off) ->
-            ASYNC_REGEX.containsMatchIn(bundle.substring(maxOf(0, off - 6), off))
-        }.keys
 
         // Names of the self-rewriting string tables: `function T(){const A=[..];return T=function..}`.
         val tableFunctions = functions.filter { (name, off) ->
@@ -143,6 +186,10 @@ internal object ReaderSecret {
             return entry.key.takeIf { functionAt(bundle, entry.value).length + entry.value > offset }
         }
 
+        fun withoutParameters(names: Set<String>) = names.filter { name ->
+            name !in tableFunctions && functions[name]?.let { bundle.startsWith("()", it + FUNCTION_KEYWORD.length + name.length) } == true
+        }
+
         // The module-level definitions [idents] need, dependencies first
         fun definitionsFor(idents: Set<String>, seen: MutableSet<String>, sb: StringBuilder) {
             fun define(identifier: String) {
@@ -151,8 +198,7 @@ internal object ReaderSecret {
                 if (function != null) {
                     val source = functionAt(bundle, function)
                     freeIdentifiers(source).forEach(::define)
-                    if (identifier in asyncFunctions) sb.append("async ")
-                    sb.append(source).append(";\n")
+                    sb.append(source.withoutAsync()).append(";\n")
                     return
                 }
                 val declaration = declarationValue(identifier) ?: return
@@ -161,7 +207,7 @@ internal object ReaderSecret {
                 } else {
                     val source = declarationAt(identifier, declaration)
                     freeIdentifiers(source).forEach(::define)
-                    sb.append(source).append(";\n")
+                    sb.append(source.withoutAsync()).append(";\n")
                 }
             }
             idents.forEach(::define)
@@ -220,6 +266,11 @@ internal object ReaderSecret {
             bundle.getOrNull(equals) == '=' && bundle.getOrNull(equals + 1).let { it != '=' && it != '>' }
         }
     }
+
+    private val ASYNC_REGEX = Regex("""($STRING_REGEX)|(?<![\w$.])(?:async|await)(?![\w$]|\s*:)""")
+
+    // Mihon's QuickJS never resumes an await, and every answer is there at once
+    private fun String.withoutAsync() = replace(ASYNC_REGEX) { it.groupValues[1] }
 
     private fun freeIdentifiers(code: String): Set<String> {
         val bare = code.replace(STRING_REGEX, "\"\"")

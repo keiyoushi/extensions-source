@@ -99,9 +99,9 @@ abstract class ArabsHentai : KeiSource() {
             content.selectFirst(".sheader .data h1")?.let { title = it.text() }
             thumbnailUrl = content.selectFirst(".sheader .poster img")?.imgAttr()
             if (info != null) {
+                altTitles = info.field("أسماء أُخرى")?.text()?.split(",").orEmpty()
                 description = MarkdownDescription.Builder()
                     .description(info.selectFirst(".wp-content"))
-                    .altTitles(info.field("أسماء أُخرى")?.text()?.split(",").orEmpty(), "أسماء أُخرى")
                     .build()
                 status = info.field("حالة المانجا")?.text().parseStatus()
                 author = info.names("الكاتب")

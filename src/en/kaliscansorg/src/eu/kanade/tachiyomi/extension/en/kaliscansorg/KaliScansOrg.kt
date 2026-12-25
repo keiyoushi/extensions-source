@@ -16,6 +16,7 @@ import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -126,28 +127,23 @@ abstract class KaliScansOrg : KeiSource() {
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
+        rating = document.select("script[type=application/ld+json]")
+            .map { it.data().parseAs<LinkedData>() }
+            .firstOrNull { it.type == "AggregateRating" }
+            ?.let { SManga.Rating.of(it.ratingValue, max = it.bestRating ?: 5.0) }
+        altTitles = info.selectFirst(".name h2")?.text()?.split(";")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            .orEmpty()
+        stats = SManga.Stats(views = info.selectFirst(".meta p:has(strong:contains(Views)) span")?.textOrNull()?.parseCount())
         description = buildString {
-            val facts = buildList {
-                document.select("script[type=application/ld+json]")
-                    .map { it.data().parseAs<LinkedData>() }
-                    .firstOrNull { it.type == "AggregateRating" }
-                    ?.ratingValue
-                    ?.let { add("**Rating:** $it") }
-                info.selectFirst(".meta p:has(strong:contains(Views)) span")?.textOrNull()?.let { add("**Views:** $it") }
-            }
-            if (facts.isNotEmpty()) append(facts.joinToString(" · "), "\n\n")
             document.selectFirst(".summary .content")?.let { content ->
                 content.select("br").forEach { it.replaceWith(TextNode("\n")) }
                 val synopsis = content.wholeText().lines().joinToString("\n") { it.trim() }
                     .replace(MULTIPLE_NEWLINES_REGEX, "\n\n")
                     .trim()
-                if (synopsis.isNotEmpty()) append(synopsis, "\n\n")
+                append(synopsis)
             }
-            info.selectFirst(".name h2")?.text()?.split(";")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { append("**Alternative titles:** ", it.joinToString(" · ")) }
         }.trim().ifEmpty { null }
     }
 

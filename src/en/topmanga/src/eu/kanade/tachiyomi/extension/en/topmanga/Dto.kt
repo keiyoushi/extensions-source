@@ -5,6 +5,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.ZoneOffset
@@ -47,7 +48,7 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$slug/${this@ChapterDto.number}"
         name = this@ChapterDto.name
-        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
+        number = this@ChapterDto.number.toDoubleOrNull() ?: Double.NaN
         dateUpload = publishedAt
     }
 }
@@ -84,6 +85,7 @@ class SeriesDto(
         thumbnailUrl = cover
         author = authors.joinToString().ifEmpty { null }
         genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDto.genres.map { it.toGenreName() })
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@SeriesDto.status.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -92,7 +94,6 @@ class SeriesDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDto.rating.avg.takeIf { it > 0 }, max = 5, votes = this@SeriesDto.rating.count.takeIf { it > 0 })
             .info(
                 chapterCount.takeIf { it > 0 }?.let { "$it chapters" },
                 years(),
@@ -101,8 +102,9 @@ class SeriesDto(
             )
             .separator()
             .description(this@SeriesDto.description)
-            .altTitles(this@SeriesDto.altTitles)
             .build()
+        rating = SManga.Rating.of(this@SeriesDto.rating.avg.takeIf { it > 0 }, max = 5, votes = this@SeriesDto.rating.count.takeIf { it > 0 })
+        altTitles = this@SeriesDto.altTitles
     }
 
     private fun years() = when {

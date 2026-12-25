@@ -217,14 +217,10 @@ abstract class BookWalkerJp :
         val readButton = selectFirst(".t-c-read-button a, .t-c-read-free-button a")
         val trialButton = selectFirst(".t-c-read-trial-button a")
         if (hideLocked && readButton == null) return null
-        val prefix = when {
-            readButton != null -> ""
-            trialButton != null -> "🔒 (Preview) "
-            else -> "🔒 "
-        }
         val link = bookLink()
         val viewerUrl = (readButton ?: trialButton ?: link).absUrl("href")
-        return bookChapter(prefix + link.text(), link.attr("data-uuid"), viewerUrl)
+        val preview = if (readButton == null && trialButton != null) "(Preview) " else ""
+        return bookChapter(preview + link.text(), link.attr("data-uuid"), viewerUrl, locked = readButton == null)
     }
 
     private fun Element.toEpisodeChapter(hideLocked: Boolean): SChapter? {
@@ -237,15 +233,15 @@ abstract class BookWalkerJp :
             free -> absUrl("href")
             else -> attr("data-viewer-url")
         }
-        val name = (if (unlocked) "" else "🔒 ") + selectFirst(".o-ttsk-list-item__title")!!.text()
-        return bookChapter(name, attr("data-book-uuid"), viewerUrl)
+        return bookChapter(selectFirst(".o-ttsk-list-item__title")!!.text(), attr("data-book-uuid"), viewerUrl, locked = !unlocked)
     }
 
-    private fun bookChapter(name: String, uuid: String, viewerUrl: String) = SChapter.create().apply {
-        this.name = name
-        url = uuid
-        memo = buildJsonObject { put(VIEWER_URL, viewerUrl) }
-    }
+    private fun bookChapter(name: String, uuid: String, viewerUrl: String, locked: Boolean) = SChapter(
+        url = uuid,
+        name = name,
+        contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+        memo = buildJsonObject { put(VIEWER_URL, viewerUrl) },
+    )
 
     private fun String.isBookId() = startsWith(BOOK_PREFIX)
     private fun Element.bookLink(): Element = selectFirst(".t-o-heading-book-title__link")!!

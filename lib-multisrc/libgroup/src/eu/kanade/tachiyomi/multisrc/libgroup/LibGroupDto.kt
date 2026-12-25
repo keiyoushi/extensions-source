@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.multisrc.libgroup
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.ratingStars
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -14,8 +13,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import kotlin.time.Instant
 
 object SiteIdsSerializer : JsonTransformingSerializer<List<Int>>(ListSerializer(Int.serializer())) {
@@ -157,14 +158,24 @@ class Manga(
         status = parseStatus(isLicensed, scanlateStatus.label, this@Manga.status.label)
         genres = listOf(type.label.ifBlank { "Манга" }, ageRestriction.label) +
             this@Manga.genres.map { it.name.trim() } + tags.map { it.name.trim() }
-        description = getOppositeLanguage(isEng, rusName, engName) + ratingStars(this@Manga.rating.average.toDouble()) + " " + this@Manga.rating.average +
-            " (голосов: " + this@Manga.rating.votes + ")\n" + otherNames.joinAltNames() + summary.parseSummary()
+        originalLanguage = when (type.label.lowercase()) {
+            "манга" -> "ja"
+            "манхва" -> "ko"
+            "маньхуа" -> "zh"
+            else -> null
+        }
+        description = summary.parseSummary()
+        altTitles = listOfNotNull(getOppositeLanguage(isEng, rusName, engName)) + otherNames
+        rating = SManga.Rating.of(this@Manga.rating.average, max = 10, votes = this@Manga.rating.votes)
+            .takeIf { this@Manga.rating.votes > 0 }
     }
 
     private fun parseStatus(isLicensed: Boolean, statusTranslate: String, statusTitle: String): SManga.Status = when {
         isLicensed -> SManga.Status.LICENSED
 
-        ((statusTranslate == "Завершён") && (statusTitle == "Приостановлен")) || (statusTranslate == "Заморожен") || (statusTranslate == "Заброшен") -> SManga.Status.ON_HIATUS
+        ((statusTranslate == "Завершён") && (statusTitle == "Приостановлен")) || (statusTranslate == "Заморожен") -> SManga.Status.ON_HIATUS
+
+        (statusTranslate == "Заброшен") -> SManga.Status.DROPPED
 
         (statusTranslate == "Завершён") && (statusTitle == "Выпуск прекращён") -> SManga.Status.CANCELLED
 
@@ -178,17 +189,12 @@ class Manga(
 
         else -> when (statusTitle) {
             "Онгоинг" -> SManga.Status.ONGOING
-            "Анонс" -> SManga.Status.ONGOING
+            "Анонс" -> SManga.Status.UPCOMING
             "Завершён" -> SManga.Status.COMPLETED
             "Приостановлен" -> SManga.Status.ON_HIATUS
             "Выпуск прекращён" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-    }
-
-    private fun List<String>.joinAltNames(): String = when {
-        this.isNotEmpty() -> "Альтернативные названия:\n" + this.joinToString(" / ") + "\n\n"
-        else -> ""
     }
 
     // Try to parse summary as a plain text. If error return empty string or raw json string
@@ -237,10 +243,10 @@ private fun getSelectedLanguage(isEng: String, rusName: String?, engName: String
     else -> name
 }
 
-private fun getOppositeLanguage(isEng: String, rusName: String?, engName: String?): String = when {
-    isEng == "eng" && rusName.orEmpty().isNotEmpty() -> rusName + "\n"
-    isEng == "rus" && engName.orEmpty().isNotEmpty() -> engName + "\n"
-    else -> ""
+private fun getOppositeLanguage(isEng: String, rusName: String?, engName: String?): String? = when (isEng) {
+    "eng" -> rusName
+    "rus" -> engName
+    else -> null
 }
 
 @Serializable
@@ -289,14 +295,18 @@ class Chapter(
         if (!showPaidChapter && !getIsMangaOpen(branchId)) return null
 
         return SChapter.create().apply {
-            val paidChapterTitle = if (!getIsMangaOpen(branchId)) "$$ " else ""
-            val chapterName = paidChapterTitle + "Том ${this@Chapter.volume}. Глава ${this@Chapter.number}"
+            val chapterName = "Том ${this@Chapter.volume}. Глава ${this@Chapter.number}"
             name = if (this@Chapter.name.isNullOrBlank()) chapterName else "$chapterName - ${this@Chapter.name}"
             val branchStr = if (branchId != null) "&branch_id=$branchId" else ""
             url = "/$slugUrl/chapter?$branchStr&volume=${this@Chapter.volume}&number=${this@Chapter.number}"
             scanlators = listOfNotNull(getTeamName(branchId) ?: if (isScanUser) getUserName(branchId) else null)
             dateUpload = Instant.tryParse(first(branchId)?.createdAt)
-            chapterNumber = this@Chapter.number.toFloat()
+            volume = this@Chapter.volume.toIntOrNull()
+            number = this@Chapter.number.toDouble()
+            val locked = !getIsMangaOpen(branchId)
+            contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
+            // Apps without tachiyomix 1.7 don't give contentAccess back in getPageList, memo always survives
+            memo = buildJsonObject { put("locked", locked) }
         }
     }
 }

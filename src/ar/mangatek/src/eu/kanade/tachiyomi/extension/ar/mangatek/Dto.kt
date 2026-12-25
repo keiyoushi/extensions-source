@@ -4,6 +4,7 @@ import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -69,22 +70,22 @@ class MangaData(
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = this@MangaData.title
+        altTitles = (listOfNotNull(titleAr) + alternativeTitles.orEmpty().split('|'))
+            .map(String::trim)
+            .filter { it.isNotEmpty() && it != this@MangaData.title }
         description = MarkdownDescription.Builder()
             .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
             .description(this@MangaData.description)
-            .altTitles(
-                (listOfNotNull(titleAr) + alternativeTitles.orEmpty().split('|'))
-                    .map(String::trim)
-                    .filter { it.isNotEmpty() && it != this@MangaData.title },
-            )
             .build()
         genres = tags.map { it.name }
+        originalLanguage = comicTypeLanguage(type)
         thumbnailUrl = cover
         status = when (this@MangaData.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         author = this@MangaData.author.takeUnless {

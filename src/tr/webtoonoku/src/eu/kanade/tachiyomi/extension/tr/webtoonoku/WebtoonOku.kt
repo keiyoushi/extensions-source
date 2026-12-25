@@ -102,7 +102,7 @@ abstract class WebtoonOku : KeiSource() {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
             "ara verildi" -> SManga.Status.ON_HIATUS
-            "bırakıldı" -> SManga.Status.CANCELLED
+            "bırakıldı" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -115,7 +115,7 @@ abstract class WebtoonOku : KeiSource() {
             SChapter.create().apply {
                 url = element.absUrl("href").toHttpUrl().pathSegments[0]
                 name = element.selectFirst(".chapter-num")!!.ownText()
-                chapterNumber = element.attr("data-chapter").toFloatOrNull() ?: -1f
+                number = element.attr("data-chapter").toDoubleOrNull() ?: Double.NaN
                 dateUpload = Instant.tryParse(element.selectFirst(".chapter-date")?.attr("data-time-iso"))
             }
         }

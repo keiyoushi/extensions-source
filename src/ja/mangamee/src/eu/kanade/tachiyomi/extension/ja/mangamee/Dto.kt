@@ -61,12 +61,8 @@ class DetailResponse(
     fun toSManga() = SManga.create().apply {
         title = titles.name
         author = titles.mangaka
-        description = buildString {
-            titles.descriptionText?.let { append(it) }
-            if (titles.kanaName != null) {
-                append("\n\nAlternative Title: ${titles.kanaName}")
-            }
-        }
+        description = titles.descriptionText
+        altTitles = listOfNotNull(titles.kanaName)
         thumbnailUrl = titles.thumbnail
         genres = tags?.map { it.name }.orEmpty()
     }
@@ -106,9 +102,9 @@ class ChapterList(
         get() = isFree == false
 
     fun toSChapter(titleId: String) = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
         url = id.toString()
-        name = lock + title
+        name = title
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         memo = buildJsonObject {
             put("titleId", titleId)
         }

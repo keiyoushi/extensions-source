@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.sektedoujin
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -70,15 +71,16 @@ class SeriesDetailsDto(
         author = author?.takeUnless { it == "-" },
         artist = artist?.takeUnless { it == "-" },
         genres = listOfNotNull(type) + genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+        originalLanguage = comicTypeLanguage(type),
         status = when (status) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
             "Hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
+        altTitles = altTitle?.split(",").orEmpty(),
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(altTitle?.split(",").orEmpty(), "Judul Alternatif")
             .build(),
     )
 }
@@ -92,7 +94,7 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String) = SChapter(
         url = "/read/$seriesSlug/chapter-$chapterNumber",
         name = title,
-        chapterNumber = NUMBER_REGEX.find(chapterNumber)?.value?.toFloatOrNull() ?: -1f,
+        number = NUMBER_REGEX.find(chapterNumber)?.value?.toDoubleOrNull() ?: Double.NaN,
         dateUpload = Instant.tryParse(publishedAt),
     )
 }

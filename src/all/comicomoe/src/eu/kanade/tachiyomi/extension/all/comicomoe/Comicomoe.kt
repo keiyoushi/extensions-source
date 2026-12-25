@@ -147,7 +147,7 @@ abstract class Comicomoe :
             .map { provider -> async { providerChapters(mangaId, provider.sourceId).map { it.toSChapter(provider.name) } } }
             .awaitAll()
             .flatten()
-            .sortedByDescending { it.chapterNumber }
+            .sortedByDescending { it.number?.takeUnless(Double::isNaN) ?: Double.NEGATIVE_INFINITY }
     }
 
     private suspend fun providerChapters(mangaId: String, provider: String): List<ChapterDto> = coroutineScope {

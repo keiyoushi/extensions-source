@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.remangas
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -35,6 +36,7 @@ class MangaDto(
         title = this@MangaDto.title
         thumbnailUrl = cover
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.map(GenreDto::name))
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -42,13 +44,8 @@ class MangaDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            synopsis?.takeIf(String::isNotBlank)?.let(::appendLine)
-            alternativeTitles?.filter(String::isNotBlank)?.takeIf(List<String>::isNotEmpty)?.let {
-                appendLine()
-                append("Títulos alternativos: ", it.joinToString())
-            }
-        }.trim()
+        description = synopsis
+        altTitles = alternativeTitles.orEmpty()
     }
 }
 
@@ -94,7 +91,7 @@ class ChapterListDto(
 @Serializable
 class ChapterDto(
     private val id: String,
-    private val number: Float,
+    private val number: Double,
     private val slug: String,
     private val title: String? = null,
     @SerialName("published_at") private val publishedAt: String? = null,
@@ -107,7 +104,7 @@ class ChapterDto(
                 ?.takeIf { it.isNotEmpty() && it != this@ChapterDto.number.formatted() && !it.startsWith("Capítulo", ignoreCase = true) }
                 ?.let { append(" - ", it) }
         }
-        chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("mangaSlug", mangaSlug)
@@ -115,7 +112,7 @@ class ChapterDto(
         }
     }
 
-    private fun Float.formatted(): String = toString().removeSuffix(".0")
+    private fun Double.formatted(): String = toString().removeSuffix(".0")
 }
 
 @Serializable

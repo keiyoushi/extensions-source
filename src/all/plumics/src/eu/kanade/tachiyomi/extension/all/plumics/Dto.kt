@@ -61,10 +61,10 @@ class ProjectDetailsDto(
         thumbnailUrl = cover?.let { "$baseUrl/storage/$it" }
         author = creator
         description = MarkdownDescription.Builder()
-            .rating(this@ProjectDetailsDto.rating?.takeIf { (reviewsCount ?: 0) > 0 }, max = 5, votes = reviewsCount)
             .description(this@ProjectDetailsDto.description)
-            .field("Publisher", user?.name?.takeIf { it != creator })
             .build()
+        rating = SManga.Rating.of(this@ProjectDetailsDto.rating?.takeIf { (reviewsCount ?: 0) > 0 }, max = 5, votes = reviewsCount)
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", user?.name?.takeIf { it != creator }))
         genres = (listOf(CATEGORIES[category] ?: category) + this@ProjectDetailsDto.genre.orEmpty().split(","))
             .filter { it.isNotBlank() }
         status = when (this@ProjectDetailsDto.status) {
@@ -100,7 +100,7 @@ class ChapterListDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    private val number: Float,
+    private val number: Double,
     private val title: String? = null,
     private val coins: Int = 0,
     @SerialName("published_at") private val publishedAt: String? = null,
@@ -108,12 +108,12 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/reader/c/$id"
         name = buildString {
-            // Paid chapters have no pages until they are unlocked with coins.
-            if (coins > 0) append("🔒 ")
             append("Chapter ", this@ChapterDto.number.toString().removeSuffix(".0"))
             if (!title.isNullOrBlank()) append(": ", title.trim())
         }
-        chapterNumber = this@ChapterDto.number
+        // Paid chapters have no pages until they are unlocked with coins.
+        if (coins > 0) contentAccess = SChapter.ContentAccess.Locked
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

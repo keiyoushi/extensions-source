@@ -42,11 +42,8 @@ class SeriesDto(
         description = buildString {
             shortDescription?.let { append(it) }
             if (!credits.isNullOrBlank()) append("\n\n", credits)
-            if (!this@SeriesDto.altTitles.isNullOrEmpty()) {
-                append("\n\nAlternative Titles:")
-                this@SeriesDto.altTitles.forEach { append("\n", it.name) }
-            }
         }.trim()
+        altTitles = this@SeriesDto.altTitles.orEmpty().map { it.name }
         status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
@@ -96,13 +93,14 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String, volumeText: String?) = SChapter.create().apply {
         url = uuid
         name = buildString {
-            if (!isFree()) append("🔒 ")
             if (volumeText != null) append("Vol. ", volumeText, " ")
             append("Ch. ", label)
             if (!title.isNullOrBlank()) append(" - ", title)
             if (isUpcoming == true) append(" [Upcoming]")
         }
-        chapterNumber = label.toFloatOrNull() ?: -1f
+        contentAccess = if (isFree()) SChapter.ContentAccess.Open else SChapter.ContentAccess.Locked
+        volume = volumeText?.toIntOrNull()
+        number = label.toDoubleOrNull() ?: Double.NaN
         dateUpload = Instant.tryParse(releaseDate)
         memo = buildJsonObject {
             put("slug", seriesSlug)

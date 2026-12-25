@@ -76,10 +76,14 @@ class ComicDto(
     private val tags: String? = null,
     private val intro: String? = null,
     private val areaId: Int? = null,
+    private val banner: String?,
+    private val tHits: Long?,
+    private val collection: Long?,
 ) {
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@ComicDto.title.unescape()
+        altTitles = alias?.unescape()?.split('、').orEmpty()
         thumbnailUrl = cover
         author = this@ComicDto.author?.toAuthors()
         val tagList = tags?.toTagList().orEmpty()
@@ -89,9 +93,16 @@ class ComicDto(
             0 -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        originalLanguage = when (areaId) {
+            2 -> "ko"
+            3 -> "ja"
+            4, 5 -> "zh"
+            else -> null
+        }
+        banner = this@ComicDto.banner?.ifEmpty { null }
+        stats = SManga.Stats(views = tHits, followers = collection)
         description = MarkdownDescription.Builder()
             .description(intro?.unescape()?.replace("\r\n", "\n"))
-            .altTitles(alias?.unescape()?.split('、').orEmpty(), "别名")
             .build()
         initialized = true
     }

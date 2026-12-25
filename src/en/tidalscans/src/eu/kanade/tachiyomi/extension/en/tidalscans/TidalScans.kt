@@ -17,7 +17,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 // SManga.url is the series slug; SChapter.url is "<slug>/<chapter number>".
 @Source
 abstract class TidalScans : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api/v1"
 
     // The whole catalogue is one small file, so there's a single page.

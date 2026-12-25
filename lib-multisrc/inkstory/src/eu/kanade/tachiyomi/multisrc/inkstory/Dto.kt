@@ -9,7 +9,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -95,15 +94,26 @@ class BookDto(
             labels.filter { it.kind == "GENRE" }.mapTo(this) { it.name }
             labels.filter { it.kind == "TAG" }.mapTo(this) { it.name }
         }.distinct()
+        originalLanguage = when (country) {
+            "JAPAN" -> "ja"
+            "KOREA" -> "ko"
+            "CHINA" -> "zh"
+            "RUSSIA" -> "ru"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
-            .rating(averageRating?.takeIf { ratingVotesCount != 0 }, votes = ratingVotesCount)
-            .info(year?.toString(), COUNTRIES[country], "Просмотры ${viewsCount.compact()}", "Лайки ${likesCount.compact()}")
+            .info(COUNTRIES[country])
             .description(this@BookDto.description)
-            .field("Журнал", relations.publishers("MAGAZINE"))
-            .field("Издатель", relations.publishers("PUBLISHER"))
-            .altTitles((name.all + altNames.map { it.name }).filterNot { it == title }, "Другие названия")
-            .links(this@BookDto.externalLinks.mapNotNull { link -> link.toHttpUrlOrNull()?.let { it.trackerName() to link } }, "Внешние трекеры")
             .build()
+        rating = SManga.Rating.of(averageRating?.takeIf { ratingVotesCount != 0 }, max = 10, votes = ratingVotesCount)
+        stats = SManga.Stats(views = viewsCount.toLong(), likes = likesCount.toLong())
+        extraInfo = listOf(
+            SManga.ExtraInfo("Год", year?.toString()),
+            SManga.ExtraInfo("Журнал", relations.publishers("MAGAZINE")),
+            SManga.ExtraInfo("Издатель", relations.publishers("PUBLISHER")),
+        )
+        altTitles = (name.all + altNames.map { it.name }).filterNot { it == title }
+        externalLinks = this@BookDto.externalLinks.mapNotNull { link -> link.toHttpUrlOrNull()?.let { SManga.ExternalLink(it.trackerName(), link) } }
     }
 }
 
@@ -129,21 +139,6 @@ class NameDto(
         "original" -> original
         else -> ru
     } ?: all.first()
-}
-
-// Counts as the site shows them: 4.06M, 182k, 1.09k
-private fun Int.compact(): String {
-    val (value, suffix) = when {
-        this >= 999_500 -> this / 1_000_000.0 to "M"
-        this >= 1_000 -> this / 1_000.0 to "k"
-        else -> return toString()
-    }
-    val decimals = when {
-        value < 10 -> 2
-        value < 100 -> 1
-        else -> 0
-    }
-    return "%.${decimals}f".format(Locale.ROOT, value).trimEnd('0').trimEnd('.') + suffix
 }
 
 @Serializable
@@ -194,7 +189,8 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id
         name = listOfNotNull(this@ChapterDto.volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
-        chapterNumber = this@ChapterDto.number.toFloat()
+        volume = this@ChapterDto.volume?.toInt()
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(createdAt)
         scanlators = publisherNames.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
         memo = buildJsonObject { put("slug", slug) }

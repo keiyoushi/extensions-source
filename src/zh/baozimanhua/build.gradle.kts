@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Baozi Manhua"
-    versionCode = 34
+    versionCode = 35
     contentWarning = ContentWarning.SAFE
 
     source {

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.mangak
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -114,6 +115,7 @@ class InitialMangaDto(
                 addAll(tags.orEmpty().map { it.name })
             }
         }.distinctBy { it.lowercase() },
+        originalLanguage = comicTypeLanguage(type?.name),
         status = when (status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -122,12 +124,19 @@ class InitialMangaDto(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .rating(rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount)
             .info(releaseDate, contentRating?.replaceFirstChar(Char::uppercase))
             .markdown(summary)
-            .altTitles(altNames.orEmpty().map { it.name }.filter { it != name })
-            .links(trackers.orEmpty().map { (TRACKER_NAMES[it.slug] ?: it.slug) to it.url })
             .build(),
+        contentRating = when (contentRating) {
+            "safe" -> SManga.ContentRating.Everyone
+            "suggestive" -> SManga.ContentRating.Teen
+            "erotica" -> SManga.ContentRating.Mature
+            "pornographic" -> SManga.ContentRating.Adults
+            else -> null
+        },
+        rating = SManga.Rating.of(rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount),
+        altTitles = altNames.orEmpty().map { it.name }.filter { it != name },
+        externalLinks = trackers.orEmpty().map { SManga.ExternalLink(TRACKER_NAMES[it.slug] ?: it.slug, it.url) },
         memo = buildJsonObject { put("id", id) },
     )
 }

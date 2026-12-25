@@ -22,7 +22,7 @@ class ChapterListDto(
 
 @Serializable
 class ChapterDto(
-    private val number: Float,
+    private val number: Double,
     private val slug: String,
     private val title: String?,
     private val publishedAt: String?,
@@ -33,7 +33,7 @@ class ChapterDto(
             append("Bölüm ", number.toString().removeSuffix(".0"))
             if (!title.isNullOrBlank()) append(": ", title)
         },
-        chapterNumber = number,
+        number = number,
         dateUpload = Instant.tryParse(publishedAt),
     )
 }

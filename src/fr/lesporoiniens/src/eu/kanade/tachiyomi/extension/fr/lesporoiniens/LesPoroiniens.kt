@@ -144,14 +144,17 @@ abstract class LesPoroiniens : KeiSource() {
             val chapter = SChapter.create().apply {
                 name = baseName
                 url = "$mangaUrl/$chapterNumber"
-                this.chapterNumber = chapterNumber.toFloatOrNull() ?: -1f
+                number = chapterNumber.toDoubleOrNull() ?: Double.NaN
+                volume = chapterData.volume?.toIntOrNull()
                 dateUpload = chapterData.lastUpdated * 1000L
             }
             chapterList.add(chapter)
         }
 
-        return chapterList.sortedByDescending { it.chapterNumber }
+        return chapterList.sortedByDescending { it.number.sortKey() }
     }
+
+    private fun Double?.sortKey() = this?.takeIf { !it.isNaN() } ?: Double.NEGATIVE_INFINITY
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

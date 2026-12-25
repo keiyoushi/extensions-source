@@ -114,9 +114,11 @@ abstract class MusicBookJp :
         status = if (selectFirst("article.main span.completed-flag") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(selectFirst("section.series-outline-section p.text"))
-            .field("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull())
-            .field("Magazine", selectFirst("section.series-additional-section a[href*=magazineDetails]")?.textOrNull())
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull()),
+            SManga.ExtraInfo("Magazine", selectFirst("section.series-additional-section a[href*=magazineDetails]")?.textOrNull()),
+        )
     }
 
     override suspend fun getMangaUpdate(
@@ -140,9 +142,9 @@ abstract class MusicBookJp :
                 if (locked && hideLocked) return@mapNotNull null
 
                 SChapter.create().apply {
-                    val lock = if (locked) "🔒 " else ""
                     this.url = readContents?.absUrl("href")?.toHttpUrl()?.queryParameter("itemId") ?: it.selectFirst("img")!!.absUrl("src").toHttpUrl().pathSegments[1]
-                    name = lock + it.selectFirst("span.title")!!.text()
+                    name = it.selectFirst("span.title")!!.text()
+                    contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 }
             }
 

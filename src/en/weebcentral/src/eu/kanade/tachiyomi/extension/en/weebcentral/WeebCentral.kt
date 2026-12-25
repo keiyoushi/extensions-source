@@ -17,6 +17,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferencesLazy
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -116,6 +117,7 @@ abstract class WeebCentral :
                 thumbnailUrl = sourceImg()
                 author = select("ul > li:has(strong:contains(Author)) > span > a").joinToString { it.text() }
                 genres = select("ul > li:has(strong:contains(Tag),strong:contains(Type)) a").map { it.text() }
+                originalLanguage = comicTypeLanguage(selectFirst("ul > li:has(strong:contains(Type)) a")?.text())
                 status = selectFirst("ul > li:has(strong:contains(Status)) > a").parseStatus()
             }
 
@@ -136,21 +138,10 @@ abstract class WeebCentral :
                             append("\n- [${link.text()}](${link.attr("abs:href")}) $relation".trimEnd())
                         }
                     }
-
-                    val alternateTitles = select("li:has(strong:contains(Associated Name)) li")
-                    if (alternateTitles.isNotEmpty()) {
-                        append("\n\nAssociated Name(s):")
-                        alternateTitles.forEach { append("\n- ${it.text()}") }
-                    }
-
-                    val trackers = document.select("li:has(strong:contains(Track)) span[data-tip] > a")
-                    if (trackers.isNotEmpty()) {
-                        append("\n\nTracker(s):")
-                        trackers.forEach { tracker ->
-                            val name = tracker.parent()!!.attr("data-tip")
-                            append("\n- [$name](${tracker.attr("abs:href")})")
-                        }
-                    }
+                }
+                altTitles = select("li:has(strong:contains(Associated Name)) li").map { it.text() }
+                externalLinks = document.select("li:has(strong:contains(Track)) span[data-tip] > a").map { tracker ->
+                    SManga.ExternalLink(tracker.parent()!!.attr("data-tip"), tracker.attr("abs:href"))
                 }
             }
 
@@ -213,7 +204,7 @@ abstract class WeebCentral :
                 element.selectFirst("time[datetime]")?.also {
                     dateUpload = Instant.parseOrNull(it.attr("datetime"))?.toEpochMilliseconds() ?: 0L
                 }
-                if (useIndexing) chapterNumber = (chapters.size - index).toFloat()
+                if (useIndexing) number = (chapters.size - index).toDouble()
 
                 val isOfficial = element.select("img").any { it.attr("src").lowercase().contains("official") }
                 scanlators = listOf(if (isOfficial) "Official" else "Unknown")

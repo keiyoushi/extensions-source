@@ -57,8 +57,8 @@ class FanficCardDto(
         setFanfic(fanficSlug, name, updatedAt, creatorCredits, fandoms, containsAi)
         description = MarkdownDescription.Builder()
             .description(this@FanficCardDto.description)
-            .field("What if", whatIf)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("What if", whatIf))
     }
 }
 
@@ -115,11 +115,12 @@ class FanficDto(
     fun toSManga(episodes: Int, views: Long, followers: Int?) = SManga.create().apply {
         setFanfic(fanficSlug, name, updatedAt, creatorCredits, fandoms + tags, containsAi)
         description = MarkdownDescription.Builder()
-            .info("$episodes episodes", views.takeIf { it > 0 }?.let { "$it views" }, followers?.let { "$it followers" })
+            .info("$episodes episodes")
             .description(this@FanficDto.description)
-            .field("What if", whatIf)
-            .links(listOf("Adapted from" to adaptedFrom))
             .build()
+        stats = SManga.Stats(views = views.takeIf { it > 0 }, followers = followers?.toLong())
+        externalLinks = listOf(SManga.ExternalLink("Adapted from", adaptedFrom))
+        extraInfo = listOf(SManga.ExtraInfo("What if", whatIf))
         status = when (this@FanficDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -173,7 +174,7 @@ class EpisodeDto(
             title.isEmpty() -> label
             else -> "$label: $title"
         }
-        chapterNumber = this@EpisodeDto.number.toFloat()
+        number = this@EpisodeDto.number.toDouble()
         dateUpload = lastReleasedAt?.toLong() ?: 0L
     }
 }

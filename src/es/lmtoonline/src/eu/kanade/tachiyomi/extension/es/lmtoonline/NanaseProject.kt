@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.lmtoonline
 
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,10 +14,13 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
+import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.text.Normalizer
 
 @Source
 abstract class NanaseProject : KeiSource() {
@@ -42,16 +46,31 @@ abstract class NanaseProject : KeiSource() {
         return MangasPage(mangas.distinctBy { it.url }, true)
     }
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getCatalog(page) {
-        if (query.isNotEmpty()) addQueryParameter("q", query)
-        filters.firstInstanceOrNull<GenreFilter>()?.state
-            ?.filter { it.state }
-            ?.forEach { addQueryParameter("genre", it.name) }
-        filters.filterIsInstance<SelectFilter>().forEach { filter ->
-            filter.selected?.let { addQueryParameter(filter.parameter, it) }
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        filters.firstInstanceOrNull<ScanFilter>()?.selected?.let { return getScanProjects(it, query) }
+
+        return getCatalog(page) {
+            if (query.isNotEmpty()) addQueryParameter("q", query)
+            filters.firstInstanceOrNull<GenreFilter>()?.state
+                ?.filter { it.state }
+                ?.forEach { addQueryParameter("genre", it.name) }
+            filters.filterIsInstance<SelectFilter>().forEach { filter ->
+                filter.selected?.let { addQueryParameter(filter.parameter, it) }
+            }
+            if (filters.firstInstanceOrNull<ReverseFilter>()?.state == true) addQueryParameter("reverse", "1")
         }
-        if (filters.firstInstanceOrNull<ReverseFilter>()?.state == true) addQueryParameter("reverse", "1")
     }
+
+    private suspend fun getScanProjects(slug: String, query: String): MangasPage {
+        val scan = client.get("$baseUrl/scan/$slug", rscHeaders, Fetch.XHR).extractNextJs<ScanPageDto>()
+            ?: throw Exception("Scan no disponible, elige otro")
+        val search = query.trim().normalized()
+        val mangas = scan.projects.map { it.toSManga() }.filter { search in it.title.normalized() }
+        return MangasPage(mangas, false)
+    }
+
+    // The site's search ignores accents
+    private fun String.normalized() = Normalizer.normalize(this, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase()
 
     private suspend fun getCatalog(page: Int, parameters: HttpUrl.Builder.() -> Unit): MangasPage {
         val url = "$baseUrl/series".toHttpUrl().newBuilder().apply(parameters).apply {
@@ -91,13 +110,37 @@ abstract class NanaseProject : KeiSource() {
         return reader.pages.mapIndexed { index, image -> Page(index, imageUrl = image) }
     }
 
+    override val supportsFilterFetching get() = true
+
+    override suspend fun fetchFilterData(): JsonElement {
+        val document = client.get("$baseUrl/scans", Fetch.DOCUMENT).asJsoup()
+        // Scans without projects have no manga link
+        return document.select("article:has(a[href^=/manga/])").map { card ->
+            ScanDto(
+                slug = card.selectFirst("a[href^=/scan/]")!!.absUrl("href").toHttpUrl().pathSegments[1],
+                name = card.selectFirst("h2")!!.text(),
+            )
+        }.sortedBy { it.name.lowercase() }.toJsonElement()
+    }
+
     override fun getFilterList(data: JsonElement?) = FilterList(
-        SortFilter(),
-        ReverseFilter(),
-        StatusFilter(),
-        DemographicFilter(),
-        TypeFilter(),
-        AdultFilter(),
-        GenreFilter(),
+        buildList {
+            add(SortFilter())
+            add(ReverseFilter())
+            add(StatusFilter())
+            add(DemographicFilter())
+            add(TypeFilter())
+            add(AdultFilter())
+            add(GenreFilter())
+            data?.parseAs<List<ScanDto>>()?.let { scans ->
+                add(Filter.Separator())
+                add(Filter.Header("Al elegir un scan se ignoran los filtros de arriba"))
+                add(ScanFilter(scans))
+            }
+        },
     )
+
+    companion object {
+        private val DIACRITICS = Regex("""\p{Mn}+""")
+    }
 }

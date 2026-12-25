@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.cosmicscansid
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -73,8 +74,9 @@ class MangaDetailDto(
         artist = artist,
         status = status.toStatus(),
         genres = genre.orEmpty(),
+        originalLanguage = comicTypeLanguage(type),
+        rating = SManga.Rating.of(rating?.toDoubleOrNull(), max = 10),
         description = MarkdownDescription.Builder()
-            .rating(rating?.toDoubleOrNull())
             .info(type, published, serialization)
             .separator()
             .description(sinopsis)
@@ -86,7 +88,7 @@ private fun String?.toStatus(): SManga.Status = when (this?.lowercase(Locale.ROO
     "ongoing" -> SManga.Status.ONGOING
     "completed", "complete" -> SManga.Status.COMPLETED
     "hiatus", "on hiatus", "on-hold", "on hold" -> SManga.Status.ON_HIATUS
-    "dropped" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 

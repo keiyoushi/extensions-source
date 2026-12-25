@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.tr.toontaku
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -56,21 +57,16 @@ class SeriesDetailsDto(
             add(type.lowercase().replaceFirstChar(Char::uppercase))
             this@SeriesDetailsDto.genres.mapTo(this) { it.name }
         }
-        description = buildString {
-            this@SeriesDetailsDto.description?.let {
-                append(Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim())
-            }
-            if (alternativeTitles.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternatif isimler: ")
-                alternativeTitles.joinTo(this)
-            }
-        }.ifBlank { null }
+        originalLanguage = comicTypeLanguage(type)
+        description = this@SeriesDetailsDto.description?.let {
+            Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim()
+        }
+        altTitles = alternativeTitles
         status = when (this@SeriesDetailsDto.status) {
             "DEVAM_EDIYOR" -> SManga.Status.ONGOING
             "TAMAMLANDI", "SONLANDI" -> SManga.Status.COMPLETED
             "DURAKLADI" -> SManga.Status.ON_HIATUS
-            "BIRAKILDI" -> SManga.Status.CANCELLED
+            "BIRAKILDI" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -106,31 +102,31 @@ class ChapterListDto(val chapters: List<ChapterListItemDto>)
 @Serializable
 class ChapterListItemDto(
     private val id: String,
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val title: String? = null,
     private val canRead: Boolean,
     private val publishedAt: String,
 ) {
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
-        val number = this@ChapterListItemDto.chapterNumber.toString().removeSuffix(".0")
+        val numberString = this@ChapterListItemDto.chapterNumber.toString().removeSuffix(".0")
 
         url = id
         memo = buildJsonObject {
             put("slug", seriesSlug)
-            put("number", number)
+            put("number", numberString)
             put("locked", !canRead)
         }
         name = buildString {
-            if (!canRead) append("🔒 ")
             append("Bölüm ")
-            append(number)
+            append(numberString)
             // most titles are just "Chapter N" (sometimes with a date appended), which adds nothing
             if (title != null && !title.startsWith("Chapter ", ignoreCase = true)) {
                 append(" - ")
                 append(title)
             }
         }
-        chapterNumber = this@ChapterListItemDto.chapterNumber
+        number = this@ChapterListItemDto.chapterNumber
+        contentAccess = if (canRead) SChapter.ContentAccess.Open else SChapter.ContentAccess.Locked
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

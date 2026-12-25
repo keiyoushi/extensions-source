@@ -47,7 +47,7 @@ class MangaAttributes(
         status = when (this@MangaAttributes.status) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
-            "Dropped" -> SManga.Status.CANCELLED
+            "Dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
 
@@ -81,14 +81,14 @@ class CoverAttributes(
 @Serializable
 class ChapterInListDto(
     val id: Int,
-    @SerialName("Chapter") val chapter: Float,
+    @SerialName("Chapter") val chapter: Double,
     @SerialName("Title") private val title: String?,
     @SerialName("TranslatedOn") private val translatedOn: String?,
     @SerialName("Pages") val pages: PageListDto?,
 ) {
     fun toSChapter(mangaSlug: String, parent: MangaAttributes): SChapter = SChapter.create().apply {
         url = "$mangaSlug#$chapter#$id"
-        val chapterStr = if (chapter % 1 == 0f) {
+        val chapterStr = if (chapter % 1 == 0.0) {
             chapter.toInt().toString()
         } else {
             chapter.toString()
@@ -105,7 +105,7 @@ class ChapterInListDto(
             date?.contains("T") == true -> Instant.tryParse(date)
             else -> dateFormat.tryParseDate(date)
         }
-        chapterNumber = chapter
+        number = chapter
     }
 }
 

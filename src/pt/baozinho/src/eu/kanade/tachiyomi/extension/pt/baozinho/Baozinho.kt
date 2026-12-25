@@ -234,7 +234,7 @@ abstract class Baozinho :
         val hidePaidPref = SwitchPreferenceCompat(context).apply {
             key = HIDE_PAID_KEY
             title = "Ocultar capítulos pagos"
-            summary = "Esconde da lista os capítulos com 🔒 que a sua conta não liberou. Vale a partir da próxima atualização da obra."
+            summary = "Esconde da lista os capítulos pagos que a sua conta não liberou. Vale a partir da próxima atualização da obra."
             setDefaultValue(false)
         }
 

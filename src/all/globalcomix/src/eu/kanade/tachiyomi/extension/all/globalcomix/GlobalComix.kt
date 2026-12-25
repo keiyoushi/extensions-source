@@ -26,6 +26,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.plus
@@ -117,11 +118,21 @@ abstract class GlobalComix :
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = simpleQuery(page, orderBy = "relevance", query)
 
-    override fun getMangaUrl(manga: SManga): String = "$WEB_COMIC_URL/${titleToSlug(manga.title)}"
+    override fun getMangaUrl(manga: SManga): String = "$WEB_COMIC_URL/${resolveSlug(manga)}"
 
     private suspend fun fetchMangaBySlug(slug: String): SManga {
         val url = API_MANGA_URL.toHttpUrl().newBuilder()
             .addPathSegment(slug)
+            .build()
+
+        return client.get(url, Fetch.XHR).parseAs<MangaDto>().payload!!
+            .results
+            .createManga()
+    }
+
+    private suspend fun fetchMangaById(id: String): SManga {
+        val url = API_SEARCH_URL.toHttpUrl().newBuilder()
+            .addPathSegment(id)
             .build()
 
         return client.get(url, Fetch.XHR).parseAs<MangaDto>().payload!!
@@ -135,7 +146,7 @@ abstract class GlobalComix :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) fetchMangaBySlug(titleToSlug(manga.title)) else manga },
+        manga = { if (fetchDetails) fetchMangaById(manga.url) else manga },
         chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
     )
 
@@ -184,6 +195,8 @@ abstract class GlobalComix :
         screen.addPreference(dataSaverPref)
         screen.addPreference(showLockedChaptersPref)
     }
+
+    private fun resolveSlug(manga: SManga): String = manga.memo["slug"]?.stringOrNull ?: titleToSlug(manga.title)
 
     private inline fun <reified T> Response.parseAs(): T = parseAs(json)
 

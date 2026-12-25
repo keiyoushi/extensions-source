@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Dilar"
-    versionCode = 24
+    versionCode = 25
     contentWarning = ContentWarning.SAFE
 
     source {

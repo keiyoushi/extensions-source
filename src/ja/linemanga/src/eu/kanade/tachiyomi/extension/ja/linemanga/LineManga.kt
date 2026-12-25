@@ -128,7 +128,7 @@ abstract class LineManga :
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
         val chapterList = result.rows
             .filter { !hideLocked || !it.isLocked }
-            .map { it.toSChapter() }
+            .map { it.toSChapter(isBundled) }
 
         return SMangaUpdate(
             result.product.toSManga(),

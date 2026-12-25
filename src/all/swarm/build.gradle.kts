@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Swarm"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
 
     listOf("en", "es", "es-419", "fr", "id", "ko", "pl", "pt-BR", "ru", "th", "tr", "vi", "zh").forEach { langCode ->

@@ -56,8 +56,8 @@ class MangaDetailResponseDto(
         status = if (detail.mangaStatus) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(detail.mangaDescription)
-            .altTitles(detail.mangaOthersName.orEmpty().split(',', ';'))
             .build()
+        altTitles = detail.mangaOthersName.orEmpty().split(',', ';')
     }
 }
 
@@ -81,7 +81,7 @@ class TagDto(@SerialName("tag_name") val tagName: String)
 @Serializable
 class ChapterDto(
     @SerialName("chapter_title") private val chapterTitle: String?,
-    @SerialName("chapter_number") private val chapterNumber: Float,
+    @SerialName("chapter_number") private val chapterNumber: Double,
     @SerialName("chapter_date_published") private val chapterDatePublished: String?,
 ) {
     val number get() = chapterNumber.toString().removeSuffix(".0")
@@ -91,7 +91,7 @@ class ChapterDto(
         name = chapterTitle?.takeIf(String::isNotBlank)
             ?.let { "Ch. ${this@ChapterDto.number} - $it" }
             ?: "Chapter ${this@ChapterDto.number}"
-        chapterNumber = this@ChapterDto.chapterNumber
+        number = this@ChapterDto.chapterNumber
         dateUpload = Instant.tryParse(chapterDatePublished)
     }
 }

@@ -16,6 +16,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.string
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -178,7 +179,7 @@ abstract class ZinMangaArt : KeiSource() {
         status = when (document.selectFirst(".post-status .post-content_item:has(.summary-heading h5:containsOwn(Status)) .summary-content")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
-            "drop" -> SManga.Status.CANCELLED
+            "drop" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         val mainPlot = document.selectFirst(".description-summary .summary__content h3:containsOwn(Main Plot)")
@@ -196,12 +197,12 @@ abstract class ZinMangaArt : KeiSource() {
         val release = document.selectFirst(".post-status .post-content_item:has(.summary-heading h5:containsOwn(Release)) .summary-content")
             ?.textOrNull()
         description = MarkdownDescription.Builder()
-            .rating(rating, max = 5, votes = ratingVotes)
             .description(mainPlot)
-            .field("View", viewCount)
-            .field("Release", release)
-            .altTitles(altTitles)
             .build()
+        stats = SManga.Stats(views = viewCount?.parseCount())
+        this.rating = SManga.Rating.of(rating, max = 5, votes = ratingVotes)
+        this.altTitles = altTitles
+        extraInfo = listOf(SManga.ExtraInfo("Release", release))
     }
 
     private suspend fun fetchChapters(manga: SManga): List<SChapter> {

@@ -25,6 +25,7 @@ import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.string
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -38,6 +39,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
+import java.util.Locale
 
 @Source
 abstract class XCOMIC :
@@ -186,6 +188,7 @@ abstract class XCOMIC :
 
         val uploaders = chapterList.mapNotNull { it.uploader() }.distinct()
         val details = comicNode?.await()?.toSManga(manga.url, baseUrl, ::cleanTitleIfNeeded, title, editions.lastPublicAt, uploaders) ?: manga
+        details.applyLanguages(title, editions)
 
         val chapterMemo = if (fetchChapters && !chaptersCurrent && editions.sources.isNotEmpty()) {
             buildChapterMemo(manga.memo, editionFingerprint, editionFilter, deduplicate)
@@ -218,7 +221,22 @@ abstract class XCOMIC :
         return details.apply {
             memo = buildTitleMemo(memo, title)
             initialized = true
+            applyLanguages(title, editions)
         }
+    }
+
+    private fun SManga.applyLanguages(title: TitleNodeData, editions: TitleEditions) {
+        originalLanguage = title.originalLanguage?.let(::languageTag)
+        if (lang == "all") {
+            language = editions.sources.mapNotNull { edition -> edition.translatedLanguage?.let(::languageTag) }.toMangaLanguage()
+        }
+    }
+
+    // The site's language codes ("pt_br", "zh_hk", "_t" for other) as BCP 47 tags
+    private fun languageTag(code: String): String? = when (code) {
+        "", "_t" -> null
+        "zh_hk" -> "zh-Hant"
+        else -> Locale.forLanguageTag(code.replace('_', '-')).toLanguageTag()
     }
 
     // The edition with the most chapters carries the summary and tags
@@ -422,9 +440,9 @@ abstract class XCOMIC :
         }
 
         return if (isGroupByEdition()) {
-            filtered.sortedWith(compareBy<SChapter> { it.scanlators.firstOrNull()?.lowercase().orEmpty() }.thenByDescending { it.chapterNumber })
+            filtered.sortedWith(compareBy<SChapter> { it.scanlators.firstOrNull()?.lowercase().orEmpty() }.thenByDescending { it.number?.takeIf(Double::isFinite) ?: Double.NEGATIVE_INFINITY })
         } else {
-            filtered.sortedByDescending { it.chapterNumber }
+            filtered.sortedByDescending { it.number?.takeIf(Double::isFinite) ?: Double.NEGATIVE_INFINITY }
         }
     }
 

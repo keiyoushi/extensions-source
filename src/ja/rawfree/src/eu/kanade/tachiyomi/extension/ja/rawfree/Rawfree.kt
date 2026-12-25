@@ -14,7 +14,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.textOrNull
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -78,8 +78,9 @@ abstract class Rawfree : ZingBase() {
             "OnGoing" -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN
         }
+        // The site shows a random rating on every load
+        stats = SManga.Stats(views = info.selectFirst("div:has(> h1.name) + p")?.text()?.parseCount())
         description = MarkdownDescription.Builder()
-            .info(info.selectFirst("div:has(> h1.name) + p")?.textOrNull())
             .description(info.selectFirst(".note-box"))
             .build()
     }

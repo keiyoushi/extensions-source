@@ -137,7 +137,7 @@ abstract class AstraManga : KeiSource() {
                                 }.awaitAll().flatten().map { it.toSChapter(slug, branch.name) }
                             }
                         }.awaitAll().flatten().sortedWith(
-                            compareByDescending<SChapter> { it.chapterNumber }.thenByDescending { it.dateUpload },
+                            compareByDescending<SChapter> { it.number }.thenByDescending { it.dateUpload },
                         )
                     }
                 } else {

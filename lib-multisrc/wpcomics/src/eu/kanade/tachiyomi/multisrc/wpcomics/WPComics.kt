@@ -168,8 +168,8 @@ abstract class WPComics : KeiSource() {
                 info.select("div.detail-content div.shortened > *")
                     .ifEmpty { info.select("div.detail-content p") }
                     .forEach { description(it) }
-                field(intl["OTHER_NAME"], info.selectFirst("h2.other-name")?.text())
             }.build()
+            altTitles = listOfNotNull(info.selectFirst("h2.other-name")?.text())
         }
     }
 
@@ -227,7 +227,7 @@ abstract class WPComics : KeiSource() {
         val dayWords = listOf("day", "ngày", "日")
         val weekWords = listOf("week", "tuần", "週間")
         val monthWords = listOf("month", "tháng", "月")
-        val yearWords = listOf("year", "năm")
+        val yearWords = listOf("year", "năm", "年")
         val agoWords = listOf("ago", "trước", "前")
 
         return try {

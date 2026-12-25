@@ -111,17 +111,19 @@ abstract class MyHentaiComics : KeiSource() {
             ?.select("div")
             ?.firstOrNull { it.ownText().startsWith("Pages:") }
             ?.text()
+            ?.removePrefix("Pages:")
 
         val updatedManga = manga.apply {
             title = descriptionDiv?.selectFirst("h1")?.text() ?: title
             thumbnailUrl = document.selectFirst("div.comic-cover img")?.absUrl("src")?.encodeSpaces()
             genres = (categories + artists + groups)
             status = SManga.Status.COMPLETED
-            description = buildString {
-                if (artists.isNotEmpty()) appendLine("Artists: ${artists.joinToString(", ")}")
-                if (groups.isNotEmpty()) appendLine("Groups: ${groups.joinToString(", ")}")
-                if (!pagesText.isNullOrEmpty()) append(pagesText)
-            }.trimEnd()
+            description = null
+            extraInfo = listOf(
+                SManga.ExtraInfo("Artists", artists),
+                SManga.ExtraInfo("Groups", groups),
+                SManga.ExtraInfo("Pages", pagesText),
+            )
         }
 
         // Extract comic ID from the "Back to gallery" / first page link on the thumbnail page
@@ -137,7 +139,7 @@ abstract class MyHentaiComics : KeiSource() {
             SChapter.create().apply {
                 url = "/gallery/show/$comicId/1"
                 name = "Chapter 1"
-                chapterNumber = 1f
+                number = 1.0
                 dateUpload = 0L
             },
         )

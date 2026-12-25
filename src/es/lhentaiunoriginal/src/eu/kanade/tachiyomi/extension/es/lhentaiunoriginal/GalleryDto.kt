@@ -27,8 +27,8 @@ class GalleryDto(
         thumbnailUrl = coverUrl?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         description = MarkdownDescription.Builder()
             .info(info)
-            .field("Páginas", pages.toString())
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Páginas", pages.toString()))
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 }

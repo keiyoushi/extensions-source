@@ -67,11 +67,11 @@ class SeriesDetailsDto(
     @SerialName("read_elsewhere") private val readElsewhere: List<ReadElsewhereDto>? = null,
 ) {
     private fun links() = buildList {
-        mangadexId?.let { add("[MangaDex](https://mangadex.org/title/$it)") }
-        anilistId?.let { add("[AniList](https://anilist.co/manga/$it)") }
-        malId?.let { add("[MyAnimeList](https://myanimelist.net/manga/$it)") }
-        storeLinks?.forEach { add("[${it.label}](${it.url})") }
-        readElsewhere?.forEach { add(it.toString()) }
+        mangadexId?.let { add(SManga.ExternalLink("MangaDex", "https://mangadex.org/title/$it")) }
+        anilistId?.let { add(SManga.ExternalLink("AniList", "https://anilist.co/manga/$it")) }
+        malId?.let { add(SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it")) }
+        storeLinks?.forEach { add(SManga.ExternalLink(it.label, it.url)) }
+        readElsewhere?.forEach { add(it.toExternalLink()) }
     }
 
     fun toSManga() = SManga.create().apply {
@@ -85,23 +85,13 @@ class SeriesDetailsDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed", "oneshot" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            this@SeriesDetailsDto.description?.let { append(it.trim()) }
-            if (!this@SeriesDetailsDto.altTitles.isNullOrEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                this@SeriesDetailsDto.altTitles.joinTo(this, "\n") { "- $it" }
-            }
-            val links = links()
-            if (links.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Links:\n")
-                links.joinTo(this, "\n") { "- $it" }
-            }
-        }
+        description = this@SeriesDetailsDto.description?.trim()
+        altTitles = this@SeriesDetailsDto.altTitles.orEmpty()
+        externalLinks = links()
+        trackers = SManga.Trackers(aniList = anilistId?.toString(), myAnimeList = malId?.toString())
         memo = buildJsonObject {
             put(MEMO_SLUG, slug)
             put(MEMO_R18, isR18)
@@ -130,12 +120,15 @@ class ReadElsewhereDto(
     private val from: Float? = null,
     private val to: Float? = null,
 ) {
-    override fun toString() = buildString {
-        append("[$label]($url)")
-        if (from != null && to != null) {
-            append(" (Ch. ${from.toString().removeSuffix(".0")}–${to.toString().removeSuffix(".0")})")
-        }
-    }
+    fun toExternalLink() = SManga.ExternalLink(
+        label = buildString {
+            append(label)
+            if (from != null && to != null) {
+                append(" (Ch. ${from.toString().removeSuffix(".0")}–${to.toString().removeSuffix(".0")})")
+            }
+        },
+        url = url,
+    )
 }
 
 @Serializable
@@ -151,25 +144,26 @@ class GenreDto(
 @Serializable
 class ChapterDto(
     private val id: String,
-    @SerialName("chapter_number") private val chapterNumber: Float,
+    @SerialName("chapter_number") private val chapterNumber: Double,
     @SerialName("volume_number") private val volumeNumber: Float? = null,
     private val title: String? = null,
     @SerialName("published_at") private val publishedAt: Instant? = null,
     @SerialName("created_at") private val createdAt: Instant,
 ) {
     fun toSChapter(seriesSlug: String, isR18: Boolean) = SChapter.create().apply {
-        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
+        val numberString = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         url = id
         name = buildString {
             volumeNumber?.let { append("Vol. ${it.toString().removeSuffix(".0")} ") }
-            append("Ch. $number")
+            append("Ch. $numberString")
             title?.let { append(": $it") }
         }
-        chapterNumber = this@ChapterDto.chapterNumber
+        volume = volumeNumber?.toInt()
+        number = this@ChapterDto.chapterNumber
         dateUpload = (publishedAt ?: createdAt).toEpochMilliseconds()
         memo = buildJsonObject {
             put(MEMO_SLUG, seriesSlug)
-            put(MEMO_NUMBER, number)
+            put(MEMO_NUMBER, numberString)
             put(MEMO_R18, isR18)
         }
     }

@@ -157,7 +157,7 @@ abstract class BilibiliManga :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_LOCKED_PREF
             title = "显示付费章节"
-            summary = "需购买的章节以 🔒 标记。已购章节在 WebView 登录后可读。"
+            summary = "显示需购买的章节。已购章节在 WebView 登录后可读。"
             setDefaultValue(false)
         }.also(screen::addPreference)
 

@@ -129,7 +129,7 @@ abstract class ComixTopia : KeiSource() {
         val data = client.get(url, apiHeaders, Fetch.XHR).parseAs<List<MangaFull>>().first()
         val newManga = data.toSManga()
         val newChapters = data.toSChapters(mangaUrl).sortedWith(
-            compareByDescending<SChapter> { it.chapterNumber }.thenByDescending { it.dateUpload },
+            compareByDescending<SChapter> { it.number!! }.thenByDescending { it.dateUpload },
         )
 
         return SMangaUpdate(newManga, newChapters)

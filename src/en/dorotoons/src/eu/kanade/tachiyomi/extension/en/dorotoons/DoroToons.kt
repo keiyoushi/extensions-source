@@ -20,6 +20,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
@@ -121,14 +122,15 @@ abstract class DoroToons :
         genres = (listOfNotNull(document.fact("Type")) + main.select(".genres a.tag").map { it.text() })
             .distinct()
         status = parseStatus(document.fact("Status"))
+        originalLanguage = comicTypeLanguage(document.fact("Type"))
         val score = main.selectFirst(".sp-stat-score b")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull()
         val votes = main.selectFirst(".sp-stat-score span")?.text()?.substringBefore(' ')?.replace(",", "")?.toIntOrNull()
         description = MarkdownDescription.Builder()
-            .rating(score, max = 5, votes = votes)
             .info(document.fact("Released"), document.fact("New chapters")?.let { "New chapters $it" })
             .description(main.selectFirst("#synopsis"), keepNewlines = true)
-            .altTitles(main.select(".aka-list > span").map { it.text() })
             .build()
+        rating = SManga.Rating.of(score, max = 5, votes = votes)
+        altTitles = main.select(".aka-list > span").map { it.text() }
     }
 
     private fun Document.fact(name: String) = selectFirst(".sp-facts dt:matchesOwn(^$name$) + dd")?.textOrNull()
@@ -137,7 +139,7 @@ abstract class DoroToons :
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
         "hiatus" -> SManga.Status.ON_HIATUS
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -150,11 +152,11 @@ abstract class DoroToons :
             SChapter.create().apply {
                 url = link.absUrl("href").toHttpUrl().pathSegments.drop(1).joinToString("/")
                 name = buildString {
-                    if (locked) append("🔒 ")
                     append(link.selectFirst(".ch-main > b")!!.text())
                     link.selectFirst(".ch-title")?.textOrNull()?.let { append(" - ").append(it) }
                 }
-                link.parent()!!.attr("data-no").toFloatOrNull()?.let { chapterNumber = it }
+                link.parent()!!.attr("data-no").toDoubleOrNull()?.let { number = it }
+                contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 dateUpload = parseDate(link.selectFirst(".when")?.text())
             }
         }
@@ -332,7 +334,7 @@ abstract class DoroToons :
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_LOCKED
             title = "Show early access chapters"
-            summary = "Coin chapters, marked 🔒. Unlock them in WebView to read them."
+            summary = "Coin chapters are listed as locked. Unlock them in WebView to read them."
             setDefaultValue(false)
         }.let(screen::addPreference)
 

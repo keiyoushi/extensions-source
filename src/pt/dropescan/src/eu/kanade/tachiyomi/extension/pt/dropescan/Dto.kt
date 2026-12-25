@@ -44,6 +44,7 @@ class ObraDto(
     @SerialName("Title") private val title: String,
     @SerialName("OtherTitles") private val otherTitles: List<OtherTitleDto>? = null,
     @SerialName("Synopsis") private val synopsis: String? = null,
+    @SerialName("OfficialLanguage") private val officialLanguage: String?,
     @SerialName("PublicationYear") private val year: Int? = null,
     @SerialName("DemographicTarget") private val demographic: String? = null,
     @SerialName("Status") private val status: String? = null,
@@ -61,6 +62,16 @@ class ObraDto(
         author = authors?.joinToString { it.name }?.ifEmpty { null }
         artist = artists?.joinToString { it.name }?.ifEmpty { null }
         genres = (formats.orEmpty().map { it.name } + this@ObraDto.genres.orEmpty().map { it.name } + themes.orEmpty().map { it.name })
+        originalLanguage = when (val code = officialLanguage?.lowercase()) {
+            null, "" -> null
+            "jp" -> "ja"
+            "kr" -> "ko"
+            "cn" -> "zh"
+            "hk" -> "zh-HK"
+            "gb" -> "en"
+            "br" -> "pt-BR"
+            else -> code
+        }
         status = when (this@ObraDto.status) {
             "Active" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
@@ -69,10 +80,13 @@ class ObraDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .info(year?.toString(), demographic?.takeUnless { it == "Not Applicable" })
             .description(synopsis)
-            .altTitles(otherTitles.orEmpty().mapNotNull { it.name }, "Títulos alternativos")
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Ano", year?.toString()),
+            SManga.ExtraInfo("Demografia", demographic?.takeUnless { it == "Not Applicable" }),
+        )
+        altTitles = otherTitles.orEmpty().mapNotNull { it.name }
     }
 }
 
@@ -148,7 +162,7 @@ class ChapterDto(
             append("Capítulo ").append(this@ChapterDto.number)
             this@ChapterDto.name?.takeUnless { it.isBlank() || it == "Capítulo ${this@ChapterDto.number}" }?.let { append(" - ").append(it) }
         }
-        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
+        number = this@ChapterDto.number.toDoubleOrNull() ?: Double.NaN
         scanlators = groups?.map { it.name }.orEmpty()
         dateUpload = Instant.tryParse(createdAt)
     }

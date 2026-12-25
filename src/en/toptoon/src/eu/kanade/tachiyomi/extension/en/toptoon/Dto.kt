@@ -49,14 +49,11 @@ class ComicDto(
             .distinct()
         status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
-            .rating(information.score)
-            .info(
-                information.viewCount?.let { "$it views" },
-                information.likeCount?.let { "$it likes" },
-                "Uncensored".takeIf { information.isUncensored == 1 },
-            )
+            .info("Uncensored".takeIf { information.isUncensored == 1 })
             .description(information.description)
             .build()
+        rating = SManga.Rating.of(information.score, max = 10)
+        stats = SManga.Stats(views = information.viewCount, likes = information.likeCount)
     }
 }
 
@@ -107,7 +104,8 @@ class EpisodeDto(
     fun toSChapter(locked: Boolean) = SChapter.create().apply {
         url = "/content/$comicId/$episodeId"
         val title = listOfNotNull(information.title, information.subTitle?.takeIf { it.isNotBlank() }).joinToString(": ")
-        name = if (locked) "🔒 $title" else title
+        name = title
+        if (locked) contentAccess = SChapter.ContentAccess.Locked
         dateUpload = Instant.tryParse(information.publishedAt?.date)
     }
 }

@@ -111,14 +111,13 @@ abstract class SpoilerPlus : KeiSource() {
         // The synopsis opens with a bold "<romanized title> Raw free" line
         val paragraphs = info.select("div.detail-content > p:not(.shortened)")
         val romanized = paragraphs.firstOrNull()?.takeIf { it.text() == it.selectFirst("strong")?.text() }
-        val altTitles = listOfNotNull(
+        altTitles = listOfNotNull(
             romanized?.text()?.let { ROMANIZED_SUFFIX.replace(it, "") },
             info.selectFirst("li:has(i.fa-link) p.col-xs-8")?.text(),
         ).filter { it != title }
 
         description = MarkdownDescription.Builder().apply {
             paragraphs.filter { it !== romanized }.forEach { description(it) }
-            altTitles(altTitles, label = "別の名前")
         }.build()
     }
 

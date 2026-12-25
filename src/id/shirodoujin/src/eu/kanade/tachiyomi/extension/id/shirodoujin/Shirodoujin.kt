@@ -7,6 +7,7 @@ import keiyoushi.network.get
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -47,11 +48,9 @@ abstract class Shirodoujin : ZManga() {
         val type = document.selectFirst(".series-badges .type")?.text()
         genres = (document.select(".series-genres a").map { it.text() } + listOfNotNull(type))
             .distinctBy { it.lowercase() }
-        val nativeTitle = document.selectFirst(".series-native-title")?.text()
-        description = listOfNotNull(
-            document.selectFirst(".series-synopsis p")?.text(),
-            nativeTitle?.let { altName + it },
-        ).joinToString("\n\n")
+        originalLanguage = comicTypeLanguage(type)
+        description = document.selectFirst(".series-synopsis p")?.text()
+        altTitles = listOfNotNull(document.selectFirst(".series-native-title")?.text())
     }
 
     override fun chapterListSelector() = "ul[data-chapter-list] li a:not(.series-download)"

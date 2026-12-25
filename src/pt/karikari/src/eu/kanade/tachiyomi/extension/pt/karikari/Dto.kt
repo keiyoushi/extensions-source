@@ -66,8 +66,8 @@ class WorkDetailsDto(
         author = usuarios?.nome
         description = MarkdownDescription.Builder()
             .description(descricao)
-            .altTitles(listOfNotNull(tituloEn))
             .build()
+        altTitles = listOfNotNull(tituloEn)
         genres = listOfNotNull(generoPrincipal?.nome, generoSecundario?.nome)
         status = when (this@WorkDetailsDto.status) {
             "Em produção" -> SManga.Status.ONGOING
@@ -106,7 +106,8 @@ class ChapterDto(
     // Locked chapters are the ones the site sells for its coins or keeps for members and supporters
     fun toSChapter(chapterNo: Int, locked: Boolean) = SChapter.create().apply {
         url = "/ler/$slug"
-        name = (if (locked) "🔒 " else "") + listOfNotNull("Capítulo $chapterNo", titulo?.takeIf { it.isNotBlank() }).joinToString(": ")
+        contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
+        name = listOfNotNull("Capítulo $chapterNo", titulo?.takeIf { it.isNotBlank() }).joinToString(": ")
         number = chapterNo.toDouble()
         dateUpload = Instant.tryParse(dataDeLancamento ?: createdAt)
     }

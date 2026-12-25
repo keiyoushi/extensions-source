@@ -7,7 +7,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -71,22 +70,16 @@ class MangaDetails(
         status = parseStatus(statusId)
         genres = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + this@MangaDetails.genres.map { it.name } + tags.map { it.name })
             .distinct()
-        description = buildString {
-            val info = listOfNotNull(
-                if (ratingCount > 0) "★ ${String.format(Locale.ROOT, "%.1f", ratingAvg)} ($ratingCount)" else null,
-                yearRelease?.toString(),
-            )
-            if (info.isNotEmpty()) append(info.joinToString(" · "), "\n\n")
-            synopsis?.trim()?.takeIf { it.isNotEmpty() }?.let { append(it, "\n\n") }
-            val altTitles = (listOfNotNull(titleOriginal) + titleAlt?.split('\n').orEmpty())
-                .map { it.trim() }
-                .filter { it.isNotEmpty() && it != title }
-                .distinct()
-            if (altTitles.isNotEmpty()) {
-                append("**Títulos alternativos:**\n")
-                altTitles.forEach { append("- ", it, "\n") }
-            }
-        }.trim().ifEmpty { null }
+        originalLanguage = when (originationName?.lowercase()) {
+            "manga", "jp" -> "ja"
+            "manhwa", "kr" -> "ko"
+            "manhua", "cn" -> "zh"
+            else -> null
+        }
+        description = synopsis?.trim()
+        altTitles = listOfNotNull(titleOriginal) + titleAlt?.split('\n').orEmpty()
+        rating = SManga.Rating.of(ratingAvg, max = 5, votes = ratingCount).takeIf { ratingCount > 0 }
+        extraInfo = listOf(SManga.ExtraInfo("Año", yearRelease?.toString()))
         memo = buildJsonObject { put(MEMO_ID, id) }
     }
 }
@@ -105,13 +98,13 @@ class ChapterItem(
     private val groupNames: String?,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val number = this@ChapterItem.chapterNumber.toString().removeSuffix(".0")
-        url = "$mangaSlug/$number"
+        val numberString = this@ChapterItem.chapterNumber.toString().removeSuffix(".0")
+        url = "$mangaSlug/$numberString"
         name = buildString {
-            append("Capítulo ", number)
+            append("Capítulo ", numberString)
             title?.trim()?.takeIf { it.isNotEmpty() }?.let { append(": ", it) }
         }
-        chapterNumber = this@ChapterItem.chapterNumber.toFloat()
+        number = this@ChapterItem.chapterNumber
         scanlators = listOfNotNull(groupNames?.trim()?.ifEmpty { null })
         dateUpload = Instant.tryParse(publishedAt)
     }

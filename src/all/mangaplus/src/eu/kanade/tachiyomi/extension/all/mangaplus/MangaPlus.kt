@@ -33,7 +33,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 @Source
 abstract class MangaPlus :
@@ -71,7 +71,7 @@ abstract class MangaPlus :
     private val apiUrlHost get() = API_URL.toHttpUrl().host
     private val baseUrlHost get() = baseUrl.toHttpUrl().host
 
-    private val session = UUID.randomUUID().toString()
+    private val session = Uuid.random().toString()
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(::sessionTokenIntercept)

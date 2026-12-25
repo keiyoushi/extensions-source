@@ -16,14 +16,8 @@ class MangaDetailsDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        description = buildString {
-            this@MangaDetailsDto.description?.let { append(it) }
-            alternateName?.takeIf { it.isNotBlank() }?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Nama Alternatif: ")
-                append(it)
-            }
-        }
+        description = this@MangaDetailsDto.description
+        altTitles = listOfNotNull(alternateName)
         thumbnailUrl = image
         author = this@MangaDetailsDto.author?.name
         genres = this@MangaDetailsDto.genre.orEmpty()
@@ -43,12 +37,12 @@ class ChapterListDto(
 @Serializable
 class ChapterDto(
     @SerialName("chapter_label") private val label: String,
-    @SerialName("chapter_sort") private val sort: Float,
+    @SerialName("chapter_sort") private val sort: Double,
 ) {
     fun toSChapter(sourceSlug: String) = SChapter.create().apply {
         url = "/detail/$sourceSlug/chapter/$label"
         name = "Chapter $label"
-        chapterNumber = sort
+        number = sort
     }
 }
 

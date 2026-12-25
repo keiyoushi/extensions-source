@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -48,6 +49,7 @@ class SeriesDto(
         author = this@SeriesDto.author?.trim()?.ifEmpty { null }
         artist = this@SeriesDto.artist?.trim()?.ifEmpty { null }
         genres = (listOfNotNull(TYPE_LABELS[type]) + this@SeriesDto.genres).distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@SeriesDto.status) {
             "ongoing", "current" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -55,11 +57,11 @@ class SeriesDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(this@SeriesDto.rating, max = 5)
         // Alternative names are one free text, and some of them contain commas
+        altTitles = listOfNotNull(altNames)
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDto.rating, max = 5)
             .description(this@SeriesDto.description)
-            .altTitles(listOfNotNull(altNames))
             .build()
     }
 }
@@ -78,21 +80,21 @@ class SeriesDetailsDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    @SerialName("chapter_number") val chapterNumber: Float,
+    @SerialName("chapter_number") val chapterNumber: Double,
     private val title: String? = null,
     @SerialName("created_at") private val createdAt: String? = null,
     @SerialName("external_url") val externalUrl: String? = null,
 ) {
     fun toSChapter(seriesId: String) = SChapter.create().apply {
-        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
-        val subtitle = title?.takeUnless { it.isBlank() || it == number || it.equals("Bölüm $number", ignoreCase = true) }
+        val numberString = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
+        val subtitle = title?.takeUnless { it.isBlank() || it == numberString || it.equals("Bölüm $numberString", ignoreCase = true) }
         url = id.toString()
-        name = if (subtitle == null) "Bölüm $number" else "Bölüm $number - $subtitle"
-        chapterNumber = this@ChapterDto.chapterNumber
+        name = if (subtitle == null) "Bölüm $numberString" else "Bölüm $numberString - $subtitle"
+        number = this@ChapterDto.chapterNumber
         dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, ZoneOffset.UTC)
         memo = buildJsonObject {
             put("series", seriesId)
-            put("number", number)
+            put("number", numberString)
         }
     }
 }

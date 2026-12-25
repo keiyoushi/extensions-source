@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.siimanga
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -41,10 +42,10 @@ class ComicDto(
     // Older entries keep a post id in url and the path in memo, so details update the entry in place
     fun applyTo(manga: SManga, baseUrl: String) = manga.apply {
         applyListFields()
+        rating = SManga.Rating.of(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
+        altTitles = alternativeTitles
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
             .description(synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles(alternativeTitles)
             .build()
     }
 
@@ -52,6 +53,7 @@ class ComicDto(
         title = this@ComicDto.title
         thumbnailUrl = coverUrl?.toHttpUrl()?.newBuilder()?.fragment(slug)?.build()?.toString()
         genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + this@ComicDto.genres).distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -76,7 +78,7 @@ class ChapterDto(
     private val slug: String,
     private val name: String,
     private val title: String? = null,
-    private val number: Float,
+    private val number: Double,
     private val publishedAt: String? = null,
     private val locked: Boolean,
     private val price: Int = 0,
@@ -91,11 +93,11 @@ class ChapterDto(
     fun toSChapter(mangaPath: String) = SChapter.create().apply {
         url = slug
         name = buildString {
-            if (isLocked) append("🔒 ")
             append(this@ChapterDto.name)
             title?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
-        chapterNumber = this@ChapterDto.number
+        if (isLocked) contentAccess = SChapter.ContentAccess.Locked
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject { put(MEMO_MANGA_PATH, mangaPath) }
     }

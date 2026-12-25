@@ -247,7 +247,7 @@ class Komga(
             val book = response.parseAs<BookDto>()
             return listOf(
                 SChapter.create().apply {
-                    chapterNumber = 1F
+                    number = 1.0
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList = true, manga.title)
                     scanlators = book.metadata.authors
@@ -271,7 +271,7 @@ class Komga(
             }
             .mapIndexed { index, book ->
                 SChapter.create().apply {
-                    chapterNumber = if (!isFromReadList) book.metadata.numberSort else index + 1F
+                    number = if (!isFromReadList) book.metadata.numberSort else index + 1.0
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList, manga.title)
                     scanlators = book.metadata.authors
@@ -287,7 +287,7 @@ class Komga(
                     )
                 }
             }
-            .sortedByDescending { it.chapterNumber }
+            .sortedByDescending { it.number!! }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

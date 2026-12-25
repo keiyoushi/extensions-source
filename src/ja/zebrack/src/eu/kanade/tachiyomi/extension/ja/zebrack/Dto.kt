@@ -140,13 +140,8 @@ class MangaDetails(
     fun toSManga() = SManga.create().apply {
         title = name
         author = authors?.replace(",", ", ")
-        description = buildString {
-            info?.text?.let { append(it) }
-
-            if (!publisher.isNullOrBlank()) {
-                append("\n\nPublisher/Label: $publisher ")
-            }
-        }
+        description = info?.text
+        extraInfo = listOf(SManga.ExtraInfo("Publisher/Label", publisher))
         genres = info?.genres?.mapNotNull { it.genreName }.orEmpty()
         status = if (update != null) SManga.Status.ONGOING else SManga.Status.UNKNOWN
         thumbnailUrl = thumbnail?.portrait
@@ -220,9 +215,9 @@ class Chapter(
     val isLocked: Boolean
         get() = price != null && price > 0 && (purchased != null && purchased != 1)
     fun toSChapter() = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
         url = chapterId.toString()
-        name = lock + chapterName
+        name = chapterName
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         memo = buildJsonObject {
             put("type", TYPE_CHAPTER)
             put("titleId", titleId.toString())
@@ -260,11 +255,11 @@ class Volume(
 
     fun toSChapter() = SChapter.create().apply {
         val trial = if (isTrial && isFree != 1) "(Preview) " else ""
-        val lock = if (isLockedVolume) "🔒 " else ""
         val trimName = if (title != null) volumeName.replace(title, "").trim() else volumeName
         url = chapterId.toString()
         uploadDate?.let { dateUpload = it * 1000L }
-        name = lock + trial + "Volume - $trimName"
+        name = trial + "Volume - $trimName"
+        contentAccess = if (isLockedVolume) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         memo = buildJsonObject {
             put("type", TYPE_VOLUME)
             put("titleId", titleId.toString())
@@ -301,10 +296,10 @@ class Magazine(
 
     fun toSChapter() = SChapter.create().apply {
         val trial = if (isTrial) "(Preview) " else ""
-        val lock = if (isLockedMagazine) "🔒 " else ""
         url = issueId.toString()
         uploadDate?.let { dateUpload = it * 1000L }
-        name = lock + trial + title
+        name = trial + title
+        contentAccess = if (isLockedMagazine) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         memo = buildJsonObject {
             put("type", TYPE_ISSUE)
             put("magazineId", magazineId.toString())

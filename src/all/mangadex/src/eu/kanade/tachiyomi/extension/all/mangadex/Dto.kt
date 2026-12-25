@@ -61,6 +61,7 @@ class MangaAttributesDto(
     val altTitles: List<LocalizedString>,
     val description: LocalizedString,
     val originalLanguage: String,
+    val availableTranslatedLanguages: List<String?> = emptyList(),
     val lastVolume: String?,
     val lastChapter: String?,
     val contentRating: String,

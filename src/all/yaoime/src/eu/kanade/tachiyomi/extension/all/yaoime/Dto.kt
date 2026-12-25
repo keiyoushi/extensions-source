@@ -24,7 +24,7 @@ class ChapterListDto(
             deduplicate(inLang, names).takeIf { it.isNotEmpty() }?.let { return it }
         }
         return inLang.flatMap { (group, variants) ->
-            variants.map { it.toSChapter(group.label, group.number, group.createdAt, names) }
+            variants.map { it.toSChapter(group.label, group.number, group.createdAt, names, group.vol?.toInt()) }
         }
     }
 
@@ -44,18 +44,19 @@ class ChapterListDto(
                 if (vol != null) append("Vol.", vol.toString().removeSuffix(".0"), " ")
                 append("Ch.", number.toString().removeSuffix(".0"))
             }
-            variants.first().toSChapter(label, number, bucket.maxOf { it.first.createdAt }, names)
+            variants.first().toSChapter(label, number, bucket.maxOf { it.first.createdAt }, names, first.vol?.toInt())
         }
     }
 
-    private fun VariantDto.toSChapter(label: String, chapterNo: Double, date: Long, names: Map<String, String>) = SChapter.create().apply {
-        url = id.toString()
-        name = label
-        number = chapterNo
-        dateUpload = date
-        scanlators = listOfNotNull(names[s.toString()] ?: sources[s.toString()])
-        memo = buildJsonObject { put(MEMO_SOURCE, s) }
-    }
+    private fun VariantDto.toSChapter(label: String, chapterNo: Double, date: Long, names: Map<String, String>, volume: Int?) = SChapter(
+        url = id.toString(),
+        name = label,
+        volume = volume,
+        number = chapterNo,
+        dateUpload = date,
+        scanlators = listOfNotNull(names[s.toString()] ?: sources[s.toString()]),
+        memo = buildJsonObject { put(MEMO_SOURCE, s) },
+    )
 }
 
 @Serializable

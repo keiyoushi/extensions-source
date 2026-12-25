@@ -39,10 +39,10 @@ import java.security.spec.X509EncodedKeySpec
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Date
-import java.util.UUID
 import javax.crypto.Cipher
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
+import kotlin.uuid.Uuid
 
 @Source
 abstract class Manhuaren :
@@ -146,7 +146,7 @@ abstract class Manhuaren :
             listOf(
                 AnonyUserKey(encrypt(imei), "0"),
                 AnonyUserKey(encrypt(androidId), "2"),
-                AnonyUserKey(encrypt(UUID.randomUUID().toString()), "-1"),
+                AnonyUserKey(encrypt(Uuid.random().toString()), "-1"),
             ),
         )
 
@@ -288,7 +288,7 @@ abstract class Manhuaren :
         add("X-Yq-Yqci", yqci.toString())
         add("X-Yq-Key", userId)
         add("yq_is_anonymous", "1")
-        add("x-request-id", UUID.randomUUID().toString())
+        add("x-request-id", Uuid.random().toString())
         add("X-Yq-Yqpp", yqpp.toString())
     }
 

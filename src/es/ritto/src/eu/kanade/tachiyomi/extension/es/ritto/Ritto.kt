@@ -12,6 +12,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
@@ -105,6 +106,7 @@ abstract class Ritto : KeiSource() {
         author = info["Autor"]
         artist = info["Arte"]
         genres = (listOfNotNull(info["Tipo"]) + select(".obra-head__generos a").map { it.text() })
+        originalLanguage = comicTypeLanguage(info["Tipo"])
         status = when (info["Estado"]) {
             "En emisión" -> SManga.Status.ONGOING
             "Finalizado" -> SManga.Status.COMPLETED
@@ -113,13 +115,16 @@ abstract class Ritto : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble())
-            .info(info["Tipo"], info["Publicada"])
+            .info(info["Tipo"])
             .description(selectFirst(".sinopsis__texto"))
-            .field("Scan", select(".obra-credito__scan a").map { it.text() })
-            .altTitles(listOfNotNull(selectFirst(".obra-head__autor i")?.textOrNull()))
-            .links(select(".info-links a").mapNotNull { link -> link.selectFirst("span")?.let { it.text() to link.absUrl("href") } })
             .build()
+        rating = SManga.Rating.of(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble(), max = 10)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publicada", info["Publicada"]),
+            SManga.ExtraInfo("Scan", select(".obra-credito__scan a").map { it.text() }),
+        )
+        altTitles = listOfNotNull(selectFirst(".obra-head__autor i")?.textOrNull())
+        externalLinks = select(".info-links a").mapNotNull { link -> link.selectFirst("span")?.let { SManga.ExternalLink(it.text(), link.absUrl("href")) } }
     }
 
     override val supportsRelatedMangas = true

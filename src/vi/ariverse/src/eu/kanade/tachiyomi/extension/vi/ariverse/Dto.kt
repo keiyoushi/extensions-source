@@ -106,7 +106,7 @@ class Chapter(
         url = "/comic/story/$storySlug/$slug"
         name = title?.takeUnless { it.isBlank() }
             ?: this@Chapter.number.toString().removeSuffix(".0")
-        chapterNumber = this@Chapter.number.toFloat()
+        number = this@Chapter.number
         dateUpload = Instant.tryParse(publishedAt)
     }
 }
@@ -131,6 +131,7 @@ private fun parseStatus(status: String?): SManga.Status = when (status?.lowercas
     "ongoing" -> SManga.Status.ONGOING
     "completed" -> SManga.Status.COMPLETED
     "hiatus" -> SManga.Status.ON_HIATUS
-    "cancelled", "dropped" -> SManga.Status.CANCELLED
+    "cancelled" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
