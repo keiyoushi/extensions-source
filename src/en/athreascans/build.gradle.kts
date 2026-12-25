@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Athrea Scans"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.MIXED
     theme = "mangathemesia"
 
