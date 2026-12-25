@@ -63,7 +63,7 @@ abstract class Hiveworks : KeiSource() {
     // Latest
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val day = LocalDate.now().dayOfWeek.name.lowercase(Locale.US)
+        val day = LocalDate.now().dayOfWeek.name.lowercase()
         return comicBlocksParse(client.get("$baseUrl/home/update-day/$day", Fetch.DOCUMENT))
     }
 

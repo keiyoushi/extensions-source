@@ -21,7 +21,6 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.util.Locale
 import kotlin.time.Instant
 
 @Source
@@ -62,19 +61,19 @@ abstract class ColorcitoScan : KeiSource() {
         }
 
         genreFilter?.state?.let { genres ->
-            val included = genres.filter { it.isIncluded() }.map { it.name.lowercase(Locale.ROOT) }
-            val excluded = genres.filter { it.isExcluded() }.map { it.name.lowercase(Locale.ROOT) }
+            val included = genres.filter { it.isIncluded() }.map { it.name.lowercase() }
+            val excluded = genres.filter { it.isExcluded() }.map { it.name.lowercase() }
 
             if (included.isNotEmpty()) {
                 projects = projects.filter { project ->
-                    val projectGenres = project.genders.mapNotNull { it.gender?.name?.lowercase(Locale.ROOT) }
+                    val projectGenres = project.genders.mapNotNull { it.gender?.name?.lowercase() }
                     included.all { it in projectGenres }
                 }
             }
 
             if (excluded.isNotEmpty()) {
                 projects = projects.filter { project ->
-                    val projectGenres = project.genders.mapNotNull { it.gender?.name?.lowercase(Locale.ROOT) }
+                    val projectGenres = project.genders.mapNotNull { it.gender?.name?.lowercase() }
                     excluded.none { it in projectGenres }
                 }
             }
@@ -94,9 +93,9 @@ abstract class ColorcitoScan : KeiSource() {
                     projects.sortedByDescending { Instant.tryParse(it.actualizacionCap) }
                 }
                 2 -> if (ascending) {
-                    projects.sortedBy { it.name.lowercase(Locale.ROOT) }
+                    projects.sortedBy { it.name.lowercase() }
                 } else {
-                    projects.sortedByDescending { it.name.lowercase(Locale.ROOT) }
+                    projects.sortedByDescending { it.name.lowercase() }
                 }
                 3 -> if (ascending) {
                     projects.sortedBy { it.averageRating ?: 0.0 }

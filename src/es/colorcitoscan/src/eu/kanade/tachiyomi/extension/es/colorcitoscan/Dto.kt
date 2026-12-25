@@ -8,7 +8,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -85,7 +84,7 @@ class ProjectDetailsDto(
         description = MarkdownDescription.Builder().description(sinopsis).build()
         rating = SManga.Rating.of(averageRating, max = 5, votes = ratingCount)
         stats = SManga.Stats(views = trending?.visitas)
-        status = when (state?.estado?.lowercase(Locale.ROOT)) {
+        status = when (state?.estado?.lowercase()) {
             "en emision", "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
             "en pausa" -> SManga.Status.ON_HIATUS

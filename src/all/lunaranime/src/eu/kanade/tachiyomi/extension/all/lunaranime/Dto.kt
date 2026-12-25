@@ -7,7 +7,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -52,7 +51,7 @@ class LunarMangaDto(
             .description(this@LunarMangaDto.description)
             .build()
         altTitles = alternativeTitles?.parseAs<List<String>>().orEmpty()
-        contentRating = when (this@LunarMangaDto.rating?.uppercase(Locale.ROOT)) {
+        contentRating = when (this@LunarMangaDto.rating?.uppercase()) {
             "G", "PG" -> SManga.ContentRating.Everyone
             "PG-13" -> SManga.ContentRating.Teen
             "R", "R+" -> SManga.ContentRating.Mature
@@ -65,7 +64,7 @@ class LunarMangaDto(
             SManga.ExtraInfo("Serialization", serialization.takeIf { it != publisher }),
         )
 
-        status = when (publicationStatus?.lowercase(Locale.ROOT)) {
+        status = when (publicationStatus?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
@@ -75,7 +74,7 @@ class LunarMangaDto(
 
         genres = buildList {
             demographic?.takeIf { it.isNotBlank() }?.let { d ->
-                add(d.replaceFirstChar { it.titlecase(Locale.ROOT) })
+                add(d.replaceFirstChar { it.titlecase() })
             }
 
             this@LunarMangaDto.genres?.let { addAll(it.parseAs<List<String>>()) }
@@ -116,7 +115,7 @@ class LunarChapterDto(
         }
         (chapter.toDoubleOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { number = it }
         dateUpload = Instant.tryParse(uploadedAt)
-        val languageCode = this@LunarChapterDto.language.uppercase(Locale.ROOT)
+        val languageCode = this@LunarChapterDto.language.uppercase()
         val uploader = uploaderProfile?.username?.takeIf { it.isNotBlank() }
         scanlators = listOf(
             when {

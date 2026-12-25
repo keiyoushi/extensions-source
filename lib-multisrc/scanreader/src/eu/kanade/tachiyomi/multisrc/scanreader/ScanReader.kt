@@ -131,7 +131,7 @@ abstract class ScanReader : KeiSource() {
             description = document.selectFirst("div.manga-content div[style*='background: #333'] p")?.text()
 
             document.select("div.manga-info-grid > div").forEach { row ->
-                val label = row.selectFirst("div:first-child")?.text()?.lowercase(Locale.FRENCH) ?: return@forEach
+                val label = row.selectFirst("div:first-child")?.text()?.lowercase() ?: return@forEach
                 val valueEl = row.selectFirst("div:last-child") ?: return@forEach
                 when {
                     label.contains("auteur") ->
@@ -139,7 +139,7 @@ abstract class ScanReader : KeiSource() {
                     label.contains("genres") ->
                         genres = valueEl.select("span").map { it.text() }
                     label.contains("statut") -> {
-                        val statusText = valueEl.text().lowercase(Locale.FRENCH)
+                        val statusText = valueEl.text().lowercase()
                         status = when {
                             statusText.contains("cours") -> SManga.Status.ONGOING
                             statusText.contains("terminé") -> SManga.Status.COMPLETED

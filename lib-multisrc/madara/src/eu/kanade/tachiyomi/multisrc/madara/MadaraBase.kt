@@ -692,7 +692,7 @@ abstract class MadaraBase : KeiSource() {
             }
         }
 
-        val normalized = value.lowercase(Locale.ROOT)
+        val normalized = value.lowercase()
         val today = LocalDate.now(ZoneOffset.UTC)
         if (arrayOf("today", "hoje", "hoy").any(normalized::startsWith)) {
             return today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()

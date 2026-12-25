@@ -255,7 +255,7 @@ abstract class RinkoComics :
         }.decodeToString().parseAs()
     }
 
-    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
         "dropped" -> SManga.Status.DROPPED

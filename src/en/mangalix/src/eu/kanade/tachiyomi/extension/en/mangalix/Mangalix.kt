@@ -22,7 +22,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.io.IOException
-import java.util.Locale
 
 @Source
 abstract class Mangalix : KeiSource() {
@@ -48,7 +47,7 @@ abstract class Mangalix : KeiSource() {
         val statusFilter = filters.firstInstanceOrNull<StatusFilter>()
         val sortFilter = filters.firstInstanceOrNull<SortFilter>()
         val genreFilter = filters.firstInstanceOrNull<GenreFilter>()
-        val terms = query.trim().lowercase(Locale.ROOT)
+        val terms = query.trim().lowercase()
             .split(WHITESPACE_REGEX)
             .filter(String::isNotEmpty)
 
@@ -60,7 +59,7 @@ abstract class Mangalix : KeiSource() {
         result = when (sortFilter?.selected) {
             SortFilter.LATEST -> result.sortedByDescending(MangaDto::latestTimestamp)
             SortFilter.RATING -> result.sortedByDescending(MangaDto::rating)
-            SortFilter.TITLE -> result.sortedByDescending { it.title.lowercase(Locale.ROOT) }
+            SortFilter.TITLE -> result.sortedByDescending { it.title.lowercase() }
             SortFilter.RELEASE_YEAR -> result.sortedByDescending(MangaDto::releaseYear)
             else -> result
         }
@@ -164,7 +163,7 @@ abstract class Mangalix : KeiSource() {
     }
 
     private fun MangaDto.matchesTerms(terms: List<String>): Boolean {
-        val searchable = "$title $author $slug".lowercase(Locale.ROOT)
+        val searchable = "$title $author $slug".lowercase()
         return terms.all(searchable::contains)
     }
 

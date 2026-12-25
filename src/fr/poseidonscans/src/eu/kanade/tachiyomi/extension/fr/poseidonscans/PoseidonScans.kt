@@ -104,7 +104,7 @@ abstract class PoseidonScans :
             artist = mangaDto.artist
 
             genres = mangaDto.categories.mapNotNull { it.name.trim().takeIf { name -> name.isNotBlank() } }.map {
-                it.replaceFirstChar { char -> char.titlecase(Locale.FRENCH) }
+                it.replaceFirstChar { char -> char.titlecase() }
             }
 
             status = parseStatus(mangaDto.status)
@@ -115,7 +115,7 @@ abstract class PoseidonScans :
         }
     }
 
-    private fun parseStatus(statusString: String?): SManga.Status = when (statusString?.trim()?.lowercase(Locale.FRENCH)) {
+    private fun parseStatus(statusString: String?): SManga.Status = when (statusString?.trim()?.lowercase()) {
         "en cours" -> SManga.Status.ONGOING
         "terminé" -> SManga.Status.COMPLETED
         "en pause", "hiatus" -> SManga.Status.ON_HIATUS

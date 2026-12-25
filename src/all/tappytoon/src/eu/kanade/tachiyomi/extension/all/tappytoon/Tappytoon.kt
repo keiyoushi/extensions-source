@@ -309,7 +309,7 @@ abstract class Tappytoon :
         get() = url.substringAfter('|')
 
     private val day: String
-        get() = LocalDate.now().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase(Locale.ENGLISH)
+        get() = LocalDate.now().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase()
 
     companion object {
         private const val IMG_CONTENT_TYPE = "image/jpeg"

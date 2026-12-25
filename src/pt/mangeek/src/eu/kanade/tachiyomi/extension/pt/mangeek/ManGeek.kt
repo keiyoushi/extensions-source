@@ -20,7 +20,6 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.util.Locale
 import kotlin.time.Clock
 
 @Source
@@ -46,7 +45,7 @@ abstract class ManGeek : KeiSource() {
     )
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val normalizedQuery = query.trim().lowercase(Locale.ROOT)
+        val normalizedQuery = query.trim().lowercase()
         val includedTags = filters.includedTags()
 
         if (normalizedQuery.isBlank() && includedTags.isEmpty()) {

@@ -48,7 +48,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.util.Locale
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -359,14 +358,14 @@ abstract class MangaDot :
             ?.map { it.key }
             ?.filter { it !in demographicNames }
             ?.distinct()
-            ?.sortedBy { it.lowercase(Locale.ROOT) }
+            ?.sortedBy { it.lowercase() }
 
         val tags = tagsResponse.categories
             .flatMap { it.tags }
             .map { it.name.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .sortedBy { it.lowercase(Locale.ROOT) }
+            .sortedBy { it.lowercase() }
 
         FilterDataDto(genres, tags).toJsonElement()
     }
@@ -395,8 +394,8 @@ abstract class MangaDot :
             ),
         )
 
-        val genreList = dto?.genres?.sortedBy { it.lowercase(Locale.ROOT) }
-        val tagList = dto?.tags?.sortedBy { it.lowercase(Locale.ROOT) }
+        val genreList = dto?.genres?.sortedBy { it.lowercase() }
+        val tagList = dto?.tags?.sortedBy { it.lowercase() }
 
         if (genreList != null) {
             filters.add(GenreFilter(genreList, excludedGenresPref()))
@@ -881,7 +880,7 @@ abstract class MangaDot :
             true
         }
 
-        val sortedDemographics = demographicNames.sortedBy { it.lowercase(Locale.ROOT) }.toTypedArray()
+        val sortedDemographics = demographicNames.sortedBy { it.lowercase() }.toTypedArray()
         val demographicPref = MultiSelectListPreference(screen.context).apply {
             key = EXCLUDE_DEMOGRAPHIC_PREF
             title = "Demographic Blacklist"
@@ -900,7 +899,7 @@ abstract class MangaDot :
 
         val genres = (genresFromFilters ?: (excludedNormal + excludedAdult).filter { it !in demographicNames })
             .distinct()
-            .sortedBy { it.lowercase(Locale.ROOT) }
+            .sortedBy { it.lowercase() }
 
         val normalGenrePref = MultiSelectListPreference(screen.context).apply {
             key = EXCLUDE_GENRE_PREF

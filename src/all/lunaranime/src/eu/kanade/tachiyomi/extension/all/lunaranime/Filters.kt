@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.all.lunaranime
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import java.util.Locale
 
 open class UriPartFilter(name: String, private val options: Array<Pair<String, String?>>) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
     fun toUriPart(): String? = options[state].second
@@ -33,7 +32,12 @@ class GenreFilter(tags: List<String>) : Filter.Group<TagOption>("Genres", tags.m
     val excluded get() = state.filter { it.isExcluded() }.map { it.value }
 }
 
-class TagOption(val value: String) : Filter.TriState(value.split(" ").joinToString(" ") { it.replaceFirstChar { c -> c.titlecase(Locale.ROOT) } })
+class TagOption(val value: String) :
+    Filter.TriState(
+        value.split(" ").joinToString(" ") { word ->
+            word.replaceFirstChar { it.titlecase() }
+        },
+    )
 
 private val SORT_OPTIONS = arrayOf(
     "Default" to "relevance",

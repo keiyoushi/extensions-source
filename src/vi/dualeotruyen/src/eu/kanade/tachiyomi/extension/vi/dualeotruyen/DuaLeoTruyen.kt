@@ -137,7 +137,7 @@ abstract class DuaLeoTruyen : KeiSource() {
         ?.ifEmpty { null }
 
     private fun parseStatus(statusText: String?): SManga.Status {
-        val normalized = statusText?.lowercase(Locale.ROOT)
+        val normalized = statusText?.lowercase()
 
         return when {
             normalized == null -> SManga.Status.UNKNOWN
