@@ -121,10 +121,13 @@ abstract class MrBlue :
         put("adultLevel", 0)
     }
 
-    private suspend fun getChapterList(id: String): List<SChapter> = callProductApi<VolumeListDto>("product/detail/volume", id) {
-        put("startVol", 0)
-        put("direct", "ALL")
-    }.volumes.map { it.toSChapter(id) }.asReversed()
+    private suspend fun getChapterList(id: String): List<SChapter> {
+        val isLoggedIn = client.cookieJar.loadForRequest(baseUrl.toHttpUrl()).any { it.name == "MRBLUE_SESSION" }
+        return callProductApi<VolumeListDto>("product/detail/volume", id) {
+            put("startVol", 0)
+            put("direct", "ALL")
+        }.volumes.map { it.toSChapter(id, isLoggedIn) }.asReversed()
+    }
 
     private suspend inline fun <reified T> callProductApi(path: String, id: String, fields: JsonObjectBuilder.() -> Unit): T {
         val body = buildJsonObject {

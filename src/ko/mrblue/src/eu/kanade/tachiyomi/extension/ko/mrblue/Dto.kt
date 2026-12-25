@@ -169,7 +169,7 @@ class VolumeDto(
     private val buyInfo: OfferDto,
     private val ticketInfo: OfferDto,
 ) {
-    fun toSChapter(mangaId: String): SChapter {
+    fun toSChapter(mangaId: String, isLoggedIn: Boolean): SChapter {
         val title = title.trim()
         val volume = VOLUME_REGEX.matchEntire(title)?.groupValues?.get(1)?.toInt()
         val isOwned = rentalInfo.isAuth || buyInfo.isAuth || ticketInfo.isAuth
@@ -188,7 +188,7 @@ class VolumeDto(
             thumbnail = SChapter.Thumbnail(thumbnail, if (mangaId.startsWith("wt_")) 1.3 else 0.7),
             contentAccess = when {
                 // Most free volumes are for members only
-                !needLogin -> SChapter.ContentAccess.Open
+                !needLogin || (isFree && isLoggedIn) -> SChapter.ContentAccess.Open
                 isOwned -> SChapter.ContentAccess.Unlocked
                 else -> SChapter.ContentAccess.Locked
             },
