@@ -8,6 +8,7 @@ keiyoushi {
     name = "Lezhin"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
+    theme = "balcony"
 
     source {
         lang = "es"
@@ -28,13 +29,4 @@ keiyoushi {
         lang = "th"
         baseUrl = "https://www.lezhinth.com"
     }
-
-    deeplink {
-        path("/detail/..*")
-        path("/viewer/..*")
-    }
-}
-
-dependencies {
-    implementation(project(":lib:i18n"))
 }
