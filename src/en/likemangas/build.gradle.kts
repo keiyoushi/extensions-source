@@ -14,4 +14,8 @@ keiyoushi {
         lang = "en"
         baseUrl = "https://likemangas.org"
     }
+
+    deeplink {
+        path("/comic/..*")
+    }
 }

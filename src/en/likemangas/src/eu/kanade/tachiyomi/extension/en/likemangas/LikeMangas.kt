@@ -12,11 +12,14 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -32,41 +35,32 @@ abstract class LikeMangas : HentaiReadio() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val keyword = query.ifBlank { null }
-        // Status is only honoured on the search endpoint.
-        val status = keyword?.let { filters.firstInstanceOrNull<StatusFilter>()?.toUriPart()?.takeUnless { it == "all" } }
+        val status = filters.firstInstanceOrNull<StatusFilter>()?.toUriPart()?.takeUnless { it == "all" }
         val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "lastest-chap"
         return parseFilteredManga(client.get(listUrl(page, sort, keyword, status), Fetch.DOCUMENT).asJsoup())
     }
 
+    // The hot listing ignores the status filter, so a chosen status forces the search endpoint.
     private fun listUrl(page: Int, sort: String, keyword: String? = null, status: String? = null): HttpUrl {
-        val builder = if (keyword == null) {
+        val builder = if (keyword == null && status == null) {
             "$baseUrl/hot".toHttpUrl().newBuilder()
         } else {
-            "$baseUrl/search".toHttpUrl().newBuilder().addQueryParameter("keyword", keyword)
+            "$baseUrl/search".toHttpUrl().newBuilder()
+                .apply { keyword?.let { addQueryParameter("keyword", it) } }
+                .apply { status?.let { addQueryParameter("status", it) } }
         }
         return builder
             .addQueryParameter("sortby", sort)
-            .apply { status?.let { addQueryParameter("status", it) } }
             .addQueryParameter("page", page.toString())
             .build()
     }
 
-    override suspend fun getMangaByUrl(url: HttpUrl): SManga {
-        if (
-            url.host != baseUrl.toHttpUrl().host ||
-            url.pathSegments.getOrNull(0) != "comic" ||
-            url.pathSegments.getOrNull(1).isNullOrBlank() ||
-            !url.pathSegments.getOrNull(2).isNullOrBlank()
-        ) {
-            throw Exception("Unsupported URL")
-        }
-
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        return parseMangaDetails(document).apply {
-            this.url = getUrlWithoutDomain(url.toString())
-            initialized = true
-        }
+    override fun mangaUrl(url: HttpUrl): String? {
+        if (url.pathSegments.firstOrNull() != "comic") return null
+        return url.pathSegments.getOrNull(1)?.ifBlank { null }
     }
+
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/comic/${manga.url}"
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -75,7 +69,9 @@ abstract class LikeMangas : HentaiReadio() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseMangaDetails(document).apply { url = manga.url }) { fetchAllChapters(document) }
+        return SMangaUpdate(parseMangaDetails(document).apply { url = manga.url }) {
+            if (fetchChapters) fetchAllChapters(document) else chapters
+        }
     }
 
     // The series page only embeds the newest chapters; older ones are paged in over this endpoint.
@@ -92,7 +88,8 @@ abstract class LikeMangas : HentaiReadio() {
                 .addQueryParameter("page_num", pageNum.toString())
                 .build()
             val rows = Jsoup.parseBodyFragment(
-                client.get(url, Fetch.XHR).parseAs<ChapterListDto>().listChap,
+                client.get(url, Fetch.XHR).parseAs<Dto>().listChap,
+                baseUrl,
             ).select("li.wp-manga-chapter")
             if (rows.isEmpty()) break
             rows.mapTo(chapters, ::chapterFromElement)
@@ -101,6 +98,12 @@ abstract class LikeMangas : HentaiReadio() {
         }
         return chapters.ifEmpty { parseChapterList(document) }
     }
+
+    override fun chapterUrl(url: HttpUrl): String = url.pathSegments.last()
+
+    override fun chapterMemo(url: HttpUrl): JsonObject = buildJsonObject { put("series", url.pathSegments[1]) }
+
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/comic/${chapter.memo.getString("series")}/${chapter.url}"
 
     // The image CDN rejects requests that carry the site referer.
     override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
