@@ -17,6 +17,7 @@ import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.sha256
 import keiyoushi.utils.textOrNull
@@ -66,7 +67,7 @@ abstract class MangaTR : KeiSource() {
                 .addQueryParameter("icerik", query)
                 .addQueryParameter("page", page.toString())
                 .build()
-            val cards = getCards(url)
+            val cards = client.get(url, Fetch.DOCUMENT).asJsoup()
             val mangas = cards.mangaCards("div.arama-card", ".arama-badge", "a.arama-card__title", "img.arama-card__cover")
             return MangasPage(mangas, cards.hasNextPage(page))
         }
@@ -92,26 +93,9 @@ abstract class MangaTR : KeiSource() {
     }
 
     private suspend fun getMangaList(page: Int, url: HttpUrl): MangasPage {
-        val cards = getCards(url)
+        val cards = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = cards.mangaCards("div.media-card", ".media-card__badge", "a.media-card__title", "img.media-card__cover")
         return MangasPage(mangas, cards.hasNextPage(page))
-    }
-
-    private suspend fun getCards(url: HttpUrl): Document {
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        // Pages without results have no card list to load
-        if (document.selectFirst("#mtr15-cat-root") == null) return document
-        val reader = document.reader15()
-        val response = client.post("$baseUrl/app/manga/api/reader15-cat-data.php", ajaxHeaders, Fetch.XHR.from(url), reader.cardsBody())
-        return Jsoup.parseBodyFragment(reader.decodeCards(response.body.bytes()), "$baseUrl/")
-    }
-
-    private fun Document.reader15(): Reader15 {
-        val script = selectFirst("script:containsData(MTR15_)")?.data()
-        val ticket = script?.let(TICKET_REGEX::find)?.groupValues?.get(1)
-        val sid = script?.let(SID_REGEX::find)?.groupValues?.get(1)
-        if (ticket == null || sid == null) throw Exception(SITE_CHANGED)
-        return Reader15(ticket, sid)
     }
 
     private suspend fun getMangaList(page: Int, url: String) = getMangaList(page, url.toHttpUrl())
@@ -173,18 +157,38 @@ abstract class MangaTR : KeiSource() {
 
     private fun Document.mangaDetails(url: String): SManga {
         val statusText = infoRow("Durum")?.lowercase(Locale.ROOT)
+        val translationStatus = infoRow("Çeviri")
+        val genres = select(".bento-hero-genres a").map { it.text() }
+        val votes = selectFirst(".js-vote-count-text")?.text()?.parseCount()
         return SManga(
             url = url,
             title = selectFirst("h1.bento-hero-title")!!.text(),
             thumbnailUrl = selectFirst(".poster-card__image")?.absUrl("src"),
             author = infoRow("Yazar"),
             artist = infoRow("Sanatçı"),
-            genres = select(".bento-hero-genres a").map { it.text() },
+            genres = genres,
             description = MarkdownDescription.Builder()
                 .description(selectFirst("#manga-desc-content"))
-                .field("Alternatif İsimler", selectFirst("h1.bento-hero-title + div:not(.bento-hero-meta)")?.textOrNull())
                 .build(),
+            altTitles = selectFirst("h1.bento-hero-title + div:not(.bento-hero-meta)")?.wholeText().orEmpty()
+                .split(ALT_TITLE_SEPARATOR),
+            rating = votes?.takeIf { it > 0 }?.let { SManga.Rating.of(ratingBox("Ortalama")?.substringBefore("/")?.trim()?.toDoubleOrNull(), 5, it) },
+            stats = SManga.Stats(
+                views = ratingBox("Görüntülenme")?.parseCount(),
+                followers = infoRow("Listesinde")?.parseCount(),
+            ),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Tarih", infoRow("Tarih")),
+                SManga.ExtraInfo("Çeviri", translationStatus),
+            ),
+            originalLanguage = when {
+                "Manhwa" in genres -> "ko"
+                "Manhua" in genres -> "zh"
+                infoRow("Türü") == "Manga" -> "ja"
+                else -> null
+            },
             status = when {
+                translationStatus?.contains("Bırakıldı") == true -> SManga.Status.DROPPED
                 statusText == null -> SManga.Status.UNKNOWN
                 statusText.contains("devam") -> SManga.Status.ONGOING
                 statusText.contains("tamamlan") -> SManga.Status.COMPLETED
@@ -196,6 +200,8 @@ abstract class MangaTR : KeiSource() {
     }
 
     private fun Document.infoRow(label: String): String? = selectFirst(".bento-info-row:has(.bento-info-label:contains($label)) .bento-info-value")?.textOrNull()
+
+    private fun Document.ratingBox(label: String): String? = selectFirst(".rating-summary__box:contains($label) strong")?.textOrNull()
 
     // The endpoint the series page itself fills and extends its chapter list with
     private suspend fun getChapterList(url: HttpUrl): List<SChapter> {
@@ -240,12 +246,14 @@ abstract class MangaTR : KeiSource() {
             SChapter(
                 url = getUrlWithoutDomain(uploadLink.absUrl("href")),
                 name = listOfNotNull(number?.let { "Bölüm $it" }, subtitle).joinToString(" - ").ifEmpty { link.text() },
+                number = number?.toDoubleOrNull() ?: Double.NaN,
                 dateUpload = parseRelativeDate(upload.selectFirst(".bento-ep-meta-time")?.text()),
                 // Green dropdown entries are the translation groups, purple ones the uploading member
                 scanlators = upload.select(".chapter-dropdown-content .dropdown-item-yesil")
                     .map { it.text() }
                     .ifEmpty { listOfNotNull(upload.selectFirst(".chapter-dropdown-group-name")?.textOrNull()) }
                     .distinct(),
+                stats = SChapter.Stats(views = upload.selectFirst(".bento-ep-meta-views")?.text()?.parseCount()),
             )
         }
     }
@@ -307,9 +315,8 @@ abstract class MangaTR : KeiSource() {
                         .url(verifyUrl)
                         .post(ChallengeRequestDto(challenge).toJsonRequestBody())
                         .header("Accept", "application/json")
-                        .header("Referer", request.url.toString())
                         .header("X-Requested-With", "XMLHttpRequest")
-                        .fetch(Fetch.XHR)
+                        .fetch(Fetch.XHR.from(request.url))
                         .build()
 
                     network.client.newCall(verifyRequest).execute().close()
@@ -340,11 +347,12 @@ abstract class MangaTR : KeiSource() {
 
     companion object {
         private val TURKISH = Locale.forLanguageTag("tr")
+
+        // Some series have only runs of spaces between their names
+        private val ALT_TITLE_SEPARATOR = Regex("""[,;]|\s{2,}""")
         private val RELATIVE_DATE_REGEX = Regex("""(\d+)\s*([a-zçğıöşü]+)""")
         private val CHALLENGE_REGEX = Regex("""challenge:\s*"([^"]+)"""")
         private val CHAPTER_URL_REGEX = Regex("""id-\d+-read-(.+)-chapter-[^/]+\.html""")
-        private val TICKET_REGEX = Regex("""MTR15_[A-Z]+_T = "([^"]+)"""")
-        private val SID_REGEX = Regex("""MTR15_(?:[A-Z]+_)?SID = "([^"]+)"""")
         private const val LOGIN_REQUIRED = "Bu bölümü okuyabilmek için WebView üzerinden üye girişi yapmanız gerekmektedir."
         private const val SITE_CHANGED = "Site yapısı değişmiş; eklentinin güncellenmesi gerekiyor."
         private const val IMAGE_HOST = "image.mngtr.site"
