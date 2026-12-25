@@ -68,8 +68,11 @@ import okhttp3.Response
 import java.util.Locale
 import kotlin.collections.orEmpty
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Source
 abstract class NamiComi :
@@ -334,27 +337,20 @@ abstract class NamiComi :
             return emptyList()
         }
 
-        val accessibleChapterMap: Map<String, Boolean> = coroutineScope {
-            chapters.map { it.id }.chunked(200).map { chapterIds ->
-                async {
-                    val url = "$apiUrl/gating/check"
-                    val body = EntityAccessRequestDto(
-                        entities = chapterIds.map { EntityAccessRequestItemDto(it, "chapter") },
-                    ).toJsonRequestBody(json)
-                    val response = client.post(url, Fetch.XHR, body)
-
-                    response.parseAs<EntityAccessMapDto>(json)
-                        .data?.attributes?.map ?: emptyMap()
-                }
-            }.awaitAll().fold(HashMap()) { acc, map ->
-                acc.apply { putAll(map) }
-            }
-        }
+        val free = accessibleChapters(chapters.map { it.id })
+        val gated = chapters.map { it.id }.filterNot(free::contains)
+        // the login is only read for a title that has locked chapters
+        val headers = if (gated.isEmpty()) null else authHeaders()
+        val unlocked = if (headers?.get("Authorization") == null) emptySet() else accessibleChapters(gated, headers)
 
         return chapters.mapNotNull {
-            val isAccessible = accessibleChapterMap[it.id]!!
+            val access = when (it.id) {
+                in free -> SChapter.ContentAccess.Open
+                in unlocked -> SChapter.ContentAccess.Unlocked
+                else -> SChapter.ContentAccess.Locked
+            }
 
-            if (!isAccessible && !preferences.showLockedChapters) {
+            if (access == SChapter.ContentAccess.Locked && !preferences.showLockedChapters) {
                 return@mapNotNull null
             }
 
@@ -381,14 +377,29 @@ abstract class NamiComi :
                 }
                 dateUpload = Instant.tryParse(attr.publishAt)
                 volume = attr.volume?.toIntOrNull()
-                if (!isAccessible) {
-                    contentAccess = SChapter.ContentAccess.Locked
+                contentAccess = access
+                if (access != SChapter.ContentAccess.Open) {
                     memo = buildJsonObject {
                         put("needs_auth", true)
                     }
                 }
             }
         }
+    }
+
+    private suspend fun accessibleChapters(chapterIds: List<String>, headers: Headers = this.headers): Set<String> = coroutineScope {
+        chapterIds.chunked(200).map { ids ->
+            async {
+                val body = EntityAccessRequestDto(
+                    entities = ids.map { EntityAccessRequestItemDto(it, "chapter") },
+                ).toJsonRequestBody(json)
+
+                client.post("$apiUrl/gating/check", headers, Fetch.XHR, body)
+                    .parseAs<EntityAccessMapDto>(json)
+                    .data?.attributes?.map.orEmpty()
+                    .filterValues { it }.keys
+            }
+        }.awaitAll().flatten().toSet()
     }
 
     private fun chapterListUrl(mangaId: String, offset: Int): HttpUrl = "$apiUrl/chapter".toHttpUrl().newBuilder()
@@ -409,12 +420,12 @@ abstract class NamiComi :
         val url = "$apiUrl/images/chapter/${chapter.url}?newQualities=true"
 
         val response = if (needsAuth) {
-            client.get(url, authHeaders(), Fetch.XHR, ensureSuccess = false)
+            client.get(url, authHeaders(recheck = true), Fetch.XHR, ensureSuccess = false)
         } else {
             client.get(url, Fetch.XHR, ensureSuccess = false).let {
                 if (it.code == 402) {
                     it.close()
-                    client.get(url, authHeaders(), Fetch.XHR, ensureSuccess = false)
+                    client.get(url, authHeaders(recheck = true), Fetch.XHR, ensureSuccess = false)
                 } else {
                     it
                 }
@@ -495,13 +506,19 @@ abstract class NamiComi :
     private val SharedPreferences.showLockedChapters
         get() = getBoolean("${SHOW_LOCKED_CHAPTERS_PREF}_$extLang", false)
 
-    private var token: Token? = null
-    private val mutex = Mutex()
-
-    private suspend fun login() = mutex.withLock {
-        if (token == null) {
-            token = getLocalStorage(baseUrl, "namicomi.user:https://auth.namicomi.com/realms/namicomi:namicomi-frontend")?.parseAs()
+    // Every use restarts LOGIN_GRACE, so a library update opens the WebView once. With [recheck], being logged out
+    // isn't remembered: a login made after an error counts at once.
+    private suspend fun login(recheck: Boolean) = mutex.withLock {
+        val isFresh = tokenUsedAt?.let { it.elapsedNow() < LOGIN_GRACE } ?: false
+        if (!isFresh || (recheck && token == null)) {
+            val stored = getLocalStorage(baseUrl, "namicomi.user:https://auth.namicomi.com/realms/namicomi:namicomi-frontend")
+            // when the WebView's is the same as before, ours may have been refreshed since
+            if (stored != storedToken) {
+                storedToken = stored
+                token = stored?.parseAs()
+            }
         }
+        tokenUsedAt = TimeSource.Monotonic.markNow()
 
         val current = token ?: return@withLock
 
@@ -552,14 +569,24 @@ abstract class NamiComi :
         }
     }
 
-    private suspend fun authHeaders(): Headers {
-        login()
+    private suspend fun authHeaders(recheck: Boolean = false): Headers {
+        login(recheck)
 
         return headersBuilder().apply {
             token?.also {
                 add("Authorization", "Bearer ${it.accessToken}")
             }
         }.build()
+    }
+
+    // The login is the same for every language's source
+    companion object {
+        private val LOGIN_GRACE = 1.minutes
+
+        private val mutex = Mutex()
+        private var token: Token? = null
+        private var storedToken: String? = null
+        private var tokenUsedAt: TimeMark? = null
     }
 }
 
