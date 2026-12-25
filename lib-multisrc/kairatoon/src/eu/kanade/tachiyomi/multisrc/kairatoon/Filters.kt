@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.kairatoon
+package eu.kanade.tachiyomi.multisrc.kairatoon
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
