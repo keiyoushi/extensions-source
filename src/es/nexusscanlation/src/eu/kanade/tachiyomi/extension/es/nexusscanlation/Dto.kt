@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.es.nexusscanlation
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -118,12 +119,7 @@ class SeriesDto(
             "proximamente" -> SManga.Status.UPCOMING
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (tipo) {
-            "manhwa" -> "ko"
-            "manga", "doujinshi" -> "ja"
-            "manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = if (tipo == "doujinshi") "ja" else comicTypeLanguage(tipo),
         contentRating = when (clasificacion) {
             "+18" -> SManga.ContentRating.Adults
             "+15" -> SManga.ContentRating.Teen

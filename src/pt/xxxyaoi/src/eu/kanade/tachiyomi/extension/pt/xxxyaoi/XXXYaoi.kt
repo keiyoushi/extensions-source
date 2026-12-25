@@ -17,6 +17,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getStringOrNull
@@ -184,12 +185,7 @@ abstract class XXXYaoi : KeiSource() {
             author = document.select("a[href*=/author/]").eachText().joinToString().ifEmpty { null },
             artist = document.select("a[href*=/artist/]").eachText().joinToString().ifEmpty { null },
             status = document.property("STATUS").toStatus(),
-            originalLanguage = when (type?.substringBefore(' ')?.lowercase()) {
-                "manga", "mangá" -> "ja"
-                "manhwa" -> "ko"
-                "manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type?.substringBefore(' ')),
             contentRating = when {
                 rating == null -> null
                 "🔞" in rating -> SManga.ContentRating.Adults

@@ -13,6 +13,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -113,12 +114,7 @@ abstract class MultiChan : KeiSource() {
         author = info["Автор"]?.cleanText()
         val type = info["Тип"]?.cleanText()
         genres = (listOfNotNull(type) + document.select(".sidetags ul a:last-child").eachText())
-        originalLanguage = when (type?.lowercase()) {
-            "манга" -> "ja"
-            "манхва" -> "ko"
-            "маньхуа" -> "zh"
-            else -> null
-        }
+        originalLanguage = comicTypeLanguage(type)
         status = parseStatus(info["Загружено"]?.text())
         description = MarkdownDescription.Builder()
             .description(

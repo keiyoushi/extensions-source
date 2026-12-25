@@ -17,6 +17,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.md5
@@ -130,12 +131,7 @@ abstract class MangaTaro : KeiSource() {
             thumbnailUrl = document.selectFirst("img[alt^=Cover for]")?.absUrl("src"),
             author = document.selectFirst("div:has(+ div:containsOwn(Author & Artist))")?.textOrNull(),
             status = info.selectFirst("span.capitalize")?.text().toStatus(),
-            originalLanguage = when (type) {
-                "Manga" -> "ja"
-                "Manhwa" -> "ko"
-                "Manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             rating = SManga.Rating.of(rating.first()?.text()?.toDoubleOrNull(), 10, rating.last()?.text()?.parseCount()),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#description-content-tab"))

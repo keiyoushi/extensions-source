@@ -12,6 +12,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
@@ -96,12 +97,7 @@ abstract class KomikIndo : KeiSource() {
             author = document.info("Author", "Pengarang"),
             artist = document.info("Artis", "Ilustrator"),
             status = parseStatus(document.info("Status")),
-            originalLanguage = when (document.info("Jenis Komik")) {
-                "Manga" -> "ja"
-                "Manhwa" -> "ko"
-                "Manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(document.info("Jenis Komik")),
             contentRating = when {
                 "18 Tahun" in age -> SManga.ContentRating.Adults
                 "Semua umur" in age -> SManga.ContentRating.Everyone

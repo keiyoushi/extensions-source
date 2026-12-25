@@ -4,6 +4,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -81,11 +82,7 @@ class MangaDto(
             "paused" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (type) {
-            "manga" -> "ja"
-            "manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(type),
         contentRating = if (isAdult) SManga.ContentRating.Adults else null,
         rating = SManga.Rating.of(rating, max = 10),
         description = MarkdownDescription.Builder().description(description?.takeIf { it != "Sin descripción." }).build(),

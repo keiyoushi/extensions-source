@@ -13,6 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -97,11 +98,7 @@ abstract class Toondex : KeiSource() {
                 "Hiatus" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             },
-            originalLanguage = when (type) {
-                "Manga" -> "ja"
-                "Manhwa" -> "ko"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             // The page holds the rating as a script string, with escaped quotes
             rating = selectFirst(".star-rating")?.attr("x-data")
                 ?.substringAfter("'")?.substringBefore("'")?.replace("\\u0022", "\"")

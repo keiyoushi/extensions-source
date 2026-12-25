@@ -16,6 +16,7 @@ import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.ownTextOrNull
@@ -207,7 +208,7 @@ abstract class Holotoon : KeiSource() {
             author = details.selectFirst("span:containsOwn(Author:) > span")?.textOrNull(),
             artist = details.selectFirst("span:containsOwn(Artist:) > span")?.textOrNull(),
             status = badges.firstNotNullOfOrNull(STATUSES::get) ?: SManga.Status.UNKNOWN,
-            originalLanguage = badges.firstNotNullOfOrNull(ORIGINAL_LANGUAGES::get),
+            originalLanguage = badges.firstNotNullOfOrNull(::comicTypeLanguage),
             genres = details.select("a[href*=genre=]").filter { it.isShown(hiddenClasses) }.map { it.text() },
             description = MarkdownDescription.Builder()
                 .description(synopsis?.attrOrNull("data-sr")?.let { String(Base64.getDecoder().decode(it)) })
@@ -321,7 +322,6 @@ abstract class Holotoon : KeiSource() {
         private val HIDDEN_RULE_REGEX = Regex("""\.([\w-]+)\s*\{[^}]*(?:$HIDDEN_STYLE)""")
         private val CHAPTER_NUMBER_REGEX = Regex("""\d+(?:\.\d+)?""")
         private val NUMBER_REGEX = Regex("""\d+""")
-        private val ORIGINAL_LANGUAGES = mapOf("manga" to "ja", "manhwa" to "ko", "manhua" to "zh")
         private val STATUSES = mapOf(
             "ongoing" to SManga.Status.ONGOING,
             "completed" to SManga.Status.COMPLETED,

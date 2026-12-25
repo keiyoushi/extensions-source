@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.westmanga
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.countryLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -78,12 +79,7 @@ class Manga(
             }
             this@Manga.genres.forEach { add(it.name) }
         }
-        originalLanguage = when (this@Manga.country) {
-            "JP" -> "ja"
-            "CN" -> "zh"
-            "KR" -> "ko"
-            else -> null
-        }
+        originalLanguage = countryLanguage(this@Manga.country)
 
         description = MarkdownDescription.Builder()
             .description(this@Manga.synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)

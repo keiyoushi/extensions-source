@@ -19,6 +19,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -333,12 +334,7 @@ abstract class GroupLe :
                 add(age)
                 addAll(tags)
             }.filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT) }.distinct(),
-            originalLanguage = when (category.lowercase()) {
-                "манга" -> "ja"
-                "манхва" -> "ko"
-                "маньхуа" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(category),
             status = when {
                 releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.Status.ONGOING
 

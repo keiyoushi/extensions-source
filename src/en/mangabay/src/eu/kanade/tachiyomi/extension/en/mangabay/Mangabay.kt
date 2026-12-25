@@ -15,6 +15,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.md5
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -202,12 +203,7 @@ abstract class Mangabay : KeiSource() {
         val tagGenres = document.select(".page__list > div:has(> dt:containsOwn(Genres)) > dd > a")
             .map { it.text().replaceFirstChar(Char::uppercaseChar) }
         genres = (listOfNotNull(type) + tagGenres)
-        originalLanguage = when (document.infoValue("Language")?.lowercase()) {
-            "japanese" -> "ja"
-            "korean" -> "ko"
-            "chinese" -> "zh"
-            else -> null
-        }
+        originalLanguage = document.infoValue("Language")?.let(::languageTag)
 
         status = when (document.infoValue("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

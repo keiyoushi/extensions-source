@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.countryLanguage
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -91,12 +92,7 @@ class Manga(
         banner = banner?.takeIf { it.startsWith("http") },
         author = authors.orEmpty().joinToString { it.trim() }.ifEmpty { null },
         status = parseStatus(),
-        originalLanguage = when (countryOfOrigin) {
-            "JP" -> "ja"
-            "KR" -> "ko"
-            "CN" -> "zh"
-            else -> null
-        },
+        originalLanguage = countryLanguage(countryOfOrigin),
         contentRating = if (isAdult == true) SManga.ContentRating.Adults else null,
         rating = pageStatus?.toRating(),
         stats = SManga.Stats(views = pageStatus?.views),

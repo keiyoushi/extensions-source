@@ -8,6 +8,7 @@ import keiyoushi.network.rateLimit
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl
@@ -49,12 +50,7 @@ abstract class ManhwaDesu : MangaThemesia() {
         rating = SManga.Rating.of(document.selectFirst("[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull(), 10)
         stats = SManga.Stats(views = document.selectFirst(".md-stat .ts-views-count")?.text()?.replace("jt", "M")?.replace("rb", "K")?.parseCount())
         extraInfo = listOf(SManga.ExtraInfo("Rilis", document.selectFirst(".md-dl dt:contains(Rilis) + dd")?.text()))
-        originalLanguage = when (document.selectFirst(".md-dl dt:contains(Tipe) + dd")?.text()) {
-            "Manga" -> "ja"
-            "Manhwa" -> "ko"
-            "Manhua" -> "zh"
-            else -> null
-        }
+        originalLanguage = comicTypeLanguage(document.selectFirst(".md-dl dt:contains(Tipe) + dd")?.text())
     }
 
     override val statusOptions = arrayOf(

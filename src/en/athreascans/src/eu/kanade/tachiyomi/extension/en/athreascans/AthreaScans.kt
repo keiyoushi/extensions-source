@@ -12,6 +12,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -57,12 +58,7 @@ abstract class AthreaScans : MangaThemesia() {
             thumbnailUrl = document.selectFirst(".thumb img")?.absUrl("src"),
             // Completed, with chapters still behind coins
             status = if (status == SManga.Status.COMPLETED && hasLockedChapters) SManga.Status.PUBLISHING_FINISHED else status,
-            originalLanguage = when (type) {
-                "Manga" -> "ja"
-                "Manhwa" -> "ko"
-                "Manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             genres = listOfNotNull(type) + document.select(".seriestugenre a").eachText(),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".entry-content[itemprop=description]"))

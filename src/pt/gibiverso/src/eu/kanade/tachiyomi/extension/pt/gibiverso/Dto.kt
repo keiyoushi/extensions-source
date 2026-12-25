@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.gibiverso
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -90,12 +91,7 @@ class SeriesDto(
         author = creators.filter { it.role == "writer" }.map { it.name }.distinct().joinToString().ifEmpty { null }
         artist = creators.filter { it.role == "artist" }.map { it.name }.distinct().joinToString().ifEmpty { null }
         genres = (listOfNotNull(categoryName) + this@SeriesDto.genres).distinct()
-        originalLanguage = when (categoryName?.lowercase()) {
-            "mangás" -> "ja"
-            "manhwas" -> "ko"
-            "manhuas" -> "zh"
-            else -> null
-        }
+        originalLanguage = comicTypeLanguage(categoryName?.removeSuffix("s"))
         description = MarkdownDescription.Builder()
             .description(synopsis)
             .build()

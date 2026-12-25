@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -53,12 +54,7 @@ class WebtoonDto(
                 "hiatus", "season_end" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             },
-            originalLanguage = when (type) {
-                "manhwa" -> "ko"
-                "manga" -> "ja"
-                "manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             // The site's "+18" and "mild +18"
             contentRating = when (adultRating) {
                 "adult" -> SManga.ContentRating.Adults

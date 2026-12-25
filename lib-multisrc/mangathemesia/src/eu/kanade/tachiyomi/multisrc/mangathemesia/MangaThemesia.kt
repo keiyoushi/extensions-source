@@ -14,6 +14,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.textOrNull
@@ -289,12 +290,7 @@ abstract class MangaThemesia : KeiSource() {
             // Add series type (manga/manhwa/manhua/other) to genre
             val type = seriesDetails.selectFirst(seriesTypeSelector)?.ownText()
             type.takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }
-            originalLanguage = when (type?.trim()?.lowercase()) {
-                "manga", "mangá", "มังงะ", "مانجا", "مانغا" -> "ja"
-                "manhwa", "มังฮวา", "مانهوا" -> "ko"
-                "manhua", "มังฮัว", "مانها" -> "zh"
-                else -> null
-            }
+            originalLanguage = comicTypeLanguage(type)
             this.genres = genres.map { genre ->
                 genre.lowercase(Locale.forLanguageTag(lang)).replaceFirstChar { char ->
                     if (char.isLowerCase()) {
