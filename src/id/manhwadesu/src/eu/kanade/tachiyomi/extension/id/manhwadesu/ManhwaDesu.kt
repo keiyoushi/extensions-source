@@ -48,6 +48,7 @@ abstract class ManhwaDesu : MangaThemesia() {
         altTitles = document.select(".md-chip-flat").map { it.text() }
         rating = SManga.Rating.of(document.selectFirst("[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull(), 10)
         stats = SManga.Stats(views = document.selectFirst(".md-stat .ts-views-count")?.text()?.replace("jt", "M")?.replace("rb", "K")?.parseCount())
+        extraInfo = listOf(SManga.ExtraInfo("Rilis", document.selectFirst(".md-dl dt:contains(Rilis) + dd")?.text()))
         originalLanguage = when (document.selectFirst(".md-dl dt:contains(Tipe) + dd")?.text()) {
             "Manga" -> "ja"
             "Manhwa" -> "ko"
@@ -55,6 +56,13 @@ abstract class ManhwaDesu : MangaThemesia() {
             else -> null
         }
     }
+
+    override val statusOptions = arrayOf(
+        intl["status_filter_option_all"] to "",
+        intl["status_filter_option_ongoing"] to "ongoing",
+        intl["status_filter_option_completed"] to "completed",
+        intl["status_filter_option_hiatus"] to "hiatus",
+    )
 
     // The page also carries a hidden `{{number}}` template row outside #chapterlist.
     override fun chapterListSelector() = "#chapterlist li"
