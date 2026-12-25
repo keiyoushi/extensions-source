@@ -295,7 +295,7 @@ abstract class MangaHub : KeiSource() {
         val recentlyCookie = Cookie.Builder()
             .domain(baseHttpUrl.host)
             .name("recently")
-            .value(URLEncoder.encode(recently, "utf-8"))
+            .value(URLEncoder.encode(recently, Charsets.UTF_8.name()))
             .expiresAt((now + 60.days).toEpochMilliseconds())
             .build()
 

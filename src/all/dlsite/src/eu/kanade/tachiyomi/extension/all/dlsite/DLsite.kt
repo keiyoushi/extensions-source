@@ -48,7 +48,6 @@ import okhttp3.RequestBody
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
-import java.nio.charset.Charset
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -88,7 +87,7 @@ abstract class DLsite : KeiSource() {
             fun param(name: String, value: String) = addPathSegment(name).addPathSegment(value)
             param("language", "jp")
             // Like the site, spaces are written "+" in the keyword: it answers "%20" with a 403
-            if (query.isNotBlank()) addPathSegment("keyword").addEncodedPathSegment(URLEncoder.encode(query.trim(), "UTF-8"))
+            if (query.isNotBlank()) addPathSegment("keyword").addEncodedPathSegment(URLEncoder.encode(query.trim(), Charsets.UTF_8.name()))
             types.forEachIndexed { index, type -> param("work_type_category[$index]", type) }
             if (siteLanguage.options.size > 1) param("options_and_or", "or")
             siteLanguage.options.forEachIndexed { index, option -> param("options[$index]", option) }
@@ -490,6 +489,6 @@ abstract class DLsite : KeiSource() {
         private val COUNT_REGEX = Regex("""\s*\([\d,.]+\)$""")
         private val IMAGE_REGEX = Regex("""\.(?:jpe?g|png|webp|gif)$""", RegexOption.IGNORE_CASE)
         private val NUMBER_REGEX = Regex("""\d+""")
-        private val SHIFT_JIS = Charset.forName("MS932")
+        private val SHIFT_JIS = charset("MS932")
     }
 }

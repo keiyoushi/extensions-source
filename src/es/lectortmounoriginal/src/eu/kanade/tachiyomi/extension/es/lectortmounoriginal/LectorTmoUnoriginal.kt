@@ -152,7 +152,7 @@ abstract class LectorTmoUnoriginal : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/manga/", Fetch.DOCUMENT).asJsoup()
         .select("#filter-genre option[value~=.]")
-        .map { FilterOption(it.text(), URLDecoder.decode(it.attr("value"), "UTF-8")) }
+        .map { FilterOption(it.text(), URLDecoder.decode(it.attr("value"), Charsets.UTF_8.name())) }
         .toJsonElement()
 
     override fun getFilterList(data: JsonElement?) = FilterList(

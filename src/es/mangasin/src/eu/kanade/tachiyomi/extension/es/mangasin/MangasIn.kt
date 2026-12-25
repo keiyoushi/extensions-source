@@ -150,7 +150,7 @@ abstract class MangasIn : MMRCMS() {
         var url = it.imgAttr()
         if (url.toHttpUrlOrNull() == null) {
             val decodedB64 = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(url.substringAfter("://")).decodeToString()
-            url = URLDecoder.decode(decodedB64, "UTF-8")
+            url = URLDecoder.decode(decodedB64, Charsets.UTF_8.name())
         }
         Page(i, imageUrl = url)
     }

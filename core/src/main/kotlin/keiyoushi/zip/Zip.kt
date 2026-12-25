@@ -187,7 +187,7 @@ private fun findZip64Record(tail: ByteArray, end: Int): Int? = (end - EOCD64_MIN
  * are read as UTF-8 whatever [charset] is.
  *
  * @param cd the central-directory bytes, as located by [findEocd]
- * @param charset the charset of names not flagged as UTF-8, e.g. `Charset.forName("MS932")` for archives made by Japanese tools
+ * @param charset the charset of names not flagged as UTF-8, e.g. `charset("MS932")` for archives made by Japanese tools
  * @return the entries in directory order, with ZIP-relative offsets
  * @throws ZipException if a header runs past the end of [cd]
  */

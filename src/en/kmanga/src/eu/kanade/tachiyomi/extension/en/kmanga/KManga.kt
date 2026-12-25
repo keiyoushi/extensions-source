@@ -197,7 +197,7 @@ abstract class KManga :
 
         return if (birthdayCookie != null) {
             try {
-                val decoded = URLDecoder.decode(birthdayCookie, "UTF-8")
+                val decoded = URLDecoder.decode(birthdayCookie, Charsets.UTF_8.name())
                 val cookieData = decoded.parseAs<BirthdayCookie>()
                 cookieData.value to cookieData.expires.toString()
             } catch (_: Exception) {

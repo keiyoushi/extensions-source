@@ -140,7 +140,7 @@ abstract class Mokuro :
                 val cbzParam = fragment.substringAfter("cbz=", "").substringBefore("&").takeIf { it.isNotEmpty() }
                     ?: url.queryParameter("cbz")
                 cbzParam?.let { raw ->
-                    val decoded = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+                    val decoded = runCatching { URLDecoder.decode(raw, Charsets.UTF_8.name()) }.getOrDefault(raw)
                     val cbzHttpUrl = decoded.toHttpUrlOrNull()
                     if (cbzHttpUrl != null && cbzHttpUrl.pathSegments.firstOrNull() == "mokuro-reader") {
                         cbzHttpUrl.pathSegments.getOrNull(1)
@@ -154,7 +154,7 @@ abstract class Mokuro :
 
         if (seriesTitle.isNullOrEmpty()) return null
 
-        val decodedTitle = runCatching { URLDecoder.decode(seriesTitle, "UTF-8") }.getOrDefault(seriesTitle)
+        val decodedTitle = runCatching { URLDecoder.decode(seriesTitle, Charsets.UTF_8.name()) }.getOrDefault(seriesTitle)
         val catalog = getCatalog()
         val entry = catalog.series.find {
             it.seriesTitle.equals(seriesTitle, ignoreCase = true) ||
@@ -199,7 +199,7 @@ abstract class Mokuro :
     )
 
     override fun getMangaUrl(manga: SManga): String {
-        val encoded = URLEncoder.encode(manga.url, "UTF-8").replace("+", "%20")
+        val encoded = URLEncoder.encode(manga.url, Charsets.UTF_8.name()).replace("+", "%20")
         return "$baseUrl/catalog#$encoded"
     }
 
@@ -212,7 +212,7 @@ abstract class Mokuro :
             .build()
             .toString()
 
-        val encodedUrl = URLEncoder.encode(cbzUrl, "UTF-8")
+        val encodedUrl = URLEncoder.encode(cbzUrl, Charsets.UTF_8.name())
 
         return "https://reader.mokuro.app/#/upload?cbz=$encodedUrl"
     }

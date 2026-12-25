@@ -25,7 +25,6 @@ import okhttp3.Request
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.random.Random
@@ -142,7 +141,7 @@ abstract class LittleTyrant : Madara() {
         return pages
             .parseAs<List<String>>()
             .mapIndexed { index, pathSegment ->
-                val decodePath = URLDecoder.decode(pathSegment, StandardCharsets.UTF_8.name())
+                val decodePath = URLDecoder.decode(pathSegment, Charsets.UTF_8.name())
                 val imageUrl = "$baseUrl$decodePath".toHttpUrl().newBuilder()
                     .addQueryParameter("t_force", Clock.System.now().toEpochMilliseconds().toString())
                     .fragment(token)
