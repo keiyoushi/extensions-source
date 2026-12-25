@@ -28,11 +28,10 @@ abstract class HentaiReadio : KeiSource() {
     private val dateFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
 
     protected fun parseFilteredManga(document: Document): MangasPage {
-        val mangas = document.select("div.card:has(.jtip)").mapNotNull { element ->
-            val anchor = element.selectFirst(".title-manga a") ?: return@mapNotNull null
-            val url = mangaUrl(anchor.absUrl("href").toHttpUrl()) ?: return@mapNotNull null
+        val mangas = document.select("div.card:has(.jtip)").map { element ->
+            val anchor = element.selectFirst(".title-manga a")!!
             SManga(
-                url = url,
+                url = mangaUrl(anchor.absUrl("href").toHttpUrl())!!,
                 title = anchor.text(),
                 thumbnailUrl = element.selectFirst("img.card-img-top")?.absUrl("src"),
             )
@@ -71,8 +70,8 @@ abstract class HentaiReadio : KeiSource() {
         .addQueryParameter("pageNum", page.toString())
         .build()
 
-    protected fun parseMangaDetails(document: Document): SManga = SManga(
-        url = "",
+    protected fun parseMangaDetails(document: Document, url: String): SManga = SManga(
+        url = url,
         title = document.selectFirst("h1.title-detail")!!.text(),
         author = document.selectFirst(".author p.col-8")?.text()
             ?.takeUnless { it.contains("Updating", ignoreCase = true) },
@@ -97,17 +96,8 @@ abstract class HentaiReadio : KeiSource() {
         ),
     )
 
-    /**
-     * The value stored in [SManga.url] for a series link (a card, details page or chapter page),
-     * or null when [url] is not a series. The default keeps HentaiRead.io's path; a leaf such as
-     * LikeMangas stores the slug instead.
-     */
-    protected open fun mangaUrl(url: HttpUrl): String? {
-        val slug = url.pathSegments.firstOrNull()
-            ?.takeIf { it.substringAfterLast('-', "").toLongOrNull() != null }
-            ?: return null
-        return "/$slug/"
-    }
+    /** Value stored in [SManga.url] for a series link, or null when [url] is not a series. */
+    protected open fun mangaUrl(url: HttpUrl): String? = url.pathSegments.first().ifEmpty { null }?.let { "/$it/" }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
@@ -145,10 +135,10 @@ abstract class HentaiReadio : KeiSource() {
         )
     }
 
-    /** The value stored in [SChapter.url] for a chapter link. The default keeps the path. */
-    protected open fun chapterUrl(url: HttpUrl): String = url.encodedPath
+    /** Value stored in [SChapter.url] for a chapter link. */
+    protected open fun chapterUrl(url: HttpUrl): String = url.pathSegments.joinToString("/", "/")
 
-    /** Extra data [getChapterUrl] needs, stored in [SChapter.memo]. Empty unless a leaf needs it. */
+    /** Extra data [getChapterUrl] needs, kept in [SChapter.memo]. */
     protected open fun chapterMemo(url: HttpUrl): JsonObject = JsonObject(emptyMap())
 
     override suspend fun getMangaUpdate(
@@ -158,7 +148,7 @@ abstract class HentaiReadio : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseMangaDetails(document).apply { url = manga.url }) {
+        return SMangaUpdate(parseMangaDetails(document, manga.url)) {
             if (fetchChapters) parseChapterList(document) else chapters
         }
     }

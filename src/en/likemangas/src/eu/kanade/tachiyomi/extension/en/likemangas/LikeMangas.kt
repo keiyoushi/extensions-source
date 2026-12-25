@@ -69,7 +69,7 @@ abstract class LikeMangas : HentaiReadio() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseMangaDetails(document).apply { url = manga.url }) {
+        return SMangaUpdate(parseMangaDetails(document, manga.url)) {
             if (fetchChapters) fetchAllChapters(document) else chapters
         }
     }
@@ -99,7 +99,7 @@ abstract class LikeMangas : HentaiReadio() {
         return chapters.ifEmpty { parseChapterList(document) }
     }
 
-    override fun chapterUrl(url: HttpUrl): String = url.pathSegments.last()
+    override fun chapterUrl(url: HttpUrl): String = url.pathSegments[2]
 
     override fun chapterMemo(url: HttpUrl): JsonObject = buildJsonObject { put("series", url.pathSegments[1]) }
 
