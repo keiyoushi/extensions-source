@@ -38,8 +38,8 @@ import org.jsoup.nodes.Element
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import java.util.UUID
 import kotlin.time.Clock
+import kotlin.uuid.Uuid
 
 @Source
 abstract class MangaTR : KeiSource() {
@@ -279,7 +279,7 @@ abstract class MangaTR : KeiSource() {
 
     /** Runs [script] as the site's reader does: on a hidden element's shadow root. It measures a layout. */
     private suspend fun measure(script: String): String {
-        val bridge = "b" + UUID.randomUUID().toString().replace("-", "")
+        val bridge = "b" + Uuid.random().toHexString()
         return runWebView {
             userAgent = headers["User-Agent"]!!
             webMessageBridge(bridge, setOf(baseUrl)) { resolve(it) }
