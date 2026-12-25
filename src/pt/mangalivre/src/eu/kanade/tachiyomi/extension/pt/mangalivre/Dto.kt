@@ -107,12 +107,13 @@ class ReaderAccessRequestDto(
 @Serializable
 class ReaderAccessDto(
     val chapter: ReaderChapterDto,
-    val firstHandle: ReaderHandleDto,
+    val firstHandle: ReaderHandleDto?,
 )
 
 @Serializable
 class ReaderChapterDto(
     val pageCount: Int,
+    val pages: List<String>?,
 )
 
 @Serializable
