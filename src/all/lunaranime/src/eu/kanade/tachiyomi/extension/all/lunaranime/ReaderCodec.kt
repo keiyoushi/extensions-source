@@ -5,6 +5,7 @@ import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readUShortBigEndian
 import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.Serializable
@@ -120,7 +121,7 @@ class PageListCodec(
         val order = MutableList(size) { it }
         val stream = keystream("shuf1|$salt|$nonce|", size * 2)
         for (i in order.indices) {
-            val pick = i + (((stream[i * 2].toInt() and 0xFF) shl 8) or (stream[i * 2 + 1].toInt() and 0xFF)) % (size - i)
+            val pick = i + stream.readUShortBigEndian(i * 2) % (size - i)
             order[i] = order[pick].also { order[pick] = order[i] }
         }
         return order

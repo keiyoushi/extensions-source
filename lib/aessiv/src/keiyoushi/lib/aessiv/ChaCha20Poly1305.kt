@@ -1,8 +1,9 @@
 package keiyoushi.lib.aessiv
 
+import keiyoushi.utils.readIntLittleEndian
+import keiyoushi.utils.writeIntLittleEndian
+import keiyoushi.utils.writeLongLittleEndian
 import java.math.BigInteger
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * ChaCha20-Poly1305 (IETF RFC 8439) for IMGX v4 profile p02.
@@ -28,13 +29,11 @@ object ChaCha20Poly1305 {
         state[1] = 0x3320646e
         state[2] = 0x79622d32
         state[3] = 0x6b206574
-        val kb = ByteBuffer.wrap(key).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until 8) state[4 + i] = kb.getInt(i * 4)
+        for (i in 0 until 8) state[4 + i] = key.readIntLittleEndian(i * 4)
         state[12] = counter
-        val nb = ByteBuffer.wrap(nonce).order(ByteOrder.LITTLE_ENDIAN)
-        state[13] = nb.getInt(0)
-        state[14] = nb.getInt(4)
-        state[15] = nb.getInt(8)
+        state[13] = nonce.readIntLittleEndian(0)
+        state[14] = nonce.readIntLittleEndian(4)
+        state[15] = nonce.readIntLittleEndian(8)
         val x = state.copyOf()
         repeat(10) {
             quarterRound(x, 0, 4, 8, 12)
@@ -47,8 +46,7 @@ object ChaCha20Poly1305 {
             quarterRound(x, 3, 4, 9, 14)
         }
         val out = ByteArray(64)
-        val ob = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until 16) ob.putInt(i * 4, x[i] + state[i])
+        for (i in 0 until 16) out.writeIntLittleEndian(i * 4, x[i] + state[i])
         return out
     }
 
@@ -91,10 +89,8 @@ object ChaCha20Poly1305 {
         val p = BigInteger.ONE.shiftLeft(130).subtract(BigInteger.valueOf(5))
 
         val lens = ByteArray(16)
-        ByteBuffer.wrap(lens).order(ByteOrder.LITTLE_ENDIAN).apply {
-            putLong(0, aad.size.toLong())
-            putLong(8, ciphertext.size.toLong())
-        }
+        lens.writeLongLittleEndian(0, aad.size.toLong())
+        lens.writeLongLittleEndian(8, ciphertext.size.toLong())
         val aadPad = if (aad.size % 16 == 0) ByteArray(0) else ByteArray(16 - aad.size % 16)
         val ctPad = if (ciphertext.size % 16 == 0) ByteArray(0) else ByteArray(16 - ciphertext.size % 16)
         val macData = aad + aadPad + ciphertext + ctPad + lens

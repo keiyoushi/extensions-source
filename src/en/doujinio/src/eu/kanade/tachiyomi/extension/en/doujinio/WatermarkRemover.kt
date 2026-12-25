@@ -4,13 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readIntBigEndian
+import keiyoushi.utils.readIntLittleEndian
+import keiyoushi.utils.readUShortBigEndian
 import okhttp3.Interceptor
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
@@ -39,18 +40,15 @@ fun replaceJpeg(image: ByteArray, key: ByteArray): ByteArray {
     val plaintext = decrypt(ciphertext, key)
 
     // plaintext buffer: u32_be(size) | JPEG | u32_le(x, y, width, height)
-    val buffer = ByteBuffer.wrap(plaintext).order(ByteOrder.BIG_ENDIAN)
-    val totalSize = buffer.int
+    val totalSize = plaintext.readIntBigEndian(0)
     val jpegStart = 4 // skip size
     val jpegEnd = jpegStart + totalSize - 16
     val jpegLength = jpegEnd - jpegStart
 
-    buffer.order(ByteOrder.LITTLE_ENDIAN)
-    buffer.position(jpegEnd)
-    val x = buffer.int
-    val y = buffer.int
-    val width = buffer.int
-    val height = buffer.int
+    val x = plaintext.readIntLittleEndian(jpegEnd)
+    val y = plaintext.readIntLittleEndian(jpegEnd + 4)
+    val width = plaintext.readIntLittleEndian(jpegEnd + 8)
+    val height = plaintext.readIntLittleEndian(jpegEnd + 12)
 
     val overlay = BitmapFactory.decodeByteArray(plaintext, jpegStart, jpegLength)
         ?: error("Failed to decode overlay JPEG")
@@ -87,7 +85,7 @@ private fun extractCiphertext(data: ByteArray): ByteArray {
         if (marker == 0xDA) break // SOS
         if (marker == 0xD8 || marker in 0xD0..0xD7) continue
 
-        val length = ((data[offset].toInt() and 0xFF) shl 8) or (data[offset + 1].toInt() and 0xFF) // u16 big-endian, includes itself
+        val length = data.readUShortBigEndian(offset) // includes itself
         val payloadStart = offset + 2
         val payloadEnd = offset + length
 

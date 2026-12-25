@@ -1,8 +1,8 @@
 package keiyoushi.lib.ece
 
+import keiyoushi.utils.readIntBigEndian
 import okio.Buffer
 import java.math.BigInteger
-import java.nio.ByteBuffer
 import java.security.AlgorithmParameters
 import java.security.KeyFactory
 import java.security.interfaces.ECPublicKey
@@ -29,7 +29,7 @@ object Ece {
         require(payload.size >= 21) { "ece: payload shorter than the header" }
 
         val salt = payload.copyOfRange(0, 16)
-        val recordSize = ByteBuffer.wrap(payload, 16, 4).int
+        val recordSize = payload.readIntBigEndian(16)
         var pos = 21 + (payload[20].toInt() and 0xFF)
         require(recordSize >= 18 && pos < payload.size) { "ece: malformed header" }
 

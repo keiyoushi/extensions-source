@@ -8,6 +8,7 @@ import keiyoushi.utils.aesCtr
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.readIntLittleEndian
+import keiyoushi.utils.readUIntLittleEndian
 import keiyoushi.utils.writeIntLittleEndian
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,8 +19,6 @@ import okio.ByteString.Companion.decodeBase64
 import okio.Source
 import okio.buffer
 import okio.cipherSource
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -109,15 +108,15 @@ class ImageInterceptor : Interceptor {
             val tilesSig = "tiles:$pageIndex".hmacSha256(chapterKey)
             val mac = initMac(tilesSig)
             var nCounter = 0
-            var rBuf = ByteBuffer.allocate(0)
+            var rBuf = ByteArray(0)
             var aIndex = 8
 
             fun nextRandom(): Long {
                 if (aIndex >= 8) {
-                    rBuf = ByteBuffer.wrap(mac.doFinal("perm:${nCounter++}".toByteArray(Charsets.UTF_8))).order(ByteOrder.LITTLE_ENDIAN)
+                    rBuf = mac.doFinal("perm:${nCounter++}".encodeToByteArray())
                     aIndex = 0
                 }
-                return rBuf.getInt(aIndex++ * 4).toLong() and 0xFFFFFFFFL
+                return rBuf.readUIntLittleEndian(aIndex++ * 4)
             }
 
             for (idx in gridSizeSq - 1 downTo 1) {

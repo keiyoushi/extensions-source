@@ -1,5 +1,7 @@
 package keiyoushi.lib.aessiv
 
+import keiyoushi.utils.readIntLittleEndian
+import keiyoushi.utils.writeIntLittleEndian
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
@@ -61,10 +63,7 @@ object AesGcmSiv {
         val material = ByteArray(blocks * 8)
         for (i in 0 until blocks) {
             val block = ByteArray(BLOCK)
-            block[0] = i.toByte()
-            block[1] = (i ushr 8).toByte()
-            block[2] = (i ushr 16).toByte()
-            block[3] = (i ushr 24).toByte()
+            block.writeIntLittleEndian(0, i)
             nonce.copyInto(block, 4, 0, 12)
             cipher.doFinal(block).copyInto(material, i * 8, 0, 8)
         }
@@ -83,15 +82,7 @@ object AesGcmSiv {
             for (i in 0 until length) {
                 output[offset + i] = (input[offset + i].toInt() xor keystream[i].toInt()).toByte()
             }
-            var value = (counter[0].toInt() and 0xff) or
-                ((counter[1].toInt() and 0xff) shl 8) or
-                ((counter[2].toInt() and 0xff) shl 16) or
-                ((counter[3].toInt() and 0xff) shl 24)
-            value += 1
-            counter[0] = value.toByte()
-            counter[1] = (value ushr 8).toByte()
-            counter[2] = (value ushr 16).toByte()
-            counter[3] = (value ushr 24).toByte()
+            counter.writeIntLittleEndian(0, counter.readIntLittleEndian(0) + 1)
             offset += length
         }
         return output

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.comix
 
 import keiyoushi.utils.inflate
 import keiyoushi.utils.readIntBigEndian
+import keiyoushi.utils.readUShortBigEndian
 import okhttp3.HttpUrl
 import kotlin.io.encoding.Base64
 
@@ -14,7 +15,7 @@ class SiteKey private constructor(private val id: String, private val inner: Int
 
     fun decrypt(data: ByteArray): String {
         require(data.size >= 2) { "Encrypted response is too short" }
-        val start = (data[0].toInt() and 0xff shl 8) or (data[1].toInt() and 0xff)
+        val start = data.readUShortBigEndian(0)
         val rotation = start % MASK_SIZE
         val deflated = ByteArray(data.size - 2) { i ->
             (data[i + 2].toInt() xor mask[(rotation + i) % MASK_SIZE].toInt()).toByte()

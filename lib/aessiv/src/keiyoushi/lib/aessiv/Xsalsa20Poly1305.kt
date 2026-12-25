@@ -1,9 +1,9 @@
 package keiyoushi.lib.aessiv
 
+import keiyoushi.utils.readIntLittleEndian
 import keiyoushi.utils.sha256
+import keiyoushi.utils.writeIntLittleEndian
 import java.math.BigInteger
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * NaCl XSalsa20-Poly1305 secretbox for IMGX v4 profile p04.
@@ -53,17 +53,11 @@ object Xsalsa20Poly1305 {
         return x
     }
 
-    private fun leWords(bytes: ByteArray): IntArray {
-        val n = bytes.size / 4
-        val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        return IntArray(n) { bb.getInt(it * 4) }
-    }
+    private fun leWords(bytes: ByteArray): IntArray = IntArray(bytes.size / 4) { bytes.readIntLittleEndian(it * 4) }
 
     private fun wordsToBytes(words: IntArray): ByteArray {
         val out = ByteArray(words.size * 4)
-        ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN).apply {
-            words.forEachIndexed { i, w -> putInt(i * 4, w) }
-        }
+        words.forEachIndexed { i, w -> out.writeIntLittleEndian(i * 4, w) }
         return out
     }
 
