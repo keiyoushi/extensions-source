@@ -25,6 +25,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 @Source
 abstract class Creativecomic : KeiSource() {
@@ -53,7 +54,7 @@ abstract class Creativecomic : KeiSource() {
         val claims = token.substringAfter(".").substringBefore(".")
         val decoded = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(claims).decodeToString()
         val expiration = decoded.parseAs<JWTClaims>().exp
-        val now = System.currentTimeMillis() / 1000
+        val now = Clock.System.now().epochSeconds
         if (now > expiration) throw Exception("token过期，请到WebView重新登录")
 
         return headers.newBuilder()

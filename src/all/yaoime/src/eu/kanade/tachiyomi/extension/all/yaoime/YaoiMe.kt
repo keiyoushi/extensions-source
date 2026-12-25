@@ -32,6 +32,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 @Source
 abstract class YaoiMe :
@@ -177,7 +178,7 @@ abstract class YaoiMe :
 
     private suspend fun readerChapter(seriesId: Int, chapterId: Long): ReaderChapterDto {
         val path = "/api/reader/chapter?s=$seriesId&c=$chapterId"
-        val time = System.currentTimeMillis().toString()
+        val time = Clock.System.now().toEpochMilliseconds().toString()
         val signature = "$path $time".hmacSha256(SIGN_KEY.decodeHex())
         val signedHeaders = headersBuilder()
             .set("x-yf-t", time)

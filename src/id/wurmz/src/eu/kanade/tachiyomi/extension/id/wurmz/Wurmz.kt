@@ -27,6 +27,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class Wurmz : KeiSource() {
@@ -179,7 +180,7 @@ abstract class Wurmz : KeiSource() {
     private fun parseDate(dateStr: String): Long {
         val normalized = dateStr.lowercase()
         if (normalized == "baru saja" || normalized == "just now") {
-            return System.currentTimeMillis()
+            return Clock.System.now().toEpochMilliseconds()
         }
 
         val amount = numberRegex.find(normalized)?.value?.toIntOrNull()

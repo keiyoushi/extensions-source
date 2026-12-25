@@ -36,7 +36,6 @@ import okhttp3.OkHttpClient
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -48,7 +47,7 @@ abstract class LeesinComic : KeiSource() {
         rateLimit(3)
         // get_comics is ~6 MB and the server can take over a minute to deliver it
         // the default read timeout kills the request before the body arrives.
-        readTimeout(2, TimeUnit.MINUTES)
+        readTimeout(2.minutes)
     }
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = this

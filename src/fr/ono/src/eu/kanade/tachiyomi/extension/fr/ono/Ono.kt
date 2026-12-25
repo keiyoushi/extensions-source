@@ -33,6 +33,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.util.Locale
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 @Source
 abstract class Ono :
@@ -79,7 +80,7 @@ abstract class Ono :
         val json = String(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload))
         val exp = Regex("\"exp\":(\\d+)").find(json)!!.groupValues[1].toLong()
         // Treat as expired slightly early to avoid mid-request expiry.
-        System.currentTimeMillis() / 1000 >= exp - 30
+        Clock.System.now().epochSeconds >= exp - 30
     } catch (_: Exception) {
         false
     }
@@ -184,7 +185,7 @@ abstract class Ono :
 
         // RSC payload can be partial on client-side navigation; retry cache-busted.
         val retryUrl = url.newBuilder()
-            .addQueryParameter("_", System.currentTimeMillis().toString())
+            .addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString())
             .build()
         return client.get(retryUrl, rscHeaders, Fetch.XHR, CacheControl.FORCE_NETWORK).extractNextJs<SeriesDetail>()!!
     }

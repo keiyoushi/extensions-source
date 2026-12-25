@@ -27,6 +27,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -172,17 +173,17 @@ abstract class LectorJpg : KeiSource() {
             when {
                 "hora" in cleanDate -> {
                     val hours = cleanDate.substringBefore("hora").trim().toIntOrNull() ?: return 0L
-                    return System.currentTimeMillis() - hours * 60 * 60 * 1000
+                    return Clock.System.now().toEpochMilliseconds() - hours * 60 * 60 * 1000
                 }
 
                 "minuto" in cleanDate -> {
                     val minutes = cleanDate.substringBefore("minuto").trim().toIntOrNull() ?: return 0L
-                    return System.currentTimeMillis() - minutes * 60 * 1000
+                    return Clock.System.now().toEpochMilliseconds() - minutes * 60 * 1000
                 }
 
                 "segundo" in cleanDate -> {
                     val seconds = cleanDate.substringBefore("segundo").trim().toIntOrNull() ?: return 0L
-                    return System.currentTimeMillis() - seconds * 1000
+                    return Clock.System.now().toEpochMilliseconds() - seconds * 1000
                 }
 
                 "día" in cleanDate -> {

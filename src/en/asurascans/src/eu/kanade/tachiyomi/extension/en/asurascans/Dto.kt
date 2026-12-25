@@ -11,6 +11,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.Jsoup
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -146,7 +147,7 @@ class ChapterDto(
             if (isPremium) return true
             val until = earlyAccessUntil ?: return false
             return runCatching {
-                Instant.parse(until).toEpochMilliseconds() > System.currentTimeMillis()
+                Instant.parse(until).toEpochMilliseconds() > Clock.System.now().toEpochMilliseconds()
             }.getOrDefault(false)
         }
 

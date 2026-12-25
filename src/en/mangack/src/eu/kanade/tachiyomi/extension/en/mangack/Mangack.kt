@@ -28,6 +28,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class Mangack : KeiSource() {
@@ -250,7 +251,7 @@ abstract class Mangack : KeiSource() {
                 "year" in text -> 31_536_000_000L
                 else -> return 0L
             }
-            return System.currentTimeMillis() - number * msPerUnit
+            return Clock.System.now().toEpochMilliseconds() - number * msPerUnit
         }
         return absoluteDateFormat.tryParseDate(raw, ZoneOffset.UTC)
     }

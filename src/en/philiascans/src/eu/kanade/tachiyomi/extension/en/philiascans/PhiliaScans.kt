@@ -28,6 +28,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import kotlin.time.Clock
 
 @Source
 abstract class PhiliaScans :
@@ -199,7 +200,7 @@ abstract class PhiliaScans :
     }
 
     private suspend fun getReaderAccessToken(forceRefresh: Boolean = false): String = tokenMutex.withLock {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         if (!forceRefresh) {
             cachedToken?.let { token ->
                 if (cachedExpiresAtMs - now > TOKEN_SKEW_MS) return token

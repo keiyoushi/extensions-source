@@ -14,6 +14,7 @@ import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.time.Clock
 
 // The site used to run a Madara theme but moved to custom markup (rdx-* classes),
 // so this source cannot live on the madaralegacy theme anymore.
@@ -133,7 +134,7 @@ abstract class RawDEX : KeiSource() {
             "year" -> 31_536_000_000L
             else -> return 0L
         }
-        return System.currentTimeMillis() - amount * unitMillis
+        return Clock.System.now().toEpochMilliseconds() - amount * unitMillis
     }
 }
 

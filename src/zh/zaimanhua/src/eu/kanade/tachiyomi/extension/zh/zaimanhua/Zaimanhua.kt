@@ -38,6 +38,7 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.IOException
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -128,7 +129,7 @@ abstract class Zaimanhua :
         val parts = token.split(".")
         if (parts.size != 3) throw Exception("token格式错误，不符合JWT规范")
         val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(parts[1]).decodeToString().parseAs<JwtPayload>()
-        if (payload.expirationTime * 1000 < System.currentTimeMillis()) return false
+        if (payload.expirationTime * 1000 < Clock.System.now().toEpochMilliseconds()) return false
 
         val response = client.newCall(
             Request.Builder()

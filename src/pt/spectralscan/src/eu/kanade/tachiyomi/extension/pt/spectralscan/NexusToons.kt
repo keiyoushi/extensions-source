@@ -23,6 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import kotlin.io.encoding.Base64
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -266,7 +267,7 @@ abstract class NexusToons :
     }
 
     private fun encodeChapterUrl(chapterId: String, mangaSlug: String = ""): String {
-        val timestamp = System.currentTimeMillis().toString(36)
+        val timestamp = Clock.System.now().toEpochMilliseconds().toString(36)
         val padding = randomString(20 + Random.nextInt(11))
         val data = "$chapterId|$mangaSlug|$timestamp|$padding"
 

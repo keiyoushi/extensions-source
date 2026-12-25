@@ -32,6 +32,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import kotlin.time.Clock
 
 @Source
 abstract class Dashtoon :
@@ -156,11 +157,13 @@ abstract class Dashtoon :
 
     // Like the site, the session is kept and renewed rather than opened again on every launch
     private suspend fun token(renew: Boolean): String = sessionLock.withLock {
-        cachedToken?.takeIf { !renew && System.currentTimeMillis() < cachedTokenExpiry }?.let { return it }
+        cachedToken
+            ?.takeIf { !renew && Clock.System.now().toEpochMilliseconds() < cachedTokenExpiry }
+            ?.let { return it }
         val session = preferences.getString(PREF_REFRESH_TOKEN, null)?.let { renewSession(it) } ?: openSession()
         preferences.edit().putString(PREF_REFRESH_TOKEN, session.refreshToken).apply()
         cachedToken = session.idToken
-        cachedTokenExpiry = System.currentTimeMillis() + (session.expiresIn.toLong() - 300) * 1000
+        cachedTokenExpiry = Clock.System.now().toEpochMilliseconds() + (session.expiresIn.toLong() - 300) * 1000
         session.idToken
     }
 

@@ -19,6 +19,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -133,7 +134,7 @@ abstract class Susunova : KeiSource() {
             "month" -> (amount * 30).days
             else -> (amount * 365).days
         }
-        return System.currentTimeMillis() - duration.inWholeMilliseconds
+        return Clock.System.now().toEpochMilliseconds() - duration.inWholeMilliseconds
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

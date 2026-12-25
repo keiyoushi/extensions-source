@@ -36,6 +36,7 @@ import okhttp3.Response
 import okhttp3.internal.closeQuietly
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 abstract class Iken :
@@ -165,7 +166,7 @@ abstract class Iken :
     private val novelIdsMutex = Mutex()
 
     private suspend fun getNovelIds(): Set<Int> = novelIdsMutex.withLock {
-        cachedNovelIds?.takeIf { System.currentTimeMillis() - novelIdsFetchTime < 1.hours.inWholeMilliseconds }
+        cachedNovelIds?.takeIf { Clock.System.now().toEpochMilliseconds() - novelIdsFetchTime < 1.hours.inWholeMilliseconds }
             ?: buildSet {
                 var page = 1
                 do {
@@ -178,7 +179,7 @@ abstract class Iken :
                 } while (data.novelPosts.isNotEmpty() && size < data.novelTotalCount)
             }.also {
                 cachedNovelIds = it
-                novelIdsFetchTime = System.currentTimeMillis()
+                novelIdsFetchTime = Clock.System.now().toEpochMilliseconds()
             }
     }
 

@@ -51,7 +51,6 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.buffer
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -357,7 +356,7 @@ abstract class Balcony :
         private const val GRID_SIZE = 4
         private const val ENCRYPTED = "encrypted"
         private val REFRESH_REUSE = 1.minutes
-        private val LIST_CACHE = CacheControl.Builder().maxStale(10, TimeUnit.MINUTES).build()
+        private val LIST_CACHE = CacheControl.Builder().maxStale(10.minutes).build()
         private const val PREF_SHOW_PAID = "show_paid"
     }
 }

@@ -6,6 +6,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -37,7 +38,7 @@ class WorkPageDto(
     fun toSChapterList(): List<SChapter> {
         // Like the site's Portuguese page: a work in both languages only shows its Portuguese chapters
         val bilingual = obra.idioma == "pt_en" && capitulos.any { it.language == "pt" } && capitulos.any { it.language == "en" }
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         // The site numbers a chapter by its place in the whole list, other languages and scheduled chapters included
         return capitulos.mapIndexedNotNull { index, chapter ->
             chapter.takeIf { (!bilingual || it.language == "pt") && !it.isScheduledAfter(now) }
