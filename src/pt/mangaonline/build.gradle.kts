@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Manga Online"
-    versionCode = 59
+    versionCode = 60
     contentWarning = ContentWarning.MIXED
 
     source {
         lang = "pt-BR"
-        baseUrl = "https://mangaonline.love"
+        baseUrl = "https://mangabr.blog"
         versionId = 3
     }
 
