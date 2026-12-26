@@ -11,7 +11,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -58,7 +57,7 @@ abstract class Dokiraw : KeiSource() {
             .select("div[class*=manga-item_item]")
             .map { card ->
                 SManga(
-                    url = getUrlWithoutDomain(card.selectFirst("a")!!.absUrl("href")),
+                    url = card.selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath,
                     title = card.selectFirst("h3")!!.text(),
                     thumbnailUrl = card.selectFirst("img")?.absUrl("data-original"),
                 )
@@ -107,7 +106,7 @@ abstract class Dokiraw : KeiSource() {
     private fun Document.toChapters() = select("a:has(div[class*=manga-detail_chapter])").map { link ->
         val (name, date) = link.select("span")
         SChapter(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             name = name.text(),
             dateUpload = parseDate(date.text()),
         )
