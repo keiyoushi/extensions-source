@@ -116,7 +116,13 @@ class Cover(
 
 @Serializable
 class SearchResponse(
-    val search: List<Comic>,
+    val searchComics: SearchResult,
+)
+
+@Serializable
+class SearchResult(
+    val comics: List<Comic>,
+    val hasNextPage: Boolean,
 )
 
 @Serializable

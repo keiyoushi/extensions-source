@@ -102,7 +102,7 @@ abstract class Emaqi :
             fetch = Fetch.XHR,
             body = graphQLBody(
                 query = SEARCH_QUERY,
-                operationName = "Search",
+                operationName = "SearchResultComics",
                 variables = SearchVariables(
                     SearchInput(
                         keyword = query,
@@ -112,10 +112,8 @@ abstract class Emaqi :
                     ),
                 ),
             ),
-        ).parseGraphQLAs<SearchResponse>()
-        val mangas = result.search.map { it.toSManga() }
-        val hasNextPage = mangas.size == SEARCH_LIMIT
-        return MangasPage(mangas, hasNextPage)
+        ).parseGraphQLAs<SearchResponse>().searchComics
+        return MangasPage(result.comics.map { it.toSManga() }, result.hasNextPage)
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -309,7 +307,7 @@ abstract class Emaqi :
         private const val REFRESH = "refresh"
         private const val EXPIRES = "expires"
         private const val LOGIN_KEY = "AIzaSyC6NaQ5vOOartIGTPJHGgSP1OBjpSNKrZo"
-        private const val SEARCH_LIMIT = 50
+        private const val SEARCH_LIMIT = 40
         private val OAEP_PARAMS = OAEPParameterSpec(
             "SHA-256",
             "MGF1",

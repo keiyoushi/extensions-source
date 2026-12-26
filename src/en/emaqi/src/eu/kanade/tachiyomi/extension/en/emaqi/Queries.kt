@@ -26,14 +26,17 @@ val SERIES_QUERY = $$"""
 """.trimIndent()
 
 val SEARCH_QUERY = $$"""
-    query Search($input: SearchInput!) {
-      search(input: $input) {
-        comicId
-        slug
-        title
-        cover {
-          url
+    query SearchResultComics($input: SearchInput!) {
+      searchComics(input: $input) {
+        comics {
+          comicId
+          slug
+          title
+          cover {
+            url
+          }
         }
+        hasNextPage
       }
     }
 """.trimIndent()
