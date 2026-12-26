@@ -91,6 +91,7 @@ class SeriesSummary(
     private val author: List<Author>?,
     private val images: List<SeriesImage>?,
     private val tag: List<Tag>?,
+    private val status: String?,
     private val isCompleted: Boolean?,
 ) {
     fun toSManga(): SManga = SManga.create().apply {
@@ -104,9 +105,12 @@ class SeriesSummary(
             ?.joinToString("\n") { node -> node.children.joinToString("") { it.resolveText().orEmpty() } }
         genres = tag?.map { it.name }.orEmpty()
         thumbnailUrl = images?.firstOrNull()?.url
-        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        // isCompleted leaves out one-shots, and is always false on some sites
+        status = if (isCompleted == true || this@SeriesSummary.status in FINISHED_STATUSES) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
+
+private val FINISHED_STATUSES = setOf("完結", "読み切り")
 
 @Serializable
 class Author(
@@ -150,22 +154,23 @@ class Episode(
     private val title: String,
     private val datePublished: Long?,
 ) {
-    fun toSChapter(access: EpisodeAccess?): SChapter = SChapter.create().apply {
-        url = id
-        val lock = when {
-            access?.needsLogin == true -> "➡️ "
-            access?.isLocked == true -> "🔒 "
-            else -> ""
-        }
-        name = lock + title
-        datePublished?.let { dateUpload = it * 1000L }
-        if (access?.needsLogin == true) {
-            memo = buildJsonObject {
-                put("login", true)
-            }
-        }
+    fun toSChapter(access: EpisodeAccess?) = SChapter(
+        url = id,
+        name = title,
+        number = partNumber(),
+        dateUpload = datePublished?.let { it * 1000L } ?: 0L,
+        contentAccess = if (access?.isLocked == true) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+        note = if (access?.needsLogin == true) "Login required" else null,
+    )
+
+    // The app reads 127 off both "127-①" and "127-②", 2 off "第2話①" and "第2話②"
+    private fun partNumber(): Double {
+        val (chapter, part) = PART_REGEX.find(title)?.destructured ?: return Double.NaN
+        return "$chapter.${part.single() - '①' + 1}".toDouble()
     }
 }
+
+private val PART_REGEX = Regex("""([0-9]+)話?-?([①-⑨])$""")
 
 @Serializable
 class AccessApiResponse(
@@ -197,12 +202,19 @@ class EpisodeDetailsApiResponse(
 
 @Serializable
 class EpisodeDetails(
-    val content: List<EpisodeContent>,
+    val series: EpisodeSeries,
+    val content: List<EpisodeContent>?,
     val contentId: Int,
+    val access: EpisodeAccess?,
 ) {
     val viewerId: String?
-        get() = content.firstOrNull { it.type == "viewer" }?.viewerId
+        get() = content?.firstOrNull { it.type == "viewer" }?.viewerId
 }
+
+@Serializable
+class EpisodeSeries(
+    val id: String,
+)
 
 @Serializable
 class EpisodeContent(

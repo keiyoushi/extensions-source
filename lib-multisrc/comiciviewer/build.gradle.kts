@@ -3,5 +3,13 @@ plugins {
 }
 
 keiyoushi {
-    baseVersionCode = 3
+    baseVersionCode = 4
+
+    deeplink {
+        path("/series/..*")
+        path("/episodes/..*")
+        // Rimacomi Plus: /<magazine>/series/<id>
+        path("/..*/series/..*")
+        path("/..*/episodes/..*")
+    }
 }

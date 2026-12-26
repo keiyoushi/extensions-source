@@ -13,7 +13,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.boolean
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -94,7 +93,17 @@ abstract class ComiciViewer :
         return pathSegments[index + 1]
     }
 
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        val (type, hash) = LINK_REGEX.find(url.encodedPath)?.destructured ?: return null
+        val seriesHash = if (type == "series") hash else fetchEpisode(hash).series.id
+        return getMangaUpdate(SManga(url = seriesHash, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    }
+
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.seriesHash()}"
+
+    // for old url compatibility
+    private fun SManga.seriesHash() = url.substringAfter("/series/")
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -102,7 +111,7 @@ abstract class ComiciViewer :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val hash = manga.url.substringAfter("/series/") // for old url compatibility
+        val hash = manga.seriesHash()
         val series = client.get(seriesApiUrl("episodes", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
             .parseAs<ApiResponse>().series
 
@@ -135,17 +144,17 @@ abstract class ComiciViewer :
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/episodes/${chapter.url}"
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.memo["login"]?.boolean == true) {
-            throw Exception("This chapter is free but you need to log in via WebView and refresh the entry.")
-        }
+    private suspend fun fetchEpisode(id: String) = client.get("$apiUrl/episodes/$id", Fetch.XHR, CacheControl.FORCE_NETWORK)
+        .parseAs<EpisodeDetailsApiResponse>().episode
 
-        val episode = client.get("$apiUrl/episodes/${chapter.url}", Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<EpisodeDetailsApiResponse>().episode
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val episode = fetchEpisode(chapter.url)
+        if (episode.access?.needsLogin == true) throw Exception("This chapter is free, but you need to log in via WebView.")
+        // A locked chapter comes without content
         val viewerId = episode.viewerId
-            ?: return episode.content
+            ?: return episode.content.orEmpty()
                 .mapNotNull { if (it.type == "image") it.url else null }
                 .mapIndexed { index, url -> Page(index, imageUrl = url) }
-                .ifEmpty { throw Exception("Log in via WebView and purchase this chapter to read.") }
 
         val memberJwt = try {
             client.get("$apiUrl/user/info", Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<UserInfoApiResponse>().user?.id
@@ -218,5 +227,6 @@ abstract class ComiciViewer :
         private const val SEARCH_PAGE_SIZE = 24
         private const val SHOW_LOCKED_PREF_KEY = "pref_show_locked_chapters"
         private const val SHOW_CAMPAIGN_LOCKED_PREF_KEY = "pref_show_campaign_locked_chapters"
+        private val LINK_REGEX = Regex("""/(series|episodes)/([0-9a-f]{13})\b""")
     }
 }
