@@ -12,13 +12,14 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.asJsoup
+import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.util.Locale
 import kotlin.time.Instant
@@ -26,7 +27,7 @@ import kotlin.time.Instant
 @Source
 abstract class ColorcitoScan : KeiSource() {
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val projects = getComicsList().sortedByDescending { it.trending?.visitas ?: 0L }
@@ -118,10 +119,9 @@ abstract class ColorcitoScan : KeiSource() {
     )
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrlOrNull()?.host) return null
-        val slug = url.encodedPath.trimEnd('/').substringAfterLast('/')
-        val response = client.get("$baseUrl/api/showProject/$slug", Fetch.XHR).parseAs<ProjectDetailsResponseDto>()
-        return response.response.toSManga()
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "ver") return null
+        val slug = url.pathSegments.getOrNull(1)?.ifEmpty { null } ?: return null
+        return getMangaUpdate(SManga(url = "/ver/$slug", title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -131,23 +131,14 @@ abstract class ColorcitoScan : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.trimEnd('/').substringAfterLast('/')
-        val response = client.get("$baseUrl/api/showProject/$slug", Fetch.XHR).parseAs<ProjectDetailsResponseDto>()
-        val project = response.response
+        val project = client.get("$baseUrl/api/showProject/$slug", Fetch.XHR).parseAs<ProjectDetailsResponseDto>().response
         return SMangaUpdate(project.toSManga(), project.toChapterList())
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val images = document.select("img[src*=/serie/], img[src*=%2Fserie%2F]")
-            .map { extractDirectImageUrl(it.attr("src")) }
-            .distinct()
-
-        return images.mapIndexed { index, url ->
-            Page(index, imageUrl = url)
-        }
-    }
+    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
+        .extractNextJs<ReaderDto> { it is JsonObject && "isLocked" in it }!!
+        .images
+        .mapIndexed { index, url -> Page(index, imageUrl = url) }
 
     private suspend fun getComicsList(): List<ComicDataDto> = client.get("$baseUrl/api/comics", Fetch.XHR).parseAs<ComicsResponseDto>().response
-
-    private fun extractDirectImageUrl(url: String): String = url.toHttpUrlOrNull()?.queryParameter("url") ?: url
 }
