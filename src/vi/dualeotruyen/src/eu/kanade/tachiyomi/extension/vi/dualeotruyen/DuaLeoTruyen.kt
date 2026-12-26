@@ -36,7 +36,11 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -199,7 +203,26 @@ abstract class DuaLeoTruyen : KeiSource() {
 
     private val chapterNumberRegex = Regex("""(?i)chapter\s*([0-9]+(?:\.[0-9]+)?)""")
 
-    private fun parseDate(dateStr: String?): Long = dateFormat.tryParseDate(dateStr, dateZone)
+    private fun parseDate(dateStr: String?): Long {
+        val text = dateStr?.lowercase(Locale.ROOT) ?: return 0L
+
+        relativeDateRegex.find(text)?.let { match ->
+            val amount = match.groupValues[1].toLongOrNull() ?: return@let
+            val elapsed = when (match.groupValues[2]) {
+                "giây" -> amount.seconds
+                "phút" -> amount.minutes
+                "giờ" -> amount.hours
+                "ngày" -> amount.days
+                "tuần" -> (amount * 7).days
+                "tháng" -> (amount * 30).days
+                "năm" -> (amount * 365).days
+                else -> return@let
+            }
+            return (Clock.System.now() - elapsed).toEpochMilliseconds()
+        }
+
+        return dateFormat.tryParseDate(dateStr, dateZone)
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val pages = capturePages(getChapterUrl(chapter))
@@ -318,6 +341,7 @@ abstract class DuaLeoTruyen : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
     private val dateZone = ZoneId.of("Asia/Ho_Chi_Minh")
+    private val relativeDateRegex = Regex("""(\d+)\s*(giây|phút|giờ|ngày|tuần|tháng|năm)""")
 
     @Serializable
     private class CaptureResult(
