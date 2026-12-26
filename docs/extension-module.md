@@ -120,6 +120,7 @@ At least one `source {}` block is required for every extension.
 | `contentWarning` | Content safety classification. Must be set explicitly to one of `ContentWarning.SAFE`, `ContentWarning.MIXED`, or `ContentWarning.NSFW`.                                                                                                  |
 | `theme`          | Name of a multi-source theme from `lib-multisrc/` to inherit from (e.g. `"madara"`). When set, the extension's version code is `theme.baseVersionCode + versionCode`.                                                                     |
 | `pkgName`        | Overrides the application ID suffix (defaults to `<lang>.<source dir>` derived from the module path). Only needed when moving a module to a different directory - see [Moving a source to a different directory](#moving-a-source-to-a-different-directory). |
+| `migratorClass`  | Class whose migrators move library entries into the extension's sources. Optional; see [Migrating library entries](#migrating-library-entries). |
 | `source {}`      | Declares one source (or multiple, for multi-language or multi-mirror extensions) using KSP code generation. This block is mandatory. See [Source declaration](../CONTRIBUTING.md#source-declaration).                                                       |
 | `deeplink {}`    | Declares a URL deeplink intent filter. See [URL intent filter](#url-intent-filter).                                                                                                                                                       |
 
@@ -370,3 +371,43 @@ of the source code don't participate in the published identity - the entry point
 at the fixed location `keiyoushi.source.Generated` - so they may be updated to match the new
 directory or left as-is. A PR check (`.github/scripts/audit-packages.py`) fails the build if
 two modules would produce the same application ID.
+
+### Migrating library entries
+
+When a source replaces another one, or its stored URLs change, a migrator moves the users' library entries over with
+their read chapters, categories and trackers. Apps without tachiyomix 1.7 ignore it.
+
+Implement `SourceMigrators` and return every migrator the extension ever had:
+
+```kotlin
+class Migrators : SourceMigrators {
+    override fun invoke() = listOf(FromOldSource())
+}
+
+class FromOldSource : SourceMigrator() {
+    override val version = 1
+    override val sourceId = 1234567890123456789L // This extension's source
+    override val fromSourceIds = setOf(987654321098765432L) // The source it replaces
+
+    override suspend fun migrateEntries(entries: List<Entry>) = entries.map { entry ->
+        if (entry.sourceId == sourceId) null else entry.manga
+    }
+}
+```
+
+`SourceMigrators` is `eu.kanade.tachiyomi.source.SourceMigrators` and `SourceMigrator` is `keiyoushi.source.SourceMigrator`.
+Then name the class in `build.gradle.kts`, starting with a dot if it is in the extension's package:
+
+```kotlin
+keiyoushi {
+    migratorClass = ".Migrators"
+    // ...
+}
+```
+
+- The app also offers the source's own entries, so return `null` for those that need no change.
+- Never change a published migrator: entries that went through it don't go through it again. Add one with a higher
+  `version` instead.
+- The app doesn't move entries out of a source whose extension is still installed.
+- Take the old source's id from the [repository JSON file](https://github.com/keiyoushi/extensions/blob/repo/index.json)
+  before removing its extension.

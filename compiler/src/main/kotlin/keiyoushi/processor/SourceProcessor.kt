@@ -1,6 +1,9 @@
 package keiyoushi.processor
 
 import com.google.devtools.ksp.getAllSuperTypes
+import com.google.devtools.ksp.getClassDeclarationByName
+import com.google.devtools.ksp.getConstructors
+import com.google.devtools.ksp.isPublic
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
@@ -66,6 +69,7 @@ data class SourceDef(
 
 private const val HTTP_SOURCE = "eu.kanade.tachiyomi.source.online.HttpSource"
 private const val KEI_SOURCE = "keiyoushi.source.KeiSource"
+private const val SOURCE_MIGRATORS = "eu.kanade.tachiyomi.source.SourceMigrators"
 
 // Fixed entry point FQN referenced by the generated manifest; independent of the module
 // directory, the @Source class's package, and the pkgName override.
@@ -148,6 +152,8 @@ class SourceProcessor(
             return emptyList()
         }
 
+        options["kei_migrator_class"]?.let { validateMigratorClass(resolver, it) }
+
         val annotatedClass = annotated.toClassName()
         val superTypeNames = annotated.getAllSuperTypes()
             .mapNotNull { it.declaration.qualifiedName?.asString() }
@@ -190,6 +196,21 @@ class SourceProcessor(
             .writeTo(codeGenerator, Dependencies(false, annotated.containingFile!!))
 
         return emptyList()
+    }
+
+    // The app only finds a wrong name when it loads the extension
+    private fun validateMigratorClass(resolver: Resolver, name: String) {
+        val declaration = resolver.getClassDeclarationByName(name)
+        if (declaration == null) {
+            logger.error("migratorClass $name not found")
+            return
+        }
+        if (declaration.getAllSuperTypes().none { it.declaration.qualifiedName?.asString() == SOURCE_MIGRATORS }) {
+            logger.error("migratorClass must implement $SOURCE_MIGRATORS", declaration)
+        }
+        if (Modifier.ABSTRACT in declaration.modifiers || declaration.getConstructors().none { it.isPublic() && it.parameters.isEmpty() }) {
+            logger.error("migratorClass needs a public constructor without parameters", declaration)
+        }
     }
 
     private fun buildSingleSourceClass(

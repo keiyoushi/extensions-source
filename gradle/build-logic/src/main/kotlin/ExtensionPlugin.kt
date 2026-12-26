@@ -141,7 +141,12 @@ class ExtensionPlugin : Plugin<Project> {
         val libVersionCode = EXTENSION_LIB_VERSION.split(".").joinToString("") { it.padStart(2, '0') }.toInt()
         val androidVersionCodeProvider = versionCodeProvider.map { libVersionCode * 1000 + it }
 
-        configureRuntimeConsumer(provider { "eu.kanade.tachiyomi.extension.$dirSuffix" })
+        val codePackage = "eu.kanade.tachiyomi.extension.$dirSuffix"
+
+        configureRuntimeConsumer(provider { codePackage })
+
+        // Resolved here, as the app would resolve a relative name against the application ID, which pkgName can change
+        val migratorClassProvider = keiyoushi.migratorClass.map { if (it.startsWith(".")) codePackage + it else it }
 
         val themeDeeplinks = themeExtension
             .flatMap { it.deeplinks }
@@ -162,6 +167,7 @@ class ExtensionPlugin : Plugin<Project> {
             this.extensionName.set(keiyoushi.name)
             this.contentWarning.set(keiyoushi.contentWarning)
             this.extensionLib.set(EXTENSION_LIB_VERSION)
+            this.migratorClass.set(migratorClassProvider)
         }
 
         val sourceInfoTask = tasks.register<GenerateSourceInfoTask>("generateSourceInfo") {
@@ -295,6 +301,7 @@ class ExtensionPlugin : Plugin<Project> {
             extensions.configure<KspExtension> {
                 arg("kei_sources", Json.encodeToString<List<ResolvedSource>>(resolvedSources))
                 arg("kei_translations", translationsFile.absolutePath)
+                migratorClassProvider.orNull?.let { arg("kei_migrator_class", it) }
             }
             tasks.matching { it.name.startsWith("ksp") }.configureEach {
                 inputs.file(translationsFile)
