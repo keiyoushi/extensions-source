@@ -302,7 +302,6 @@ abstract class MToon :
         return client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<IdDto>>().first().id
     }
 
-
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         CheckBoxPreference(screen.context).apply {
             key = PREF_ADULT
