@@ -5,6 +5,8 @@ import android.icu.text.RuleBasedCollator
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.ListenTarget
+import keiyoushi.firestore.structuredQuery
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -30,7 +32,14 @@ abstract class AquellosQueTraducen : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    private val firestore = Firestore("aquellosquetraducen-40706", apiKey = FIREBASE_API_KEY, client = { client }, headers = { headers })
+    // Read through the web SDK's Listen channel, like the site; its REST API answers 429
+    private val firestore = Firestore(
+        "aquellosquetraducen-40706",
+        apiKey = FIREBASE_API_KEY,
+        appId = FIREBASE_APP_ID,
+        client = { client },
+        headers = { headers },
+    )
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchWorks().map { (id, work) -> work.toSManga(id) }, false)
 
@@ -68,10 +77,7 @@ abstract class AquellosQueTraducen : KeiSource() {
     ): SMangaUpdate {
         val id = getMangaUrl(manga).toHttpUrl().queryParameter("id")!!
         val work = fetchWork(id)
-        return SMangaUpdate(
-            work.toSManga(id),
-            if (fetchChapters) fetchChapterList(id, work) else chapters,
-        )
+        return SMangaUpdate(work.toSManga(id)) { if (fetchChapters) fetchChapterList(id, work) else chapters }
     }
 
     private suspend fun fetchChapterList(id: String, work: WorkDto): List<SChapter> {
@@ -103,12 +109,14 @@ abstract class AquellosQueTraducen : KeiSource() {
     )
 
     // The catalogue is a single Firestore collection, ordered like the site's popular list: most liked first
-    private suspend fun fetchWorks(): List<Pair<String, WorkDto>> = firestore.listAllDocuments("obras")
+    private suspend fun fetchWorks(): List<Pair<String, WorkDto>> = firestore
+        .listen(listOf(ListenTarget.query("", structuredQuery("obras") { orderBy("__name__") })))
         .map { it.id to it.fieldsAs<WorkDto>() }
         .filterNot { (_, work) -> work.isNovel }
         .sortedWith(compareByDescending<Pair<String, WorkDto>> { it.second.likeCount }.thenBy(nameOrder) { it.second.titulo })
 
-    private suspend fun fetchWork(id: String): WorkDto = firestore.getDocument("obras/$id").fieldsAs()
+    private suspend fun fetchWork(id: String): WorkDto = firestore.listen(listOf(ListenTarget.document("obras/$id")))
+        .firstOrNull()?.fieldsAs() ?: throw Exception("Obra no encontrada")
 
     // Chapters are Drive folders and pages the image files in them, listed with the site's Drive API key
     private suspend fun listFiles(query: String, fields: String): List<FileDto> {
@@ -125,6 +133,7 @@ abstract class AquellosQueTraducen : KeiSource() {
 
     companion object {
         private const val FIREBASE_API_KEY = "AIzaSyCOL_GtBxev3zWFf2wKHppkCeO60EElMnM"
+        private const val FIREBASE_APP_ID = "1:167034531858:web:08bcd485f60edd5ce1a8cb"
         private const val DRIVE_API_URL = "https://www.googleapis.com/drive/v3/files"
         private const val DRIVE_API_KEY = "AIzaSyAJQ2iPO6fJKzBqsfQ81N9pm9Brr4L_rOU"
         private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"

@@ -25,37 +25,33 @@ class WorkDto(
     private val likes: Long?,
     private val dislikes: Long?,
     private val visitas: Long?,
+    @SerialName("count_leyendo") private val readers: Long?,
     val driveFolderId: String?,
 ) {
     val genres get() = generos.orEmpty().filterNotNull()
     val likeCount get() = likes ?: 0L
     val isNovel get() = tipo == "Novela"
 
-    fun toSManga(id: String) = SManga.create().apply {
-        url = "/obra.html?id=$id"
-        title = titulo
+    fun toSManga(id: String) = SManga(
+        url = "/obra.html?id=$id",
+        title = titulo,
         // The site keeps either a Drive file ID or a Drive link
         thumbnailUrl = portadaUrl?.let { cover ->
             driveIdRegex.find(cover)?.let { driveImageUrl(it.value) } ?: cover
-        }
-        description = MarkdownDescription.Builder()
-            .info(
-                likes?.let { "👍 $it" },
-                dislikes?.let { "👎 $it" },
-                visitas?.let { "$it visitas" },
-            )
-            .description(sinopsis)
-            .build()
-        genres = (listOfNotNull(tipo) + this@WorkDto.genres)
-        originalLanguage = comicTypeLanguage(tipo)
+        },
         status = when (estado) {
             "emision" -> SManga.Status.ONGOING
             "pausa" -> SManga.Status.ON_HIATUS
             "finalizado" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
-        }
-        initialized = true
-    }
+        },
+        originalLanguage = comicTypeLanguage(tipo?.removeSuffix(" a color")),
+        description = MarkdownDescription.Builder().description(sinopsis).build(),
+        genres = listOfNotNull(tipo) + genres,
+        extraInfo = listOf(SManga.ExtraInfo("No me gusta", dislikes?.toString())),
+        stats = SManga.Stats(views = visitas, likes = likes, followers = readers),
+        initialized = true,
+    )
 }
 
 @Serializable
@@ -67,9 +63,9 @@ class FileDto(
     val name: String,
     private val createdTime: String?,
 ) {
-    fun toSChapter(workId: String) = SChapter.create().apply {
-        url = "/lector.html?obra=$workId&cap=$id"
-        name = "Capítulo ${this@FileDto.name}"
-        dateUpload = Instant.tryParse(createdTime)
-    }
+    fun toSChapter(workId: String) = SChapter(
+        url = "/lector.html?obra=$workId&cap=$id",
+        name = "Capítulo $name",
+        dateUpload = Instant.tryParse(createdTime),
+    )
 }
