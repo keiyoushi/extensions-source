@@ -9,7 +9,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -52,7 +51,7 @@ abstract class Yomiko : KeiSource() {
 
     private fun Element.toSManga(linkSelector: String): SManga {
         val link = selectFirst(linkSelector)!!
-        return SManga(url = getUrlWithoutDomain(link.absUrl("href")), title = link.text(), thumbnailUrl = selectFirst("img")?.cover())
+        return SManga(url = link.absUrl("href").toHttpUrl().encodedPath, title = link.text(), thumbnailUrl = selectFirst("img")?.cover())
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -123,7 +122,7 @@ abstract class Yomiko : KeiSource() {
         val name = label.text()
         val title = item.selectFirst(".ymk-ch-read-pill + span")?.text()?.removePrefix("\u2014 ")
         SChapter(
-            url = getUrlWithoutDomain(item.absUrl("href")),
+            url = item.absUrl("href").toHttpUrl().encodedPath,
             // Some labels already end with the title: "Bölüm 45-Sezon Finali"
             name = if (title == null || title in name) name else "$name - $title",
             number = item.attr("data-ch-num").toDoubleOrNull() ?: Double.NaN,
