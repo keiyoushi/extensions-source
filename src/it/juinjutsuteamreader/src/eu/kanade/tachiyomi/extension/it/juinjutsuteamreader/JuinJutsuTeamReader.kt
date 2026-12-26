@@ -4,7 +4,6 @@ import eu.kanade.tachiyomi.multisrc.foolslide.FoolSlide
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
@@ -15,24 +14,16 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class JuinJutsuTeamReader : FoolSlide() {
-    override val supportsLatest = false
-
-    private val seenMangaUrls = mutableSetOf<String>()
-
     private val numberOnlyRegex = Regex("""\d+""")
 
     private val chapterNumberRegex = Regex("""/(\d+(?:\.\d+)?)/(?:\d+/)?$""")
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        if (page == 1) seenMangaUrls.clear()
-        val document = client.get("$baseUrl/latest/$page/", headers, Fetch.DOCUMENT, ensureSuccess = false).asJsoup()
-        val mangas = document.select(popularMangaSelector()).map { popularMangaFromElement(it) }
-        val newMangas = mangas.filter { seenMangaUrls.add(it.url) }
-        val hasNextPage = newMangas.isNotEmpty() && popularMangaNextPageSelector().let { selector -> document.select(selector).first() != null }
-        return MangasPage(newMangas, hasNextPage)
-    }
+    override fun popularMangaSelector() = "div.series_element"
 
-    override fun popularMangaNextPageSelector() = "div.next a"
+    override fun searchMangaSelector() = popularMangaSelector()
+
+    // The search results show their cover, as the directory does
+    override fun searchMangaFromElement(element: Element): SManga = popularMangaFromElement(element)
 
     override fun chapterListSelector() = "div.group_comic div.element"
 
