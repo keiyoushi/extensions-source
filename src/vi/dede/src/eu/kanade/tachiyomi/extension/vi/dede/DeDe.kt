@@ -11,19 +11,22 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -52,9 +55,8 @@ abstract class DeDe : KeiSource() {
             if (!href.contains("/story/") && !href.contains("/cosplay/")) return@mapNotNull null
             val title = link.textOrNull() ?: return@mapNotNull null
 
-            SManga(url = getUrlWithoutDomain(href), title = title).apply {
-                thumbnailUrl = item.selectFirst("a.comic-item__thumb img")?.absUrl("src")
-            }
+            mangaFromHref(href, title, item.selectFirst("a.comic-item__thumb img")?.absUrl("src"))
+                ?: return@mapNotNull null
         }
 
         return MangasPage(mangas, document.selectFirst(".pagination a[rel=next][href]") != null)
@@ -94,9 +96,8 @@ abstract class DeDe : KeiSource() {
                 val title = item.selectFirst("a.searchBox__result-title")?.attrOrNull("title")
                     ?: return@mapNotNull null
 
-                SManga(url = getUrlWithoutDomain(href), title = title).apply {
-                    thumbnailUrl = item.selectFirst("img")?.absUrl("src")
-                }
+                mangaFromHref(href, title, item.selectFirst("img")?.absUrl("src"))
+                    ?: return@mapNotNull null
             }
 
         return MangasPage(mangas, false)
@@ -112,9 +113,32 @@ abstract class DeDe : KeiSource() {
 
         val mangaUrl = "$baseUrl/$type/$slug"
         val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
-        return parseMangaDetails(document, SManga(url = "/$type/$slug", title = "")).apply {
+        val existing = SManga(
+            url = slug,
+            title = "",
+            memo = buildJsonObject { put("type", type) },
+        )
+        return parseMangaDetails(document, existing).apply {
             initialized = true
         }
+    }
+
+    private fun mangaFromHref(href: String, title: String, thumbnailUrl: String?): SManga? {
+        val segments = href.toHttpUrlOrNull()?.pathSegments ?: return null
+        val type = segments.getOrNull(0)?.takeIf { it == "story" || it == "cosplay" } ?: return null
+        val slug = segments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        return SManga(
+            url = slug,
+            title = title,
+            thumbnailUrl = thumbnailUrl,
+            memo = buildJsonObject { put("type", type) },
+        )
+    }
+
+    override fun getMangaUrl(manga: SManga): String {
+        if (manga.url.startsWith("/")) return baseUrl + manga.url
+        val type = manga.memo["type"]?.stringOrNull ?: "story"
+        return "$baseUrl/$type/${manga.url}"
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
@@ -125,10 +149,18 @@ abstract class DeDe : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val document = if (fetchDetails || fetchChapters) {
+            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        } else {
+            null
+        }
         return SMangaUpdate(
-            manga = parseMangaDetails(document, manga),
-            chapters = parseChapterList(document),
+            manga = {
+                if (fetchDetails && document != null) parseMangaDetails(document, manga) else manga
+            },
+            chapters = {
+                if (fetchChapters && document != null) parseChapterList(document) else chapters
+            },
         )
     }
 
@@ -156,7 +188,11 @@ abstract class DeDe : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(document.sectionElement("Tóm tắt"))
                 .build(),
-            stats = SManga.Stats(views = document.viewCount()?.parseCount()),
+            stats = SManga.Stats(
+                views = document.viewCount()?.parseCount(),
+                likes = document.likeCount()?.parseCount(),
+            ),
+            contentRating = SManga.ContentRating.Adults,
             memo = existing.memo,
         )
     }
@@ -164,6 +200,8 @@ abstract class DeDe : KeiSource() {
     private fun Document.ratingScore(): Double? = selectFirst("#rating-score")?.textOrNull()?.toDoubleOrNull()
 
     private fun Document.viewCount(): String? = selectFirst(".if-desc__interact a:has(img[src*='icon-mat2'])")?.textOrNull()
+
+    private fun Document.likeCount(): String? = selectFirst("#story-like-btn .count_liked")?.textOrNull()
 
     private fun Document.infoValue(label: String): String? = select(".if-desc__rating")
         .firstOrNull { it.selectFirst(".if-desc-title")?.text() == label }
@@ -189,13 +227,34 @@ abstract class DeDe : KeiSource() {
         link.toChapter(date)
     }
 
-    private fun Element.toChapter(date: String? = null): SChapter {
+    private fun Element.toChapter(date: String? = null): SChapter? {
         val href = absUrl("href")
-
-        return SChapter(url = getUrlWithoutDomain(href), name = attr("title").trim()).apply {
-            dateUpload = chapterDateFormat.tryParseDate(date, ZoneId.of("Asia/Ho_Chi_Minh"))
-        }
+        val segments = href.toHttpUrlOrNull()?.pathSegments ?: return null
+        val type = segments.getOrNull(0)?.takeIf { it == "story" || it == "cosplay" } ?: return null
+        val mangaSlug = segments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val chapterSlug = segments.drop(2).joinToString("/").takeIf { it.isNotEmpty() } ?: return null
+        val chapterName = attr("title").trim()
+        return SChapter(
+            url = chapterSlug,
+            name = chapterName,
+            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
+            dateUpload = chapterDateFormat.tryParseDate(date, ZoneId.of("Asia/Ho_Chi_Minh")),
+            memo = buildJsonObject {
+                put("type", type)
+                put("mangaSlug", mangaSlug)
+            },
+        )
     }
+
+    override fun getChapterUrl(chapter: SChapter): String {
+        if (chapter.url.startsWith("/")) return baseUrl + chapter.url
+        val type = chapter.memo["type"]?.stringOrNull
+        val mangaSlug = chapter.memo["mangaSlug"]?.stringOrNull
+        if (type == null || mangaSlug == null) return "$baseUrl/${chapter.url}"
+        return "$baseUrl/$type/$mangaSlug/${chapter.url}"
+    }
+
+    private val chapterNumberRegex = Regex("""(?i)chương\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private val chapterDateFormat = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ROOT)
 
@@ -209,9 +268,8 @@ abstract class DeDe : KeiSource() {
             if (!href.contains("/story/") && !href.contains("/cosplay/")) return@mapNotNull null
             val title = item.selectFirst(".bi__info-title a")?.textOrNull() ?: return@mapNotNull null
 
-            SManga(url = getUrlWithoutDomain(href), title = title).apply {
-                thumbnailUrl = item.selectFirst("img")?.absUrl("src")
-            }
+            mangaFromHref(href, title, item.selectFirst("img")?.absUrl("src"))
+                ?: return@mapNotNull null
         }.filter { it.url != manga.url }
     }
 
