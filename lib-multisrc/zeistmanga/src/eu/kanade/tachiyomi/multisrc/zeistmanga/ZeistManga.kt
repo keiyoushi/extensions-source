@@ -11,7 +11,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -68,7 +67,7 @@ abstract class ZeistManga : KeiSource() {
     open fun parsePopularManga(response: Response): MangasPage {
         val mangas = response.asJsoup().select(popularMangaSelector).map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.absUrl("href")),
+                url = element.selectFirst(popularMangaSelectorUrl)!!.absUrl("href").toHttpUrl().encodedPath,
                 title = element.selectFirst(popularMangaSelectorTitle)!!.text(),
                 thumbnailUrl = element.selectFirst("img")?.attr("abs:src"),
             )
