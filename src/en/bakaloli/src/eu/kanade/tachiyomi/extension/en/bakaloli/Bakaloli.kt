@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.bakaloli
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.webviewpatch.webViewPatches
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
@@ -10,13 +11,30 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.applicationContext
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 
 @Source
 abstract class Bakaloli : KeiSource() {
+
+    private val webViewPatches = webViewPatches(applicationContext) {
+        stripRequestedWith()
+        nativeWebApis(required = true)
+    }
+
+    init {
+        // Before any WebView of the app launches the renderer they share
+        CoroutineScope(Dispatchers.IO).launch { runCatching { webViewPatches.await() } }
+    }
+
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(WebViewInterceptor(baseUrl, webViewPatches) { headers["User-Agent"]!! })
 
     // The whole site is one folder tree (an h5ai index): every series is a folder of the root
     override suspend fun getPopularMangaList(page: Int) = MangasPage(series().map { it.toSManga(baseUrl) }, false)
@@ -51,11 +69,12 @@ abstract class Bakaloli : KeiSource() {
             listOf(
                 folder.toSChapter(baseUrl).apply {
                     name = ONESHOT
-                    chapterNumber = 1f
+                    number = 1.0
                 },
             )
         } else {
-            chapterFolders.map { it.toSChapter(baseUrl) }.sortedByDescending { it.chapterNumber }
+            // The site sorts them as text: 1, 10, 2
+            chapterFolders.sortedByDescending { it.number(baseUrl) }.map { it.toSChapter(baseUrl) }
         }
         return SMangaUpdate(folder.toSManga(baseUrl), chapterList)
     }
@@ -70,7 +89,7 @@ abstract class Bakaloli : KeiSource() {
     // The first item is the folder itself, then its content
     private suspend fun list(href: String): List<ItemDto> {
         val body = ListRequestDto("get", ListItemsDto(href, 1)).toJsonRequestBody()
-        return client.post("$baseUrl/", Fetch.XHR, body).parseAs<ListDto>().items
+        return client.post("$baseUrl/?", Fetch.XHR, body).parseAs<ListDto>().items
     }
 
     companion object {
