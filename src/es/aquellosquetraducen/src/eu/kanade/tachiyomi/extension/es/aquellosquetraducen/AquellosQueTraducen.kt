@@ -77,10 +77,7 @@ abstract class AquellosQueTraducen : KeiSource() {
     ): SMangaUpdate {
         val id = getMangaUrl(manga).toHttpUrl().queryParameter("id")!!
         val work = fetchWork(id)
-        return SMangaUpdate(
-            work.toSManga(id),
-            if (fetchChapters) fetchChapterList(id, work) else chapters,
-        )
+        return SMangaUpdate(work.toSManga(id)) { if (fetchChapters) fetchChapterList(id, work) else chapters }
     }
 
     private suspend fun fetchChapterList(id: String, work: WorkDto): List<SChapter> {
