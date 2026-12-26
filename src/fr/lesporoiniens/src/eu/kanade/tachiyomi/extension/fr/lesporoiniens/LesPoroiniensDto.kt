@@ -1,164 +1,151 @@
 package eu.kanade.tachiyomi.extension.fr.lesporoiniens
 
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerialName
+import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonDecoder
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.JsonTransformingSerializer
-import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.time.Instant
 
-object SafeLongDeserializer : KSerializer<Long> {
-    override val descriptor: SerialDescriptor =
-        PrimitiveSerialDescriptor("SafeLong", PrimitiveKind.LONG)
+const val MEMO_SLUG = "slug"
+const val MEMO_ID = "id"
 
-    override fun serialize(encoder: Encoder, value: Long) {
-        encoder.encodeLong(value)
-    }
-
-    override fun deserialize(decoder: Decoder): Long {
-        val jsonDecoder = decoder as? JsonDecoder ?: return try {
-            decoder.decodeLong()
-        } catch (_: Exception) {
-            0L
-        }
-
-        return try {
-            val element = jsonDecoder.decodeJsonElement()
-            when (element) {
-                is JsonPrimitive -> {
-                    element.longOrNull ?: element.content.toLongOrNull() ?: 0L
-                }
-
-                else -> 0L
-            }
-        } catch (_: Exception) {
-            0L
-        }
-    }
-}
+/** Libraries have the addresses of the old site: today's slugs, with hyphens for the underscores. */
+private fun storedUrl(slug: String) = "/" + slug.replace('_', '-')
 
 @Serializable
-class ConfigResponse(
-    @SerialName("LOCAL_SERIES_FILES")
-    val localSeriesFiles: List<String>,
-)
-
-@Serializable
-class SeriesData(
-    val title: String,
-    val description: String?,
-    val artist: String?,
-    val author: String?,
-    val cover: String?,
-    val tags: List<String>?,
-    @SerialName("release_status")
-    val releaseStatus: String?,
-    @SerialName("alternative_titles")
-    val alternativeTitles: List<String>?,
-    @Serializable(with = ChaptersAsMapSerializer::class)
-    val chapters: Map<String, ChapterData>?,
-)
-
-@Serializable
-class ChapterData(
-    val title: String?,
-    val volume: String?,
-    @SerialName("last_updated")
-    @Serializable(with = SafeLongDeserializer::class)
-    val lastUpdated: Long = 0L,
-    val licencied: Boolean = false,
-    val groups: Map<String, String>?,
-)
-
-@Serializable
-class LocalReaderData(
-    val series: LocalSeriesData,
-)
-
-@Serializable
-class LocalSeriesData(
-    @Serializable(with = ChaptersAsMapSerializer::class)
-    val chapters: Map<String, ChapterData>? = null,
-)
-
-object ChaptersAsMapSerializer : JsonTransformingSerializer<Map<String, ChapterData>>(
-    MapSerializer(String.serializer(), ChapterData.serializer()),
+class WorksDto(
+    private val items: List<WorkDto>,
+    private val total: Int,
+    private val page: Int,
+    private val limit: Int,
 ) {
-    override fun transformDeserialize(element: JsonElement): JsonElement {
-        if (element is JsonArray) {
-            return JsonObject(
-                element.mapIndexed { index, item ->
-                    (index + 1).toString() to item
-                }.toMap(),
-            )
-        }
-        return element
-    }
+    fun toMangasPage() = MangasPage(items.map { it.toSManga() }, page * limit < total)
 }
 
 @Serializable
-class PageData(
-    val link: String,
+class WorkDto(
+    private val slug: String,
+    private val title: String,
+    private val coverUrl: String?,
+) {
+    fun toSManga() = SManga(
+        url = storedUrl(slug),
+        title = title,
+        thumbnailUrl = coverUrl,
+        memo = buildJsonObject { put(MEMO_SLUG, slug) },
+    )
+}
+
+@Serializable
+class DetailsDto(
+    private val slug: String,
+    private val title: String,
+    private val altTitles: List<String>?,
+    private val coverUrl: String?,
+    private val category: String,
+    private val status: String,
+    private val releaseDate: String?,
+    private val author: String?,
+    private val artist: String?,
+    private val description: String?,
+    private val tags: List<String>,
+    private val defaultReadingMode: String?,
+    private val rating: RatingDto,
+    private val favorites: FavoritesDto,
+) {
+    fun toSManga() = SManga(
+        url = storedUrl(slug),
+        title = title,
+        altTitles = altTitles.orEmpty(),
+        thumbnailUrl = coverUrl,
+        artist = artist?.trim(),
+        author = author?.trim(),
+        status = when (status) {
+            "en_cours" -> SManga.Status.ONGOING
+            "termine" -> SManga.Status.COMPLETED
+            "abandonne" -> SManga.Status.DROPPED
+            "en_pause" -> SManga.Status.ON_HIATUS
+            "a_venir" -> SManga.Status.UPCOMING
+            else -> SManga.Status.UNKNOWN
+        },
+        rating = SManga.Rating.of(rating.average, max = 5, votes = rating.count),
+        description = MarkdownDescription.Builder()
+            .description(description?.takeUnless { "Pas de synopsis" in it })
+            .build(),
+        genres = listOf(category.replaceFirstChar { it.uppercase() }) + tags,
+        extraInfo = listOf(SManga.ExtraInfo("Parution", releaseDate?.take(4))),
+        stats = SManga.Stats(followers = favorites.count),
+        readingMode = if (defaultReadingMode == "webtoon") SManga.ReadingMode.LongStrip else null,
+        memo = buildJsonObject { put(MEMO_SLUG, slug) },
+    )
+}
+
+@Serializable
+class RatingDto(
+    val average: Double?,
+    val count: Int,
 )
 
-val SeriesData.mangaUrl: String
-    get() = "/${toSlug(title)}"
+@Serializable
+class FavoritesDto(val count: Long)
 
-fun SeriesData.toSManga(): SManga = SManga.create().apply {
-    title = this@toSManga.title
-    artist = this@toSManga.artist
-    author = this@toSManga.author
-    thumbnailUrl = this@toSManga.cover
-    url = this@toSManga.mangaUrl
+@Serializable
+class ChaptersDto(private val groups: List<VolumeDto>) {
+    fun toSChapters(slug: String) = groups.flatMap { it.toSChapters(slug) }
 }
 
-fun SeriesData.toDetailedSManga(): SManga = toSManga().apply {
-    val baseDescription = this@toDetailedSManga.description.let {
-        if (it?.contains("Pas de synopsis", ignoreCase = true) == true) null else it
-    }
-
-    description = baseDescription
-    altTitles = this@toDetailedSManga.alternativeTitles.orEmpty()
-
-    genres = this@toDetailedSManga.tags.orEmpty()
-    status = when (this@toDetailedSManga.releaseStatus) {
-        "En cours" -> SManga.Status.ONGOING
-        "Finis", "Fini" -> SManga.Status.COMPLETED
-        else -> SManga.Status.UNKNOWN
-    }
+@Serializable
+class VolumeDto(
+    private val volume: String?,
+    private val chapters: List<ChapterDto>,
+) {
+    fun toSChapters(slug: String) = chapters.map { it.toSChapter(slug, volume) }
 }
 
-private val accentsMap = mapOf(
-    'à' to 'a', 'á' to 'a', 'â' to 'a', 'ä' to 'a', 'ã' to 'a',
-    'è' to 'e', 'é' to 'e', 'ê' to 'e', 'ë' to 'e',
-    'ì' to 'i', 'í' to 'i', 'î' to 'i', 'ï' to 'i',
-    'ò' to 'o', 'ó' to 'o', 'ô' to 'o', 'ö' to 'o', 'õ' to 'o',
-    'ù' to 'u', 'ú' to 'u', 'û' to 'u', 'ü' to 'u',
-    'ç' to 'c', 'ñ' to 'n',
-)
-
-private val nonSlugChars = Regex("[^a-z0-9\\s-]")
-private val whitespace = Regex("\\s")
-
-fun toSlug(input: String?, slugSeparator: String = "-"): String {
-    if (input == null) return ""
-
-    return input
-        .lowercase()
-        .map { accentsMap[it] ?: it }
-        .joinToString("")
-        .replace(nonSlugChars, "")
-        .replace(whitespace, slugSeparator)
+@Serializable
+class ChapterDto(
+    private val id: String,
+    private val number: String?,
+    private val label: String?,
+    private val title: String,
+    private val publishedAt: Instant?,
+    private val locked: Boolean,
+    private val vipUntil: Instant?,
+    private val views: Long,
+    private val teams: List<TeamDto>,
+) {
+    fun toSChapter(slug: String, volume: String?) = SChapter(
+        url = "${storedUrl(slug)}/${number ?: id}",
+        name = buildString {
+            if (volume != null) append("Vol. ", volume, " ")
+            append(label ?: number?.let { "Ch. $it" } ?: "Chapitre spécial")
+            if (title.isNotEmpty()) append(" - ", title)
+        },
+        volume = volume?.toIntOrNull(),
+        number = number?.toDouble(),
+        scanlators = teams.map { it.name },
+        dateUpload = publishedAt?.toEpochMilliseconds() ?: 0,
+        contentAccess = when {
+            !locked -> SChapter.ContentAccess.Open
+            vipUntil != null -> SChapter.ContentAccess.Scheduled(vipUntil)
+            else -> SChapter.ContentAccess.Locked
+        },
+        stats = SChapter.Stats(views = views),
+        memo = buildJsonObject {
+            put(MEMO_SLUG, slug)
+            put(MEMO_ID, id)
+        },
+    )
 }
+
+@Serializable
+class TeamDto(val name: String)
+
+@Serializable
+class PagesDto(val pages: List<String>)
+
+@Serializable
+class TagDto(val name: String)
