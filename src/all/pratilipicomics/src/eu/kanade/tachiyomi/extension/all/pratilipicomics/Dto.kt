@@ -13,23 +13,6 @@ class AccessTokenDto(
 )
 
 @Serializable
-class LoginResponseDto(
-    val accessToken: String?,
-    val message: String?,
-    val email: String?,
-    val password: String?,
-)
-
-internal fun extractLoginErrorMessage(body: LoginResponseDto?, httpCode: Int): String = body?.email?.takeIf(String::isNotBlank)
-    ?: body?.password?.takeIf(String::isNotBlank)
-    ?: body?.message?.takeIf(String::isNotBlank)
-    ?: "Pratilipi login failed (HTTP $httpCode)."
-
-internal fun resolveAuthenticatedToken(body: LoginResponseDto?, headerToken: String?, boundGuestToken: String): String = body?.accessToken?.takeIf(String::isNotBlank)
-    ?: headerToken?.takeIf(String::isNotBlank)
-    ?: boundGuestToken
-
-@Serializable
 class ComicListResponseDto(
     val pratilipi: ComicListBodyDto?,
 )
