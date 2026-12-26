@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.ja.spoilerplus
+package eu.kanade.tachiyomi.multisrc.spoilerplus
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 @Serializable
 class ChapterImagesRequest(
     @SerialName("m") private val mangaId: Int,
-    @SerialName("n") private val chapterNumber: JsonPrimitive,
+    @SerialName("n") private val number: JsonPrimitive,
 )
 
 @Serializable

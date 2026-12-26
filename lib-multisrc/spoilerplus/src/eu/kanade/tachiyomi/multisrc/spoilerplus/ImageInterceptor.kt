@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.ja.spoilerplus
+package eu.kanade.tachiyomi.multisrc.spoilerplus
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
