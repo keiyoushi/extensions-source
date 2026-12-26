@@ -11,6 +11,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -18,20 +19,13 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Element
 
 @Source
 abstract class RocksManga : KeiSource() {
-    private val apiUrl get() = baseUrl.replace("://", "://api.")
-
-    override val supportsFilterFetching = true
-
-    override fun getMangaUrl(manga: SManga) = baseUrl + manga.url
-
-    override fun getChapterUrl(chapter: SChapter) = baseUrl + chapter.url
-
-    // ============================== Listings ==============================
+    private val apiUrl get() = baseUrl.replace("://", "://api.").toHttpUrl()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, sort = "most_viewed")
 
@@ -77,14 +71,20 @@ abstract class RocksManga : KeiSource() {
         return MangasPage(mangas, document.selectFirst("li.page-item > a.page-link[rel=next]") != null)
     }
 
-    private fun Element.toSManga() = SManga.create().apply {
+    private fun Element.toSManga(): SManga {
         val link = selectFirst(".info > a[href]")!!
-        setUrlWithoutDomain(link.absUrl("href"))
-        title = link.text()
-        thumbnailUrl = selectFirst("img")?.absUrl("src")
+        return SManga(
+            url = getUrlWithoutDomain(link.absUrl("href")),
+            title = link.text(),
+            thumbnailUrl = selectFirst("img")?.absUrl("src"),
+        )
     }
 
-    // ============================ Details & chapters ============================
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "manga") return null
+        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        return getMangaUpdate(SManga(url = "/manga/$slug", title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -103,15 +103,14 @@ abstract class RocksManga : KeiSource() {
         )
     }
 
-    // ================================= Pages =================================
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         return document.extractNextJs<ReaderDto> { it is JsonObject && "chapter" in it && "manga" in it }!!
-            .chapter.pages.mapIndexed { i, path -> Page(i, imageUrl = "$apiUrl$path") }
+            // The oldest chapters are still on the former site's host, with full addresses
+            .chapter.pages.mapIndexed { i, path -> Page(i, imageUrl = apiUrl.resolve(path)!!.toString()) }
     }
 
-    // ================================= Filters =================================
+    override val supportsFilterFetching get() = true
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/browse", Fetch.DOCUMENT).asJsoup()
         .extractNextJs<GenresDto> { it is JsonObject && "genres" in it && "filters" in it }!!
