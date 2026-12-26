@@ -20,11 +20,10 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.JSON_MEDIA_TYPE
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.selectLast
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -37,6 +36,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.io.IOException
 import kotlin.time.Clock
 
@@ -112,17 +112,16 @@ abstract class OnfMangas :
     private val authorPlaceholders = setOf("Autor Desconocido", "Desconocido", "Sin dato")
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val document = client.get("$baseUrl/populares.php", Fetch.DOCUMENT).asJsoup()
-        // The podium lists #2 before #1
-        val entries = document.select("a.pop-podium-card.gold") + document.select("a.pop-podium-card:not(.gold), a.pop-card")
-        val mangas = entries.map { element ->
-            SManga.create().apply {
-                title = element.selectFirst(".pop-podium-name, .pop-name")!!.text()
-                setUrlWithoutDomain(element.attr("abs:href"))
-                thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:src")
-            }
+        val document = client.get("$baseUrl/populares.php?page=$page", Fetch.DOCUMENT).asJsoup()
+        val mangas = document.select("a.disc-pod-card, a.disc-card").map { element ->
+            SManga(
+                url = element.absUrl("href").toHttpUrl().encodedPath,
+                title = element.selectFirst(".disc-pod-name, .disc-card-title")!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.largestCover(),
+            )
         }
-        return MangasPage(mangas, false)
+        val hasNextPage = document.selectFirst(".disc-pagination a[rel=next]") != null
+        return MangasPage(mangas, hasNextPage)
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
@@ -139,25 +138,37 @@ abstract class OnfMangas :
 
         val document = client.get(url.build(), Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".manga-grid .manga-card").map { element ->
-            SManga.create().apply {
-                title = element.selectFirst(".manga-title")!!.text()
-                setUrlWithoutDomain(element.selectFirst("a")!!.attr("abs:href"))
-                thumbnailUrl = element.selectFirst(".card-cover img")?.attrOrNull("abs:src")
-            }
+            SManga(
+                url = element.selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath,
+                title = element.selectFirst(".manga-title")!!.text(),
+                thumbnailUrl = element.selectFirst(".card-cover img")?.largestCover(),
+            )
         }
         val hasNextPage = document.selectFirst(".pagination a.page-btn:contains(Siguiente)") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) return null
-        if (url.pathSegments[0] != "manga" || url.pathSegments.getOrNull(1).isNullOrEmpty()) return null
+    private fun Element.largestCover() = coverUrl(attr("srcset").substringAfterLast(", ").substringBefore(" "))
 
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        return parseMangaDetails(document).apply {
-            setUrlWithoutDomain(document.selectFirst("link[rel=canonical]")!!.attr("abs:href"))
-            initialized = true
+    // thumb.php resizes the cover its `u` parameter names
+    private fun coverUrl(thumbUrl: String): String {
+        val url = baseUrl.toHttpUrl().resolve(thumbUrl)!!
+        return (url.queryParameter("u")?.let(url::resolve) ?: url).toString()
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(1).isNullOrEmpty()) return null
+
+        val document = when (url.pathSegments[0]) {
+            "manga" -> client.get(url, Fetch.DOCUMENT).asJsoup()
+            "lector" -> {
+                val chapterPage = client.get(url, Fetch.DOCUMENT).asJsoup()
+                client.get(chapterPage.selectFirst("a[href^=/manga/]")!!.absUrl("href"), Fetch.DOCUMENT).asJsoup()
+            }
+            else -> return null
         }
+        val mangaUrl = document.selectFirst("link[rel=canonical]")!!.absUrl("href").toHttpUrl().encodedPath
+        return parseMangaDetails(document, mangaUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -167,26 +178,42 @@ abstract class OnfMangas :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseMangaDetails(document), parseChapterList(document))
+        return SMangaUpdate(parseMangaDetails(document, manga.url), parseChapterList(document))
     }
 
-    private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
-        title = document.selectFirst(".manga-title")!!.text()
-        author = document.selectFirst(".author-link")?.textOrNull()?.takeUnless { it in authorPlaceholders }
-        description = MarkdownDescription.Builder()
-            .description(document.selectFirst(".manga-description")?.textOrNull()?.takeUnless { it == "Información no completada" })
-            .build()
-        altTitles = document.select(".onf-alt-desktop .mal-alt-titulo").eachText()
-        genres = document.select(".genre-tag").eachText()
-        thumbnailUrl = document.selectFirst(".manga-poster")?.attrOrNull("abs:src")
+    private fun parseMangaDetails(document: Document, url: String): SManga {
+        val status = document.selectFirst(".manga-status-pill")?.text().orEmpty().lowercase()
+        return SManga(
+            url = url,
+            title = document.selectFirst(".manga-title")!!.text(),
+            altTitles = document.select(".onf-alt-desktop .mal-alt-titulo").eachText(),
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.let { coverUrl(it.absUrl("content")) },
+            author = document.selectFirst(".author-link")?.textOrNull()?.takeUnless { it in authorPlaceholders },
+            status = when {
+                "emisión" in status -> SManga.Status.ONGOING
+                "finalizado" in status -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = comicTypeLanguage(document.selectFirst(".manga-type-pill")?.text()),
+            rating = SManga.Rating.of(document.selectFirst(".manga-mobile-score")?.text()?.toDoubleOrNull(), max = 10),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst(".manga-description")?.takeUnless { it.text() == "Información no completada" })
+                .build(),
+            genres = document.select(".genre-tag").eachText(),
+        )
+    }
 
-        val statusText = document.selectLast(".manga-meta span")?.text().orEmpty().lowercase()
-        status = when {
-            "emisión" in statusText -> SManga.Status.ONGOING
-            "finalizado" in statusText -> SManga.Status.COMPLETED
-            else -> SManga.Status.UNKNOWN
+    override val supportsRelatedMangas get() = true
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        .select(".chapter-recommendation")
+        .map { element ->
+            SManga(
+                url = element.absUrl("href").toHttpUrl().encodedPath,
+                title = element.selectFirst(".chapter-recommendation-title")!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.let { coverUrl(it.absUrl("src")) },
+            )
         }
-    }
 
     private fun parseChapterList(document: Document): List<SChapter> {
         val chapters = document.selectFirst("script:containsData(const chaptersData =)")!!.data()
