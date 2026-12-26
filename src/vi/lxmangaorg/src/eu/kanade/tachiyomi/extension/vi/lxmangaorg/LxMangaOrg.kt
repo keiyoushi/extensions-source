@@ -12,9 +12,11 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -77,10 +79,8 @@ abstract class LxMangaOrg : KeiSource() {
             else -> return null
         }
 
-        val manga = SManga.create().apply {
-            setUrlWithoutDomain(mangaPath)
-        }
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val document = client.get("$baseUrl$mangaPath", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, mangaPath).apply { initialized = true }
     }
 
     private fun parseMangaPage(response: Response, page: Int): MangasPage {
@@ -96,14 +96,15 @@ abstract class LxMangaOrg : KeiSource() {
     private fun mangaFromElement(titleElement: Element): SManga {
         val card = titleElement.closest("div.card")
         val thumbnail = card?.selectFirst("a.comic-tmb img.card-img-top")
+        val href = titleElement.absUrl("href")
 
-        return SManga.create().apply {
-            title = titleElement.text()
-            setUrlWithoutDomain(titleElement.absUrl("href"))
+        return SManga(
+            url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+            title = titleElement.text(),
             thumbnailUrl = thumbnail?.absUrl("data-src")
                 ?.ifEmpty { thumbnail.absUrl("src") }
-                ?.ifEmpty { null }
-        }
+                ?.ifEmpty { null },
+        )
     }
 
     // ============================== Details ===============================
@@ -113,32 +114,103 @@ abstract class LxMangaOrg : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(
-            manga = if (fetchDetails) parseMangaDetails(document, manga) else manga,
-            chapters = if (fetchChapters) fetchChapterList(document, manga.url) else chapters,
-        )
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
+                parseMangaDetails(document, manga.url)
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
+                fetchChapterList(document, manga.url)
+            } else {
+                chapters
+            }
+        },
+    )
 
-    private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
+    private fun parseMangaDetails(document: Document, url: String): SManga {
         val metadata = listOf("Danh mục", "Thể loại", "Quốc gia")
             .flatMap { label -> document.detailLinks(label) }
             .map { it.text() }
             .distinct()
         val statusText = document.select("h5").text().lowercase()
-
-        setUrlWithoutDomain(manga.url)
-        title = document.selectFirst("h1.comic-title")!!.text()
-        author = document.detailLinks("Tác giả").joinToString { it.text() }.ifBlank { null }
-        genres = metadata
-        thumbnailUrl = document.selectFirst("img.img-thumbnail[alt]")?.absUrl("src")
-        status = when {
-            "đã hoàn thành" in statusText -> SManga.Status.COMPLETED
-            "đang tiến hành" in statusText -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
+        val title = document.selectFirst("h1.comic-title")!!.text()
+        val altTitles = document.selectFirst(".comic-title-container p.text-muted")?.text().orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            .distinct()
+        val country = document.detailLinks("Quốc gia").joinToString { it.text() }.ifBlank { null }
+        val rating = ratingLegendRegex.find(document.selectFirst(".kksr-legend")?.text().orEmpty())?.groupValues?.let { values ->
+            val score = values[1].replace(',', '.').toDoubleOrNull()
+            val votes = values[2].parseCount()
+            if (score != null && score > 0 && (votes ?: 0) > 0) {
+                SManga.Rating.of(score, 5, votes)
+            } else {
+                null
+            }
         }
+        val descParagraphs = document.select("h2.fs-4")
+            .firstOrNull { it.text().contains("Nội Dung Chính") }
+            ?.parent()
+            ?.select("p")
+            ?.map { it.text() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+
+        return SManga(
+            url = url,
+            title = title,
+            altTitles = altTitles,
+            thumbnailUrl = document.selectFirst("img.img-thumbnail[alt]")?.absUrl("src"),
+            author = document.detailLinks("Tác giả").joinToString { it.text() }.ifBlank { null },
+            genres = metadata,
+            originalLanguage = when (country) {
+                "Nhật Bản" -> "ja"
+                "Hàn Quốc" -> "ko"
+                "Trung Quốc" -> "zh"
+                "Việt Nam" -> "vi"
+                else -> null
+            },
+            contentRating = SManga.ContentRating.Adults,
+            status = when {
+                "đã hoàn thành" in statusText -> SManga.Status.COMPLETED
+                "đang tiến hành" in statusText -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder()
+                .description(descParagraphs.joinToString("\n\n"))
+                .build(),
+            rating = rating,
+            stats = SManga.Stats(
+                views = document.select("div.fw-semibold.d-flex.align-items-center")
+                    .firstOrNull { it.text().contains("lượt xem") }
+                    ?.text()
+                    ?.parseCount(),
+                followers = followCount(document, "Theo dõi")?.toLong(),
+            ),
+            extraInfo = listOfNotNull(
+                country?.let { SManga.ExtraInfo("Quốc gia", it) },
+                followCount(document, "Chương")?.let { SManga.ExtraInfo("Số chương", it.toString()) },
+            ),
+        )
     }
+
+    private fun followCount(document: Document, label: String): Int? = document
+        .select("p.small.text-muted.mb-0")
+        .firstOrNull { it.text() == label }
+        ?.parent()
+        ?.selectFirst("p.h5")
+        ?.text()
+        ?.toIntOrNull()
+
+    private val ratingLegendRegex = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*/\s*5\s*-\s*\(\s*([0-9.,]+)\s*bình chọn\)""")
+    private val chapterNumberRegex = Regex("""(?i)(?:^|\s)(?:c|chap(?:ter)?|chương|chuong)\s*([0-9]+(?:\.[0-9]+)?)\b""")
 
     private fun Document.detailLinks(label: String): List<Element> = select("div.comic-details__item")
         .firstOrNull { item ->
@@ -164,19 +236,20 @@ abstract class LxMangaOrg : KeiSource() {
             .add("chapters_list_nonce", nonce)
             .build()
         val ajaxHeaders = headersBuilder()
-            .set("Referer", "$baseUrl$mangaUrl")
             .set("X-Requested-With", "XMLHttpRequest")
             .build()
 
-        return client.post("$baseUrl/wp-admin/admin-ajax.php", ajaxHeaders, Fetch.XHR, body)
+        return client.post("$baseUrl/wp-admin/admin-ajax.php", ajaxHeaders, Fetch.XHR.from("$baseUrl$mangaUrl"), body)
             .parseAs<ChapterListResponse>()
             .data
             .chapters
             .map { chapter ->
-                SChapter.create().apply {
-                    name = chapter.title
-                    setUrlWithoutDomain(chapter.link)
-                }
+                val chapterName = chapter.title
+                SChapter(
+                    url = chapter.link.toHttpUrlOrNull()?.encodedPath ?: chapter.link,
+                    name = chapterName,
+                    number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
+                )
             }
     }
 
