@@ -29,6 +29,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -38,6 +39,8 @@ import java.security.spec.MGF1ParameterSpec
 import javax.crypto.Cipher
 import javax.crypto.spec.OAEPParameterSpec
 import javax.crypto.spec.PSource
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 
 @Source
 abstract class Emaqi :
@@ -102,7 +105,7 @@ abstract class Emaqi :
             fetch = Fetch.XHR,
             body = graphQLBody(
                 query = SEARCH_QUERY,
-                operationName = "Search",
+                operationName = "SearchResultComics",
                 variables = SearchVariables(
                     SearchInput(
                         keyword = query,
@@ -112,16 +115,35 @@ abstract class Emaqi :
                     ),
                 ),
             ),
-        ).parseGraphQLAs<SearchResponse>()
-        val mangas = result.search.map { it.toSManga() }
-        val hasNextPage = mangas.size == SEARCH_LIMIT
-        return MangasPage(mangas, hasNextPage)
+        ).parseGraphQLAs<SearchResponse>().searchComics
+        return MangasPage(result.comics.map { it.toSManga() }, result.hasNextPage)
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         GenreFilter(),
         GenreModeFilter(),
     )
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != domain) return null
+        val slug = url.pathSegments.getOrNull(1) ?: return null
+        val comicSlug = when (url.pathSegments[0]) {
+            "manga" -> slug
+            // A volume opens at <series>-vol-<number>
+            "reader" -> slug.substringBeforeLast("-vol-")
+            else -> return null
+        }
+        return client.post(
+            url = apiUrl,
+            headers = apiHeaders(),
+            fetch = Fetch.XHR,
+            body = graphQLBody(
+                query = COMIC_BY_SLUG_QUERY,
+                operationName = "FetchComicBySlug",
+                variables = ComicBySlugVariables(comicSlug),
+            ),
+        ).parseGraphQLAs<ComicBySlugResponse>().comic?.toSManga()?.apply { initialized = true }
+    }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.memo["slug"]!!.string}"
 
@@ -131,7 +153,6 @@ abstract class Emaqi :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val comicId = manga.url.substringBefore("#") // for old url compatibility
         val result = client.post(
             url = apiUrl,
             headers = apiHeaders(),
@@ -139,7 +160,7 @@ abstract class Emaqi :
             body = graphQLBody(
                 query = COMIC_QUERY,
                 operationName = "FetchComicData",
-                variables = DetailsVariables(comicId),
+                variables = DetailsVariables(manga.comicId()),
             ),
         ).parseGraphQLAs<ComicDataResponse>()
         val comic = result.comicVolumes.comic
@@ -160,6 +181,26 @@ abstract class Emaqi :
             chapterList + volumeList,
         )
     }
+
+    // Older entries are stored as <id>#<slug>
+    private fun SManga.comicId() = url.substringBefore("#")
+
+    override val supportsRelatedMangas get() = true
+
+    // "Fans Like You Read" and "You May Also Like"
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.post(
+        url = apiUrl,
+        headers = apiHeaders(),
+        fetch = Fetch.XHR,
+        body = graphQLBody(
+            query = RELATED_QUERY,
+            operationName = "FetchReaderEndSections",
+            variables = DetailsVariables(manga.comicId()),
+        ),
+    ).parseGraphQLAs<RelatedResponse>().readerEndSections
+        .flatMap { it.items.orEmpty() }
+        .mapNotNull { it.manga?.comic?.toSManga() }
+        .distinctBy { it.url }
 
     // Volume: https://emaqi.com/reader/isekai-territory-reform-starting-public-works-with-earth-magic-vol-1
     // OneShot: https://emaqi.com/reader/the-tracks-we-left
@@ -192,10 +233,9 @@ abstract class Emaqi :
 
         val contents = client.post(apiUrl, contentHeaders, Fetch.XHR, body).parseGraphQLAs<ViewerResponse>().chapter.contents
         if (contents == null || contents.pages.isEmpty()) {
-            if (loginFailed) {
-                throw IOException("Invalid E-Mail or Password")
-            }
-            throw Exception("Enter your credentials in Settings and purchase this chapter to read.")
+            if (loginFailed) throw IOException("Invalid E-Mail or Password")
+            if (contentHeaders["Authorization"] == null) throw IOException("Enter your credentials in Settings to read purchased chapters")
+            return emptyList()
         }
 
         val key = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding").run {
@@ -217,7 +257,7 @@ abstract class Emaqi :
 
     private suspend fun getToken(): String? = tokenMutex.withLock {
         if (loginFailed) return null
-        if (System.currentTimeMillis() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)
+        if (Clock.System.now().toEpochMilliseconds() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)
 
         val refreshToken = preferences.getString(REFRESH, "")!!
         val tokens = refreshToken.takeIf { it.isNotEmpty() }?.let { refresh(it) }
@@ -227,7 +267,7 @@ abstract class Emaqi :
         preferences.edit()
             .putString(TOKEN, tokens.idToken)
             .putString(REFRESH, tokens.refreshToken)
-            .putLong(EXPIRES, System.currentTimeMillis() + 3_600_000L)
+            .putLong(EXPIRES, (Clock.System.now() + 1.hours).toEpochMilliseconds())
             .apply()
         tokens.idToken
     }
@@ -309,7 +349,7 @@ abstract class Emaqi :
         private const val REFRESH = "refresh"
         private const val EXPIRES = "expires"
         private const val LOGIN_KEY = "AIzaSyC6NaQ5vOOartIGTPJHGgSP1OBjpSNKrZo"
-        private const val SEARCH_LIMIT = 50
+        private const val SEARCH_LIMIT = 40
         private val OAEP_PARAMS = OAEPParameterSpec(
             "SHA-256",
             "MGF1",
