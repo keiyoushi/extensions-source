@@ -11,7 +11,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -74,7 +73,7 @@ abstract class RocksManga : KeiSource() {
     private fun Element.toSManga(): SManga {
         val link = selectFirst(".info > a[href]")!!
         return SManga(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             title = link.text(),
             thumbnailUrl = selectFirst("img")?.absUrl("src"),
         )
