@@ -11,9 +11,11 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -37,12 +39,12 @@ abstract class MangaMori : KeiSource() {
                 val slug = href.substringAfter("/truyen/").substringBefore('/').takeIf(String::isNotBlank)
                     ?: return@mapNotNull null
 
-                SManga.create().apply {
-                    url = slug
-                    title = titleElement.text()
-                    thumbnailUrl = card.selectFirst("img")?.absUrl("src")
-                    author = titleElement.nextElementSibling()?.text()
-                }
+                SManga(
+                    url = slug,
+                    title = titleElement.text(),
+                    thumbnailUrl = card.selectFirst("img")?.absUrl("src"),
+                    author = titleElement.nextElementSibling()?.text(),
+                )
             }
             .distinctBy(SManga::url)
         return MangasPage(mangas, false)
@@ -79,8 +81,8 @@ abstract class MangaMori : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotBlank) ?: return null
-        val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val document = client.get("$baseUrl/truyen/$slug", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, slug)?.apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -90,8 +92,30 @@ abstract class MangaMori : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.substringAfterLast('/')
-        val document = client.get("$baseUrl/truyen/$slug", Fetch.DOCUMENT).asJsoup()
-        val titleElement = document.selectFirst("h1") ?: return SMangaUpdate(manga, chapters)
+        val document = if (fetchDetails || fetchChapters) {
+            client.get("$baseUrl/truyen/$slug", Fetch.DOCUMENT).asJsoup()
+        } else {
+            null
+        }
+        val details = if (document != null && fetchDetails) parseMangaDetails(document, slug) else null
+
+        return SMangaUpdate(
+            manga = { details ?: manga },
+            chapters = {
+                if (fetchChapters && document != null) {
+                    val chapterPayload = document.extractNextJs<ChapterPayload> { element ->
+                        element is JsonObject && "chapters" in element && "rawChapters" in element
+                    }
+                    chapterPayload?.toSChapterList(slug) ?: chapters
+                } else {
+                    chapters
+                }
+            },
+        )
+    }
+
+    private fun parseMangaDetails(document: org.jsoup.nodes.Document, slug: String): SManga? {
+        val titleElement = document.selectFirst("h1") ?: return null
         val detailsContainer = titleElement.parent()
         val statusText = detailsContainer?.select("span")
             ?.firstOrNull { element ->
@@ -99,26 +123,33 @@ abstract class MangaMori : KeiSource() {
             }
             ?.text()
             ?.lowercase()
-        val chapterPayload = document.extractNextJs<ChapterPayload> { element ->
-            element is JsonObject && "chapters" in element && "rawChapters" in element
-        }
-
-        return SMangaUpdate(
-            manga = SManga.create().apply {
-                url = slug
-                title = titleElement.text()
-                thumbnailUrl = detailsContainer?.parent()?.selectFirst("img")?.absUrl("src")
-                author = titleElement.nextElementSibling()?.select("span")?.last()?.text()
-                description = document.selectFirst("h2:containsOwn(Nội dung) + p")?.text()
-                status = when (statusText) {
-                    "đang tiến hành" -> SManga.Status.ONGOING
-                    "hoàn thành" -> SManga.Status.COMPLETED
-                    else -> SManga.Status.UNKNOWN
-                }
+        return SManga(
+            url = slug,
+            title = titleElement.text(),
+            thumbnailUrl = detailsContainer?.parent()?.selectFirst("img")?.absUrl("src"),
+            author = titleElement.nextElementSibling()?.select("span")?.last()?.text(),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("h2:containsOwn(Nội dung) + p")?.text())
+                .build(),
+            status = when (statusText) {
+                "đang tiến hành" -> SManga.Status.ONGOING
+                "hoàn thành" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             },
-            chapters = chapterPayload?.toSChapterList(slug) ?: chapters,
+            stats = SManga.Stats(views = statByIcon(document, "eye")?.parseCount()),
+            extraInfo = listOfNotNull(
+                statByIcon(document, "book-open")?.takeIf { it.isNotEmpty() }
+                    ?.let { SManga.ExtraInfo("Số chương", it) },
+                statByIcon(document, "calendar")?.takeIf { it.isNotEmpty() }
+                    ?.let { SManga.ExtraInfo("Cập nhật", it) },
+            ),
         )
     }
+
+    private fun statByIcon(document: org.jsoup.nodes.Document, icon: String): String? = document
+        .selectFirst("span.inline-flex:has(svg.lucide-$icon) span.font-semibold")
+        ?.text()
+        ?.takeIf { it.isNotEmpty() }
 
     private val detailStatuses = setOf("đang tiến hành", "hoàn thành")
 
