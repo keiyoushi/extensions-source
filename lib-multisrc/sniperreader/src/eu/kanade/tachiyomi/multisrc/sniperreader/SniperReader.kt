@@ -12,6 +12,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -111,25 +112,27 @@ abstract class SniperReader : KeiSource() {
                 "Yakında başlayacak" -> SManga.Status.UPCOMING
                 else -> SManga.Status.UNKNOWN
             },
-            originalLanguage = when (format) {
-                "Manhwa" -> "ko"
-                "Manga" -> "ja"
-                "Manhua" -> "zh"
-                else -> null
-            },
-            rating = SManga.Rating.of(selectFirst(".nk-rating small")?.text()?.trim('(', ')')?.toDoubleOrNull(), max = 10),
+            originalLanguage = comicTypeLanguage(format),
+            // 0.0 until someone votes
+            rating = SManga.Rating.of(selectFirst(".nk-rating small")?.text()?.trim('(', ')')?.toDoubleOrNull()?.takeIf { it > 0 }, max = 10),
             description = MarkdownDescription.Builder().description(selectFirst(".nk-series-desc")).build(),
             genres = (listOfNotNull(format) + select(".nk-genres a").eachText()).distinct(),
-            extraInfo = listOf(SManga.ExtraInfo("Yayın yılı", years), SManga.ExtraInfo("Yayıncı / Dergi", publishers)),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Yayın yılı", years),
+                SManga.ExtraInfo("Yayıncı / Dergi", publishers),
+                SManga.ExtraInfo("Yayın günü", info("Yayın günü")),
+            ),
         )
     }
 
     private fun Document.info(label: String) = selectFirst(".nk-series-facts span:contains($label) + b")?.textOrNull()
 
     private fun Document.toSChapters() = select("a[data-sr-chapter]").map { chapter ->
+        val name = chapter.selectFirst("strong")!!.text()
         SChapter(
             url = getUrlWithoutDomain(chapter.absUrl("href")),
-            name = chapter.selectFirst("strong")!!.text(),
+            name = name,
+            number = NUMBER_REGEX.find(name)?.value?.replace(',', '.')?.toDouble() ?: Double.NaN,
             dateUpload = DATE_FORMAT.tryParseDate(chapter.selectFirst("time")?.text(), ISTANBUL),
         )
     }
@@ -138,23 +141,30 @@ abstract class SniperReader : KeiSource() {
         .select("[data-image-reader] img")
         .mapIndexed { index, image -> Page(index, imageUrl = image.absUrl("src")) }
 
-    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/manga/", Fetch.DOCUMENT).asJsoup()
-        .select("label:has(input[name^=nk_genres])")
-        .associate { it.text() to it.selectFirst("input")!!.attr("value") }
-        .toJsonElement()
+    override suspend fun fetchFilterData(): JsonElement {
+        val document = client.get("$baseUrl/manga/", Fetch.DOCUMENT).asJsoup()
+        return FilterDto(
+            portals = document.select("select[name=nk_portal] option").associate { it.text() to it.attr("value") } - "Novel",
+            genres = document.select("label:has(input[name^=nk_genres])").associate { it.text() to it.selectFirst("input")!!.attr("value") },
+        ).toJsonElement()
+    }
 
-    override fun getFilterList(data: JsonElement?) = FilterList(
-        listOfNotNull(
-            SortFilter(),
-            PortalFilter(),
-            StatusFilter(),
-            FormatFilter(),
-            data?.parseAs<Map<String, String>>()?.let { GenreFilter(it) },
-        ),
-    )
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val options = data?.parseAs<FilterDto>()
+        return FilterList(
+            listOfNotNull(
+                SortFilter(),
+                options?.let { PortalFilter(it.portals) },
+                StatusFilter(),
+                FormatFilter(),
+                options?.let { GenreFilter(it.genres) },
+            ),
+        )
+    }
 
     companion object {
         private val ISTANBUL = ZoneId.of("Europe/Istanbul")
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT)
+        private val NUMBER_REGEX = Regex("""\d+(?:[.,]\d+)?""")
     }
 }
