@@ -22,8 +22,8 @@ abstract class DespairManga : KeiSource() {
 
     private val apiHeaders: Headers
         get() = headers.newBuilder()
-            .add("apikey", ANON_KEY)
-            .add("Authorization", "Bearer $ANON_KEY")
+            .set("apikey", ANON_KEY)
+            .set("Authorization", "Bearer $ANON_KEY")
             .build()
 
     override suspend fun getPopularMangaList(page: Int) = getWorks(page, "views_count.desc")
@@ -93,7 +93,7 @@ abstract class DespairManga : KeiSource() {
 
     private suspend fun getChapters(workId: String, slug: String): List<SChapter> {
         val url = "$apiUrl/chapters".toHttpUrl().newBuilder()
-            .addQueryParameter("select", "id,chapter_number,title,is_free,created_at")
+            .addQueryParameter("select", "id,chapter_number,title,team,is_free,created_at,views_count")
             .addQueryParameter("work_id", "eq.$workId")
             .addQueryParameter("order", "chapter_number.desc,id.desc")
             .build()
@@ -116,7 +116,7 @@ abstract class DespairManga : KeiSource() {
         const val WORK_ID = "workId"
         const val CHAPTER_ID = "id"
         private const val ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkwMzczMDE4LCJleHAiOjE5NDgwNTMwMTh9.xYgAlC_9SuUCdzdff6wBYGWzYFmAI9apP_mk4DCPaVI"
-        private const val WORK_COLUMNS = "id,slug,title_ar,title_en,cover_url,genres,synopsis,status,author_or_studio"
+        private const val WORK_COLUMNS = "id,slug,title_ar,title_en,cover_url,genres,synopsis,status,author_or_studio,release_year,views_count,likes_count,rating_avg,rating_count"
         private const val PAGE_SIZE = 24
 
         // "/series/<type>/<slug>-<code>", the type and the code being optional
