@@ -15,7 +15,7 @@ class FeedDto(val entry: List<PostDto> = emptyList())
 class PostDto(
     private val title: TextDto,
     private val link: List<LinkDto>,
-    @SerialName("media\$thumbnail") private val thumbnail: ThumbnailDto? = null,
+    @SerialName("media\$thumbnail") private val thumbnail: ThumbnailDto?,
 ) {
     fun toSManga() = SManga(
         url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath,

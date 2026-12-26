@@ -12,10 +12,10 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDate
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
@@ -23,7 +23,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.io.IOException
 import java.time.ZoneId
@@ -97,10 +96,10 @@ abstract class UcraCizgiRoman : KeiSource() {
 
     private fun Document.toSManga(url: String): SManga {
         // Lines like "YAYINEVİ: Marvel", then the summary
-        val lines = selectFirst("p#description")?.html()?.split(LINE_BREAK_REGEX)
-            ?.map { Jsoup.parseBodyFragment(it).text() }
-            .orEmpty()
-        val fields = lines.mapNotNull { FIELD_REGEX.matchEntire(it)?.destructured }.associate { (name, value) -> name to value }
+        val info = selectFirst("p#description")
+        val fields = info?.wholeText()?.lines().orEmpty()
+            .mapNotNull { FIELD_REGEX.matchEntire(it.trim())?.destructured }
+            .associate { (name, value) -> name to value }
         val status = when (fields["DURUM"]?.lowercase(TURKISH)) {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
@@ -115,7 +114,7 @@ abstract class UcraCizgiRoman : KeiSource() {
             thumbnailUrl = selectFirst("img#cover")?.absUrl("src")?.let(::coverUrl),
             status = status,
             description = MarkdownDescription.Builder()
-                .description(lines.filterNot(FIELD_REGEX::matches).joinToString("\n").trim())
+                .markdown(info?.toMarkdown()?.lines()?.filterNot(FIELD_REGEX::matches)?.joinToString("\n"))
                 .build(),
             extraInfo = listOf(
                 SManga.ExtraInfo("Ana seri", fields["ANA SERİ"]),
@@ -141,7 +140,7 @@ abstract class UcraCizgiRoman : KeiSource() {
         }
         val issues = select("div.issue li").mapNotNull { issue ->
             val link = issue.select("a[href]").firstOrNull { it.text().equals("Online Oku", ignoreCase = true) } ?: return@mapNotNull null
-            val url = getUrlWithoutDomain(link.absUrl("href"))
+            val url = link.absUrl("href").toHttpUrl().encodedPath
             SChapter(
                 url = url,
                 name = issue.selectFirst(".uk-accordion-title")!!.text(),
@@ -214,7 +213,6 @@ abstract class UcraCizgiRoman : KeiSource() {
             .appendPattern("yyyy/MM")
             .parseDefaulting(ChronoField.DAY_OF_MONTH, 1)
             .toFormatter()
-        val LINE_BREAK_REGEX = Regex("""<br\s*/?>""")
         val FIELD_REGEX = Regex("""([A-ZÇĞİÖŞÜ ]+):\s*(.+)""")
     }
 }

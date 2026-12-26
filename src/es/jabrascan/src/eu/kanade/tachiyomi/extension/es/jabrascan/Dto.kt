@@ -17,16 +17,16 @@ import java.util.Locale
 @Serializable
 class WorkDto(
     @SerialName("obra_id") val id: String,
-    private val visible: String? = null,
+    private val visible: String?,
     @SerialName("nombreobra") private val name: String,
-    @SerialName("sinopsis") private val synopsis: JsonElement? = null,
-    @SerialName("tipoobra") private val type: String? = null,
-    @SerialName("estado") private val status: String? = null,
-    @SerialName("autor") private val author: String? = null,
-    @SerialName("categoria") private val categories: List<String>? = null,
+    @SerialName("sinopsis") private val synopsis: JsonElement?,
+    @SerialName("tipoobra") private val type: String?,
+    @SerialName("estado") private val status: String?,
+    @SerialName("autor") private val author: String?,
+    @SerialName("categoria") private val categories: List<String>?,
     @SerialName("nombresAlternativos") private val altNames: List<String> = emptyList(),
     @SerialName("imagen") private val images: List<String> = emptyList(),
-    @SerialName("UltimoCapFecha") val lastChapterDate: String? = null,
+    @SerialName("UltimoCapFecha") val lastChapterDate: String?,
 ) {
     val isVisible get() = visible == "si"
 

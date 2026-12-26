@@ -12,7 +12,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -44,7 +43,7 @@ abstract class TimelineComics : KeiSource() {
         val mangas = document.select(".PopularPosts li").map { post ->
             val link = post.selectFirst(".item-title a")!!
             SManga(
-                url = getUrlWithoutDomain(link.absUrl("href")),
+                url = link.absUrl("href").toHttpUrl().encodedPath,
                 title = link.text(),
                 thumbnailUrl = post.selectFirst(".item-thumbnail img")?.absUrl("src")?.let(::coverUrl),
             )

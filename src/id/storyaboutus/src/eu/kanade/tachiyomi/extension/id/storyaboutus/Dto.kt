@@ -33,7 +33,7 @@ class MangaDto(
 class ChapterDto(
     val number: Double,
     private val key: String,
-    private val label: String? = null,
+    private val label: String?,
     @SerialName("uploaded_at") private val uploadedAt: Long = 0L,
 ) {
     fun toSChapter() = SChapter(
