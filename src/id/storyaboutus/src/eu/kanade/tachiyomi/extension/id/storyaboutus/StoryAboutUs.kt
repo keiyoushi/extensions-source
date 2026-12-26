@@ -24,6 +24,8 @@ import kotlin.time.Duration.Companion.minutes
 abstract class StoryAboutUs : KeiSource() {
     override val supportsLatest: Boolean get() = false
 
+    private val cdnUrl get() = "https://cdn.${baseUrl.toHttpUrl().host}"
+
     private val pdfClient by lazy {
         client.newBuilder()
             .connectTimeout(1.minutes)
@@ -71,7 +73,7 @@ abstract class StoryAboutUs : KeiSource() {
     private suspend fun fetchManga(id: String) = client.get("$baseUrl/api/manga/$id", Fetch.XHR).parseAs<MangaDto>()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val fileUrl = "https://$CDN_HOST/${chapter.url}".toHttpUrl()
+        val fileUrl = "$cdnUrl/${chapter.url}".toHttpUrl()
         return pdfReader.getPageList(fileUrl)
     }
 
@@ -80,7 +82,6 @@ abstract class StoryAboutUs : KeiSource() {
     override fun getFilterList(data: JsonElement?): FilterList = FilterList(StatusFilter())
 
     private companion object {
-        const val CDN_HOST = "cdn.storyabout-us.com"
         val NO_STORE = CacheControl.Builder().noStore().build()
     }
 }
