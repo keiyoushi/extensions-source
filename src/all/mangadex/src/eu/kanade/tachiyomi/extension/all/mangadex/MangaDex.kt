@@ -58,6 +58,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 
 @Source
 class MangaDex(
@@ -400,6 +401,8 @@ class MangaDex(
             client.get(url, Fetch.XHR).parseAs<AggregateDto>().volumes
         }
 
+        val statistics = async { fetchStatistics(mangaId) }
+
         val url = "$API_URL/manga/$mangaId".toHttpUrl().newBuilder()
             .addQueryParameter("includes[]", COVER_ART)
             .addQueryParameter("includes[]", AUTHOR)
@@ -408,7 +411,23 @@ class MangaDex(
         val mangaDto = client.get(url, Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<DataDto<MangaDto>>().data
         val firstVolumeCover = fetchFirstVolumeCovers(listOf(mangaDto))[mangaDto.id]
 
-        mangaDto.toDetailedSManga(aggregate.await(), firstVolumeCover)
+        mangaDto.toDetailedSManga(aggregate.await(), firstVolumeCover).apply {
+            statistics.await()?.also {
+                rating = it.toRating()
+                stats = it.toStats()
+            }
+        }
+    }
+
+    private suspend fun fetchStatistics(mangaId: String): MangaStatisticsDto? {
+        // optional, so the details still load if this fails
+        val response = client.get("$API_URL/statistics/manga/$mangaId", Fetch.XHR, ensureSuccess = false)
+        if (!response.isSuccessful) {
+            response.close()
+            return null
+        }
+
+        return response.parseAs<StatisticsDto>().statistics[mangaId]
     }
 
     private fun MangaDto.toDetailedSManga(volumes: Map<String, AggregateVolumeDto>, firstVolumeCover: String?): SManga {
@@ -444,7 +463,20 @@ class MangaDex(
                 .markdown((attr.description[dexLang] ?: attr.description["en"])?.removeEntities()?.replace(htmlTagRegex, "\\\\<"))
                 .build()
             this.altTitles = altTitles
-            extraInfo = listOf(SManga.ExtraInfo(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter)))
+            extraInfo = listOf(
+                SManga.ExtraInfo(intl["sort_year"], attr.year?.toString()),
+                SManga.ExtraInfo(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter)),
+            )
+            externalLinks = attr.links.orEmpty().toExternalLinks()
+            trackers = attr.links.orEmpty().toTrackers()
+            contentRating = when (attr.contentRating) {
+                "safe" -> SManga.ContentRating.Everyone
+                "suggestive" -> SManga.ContentRating.Teen
+                "erotica" -> SManga.ContentRating.Mature
+                "pornographic" -> SManga.ContentRating.Adults
+                else -> null
+            }
+            if (attr.tags.any { it.id == LONG_STRIP_TAG }) readingMode = SManga.ReadingMode.LongStrip
             author = relationships.names(AUTHOR)
             artist = relationships.names(ARTIST)
             status = getPublicationStatus(attr, volumes)
@@ -456,6 +488,26 @@ class MangaDex(
             }
         }
     }
+
+    private fun Map<String, String>.toExternalLinks(): List<SManga.ExternalLink> = listOf(
+        SManga.ExternalLink(intl["official_raw"], get("raw")),
+        SManga.ExternalLink(intl["official_english"], get("engtl")),
+        SManga.ExternalLink("BookWalker", get("bw")?.let { "https://bookwalker.jp/$it" }),
+        SManga.ExternalLink("Amazon", get("amz")),
+        SManga.ExternalLink("CDJapan", get("cdj")),
+        SManga.ExternalLink("eBookJapan", get("ebj")),
+    )
+
+    private fun Map<String, String>.toTrackers() = SManga.Trackers(
+        aniList = get("al"),
+        myAnimeList = get("mal"),
+        // a slug for some manga, while Kitsu's API takes the number
+        kitsu = get("kt")?.takeIf { it.toIntOrNull() != null },
+        // base 36 in links, decimal in MangaUpdates' API
+        mangaUpdates = get("mu")?.toLongOrNull(36)?.toString(),
+        animePlanet = get("ap"),
+        novelUpdates = get("nu"),
+    )
 
     /** MangaDex's language codes as BCP 47 tags. */
     private fun String.toLanguageTag(): String = when (this) {
@@ -537,19 +589,15 @@ class MangaDex(
         val groups = relationships
             .filter { it.type == SCANLATION_GROUP && it.id != "00e03853-1b96-4f41-9542-c71b8692033b" } // "No group" left over from MDv3
             .mapNotNull { it.attributes?.name }
-            .joinToString(" & ")
         val uploaders = relationships
             .filter { it.type == USER }
             .mapNotNull { it.attributes?.username }
-            .joinToString(" & ")
-        val credits = when {
-            groups.isNotEmpty() -> groups
-            uploaders.isNotEmpty() -> intl.format("uploaded_by", uploaders)
-            else -> intl["no_group"]
-        }
+        val credits = groups
+            .ifEmpty { uploaders.map { intl.format("uploaded_by", it) } }
+            .ifEmpty { listOf(intl["no_group"]) }
 
-        val unavailablePrefix = if (attr.isUnavailable) "${intl["chapter_unavailable_prefix"]} - " else ""
-        val languagePrefix = if (dexLang == ALL_LANGUAGES) "[${attr.translatedLanguage}] " else ""
+        val unavailablePrefix = if (attr.isUnavailable && !appHasLockedChapters) "${intl["chapter_unavailable_prefix"]} - " else ""
+        val languagePrefix = if (dexLang == ALL_LANGUAGES && !appHasChapterLanguage) "[${attr.translatedLanguage}] " else ""
 
         return SChapter(
             url = "/chapter/$id",
@@ -559,10 +607,18 @@ class MangaDex(
                 .ifEmpty { "Oneshot" }
                 .removeEntities(),
             dateUpload = Instant.tryParse(attr.publishAt),
-            scanlators = listOf(languagePrefix + unavailablePrefix + credits),
+            scanlators = credits.map { languagePrefix + unavailablePrefix + it },
         ).apply {
             volume = attr.volume?.toIntOrNull()
-            if (attr.isUnavailable) memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
+            number = attr.chapter?.toDoubleOrNull()
+            if (dexLang == ALL_LANGUAGES) language = attr.translatedLanguage.toLanguageTag()
+            if (attr.isUnavailable) {
+                memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
+                if (appHasLockedChapters) {
+                    contentAccess = SChapter.ContentAccess.Locked
+                    note = intl["chapter_unavailable"]
+                }
+            }
         }
     }
 
@@ -859,7 +915,15 @@ private const val LATEST_CHAPTER_LIMIT = 100
 
 private const val API_URL = "https://api.mangadex.org"
 
+private const val LONG_STRIP_TAG = "3e2b8dae-350e-4ab8-a8ce-016e844b9f0d"
+
 private const val MEMO_UNAVAILABLE = "unavailable"
+
+// Apps without these tachiyomix 1.7 members get the language and "unavailable" in the scanlator instead
+private val appHasChapterLanguage = appHasChapterMember("getLanguage")
+private val appHasLockedChapters = appHasChapterMember("getContentAccess") && appHasChapterMember("getNote")
+
+private fun appHasChapterMember(getter: String) = runCatching { LibSChapter::class.java.getMethod(getter) }.isSuccess
 
 private const val PREFIX_ID_SEARCH = "id:"
 private const val PREFIX_CH_SEARCH = "ch:"
