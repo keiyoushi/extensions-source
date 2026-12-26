@@ -1,15 +1,20 @@
 package eu.kanade.tachiyomi.extension.es.ritto
 
 import keiyoushi.source.model.SChapter
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 @Serializable
-class PaginationDto(
-    private val pagina: Int,
-    private val totalPaginas: Int,
+class CatalogDto(
+    private val tandas: Int,
+    private val porTanda: Int,
+    private val total: Int,
 ) {
-    fun hasNextPage() = pagina < totalPaginas
+    // Each page lists the works of the previous ones again
+    fun previousWorks() = (tandas - 1) * porTanda
+
+    fun hasNextPage() = tandas * porTanda < total
 }
 
 @Serializable
@@ -26,14 +31,14 @@ class ChapterRowDto(
     private val versiones: List<ChapterVersionDto>,
 ) {
     fun toSChapters() = versiones.map { version ->
-        SChapter.create().apply {
-            url = version.href
-            name = listOfNotNull(etiqueta, titulo).joinToString(" - ")
-            scanlators = (listOf(version.scan) + version.colaboradores)
-            number = numero
-            contentAccess = if (version.bloqueo != null) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
-            dateUpload = version.publicado.toEpochMilliseconds()
-        }
+        SChapter(
+            url = version.href,
+            name = listOfNotNull(etiqueta, titulo).joinToString(" - "),
+            dateUpload = version.publicado.toEpochMilliseconds(),
+            number = numero,
+            scanlators = listOf(version.scan) + version.colaboradores,
+            contentAccess = if (version.bloqueo != null) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+        )
     }
 }
 
@@ -41,7 +46,9 @@ class ChapterRowDto(
 class ChapterVersionDto(
     val href: String,
     val scan: String,
+    @SerialName("con")
     val colaboradores: List<String>,
+    @SerialName("iso")
     val publicado: Instant,
     val bloqueo: String?,
 )
