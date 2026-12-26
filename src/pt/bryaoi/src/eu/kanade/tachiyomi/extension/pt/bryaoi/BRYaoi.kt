@@ -10,7 +10,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -40,7 +39,7 @@ abstract class BRYaoi : KeiSource() {
     // Novels are text, and the site forgets a few of them in their category
     private fun Document.toMangas() = select(".listagem .item a").filterNot { "(Novel)" in it.text() }.map { element ->
         SManga(
-            url = getUrlWithoutDomain(element.absUrl("href")),
+            url = element.absUrl("href").toHttpUrl().encodedPath,
             title = element.selectFirst("h2")!!.text(),
             thumbnailUrl = element.selectFirst("img")?.originalUrl(),
         )
@@ -56,7 +55,7 @@ abstract class BRYaoi : KeiSource() {
             "ler" -> client.get(url, Fetch.DOCUMENT).asJsoup().selectFirst(".capa_video a")!!.absUrl("href")
             else -> return null
         }
-        val manga = SManga(url = getUrlWithoutDomain(seriesUrl), title = "")
+        val manga = SManga(url = seriesUrl.toHttpUrl().encodedPath, title = "")
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
@@ -75,7 +74,7 @@ abstract class BRYaoi : KeiSource() {
         val altName = paragraphs.flatMap { it.textNodes() }.find { ALT_NAME_LABEL in it.text() }?.also { it.remove() }
         val categories = document.select(".serie-infos a").map { it.text() }
         val updatedManga = SManga(
-            url = getUrlWithoutDomain(document.location()),
+            url = document.location().toHttpUrl().encodedPath,
             title = document.selectFirst("h1")!!.text()
                 .substringAfter("Ler").substringBeforeLast("Online")
                 .trim(),
@@ -94,7 +93,7 @@ abstract class BRYaoi : KeiSource() {
         val updatedChapters = document.select(".capitulos li:has(a)").map { element ->
             val link = element.selectFirst("a")!!
             SChapter(
-                url = getUrlWithoutDomain(link.absUrl("href")),
+                url = link.absUrl("href").toHttpUrl().encodedPath,
                 name = link.text(),
                 number = element.attr("data-cap").toDoubleOrNull() ?: Double.NaN,
             )
