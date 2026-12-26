@@ -31,13 +31,13 @@ class ChapterDto(
         return if (onePerGroup) versions.distinctBy { it.scanlators } else versions
     }
 
-    private fun toSChapter(parent: ChapterDto) = SChapter.create().apply {
-        url = this@ChapterDto.url
-        name = chapterName(parent)
-        number = numberDouble
-        dateUpload = dateFormat.tryParseDateTime(date, ZoneOffset.UTC)
-        scanlators = groups?.map { it.nombre }.orEmpty()
-    }
+    private fun toSChapter(parent: ChapterDto) = SChapter(
+        url = url,
+        name = chapterName(parent),
+        number = numberDouble,
+        dateUpload = dateFormat.tryParseDateTime(date, ZoneOffset.UTC),
+        scanlators = groups?.map { it.nombre }.orEmpty(),
+    )
 
     // The site's reader leaves out the number when the title contains "cap" or "ch."
     private fun chapterName(parent: ChapterDto): String {

@@ -18,5 +18,6 @@ keiyoushi {
         host("onfmangas.com")
         host("www.onfmangas.com")
         path("/manga/..*")
+        path("/lector/..*")
     }
 }
