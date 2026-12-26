@@ -89,8 +89,8 @@ abstract class DuaLeoTruyen : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen-tranh") return null
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        val manga = SManga(url = slug, title = "")
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val document = client.get("$baseUrl/truyen-tranh/$slug", Fetch.DOCUMENT).asJsoup()
+        return mangaDetailsParse(document, slug).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -106,7 +106,7 @@ abstract class DuaLeoTruyen : KeiSource() {
         }
         return SMangaUpdate(
             manga = {
-                if (fetchDetails && document != null) mangaDetailsParse(document, manga) else manga
+                if (fetchDetails && document != null) mangaDetailsParse(document, manga.url) else manga
             },
             chapters = {
                 if (fetchChapters && document != null) {
@@ -124,8 +124,8 @@ abstract class DuaLeoTruyen : KeiSource() {
         ?.filter { it.isNotEmpty() }
         .orEmpty()
 
-    private fun mangaDetailsParse(document: Document, manga: SManga): SManga = SManga(
-        url = manga.url,
+    private fun mangaDetailsParse(document: Document, url: String): SManga = SManga(
+        url = url,
         title = document.selectFirst(".box_info_right h1")!!.text(),
     ).apply {
         altTitles = document.infoItem("Tên Khác")?.split(",")
