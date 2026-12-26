@@ -16,11 +16,11 @@ class ComicListDto(
             if (comic.type.equals("novel", ignoreCase = true)) return@mapNotNull null
             val slug = comic.id ?: return@mapNotNull null
 
-            SManga.create().apply {
-                title = comic.title
-                url = "/comics/$slug"
-                thumbnailUrl = comic.thumbnail?.ifBlank { null } ?: comic.bannerImageUrl?.ifBlank { null }
-            }
+            SManga(
+                url = "/comics/$slug",
+                title = comic.title,
+                thumbnailUrl = comic.thumbnail?.ifBlank { null } ?: comic.bannerImageUrl?.ifBlank { null },
+            )
         }
 
         return MangasPage(mangas, currentPage < totalPages)
@@ -29,23 +29,44 @@ class ComicListDto(
 
 @Serializable
 class ComicDto(
-    val id: String? = null,
+    val id: String?,
     val title: String,
-    val thumbnail: String? = null,
-    @SerialName("banner_image_url") val bannerImageUrl: String? = null,
-    val type: String? = null,
+    val thumbnail: String?,
+    @SerialName("banner_image_url") val bannerImageUrl: String?,
+    val type: String?,
 )
 
 @Serializable
 class ComicDetailsDto(
     val title: String,
-    val thumbnail: String? = null,
-    @SerialName("banner_image_url") val bannerImageUrl: String? = null,
-    val description: String? = null,
-    val authors: String? = null,
-    val status: String? = null,
+    val thumbnail: String?,
+    @SerialName("banner_image_url") val bannerImageUrl: String?,
+    val description: String?,
+    val authors: String?,
+    val status: String?,
+    val type: String?,
     val genres: List<GenreDto> = emptyList(),
+    @SerialName("other_names") val otherNames: List<String> = emptyList(),
+    @SerialName("total_views") val totalViews: Long?,
+    val followers: String?,
+    val author: AuthorDto?,
+    private val uploader: UploaderDto?,
     val chapters: List<ChapterDto> = emptyList(),
+) {
+    fun translatorNames(): List<String> = listOfNotNull(
+        author?.name?.takeIf { it.isNotBlank() },
+        uploader?.fullName?.takeIf { it.isNotBlank() },
+    ).distinct()
+}
+
+@Serializable
+class AuthorDto(
+    val name: String?,
+)
+
+@Serializable
+class UploaderDto(
+    val fullName: String?,
 )
 
 @Serializable
@@ -60,31 +81,32 @@ class GenreListDataDto(
 
 @Serializable
 class GenreDto(
-    val id: String? = null,
-    val name: String? = null,
+    val id: String?,
+    val name: String?,
 )
 
 @Serializable
 class ChapterDto(
-    val id: Long? = null,
-    val name: String? = null,
-    val coinPrice: Int? = null,
-    val unlockAt: String? = null,
+    val id: Long?,
+    val name: String?,
+    val coinPrice: Int?,
+    val unlockAt: String?,
+    val views: Long?,
 )
 
 @Serializable
 class ChapterPagesDto(
     val images: List<PageImageDto> = emptyList(),
-    val coinPrice: Int? = null,
-    val isPurchased: Boolean? = null,
+    val coinPrice: Int?,
+    val isPurchased: Boolean?,
 )
 
 @Serializable
 class PageImageDto(
-    val src: String? = null,
+    val src: String?,
 )
 
 @Serializable
 class ApiErrorDto(
-    val message: String? = null,
+    val message: String?,
 )
