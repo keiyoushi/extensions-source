@@ -8,6 +8,7 @@ keiyoushi {
     name = "gafeland"
     versionCode = 4
     contentWarning = ContentWarning.SAFE
+    theme = "yomiko"
 
     source {
         lang = "tr"

@@ -6,9 +6,9 @@ plugins {
 
 keiyoushi {
     name = "Pati Manga"
-    versionCode = 0
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
-    theme = "mangathemesia"
+    theme = "yomiko"
 
     source {
         lang = "tr"
