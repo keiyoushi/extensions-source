@@ -72,8 +72,7 @@ abstract class YiqiqiManhua : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
         val id = url.queryParameter("p") ?: POST_ID.find(url.encodedPath)?.groupValues?.get(1) ?: return null
-        val manga = SManga.create().apply { this.url = id }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = id, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -83,7 +82,7 @@ abstract class YiqiqiManhua : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val post = getPost(manga.url)
-        return SMangaUpdate(post.toSManga(manga, baseUrl), listOf(post.toSChapter(manga.url)))
+        return SMangaUpdate(post.toSManga(manga.url, baseUrl), listOf(post.toSChapter(manga.url)))
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = getPost(chapter.url).imageUrls(baseUrl)
@@ -108,7 +107,6 @@ abstract class YiqiqiManhua : KeiSource() {
     private fun listUrl(path: String, page: Int) = baseUrl.toHttpUrl().newBuilder()
         .addPathSegments(path)
         .apply { if (page > 1) addPathSegment("page").addPathSegment(page.toString()) }
-        .addPathSegment("")
 
     // The home page only has the newest eight posts of each category, all the categories together list every post by date
     private fun allPostsUrl(page: Int) = listUrl("", page)
