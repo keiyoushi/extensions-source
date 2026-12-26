@@ -8,6 +8,7 @@ keiyoushi {
     name = "DDToon"
     versionCode = 2
     contentWarning = ContentWarning.MIXED
+    theme = "ddtoon"
 
     source {
         name = "뚜툰"
@@ -18,10 +19,5 @@ keiyoushi {
                 "별툰" to "https://btoon6.com",
             )
         }
-    }
-
-    deeplink {
-        path("/mview1.php")
-        path("/mview2.php")
     }
 }
