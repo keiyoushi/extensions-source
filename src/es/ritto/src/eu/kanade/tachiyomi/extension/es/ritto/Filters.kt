@@ -28,7 +28,7 @@ class SortFilter :
             "Actualizadas recientemente" to "reciente",
             "Recién agregadas" to "nuevas",
             "Más favoritas" to "favoritos",
-            "Título (A–Z)" to "titulo",
+            "Título (A-Z)" to "titulo",
         ),
     )
 
