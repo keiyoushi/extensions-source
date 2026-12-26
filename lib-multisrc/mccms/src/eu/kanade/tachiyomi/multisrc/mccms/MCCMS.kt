@@ -31,18 +31,11 @@ abstract class MCCMS : KeiSource() {
         Intl.lang = lang
     }
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor { chain ->
-        // for thumbnail requests
-        var request = chain.request()
-        val referer = request.header("Referer")
-        if (referer != null && !request.url.toString().startsWith(referer)) {
-            request = request.newBuilder().removeHeader("Referer").build()
-        }
-        chain.proceed(request)
-    }
-        .rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     override fun Headers.Builder.configureHeaders() = set("User-Agent", System.getProperty("http.agent")!!)
+        // Some cover servers answer 403 to the site's
+        .removeAll("Referer")
 
     protected open fun SManga.cleanup(): SManga = this
 
