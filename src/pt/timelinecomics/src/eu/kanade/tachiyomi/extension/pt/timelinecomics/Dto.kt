@@ -15,13 +15,13 @@ class FeedDto(val entry: List<PostDto> = emptyList())
 class PostDto(
     private val title: TextDto,
     private val link: List<LinkDto>,
-    @SerialName("media\$thumbnail") private val thumbnail: ThumbnailDto? = null,
+    @SerialName("media\$thumbnail") private val thumbnail: ThumbnailDto?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath
-        title = this@PostDto.title.t.trim()
-        thumbnailUrl = thumbnail?.url?.let(::coverUrl)
-    }
+    fun toSManga() = SManga(
+        url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath,
+        title = title.t.trim(),
+        thumbnailUrl = thumbnail?.url?.let(::coverUrl),
+    )
 }
 
 @Serializable

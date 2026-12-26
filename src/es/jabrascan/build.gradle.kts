@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "JabraScan"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -18,4 +18,8 @@ keiyoushi {
     deeplink {
         path("/")
     }
+}
+
+dependencies {
+    implementation(project(":lib:pdf"))
 }

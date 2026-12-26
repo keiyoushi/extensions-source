@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Story About Us"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
 
     source {
@@ -17,4 +17,8 @@ keiyoushi {
     deeplink {
         path("/chapter.html.*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:pdf"))
 }
