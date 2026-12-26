@@ -89,8 +89,9 @@ abstract class LxHentai : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        val manga = SManga(url = "/truyen/$slug", title = "")
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val mangaUrl = "/truyen/$slug"
+        val document = client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, mangaUrl).apply { initialized = true }
     }
 
     private fun browseMangaUrl(page: Int, sortBy: String): HttpUrl = "$baseUrl/tim-kiem".toHttpUrl().newBuilder()
@@ -133,21 +134,41 @@ abstract class LxHentai : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
+        val document = if (fetchDetails || fetchChapters) {
+            client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
+        } else {
+            null
+        }
         return SMangaUpdate(
-            manga = parseMangaDetails(document, manga),
-            chapters = parseChapterList(document),
+            manga = {
+                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
+            },
+            chapters = {
+                if (fetchChapters && document != null) {
+                    parseChapterList(document, scanlatorsFrom(document))
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
-    private fun parseMangaDetails(document: Document, manga: SManga): SManga {
+    private fun scanlatorsFrom(document: Document): List<String> = document
+        .infoRowValue("Nhóm dịch:")
+        ?.split(",")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
+        .distinct()
+
+    private fun parseMangaDetails(document: Document, url: String): SManga {
         val format = document.infoRowValue("Định dạng:")
         val description = MarkdownDescription.Builder()
             .description(document.selectFirst("p:contains(Tóm tắt) ~ p"))
             .build()
 
         return SManga(
-            url = manga.url,
+            url = url,
             title = document.selectFirst("div.flex.flex-row.truncate.mb-4 span.grow.text-lg.ml-1.text-ellipsis.font-semibold")!!.text(),
             thumbnailUrl = document.selectFirst("div.md\\:col-span-2 div.cover-frame > div.cover")
                 ?.let { element: Element -> getThumbnailUrl(element) },
@@ -251,7 +272,7 @@ abstract class LxHentai : KeiSource() {
         }
     }
 
-    private fun parseChapterList(document: Document): List<SChapter> {
+    private fun parseChapterList(document: Document, scanlators: List<String>): List<SChapter> {
         val chapterElements = document.select("ul.overflow-y-auto a[href^=/truyen/]:has(span.timeago)")
             .ifEmpty { document.select("a[href^=/truyen/]:has(span.timeago)") }
 
@@ -264,9 +285,17 @@ abstract class LxHentai : KeiSource() {
                 url = element.attr("href"),
                 name = chapterName,
                 dateUpload = parseChapterDate(element.selectFirst("span.timeago")),
-            )
+            ).apply {
+                number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN
+                this.scanlators = scanlators
+                stats = SChapter.Stats(
+                    views = element.selectFirst("div.flex > span:not(.timeago)")?.text()?.parseCount(),
+                )
+            }
         }
     }
+
+    private val chapterNumberRegex = Regex("""(?i)(?:chap(?:ter)?|chương|chuong)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private fun parseChapterDate(timeElement: Element?): Long = Instant.parseOrNull(timeElement?.attr("datetime").orEmpty())?.toEpochMilliseconds() ?: 0L
 
