@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.extension.pt.traducoesdolipe
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
 import keiyoushi.annotation.Source
 import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import org.jsoup.nodes.Document
 
@@ -26,6 +28,14 @@ abstract class TraducoesDoLipe : ZeistManga() {
     override val mangaDetailsSelectorGenres = ".genres a"
     override val mangaDetailsSelectorStatus = ".status"
 
+    override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
+        originalLanguage = comicTypeLanguage(document.selectFirst(".type")?.text())
+        extraInfo = listOf("Ano", "Parceria").map { label ->
+            val value = document.selectFirst("li:matchesOwn(^$label$) > span")?.text()
+            SManga.ExtraInfo(label, value?.takeUnless { it == "?" || it == "Nenhuma" })
+        }
+    }
+
     override fun getChapterFeedUrl(doc: Document, mangaTitle: String): String {
         val label = PROJECT_NAME_REGEX.find(
             doc.selectFirst("script:containsData(catNameProject)")!!.html(),
@@ -43,7 +53,7 @@ abstract class TraducoesDoLipe : ZeistManga() {
     }
 
     companion object {
-        val PROJECT_NAME_REGEX = """=\s+?\('([^']+)""".toRegex()
-        val PAGES_REGEX = """=(\[[^]]+])""".toRegex()
+        private val PROJECT_NAME_REGEX = """=\s+?\('([^']+)""".toRegex()
+        private val PAGES_REGEX = """=(\[[^]]+])""".toRegex()
     }
 }

@@ -42,6 +42,7 @@ abstract class IniOtaku : ZeistManga() {
             return mangaDetailsParse(document).apply {
                 this.url = url.encodedPath
                 this.title = title
+                initialized = true
             }
         }
         // Chapter posts link to their series label.
@@ -65,6 +66,7 @@ abstract class IniOtaku : ZeistManga() {
         author = author?.removeSuffix(" (Story)")
         artist = artist?.removeSuffix(" (Art)")
         rating = SManga.Rating.of(document.selectFirst("[itemprop=ratingValue]")?.text()?.removePrefix("Score ")?.toDoubleOrNull(), max = 10)
+        contentRating = if (document.selectFirst("span:contains(dikategorikan sebagai Dewasa)") != null) SManga.ContentRating.Adults else null
         originalLanguage = when (document.extraInfo("Country")?.lowercase()) {
             "jepang" -> "ja"
             "korea", "korea selatan" -> "ko"
@@ -72,10 +74,9 @@ abstract class IniOtaku : ZeistManga() {
             else -> null
         }
         description = MarkdownDescription.Builder()
-            .info(document.extraInfo("Country"), document.extraInfo("Published"))
-            .separator()
             .description(document.selectFirst(mangaDetailsSelectorDescription))
             .build()
+        extraInfo = listOf("Country", "Published").map { SManga.ExtraInfo(it, document.extraInfo(it)) }
     }
 
     override val pageListSelector = "#reader"

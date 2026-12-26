@@ -14,13 +14,14 @@ open class EnhancedSelect<T>(name: String, values: Array<T>) : Filter.Select<T>(
         get() = values[state]
 }
 
-data class Status(val name: String, val value: String) {
+class Status(val name: String, val value: String) {
     override fun toString(): String = name
 }
 
-data class Type(val name: String, val value: String) {
+class Type(val name: String, val value: String) {
     override fun toString(): String = name
 }
-data class Language(val name: String, val value: String) {
+
+class Language(val name: String, val value: String) {
     override fun toString(): String = name
 }

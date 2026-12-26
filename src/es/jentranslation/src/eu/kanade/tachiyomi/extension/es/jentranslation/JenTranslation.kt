@@ -14,6 +14,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -57,16 +58,21 @@ abstract class JenTranslation : ZeistManga() {
             .firstOrNull { it.document().selectFirst(".chapter_get")?.attr("data-labelchapter") in chapterLabels }
     }
 
-    override fun mangaDetailsParse(document: Document) = SManga.create().apply {
+    override fun mangaDetailsParse(document: Document): SManga {
         val badges = document.selectFirst("#post-title + div")
-        title = document.selectFirst("#post-title")!!.text()
-        thumbnailUrl = document.selectFirst("[data-separator] .separator img")?.absUrl("src")?.toOriginalSize()
-        description = MarkdownDescription.Builder()
-            .description(document.selectFirst("#syn_bod"), keepNewlines = true)
-            .build()
-        extraInfo = listOf(SManga.ExtraInfo("Year", document.selectFirst("#trelease")?.text()))
-        genres = badges?.select("span[type], a[rel=tag]")?.map { it.text() }.orEmpty()
-        status = parseStatus(badges?.selectFirst("span.capitalize")?.text().orEmpty())
+        return SManga(
+            url = "",
+            title = document.selectFirst("#post-title")!!.text(),
+            thumbnailUrl = document.selectFirst("[data-separator] .separator img")?.absUrl("src")?.toOriginalSize(),
+            status = parseStatus(badges?.selectFirst("span.capitalize")?.text().orEmpty()),
+            originalLanguage = comicTypeLanguage(badges?.selectFirst("span[type]")?.text()),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("#syn_bod"), keepNewlines = true)
+                .build(),
+            genres = badges?.select("span[type], a[rel=tag]")?.map { it.text() }.orEmpty(),
+            externalLinks = listOf(SManga.ExternalLink("Raw Oficial", document.selectFirst(".raw-link-secret")?.text())),
+            extraInfo = listOf(SManga.ExtraInfo("Año", document.selectFirst("#trelease")?.text())),
+        )
     }
 
     // The summary feed lists the chapters without their pages (85 KB instead of 2.4 MB for 44 chapters)
