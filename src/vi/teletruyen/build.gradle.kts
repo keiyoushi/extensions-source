@@ -6,6 +6,7 @@ plugins {
 
 keiyoushi {
     name = "TeleTruyen"
+    theme = "vivicomi"
     versionCode = 2
     contentWarning = ContentWarning.MIXED
 
@@ -14,9 +15,5 @@ keiyoushi {
         baseUrl {
             custom("https://teletruyen.com")
         }
-    }
-
-    deeplink {
-        path("/.*")
     }
 }
