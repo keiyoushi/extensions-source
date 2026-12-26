@@ -11,6 +11,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -33,12 +34,11 @@ abstract class HeyToon : KeiSource() {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
 
         val entries = document.select("section[class*=slider]:has(h2:matches((?i)popular|trending)) a").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                title = element.text()
-                thumbnailUrl = element.selectFirst("img[alt!=badge]")
-                    ?.absUrl("data-src")
-            }
+            SManga(
+                url = element.absUrl("href").toHttpUrl().encodedPath,
+                title = element.text(),
+                thumbnailUrl = element.selectFirst("img[alt!=badge]")?.absUrl("data-src"),
+            )
         }
 
         return MangasPage(entries, hasNextPage = true)
@@ -73,13 +73,12 @@ abstract class HeyToon : KeiSource() {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
         val entries = document.select("div[class*=comicItem] a").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                with(element.selectFirst("img[alt!=badge]")!!) {
-                    title = attr("title")
-                    thumbnailUrl = absUrl("data-src")
-                }
-            }
+            val cover = element.selectFirst("img[alt!=badge]")!!
+            SManga(
+                url = element.absUrl("href").toHttpUrl().encodedPath,
+                title = cover.attr("title"),
+                thumbnailUrl = cover.absUrl("data-src"),
+            )
         }
 
         val hasNextPage = document.selectFirst(".wp-pagenavi .nextpostslink") != null
@@ -99,11 +98,11 @@ abstract class HeyToon : KeiSource() {
         val data = client.get(url, ajaxHeaders, Fetch.XHR).parseAs<List<Comic>>()
 
         val entries = data.map { comic ->
-            SManga.create().apply {
-                setUrlWithoutDomain(comic.url)
-                title = comic.title
-                thumbnailUrl = comic.cover
-            }
+            SManga(
+                url = baseUrl.toHttpUrl().resolve(comic.url)!!.encodedPath,
+                title = comic.title,
+                thumbnailUrl = comic.cover,
+            )
         }
 
         return MangasPage(entries, hasNextPage = false)
@@ -113,7 +112,7 @@ abstract class HeyToon : KeiSource() {
     class Comic(
         @SerialName("linkComic") val url: String,
         val title: String,
-        @SerialName("raw_thumb") val cover: String? = null,
+        @SerialName("raw_thumb") val cover: String?,
     )
 
     override suspend fun getMangaUpdate(
@@ -124,28 +123,28 @@ abstract class HeyToon : KeiSource() {
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
-        val details = SManga.create().apply {
-            title = document.selectFirst("#titleSubWrapper h1.titCon")!!.text()
-            description = document.selectFirst("#modal_detail .cont_area p")?.text()
-            genres = document.select("#modal_detail a[href*=genres]").eachText()
-            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
-            status = with(document.select(".badgeArea span").eachText()) {
-                if (contains("Up")) {
-                    SManga.Status.ONGOING
-                } else if (contains("Completed")) {
-                    SManga.Status.COMPLETED
-                } else {
-                    SManga.Status.UNKNOWN
-                }
-            }
-        }
+        val badges = document.select(".badgeArea span").eachText()
+        val details = SManga(
+            url = manga.url,
+            title = document.selectFirst("#titleSubWrapper h1.titCon")!!.text(),
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content"),
+            status = when {
+                "Up" in badges -> SManga.Status.ONGOING
+                "Completed" in badges -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("#modal_detail .cont_area p"))
+                .build(),
+            genres = document.select("#modal_detail a[href*=genres]").eachText(),
+        )
 
         val chapterList = document.select(".episodeListConPC a#episodeItemCon").map {
-            SChapter.create().apply {
-                setUrlWithoutDomain(it.absUrl("href"))
-                name = it.selectFirst(".comicInfo p.episodeStitle")!!.text()
-                dateUpload = dateFormat.tryParseDate(it.selectFirst(".comicInfo .episodeDate")?.text())
-            }
+            SChapter(
+                url = it.absUrl("href").toHttpUrl().encodedPath,
+                name = it.selectFirst(".comicInfo p.episodeStitle")!!.text().removeSuffix(" - read"),
+                dateUpload = dateFormat.tryParseDate(it.selectFirst(".comicInfo .episodeDate")?.text()),
+            )
         }.asReversed()
 
         return SMangaUpdate(details, chapterList)
