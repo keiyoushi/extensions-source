@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import keiyoushi.source.model.Page
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.md5
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
@@ -18,16 +19,15 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.File
-import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 /**
  * Reads chapters that are PDF files, drawing their pages as JPEG images.
  *
- * A file is downloaded once to the app's cache, and stays there until an hour after its last use. The address of a
- * page is the address of its file with the page's index as the fragment, which is never sent: added to the client as
- * an interceptor, the reader answers such a request with the page.
+ * A file is downloaded once to the app's cache, and stays there until an hour after its last use. Mihon keeps the page
+ * list of a chapter longer, so a file that is gone when the chapter is opened again is downloaded again. Requests for
+ * the pages are never sent: added to the client as an interceptor, the reader answers them.
  *
  * ```kotlin
  * private val pdfReader = PdfReader("mysource_pdf") { url -> client.get(url, Fetch.XHR, NO_STORE) }
@@ -58,15 +58,13 @@ class PdfReader(
     /** Returns the pages of the PDF at [url]. Their images need [getImageUrl]. */
     suspend fun getPageList(url: HttpUrl): List<Page> {
         val pageCount = getFile(url).openPdf { it.pageCount }
-        return List(pageCount) { Page(it, url = url.newBuilder().fragment(it.toString()).build().toString()) }
+        val pageUrl = HttpUrl.Builder().scheme("https").host(HOST).addQueryParameter(FILE, url.toString())
+        return List(pageCount) { Page(it, url = pageUrl.fragment(it.toString()).build().toString()) }
     }
 
-    /**
-     * Returns the image address of a [page] from [getPageList]. Mihon keeps a chapter's page list, so the file may be
-     * gone when the chapter is opened again: it is downloaded again here.
-     */
+    /** Returns the image address of a [page] from [getPageList], once its file is there. */
     suspend fun getImageUrl(page: Page): String {
-        getFile(page.url.toHttpUrl())
+        getFile(page.url.toHttpUrl().fileUrl())
         return page.url
     }
 
@@ -74,9 +72,8 @@ class PdfReader(
         val request = chain.request()
         val index = request.url.fragment?.toIntOrNull() ?: return chain.proceed(request)
 
-        // getImageUrl downloaded the file: it's only gone for a page whose address Mihon kept, but not its image
-        val file = cachedFile(request.url).takeIf { it.exists() } ?: throw IOException("Open the chapter again to download it")
-        file.markUsed()
+        // Mihon keeps the image address of a page it has shown, and doesn't ask getImageUrl for it again
+        val file = runBlocking { getFile(request.url.fileUrl()) }
         return Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
@@ -90,7 +87,7 @@ class PdfReader(
         val file = cachedFile(url)
         if (!file.exists()) {
             downloadLock.withLock {
-                if (!file.exists()) downloadTo(file, url.withoutFragment())
+                if (!file.exists()) downloadTo(file, url)
             }
         }
         file.markUsed()
@@ -112,9 +109,10 @@ class PdfReader(
         part.renameTo(file)
     }
 
-    private fun cachedFile(url: HttpUrl) = File(cache, "${url.withoutFragment().toString().md5().toHexString()}.pdf")
+    private fun cachedFile(url: HttpUrl) = File(cache, "${url.toString().md5().toHexString()}.pdf")
 
-    private fun HttpUrl.withoutFragment() = newBuilder().fragment(null).build()
+    // Page lists from before this library have the address of the file itself
+    private fun HttpUrl.fileUrl() = queryParameter(FILE)?.toHttpUrl() ?: newBuilder().fragment(null).build()
 
     private fun File.markUsed() = setLastModified(Clock.System.now().toEpochMilliseconds())
 
@@ -133,6 +131,10 @@ class PdfReader(
     }
 
     private companion object {
+        // Not the host of the file: the client sends five requests at a time to a host, and pages waiting for the file
+        // would hold back its download
+        const val HOST = "keiyoushi-lib-pdf"
+        const val FILE = "file"
         val LIFETIME = 1.hours
         val JPEG = "image/jpeg".toMediaType()
     }
