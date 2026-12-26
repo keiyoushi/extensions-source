@@ -10,7 +10,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -139,7 +138,7 @@ abstract class MCCMSWeb : KeiSource() {
         val element = document.selectFirst(Evaluator.Class("de-info__box"))!!
         val info = element.selectFirst(Evaluator.Class("comic-status"))
         return SManga(
-            url = getUrlWithoutDomain(document.location()).removePathPrefix(),
+            url = document.location().toHttpUrl().encodedPath.removePathPrefix(),
             title = element.selectFirst(Evaluator.Class("comic-title"))!!.ownText(),
             thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("src"),
             author = element.selectFirst(Evaluator.Class("name"))?.textOrNull(),
