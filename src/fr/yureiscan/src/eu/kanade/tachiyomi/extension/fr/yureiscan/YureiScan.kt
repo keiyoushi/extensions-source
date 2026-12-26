@@ -20,6 +20,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -28,11 +29,11 @@ abstract class YureiScan : KeiSource() {
 
     // The series page lists every series at once
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val mangas = client.get("$baseUrl/manga_list.php", Fetch.DOCUMENT).asJsoup()
+        val mangas = client.get("$baseUrl/manga_list", Fetch.DOCUMENT).asJsoup()
             .select("a.manga-card")
             .map { card ->
                 SManga.create().apply {
-                    setUrlWithoutDomain(card.absUrl("href"))
+                    url = card.mangaUrl()
                     title = card.selectFirst("h2")!!.text()
                     thumbnailUrl = card.selectFirst("img")?.absUrl("src")
                 }
@@ -46,7 +47,7 @@ abstract class YureiScan : KeiSource() {
             .select("a.sortie-item")
             .map { release ->
                 SManga.create().apply {
-                    url = "/manga.php?id=" + release.absUrl("href").toHttpUrl().queryParameter("id")!!
+                    url = release.mangaUrl()
                     title = release.selectFirst(".sortie-title")!!.text()
                     thumbnailUrl = release.selectFirst("img")?.absUrl("src")
                 }
@@ -55,8 +56,11 @@ abstract class YureiScan : KeiSource() {
         return MangasPage(mangas, false)
     }
 
+    // The site dropped ".php" from its links: series keep the url they are saved with
+    private fun Element.mangaUrl() = "/manga.php?id=" + absUrl("href").toHttpUrl().queryParameter("id")!!
+
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = "$baseUrl/search.php".toHttpUrl().newBuilder()
+        val url = "$baseUrl/search".toHttpUrl().newBuilder()
             .addQueryParameter("q", query.trim())
             // Adult series only come with this flag, which the site sets once the visitor confirms their age
             .addQueryParameter("adult", "1")
