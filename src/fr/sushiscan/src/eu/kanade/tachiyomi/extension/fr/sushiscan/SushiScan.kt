@@ -4,8 +4,11 @@ import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.json.JsonElement
 import okhttp3.OkHttpClient
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -16,7 +19,17 @@ abstract class SushiScan : MangaThemesia() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2, 1.seconds)
 
     override val seriesAuthorSelector = ".infotable tr:contains(Auteur) td:last-child"
+    override val seriesArtistSelector = ".infotable tr:contains(Dessinateur) td:last-child"
     override val seriesStatusSelector = ".infotable tr:contains(Statut) td:last-child"
+
+    override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
+        extraInfo = document.select(".infotable tr:contains(Année), .infotable tr:contains(Prépublication)")
+            .map { SManga.ExtraInfo(it.child(0).text(), it.child(1).text()) }
+    }
+
+    override fun chapterFromElement(element: Element) = super.chapterFromElement(element).apply {
+        volume = name.substringAfter("Volume ", "").toIntOrNull()
+    }
 
     override val statusOptions = arrayOf(
         "Tout" to "",
