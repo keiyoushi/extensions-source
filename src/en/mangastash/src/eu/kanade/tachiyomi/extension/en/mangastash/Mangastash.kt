@@ -17,7 +17,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -150,7 +149,7 @@ abstract class Mangastash :
     private fun List<String>.toStatus() = firstNotNullOfOrNull { STATUSES[it.lowercase()] } ?: SManga.Status.UNKNOWN
 
     private fun Element.toSChapter() = SChapter(
-        url = getUrlWithoutDomain(absUrl("href")),
+        url = absUrl("href").toHttpUrl().encodedPath,
         name = listOfNotNull(selectFirst(".chapter-num")!!.text(), selectFirst(".chapter-title")?.textOrNull()).joinToString(" - "),
         number = attrOrNull("data-num")?.toDoubleOrNull() ?: Double.NaN,
     )
