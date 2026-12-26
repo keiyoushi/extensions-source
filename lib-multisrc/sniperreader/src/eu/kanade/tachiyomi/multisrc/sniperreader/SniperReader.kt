@@ -9,7 +9,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -54,7 +53,7 @@ abstract class SniperReader : KeiSource() {
     }
 
     private fun Element.toSManga() = SManga(
-        url = getUrlWithoutDomain(selectFirst("a")!!.absUrl("href")),
+        url = selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath,
         title = selectFirst("h3, strong")!!.text(),
         thumbnailUrl = selectFirst("img")?.largestCopy(),
     )
@@ -130,7 +129,7 @@ abstract class SniperReader : KeiSource() {
     private fun Document.toSChapters() = select("a[data-sr-chapter]").map { chapter ->
         val name = chapter.selectFirst("strong")!!.text()
         SChapter(
-            url = getUrlWithoutDomain(chapter.absUrl("href")),
+            url = chapter.absUrl("href").toHttpUrl().encodedPath,
             name = name,
             number = NUMBER_REGEX.find(name)?.value?.replace(',', '.')?.toDouble() ?: Double.NaN,
             dateUpload = DATE_FORMAT.tryParseDate(chapter.selectFirst("time")?.text(), ISTANBUL),
