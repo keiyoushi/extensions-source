@@ -9,7 +9,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -22,6 +21,7 @@ import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.ZoneId
@@ -61,7 +61,7 @@ abstract class FastScan : KeiSource() {
     protected fun Element.toSManga(): SManga {
         val link = selectFirst(".book_name a")!!
         return SManga(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             title = link.text(),
             thumbnailUrl = selectFirst("img")?.imageUrl(),
         )
@@ -76,7 +76,7 @@ abstract class FastScan : KeiSource() {
             listOf(url.encodedPath)
         } else {
             // A chapter doesn't always have the slug of its series, but its breadcrumb does
-            client.get(url, Fetch.DOCUMENT).asJsoup().select(".breadcrumb a").map { getUrlWithoutDomain(it.absUrl("href")) }
+            client.get(url, Fetch.DOCUMENT).asJsoup().select(".breadcrumb a").mapNotNull { it.absUrl("href").toHttpUrlOrNull()?.encodedPath }
         }
         val path = paths.firstOrNull { SERIES_PATH_REGEX.matches(it) } ?: return null
         return getMangaUpdate(SManga(url = path, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
@@ -127,7 +127,7 @@ abstract class FastScan : KeiSource() {
     private fun parseChapterList(document: Document): List<SChapter> = document.select(".list_chapter .works-chapter-item").map { element ->
         val link = element.selectFirst(".name-chap a")!!
         SChapter(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             name = link.text(),
             dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst(".time-chap")?.text(), DATE_ZONE),
         )
