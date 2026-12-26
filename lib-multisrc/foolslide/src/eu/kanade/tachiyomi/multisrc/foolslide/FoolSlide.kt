@@ -149,7 +149,9 @@ abstract class FoolSlide :
 
     protected val adultHeaders: Headers get() = headersBuilder().add("Adult", "true").build()
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor { chain ->
+    override fun OkHttpClient.Builder.configureClient() = sendAdultForm()
+
+    protected fun OkHttpClient.Builder.sendAdultForm(): OkHttpClient.Builder = addInterceptor { chain ->
         val request = chain.request()
         if (request.header("Adult") == "true") {
             val newRequest = if (allowAdult) {
