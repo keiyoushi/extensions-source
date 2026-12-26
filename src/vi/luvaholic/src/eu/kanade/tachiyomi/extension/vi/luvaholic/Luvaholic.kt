@@ -148,6 +148,7 @@ abstract class Luvaholic : KeiSource() {
             .description(document.selectFirst("main h3:contains(Tóm tắt nội dung) + div"))
             .build(),
         genres = document.select("main a.badge[href*=\"/category/\"]").map { it.text() },
+        rating = document.rating(),
         stats = SManga.Stats(views = document.info("Lượt xem")?.parseCount()),
     )
 
@@ -155,11 +156,17 @@ abstract class Luvaholic : KeiSource() {
         ?.selectFirst("a, strong")
         ?.text()
 
+    private fun Document.rating(): SManga.Rating? {
+        // Without votes the site shows a rating of 0
+        val votes = selectFirst(".rating-count")?.text()?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+        return SManga.Rating.of(selectFirst(".td-rating-box")?.attr("data-score")?.toDoubleOrNull(), 5, votes)
+    }
+
     private fun parseStatus(value: String): SManga.Status = when {
         value.contains("Hoàn thành", true) -> SManga.Status.COMPLETED
-        value.contains("Đang cập nhật", true) -> SManga.Status.ONGOING
+        value.contains("Đang", true) -> SManga.Status.ONGOING
         value.contains("Tạm", true) -> SManga.Status.ON_HIATUS
-        value.contains("Drop", true) -> SManga.Status.DROPPED
+        value.contains("Drop", true) || value.contains("ngừng", true) -> SManga.Status.DROPPED
         value.contains("Hủy", true) -> SManga.Status.CANCELLED
         else -> SManga.Status.UNKNOWN
     }
