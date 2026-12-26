@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.tr.merlinshoujo
+package eu.kanade.tachiyomi.multisrc.sniperreader
 
 import eu.kanade.tachiyomi.source.model.Filter
 import okhttp3.HttpUrl
