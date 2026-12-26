@@ -18,6 +18,7 @@ const val CHAPTER_OFFICIAL_MEMO = "official"
 const val CHAPTER_GROUP_ID_MEMO = "groupId"
 const val CHAPTER_LIST_DEDUPLICATED_MEMO = "chapterListDeduplicated"
 const val CHAPTER_LIST_BLOCKED_GROUPS_MEMO = "chapterListBlacklist"
+const val CHAPTER_LIST_GROUP_ORDER_MEMO = "chapterListGroupOrder"
 const val CHAPTER_DATA_VERSION_MEMO = "chapterDataVersion"
 
 @Serializable

@@ -29,6 +29,7 @@ import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
+import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -324,9 +325,11 @@ abstract class Comix :
         val blockedGroups = preferences.blockedGroups()
         val blockedGroupsSignature = blockedGroups.sorted().joinToString(",")
         val listMemo = chapters.firstOrNull()?.memo?.takeIf { CHAPTER_LIST_DEDUPLICATED_MEMO in it } ?: manga.memo
+        val knownGroupOrder = listMemo[CHAPTER_LIST_GROUP_ORDER_MEMO]?.parseAs<List<Int>>()
         val fetchUntilKnown = listMemo[CHAPTER_LIST_DEDUPLICATED_MEMO]?.booleanOrNull == deduplicateChapters &&
             listMemo[CHAPTER_LIST_BLOCKED_GROUPS_MEMO]?.string == blockedGroupsSignature &&
-            listMemo[CHAPTER_DATA_VERSION_MEMO]?.int == CHAPTER_DATA_VERSION
+            listMemo[CHAPTER_DATA_VERSION_MEMO]?.int == CHAPTER_DATA_VERSION &&
+            (!deduplicateChapters || knownGroupOrder != null)
         val knownIds = if (fetchUntilKnown) chapters.mapNotNull { it.chapterId() }.toSet() else emptySet()
 
         val knownDates = chapters.mapNotNull { chapter ->
@@ -336,13 +339,20 @@ abstract class Comix :
             chapter.chapterId()?.let(knownDates::get)?.let { chapter.dateUpload = it }
         }
         val candidates = if (fetchUntilKnown) fetched + chapters else fetched
-        return selectChapters(candidates, deduplicateChapters, blockedGroups).also { selected ->
+        // A refresh doesn't read the whole list, so it keeps the order of the last full one
+        val groupOrder = when {
+            !deduplicateChapters -> null
+            fetchUntilKnown -> knownGroupOrder
+            else -> groupsBySize(fetched)
+        }
+        return selectChapters(candidates, groupOrder, blockedGroups).also { selected ->
             selected.firstOrNull()?.apply {
                 memo = buildJsonObject {
                     memo.forEach { (key, value) -> put(key, value) }
                     put(CHAPTER_LIST_DEDUPLICATED_MEMO, deduplicateChapters)
                     put(CHAPTER_LIST_BLOCKED_GROUPS_MEMO, blockedGroupsSignature)
                     put(CHAPTER_DATA_VERSION_MEMO, CHAPTER_DATA_VERSION)
+                    groupOrder?.let { put(CHAPTER_LIST_GROUP_ORDER_MEMO, it.toJsonElement()) }
                 }
             }
         }
@@ -408,7 +418,7 @@ abstract class Comix :
 
     private fun selectChapters(
         allChapters: List<SChapter>,
-        shouldDeduplicate: Boolean,
+        groupOrder: List<Int>?,
         blockedGroups: Set<String>,
     ): List<SChapter> {
         val uniqueChapters = allChapters.distinctBy(SChapter::url)
@@ -421,47 +431,28 @@ abstract class Comix :
             }
         }
 
-        val finalChapters = if (shouldDeduplicate) {
-            val chapterMap = LinkedHashMap<Double, SChapter>()
-            deduplicateChapters(chapterMap, filteredChapters)
-            chapterMap.values.toList()
-        } else {
-            filteredChapters
-        }
+        val finalChapters = if (groupOrder != null) deduplicateChapters(filteredChapters, groupOrder) else filteredChapters
 
         return finalChapters.sortedByDescending { it.number!! }
     }
 
-    private fun deduplicateChapters(
-        chapterMap: LinkedHashMap<Double, SChapter>,
-        items: List<SChapter>,
-    ) {
-        for (ch in items) {
-            val key = ch.number!!
-            val current = chapterMap[key]
-            if (current == null) {
-                chapterMap[key] = ch
-            } else {
-                val newIsOfficial = ch.isOfficial()
-                val currentIsOfficial = current.isOfficial()
-                val newIsOfficialGroup = ch.groupId() == OFFICIAL_GROUP_ID
-                val currentIsOfficialGroup = current.groupId() == OFFICIAL_GROUP_ID
-
-                val better = when {
-                    newIsOfficial && !currentIsOfficial -> true
-                    !newIsOfficial && currentIsOfficial -> false
-                    newIsOfficialGroup && !currentIsOfficialGroup -> true
-                    !newIsOfficialGroup && currentIsOfficialGroup -> false
-                    else -> when {
-                        ch.votes() > current.votes() -> true
-                        ch.votes() < current.votes() -> false
-                        else -> (ch.chapterId() ?: 0) > (current.chapterId() ?: 0)
-                    }
-                }
-                if (better) chapterMap[key] = ch
-            }
-        }
+    private fun deduplicateChapters(chapters: List<SChapter>, groupOrder: List<Int>): List<SChapter> {
+        val preference = compareBy<SChapter>(
+            { it.isOfficial() },
+            { it.groupId() == OFFICIAL_GROUP_ID },
+            { groupOrder.indexOf(it.groupId()) },
+            { it.votes() },
+            { it.chapterId() ?: 0 },
+        )
+        return chapters.groupBy { it.number!! }.values.map { it.maxWith(preference) }
     }
+
+    // From the group with the fewest chapters of the series to the one with the most
+    private fun groupsBySize(chapters: List<SChapter>): List<Int> = chapters.filter { it.groupId() != null }
+        .groupBy { it.groupId()!! }
+        .entries
+        .sortedWith(compareBy({ group -> group.value.distinctBy { it.number }.size }, { group -> group.value.sumOf { it.votes() } }))
+        .map { it.key }
 
     private fun SChapter.votes(): Int = memo[CHAPTER_VOTES_MEMO]?.int ?: 0
 
@@ -518,7 +509,7 @@ abstract class Comix :
             key = DEDUPLICATE_CHAPTERS
             title = "Deduplicate Chapters"
             summary = "Remove duplicate chapters from the chapter list.\n" +
-                "Official chapters (Comix-marked) are preferred, followed by the highest-voted or most recent."
+                "Official chapters (Comix-marked) are preferred, followed by the group with the most chapters of the series."
             setDefaultValue(false)
         }.let(screen::addPreference)
 
