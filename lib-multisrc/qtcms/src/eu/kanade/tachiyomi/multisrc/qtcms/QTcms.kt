@@ -11,7 +11,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -61,7 +60,7 @@ abstract class QTcms : KeiSource() {
         val mangas = cards.map {
             val link = it.selectFirst("a.title")!!
             SManga(
-                url = getUrlWithoutDomain(link.absUrl("href")),
+                url = link.absUrl("href").toHttpUrl().encodedPath,
                 title = link.text(),
                 thumbnailUrl = it.selectFirst("img")?.coverUrl(),
             )
@@ -122,7 +121,7 @@ abstract class QTcms : KeiSource() {
         val volume = VOLUME_REGEX.find(name)?.groupValues?.get(1)?.toInt()
         val number = NUMBER_REGEX.find(name)?.groupValues?.get(1)?.toDouble()
         return SChapter(
-            url = getUrlWithoutDomain(absUrl("href")),
+            url = absUrl("href").toHttpUrl().encodedPath,
             name = name,
             volume = volume,
             number = when {

@@ -4,9 +4,9 @@ import eu.kanade.tachiyomi.multisrc.qtcms.QTcms
 import keiyoushi.annotation.Source
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.SManga
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.attrOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 
 @Source
@@ -24,7 +24,7 @@ abstract class Mh160 : QTcms() {
         val mangas = document.select("ul.mh-search-list > li").mapNotNull {
             val link = it.selectFirst(".mh-works-title h4 a") ?: return@mapNotNull null
             SManga(
-                url = getUrlWithoutDomain(link.absUrl("href")),
+                url = link.absUrl("href").toHttpUrl().encodedPath,
                 title = link.text(),
                 thumbnailUrl = it.selectFirst(".mh-nlook-w img")?.coverUrl(),
             )
@@ -35,7 +35,7 @@ abstract class Mh160 : QTcms() {
     override fun parseCategory(document: Document): MangasPage {
         val mangas = document.select("#listbody li").map {
             SManga(
-                url = getUrlWithoutDomain(it.selectFirst("a.ImgA")!!.absUrl("href")),
+                url = it.selectFirst("a.ImgA")!!.absUrl("href").toHttpUrl().encodedPath,
                 title = it.selectFirst("a.txtA")!!.text(),
                 thumbnailUrl = it.selectFirst("img")?.coverUrl(),
             )

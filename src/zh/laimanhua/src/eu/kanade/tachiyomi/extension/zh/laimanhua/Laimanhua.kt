@@ -4,8 +4,8 @@ import eu.kanade.tachiyomi.multisrc.qtcms.QTcms
 import keiyoushi.annotation.Source
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.SManga
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
@@ -29,7 +29,7 @@ abstract class Laimanhua : QTcms() {
         val link = selectFirst("a.pic")!!
         val cover = link.selectFirst("img")!!
         return SManga(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             title = cover.attr("alt"),
             thumbnailUrl = cover.coverUrl(),
         )
