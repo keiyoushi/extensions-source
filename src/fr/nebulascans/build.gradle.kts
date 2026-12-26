@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Nebula Scans"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "fr"
-        baseUrl = "https://www.nebula-scans.kdns.fr"
+        baseUrl = "https://nebula-scans.com"
     }
 
     deeplink {
