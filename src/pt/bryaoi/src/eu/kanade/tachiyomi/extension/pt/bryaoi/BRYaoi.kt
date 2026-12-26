@@ -30,9 +30,11 @@ abstract class BRYaoi : KeiSource() {
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/yaoi/page/$page".toHttpUrl().newBuilder()
             .addQueryParameter("s", query)
+            .addQueryParameter("cat", "-$NOVEL_CATEGORY")
             .build()
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select(".listagem .item a").map { element ->
+        // Novels are text, and the site forgets a few of them in their category
+        val mangas = document.select(".listagem .item a").filterNot { "(Novel)" in it.text() }.map { element ->
             SManga.create().apply {
                 title = element.selectFirst("h2")!!.text()
                 thumbnailUrl = element.selectFirst("img")?.absUrl("src")
@@ -79,5 +81,9 @@ abstract class BRYaoi : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup().select("#images_all img").mapIndexed { index, element ->
         Page(index, imageUrl = element.absUrl("src"))
+    }
+
+    companion object {
+        private const val NOVEL_CATEGORY = 15
     }
 }
