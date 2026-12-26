@@ -10,7 +10,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -51,7 +50,7 @@ abstract class SpiderScans : KeiSource() {
     }
 
     private fun mangaFromElement(link: Element) = SManga(
-        url = getUrlWithoutDomain(link.absUrl("href")),
+        url = link.absUrl("href").toHttpUrl().pathSegments.joinToString("/", "/"),
         title = link.selectFirst(".manga-card-title")!!.text(),
         thumbnailUrl = link.selectFirst(".manga-card-img")?.absUrl("src"),
     )
