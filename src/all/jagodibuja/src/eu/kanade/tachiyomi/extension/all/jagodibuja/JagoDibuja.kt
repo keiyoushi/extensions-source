@@ -117,12 +117,19 @@ abstract class JagoDibuja : KeiSource() {
         return client.get(url, Fetch.XHR)
     }
 
-    private fun Element.largestImage(): String = attr("srcset").split(",")
-        .map { it.trim().split(" ") }
-        .filter { it.size == 2 }
-        .maxByOrNull { it[1].removeSuffix("w").toIntOrNull() ?: 0 }
-        ?.let { baseUrl.toHttpUrl().resolve(it[0])!!.toString() }
-        ?: absUrl("src")
+    private fun Element.largestImage(): String {
+        val srcset = attr("srcset")
+        // An image can link to a bigger one than its srcset lists
+        closest("a[href~=(?i)\\.(jpe?g|png|webp)$]")?.absUrl("href")
+            ?.takeIf { it.substringAfterLast('/') !in srcset }
+            ?.let { return it }
+        return srcset.split(",")
+            .map { it.trim().split(" ") }
+            .filter { it.size == 2 }
+            .maxByOrNull { it[1].removeSuffix("w").toIntOrNull() ?: 0 }
+            ?.let { baseUrl.toHttpUrl().resolve(it[0])!!.toString() }
+            ?: absUrl("src")
+    }
 
     private val comics: List<Comic>
         get() = when (lang) {
