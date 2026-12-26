@@ -133,9 +133,8 @@ abstract class HentaiVNReal : KeiSource() {
 
         val mangaPath = "/truyen/${url.pathSegments.getOrNull(1) ?: return null}"
 
-        val manga = SManga(url = mangaPath, title = "")
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
-            .apply { initialized = true }
+        val document = client.get("$baseUrl$mangaPath", Fetch.DOCUMENT).asJsoup()
+        return mangaDetailsParse(document, mangaPath).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -151,7 +150,7 @@ abstract class HentaiVNReal : KeiSource() {
         }
         return SMangaUpdate(
             manga = {
-                if (fetchDetails && document != null) mangaDetailsParse(document, manga) else manga
+                if (fetchDetails && document != null) mangaDetailsParse(document, manga.url) else manga
             },
             chapters = {
                 if (fetchChapters && document != null) {
@@ -170,7 +169,7 @@ abstract class HentaiVNReal : KeiSource() {
         .orEmpty()
         .distinct()
 
-    private fun mangaDetailsParse(document: Document, manga: SManga): SManga {
+    private fun mangaDetailsParse(document: Document, url: String): SManga {
         val info = document.selectFirst(".page-info") ?: document
         val title = info.selectFirst("h1")!!.text()
         val genres = info.select("p:has(.info:contains(Thể Loại)) a.tag")
@@ -187,7 +186,7 @@ abstract class HentaiVNReal : KeiSource() {
             ?.text()
             ?.lowercase()
         return SManga(
-            url = manga.url,
+            url = url,
             title = title,
             altTitles = listOfNotNull(otherNames),
             thumbnailUrl = document.selectFirst(".page-ava img")?.let(::imageElement),
