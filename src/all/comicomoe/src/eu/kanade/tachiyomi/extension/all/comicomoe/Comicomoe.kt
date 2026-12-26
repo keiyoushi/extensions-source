@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -120,8 +121,7 @@ abstract class Comicomoe :
             }
             else -> null
         } ?: return null
-        val manga = SManga.create().apply { this.url = mangaId }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = mangaId, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -135,7 +135,16 @@ abstract class Comicomoe :
     )
 
     private suspend fun mangaDetails(manga: SManga): SManga = coroutineScope {
-        val metadata = async { client.get(mangaApi(manga.url).addPathSegment("metadata").build(), Fetch.XHR).parseAs<MetadataDto>() }
+        val metadata = async {
+            val response = client.get(mangaApi(manga.url).addPathSegment("metadata").build(), Fetch.XHR)
+            // 204 when no provider knows the title
+            if (response.code == 204) {
+                response.close()
+                null
+            } else {
+                response.parseAs<MetadataDto>()
+            }
+        }
         val details = client.get(mangaApi(manga.url).build(), Fetch.XHR).parseAs<MangaDto>()
         details.toSManga(baseUrl, metadata.await())
     }
@@ -186,10 +195,37 @@ abstract class Comicomoe :
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val access = client.call(accessRequest(chapter.url)).parseAs<AccessDto>()
-        val session = client.call(openRequest(chapter.url, access.token, null)).parseAs<SessionDto>()
+        val token = client.call(accessRequest(chapter.url)).parseAs<AccessDto>().token
+        val session = try {
+            client.call(openRequest(chapter.url, token, null)).parseAs<SessionDto>()
+        } catch (_: HttpException) {
+            return getAtsuPageList(chapter.url, token)
+        }
         sessions.put(chapter.url, session)
         return session.pages.indices.map { index -> Page(index, imageUrl = session.imageUrl(chapter.url, index)) }
+    }
+
+    // When the site can't proxy a chapter, its reader asks the provider itself, and Atsu is the only one it can ask
+    private suspend fun getAtsuPageList(chapterId: String, token: String): List<Page> {
+        val sources = client.call(openRequest(chapterId, token, null, "direct")).parseAs<DirectDto>().browserSources
+        val (atsuMangaId, atsuChapterId) = sources.first { it.readerSourceId == "atsu" }.externalChapterId.split(':')
+        val url = "https://atsu.moe/api/read/chapter".toHttpUrl().newBuilder()
+            .addQueryParameter("mangaId", atsuMangaId)
+            .addQueryParameter("chapterId", atsuChapterId)
+            .build()
+        return client.get(url, Fetch.XHR).parseAs<AtsuDto>().readChapter.pages
+            .sortedBy { it.number }
+            .mapIndexed { index, page -> Page(index, imageUrl = ATSU_CDN.resolve(page.image)!!.toString()) }
+    }
+
+    // Atsu's image server refuses requests coming from another site
+    override fun getImageRequest(page: Page): Request {
+        val request = super.getImageRequest(page)
+        return if (request.url.host == ATSU_CDN.host) {
+            request.newBuilder().fetch(Fetch.IMAGE.from("https://atsu.moe/")).build()
+        } else {
+            request
+        }
     }
 
     // Page urls carry "<chapter id>|<provider>|<CuuTruyen drmData>" in the fragment
@@ -272,11 +308,11 @@ abstract class Comicomoe :
         .fetch(Fetch.XHR)
         .build()
 
-    private fun openRequest(chapterId: String, token: String, readerSourceId: String?) = Request.Builder()
+    private fun openRequest(chapterId: String, token: String, readerSourceId: String?, proxyMethod: String = "all") = Request.Builder()
         .url(apiUrl.addPathSegments("reader/chapters").addPathSegment(chapterId).addPathSegment("open").addQueryParameter("d", token).build())
         .headers(headers)
-        // "all": the site proxies every provider's pages
-        .post(OpenBodyDto("all", readerSourceId).toJsonRequestBody())
+        // "all": the site proxies every provider's pages; "direct": it only says where they are
+        .post(OpenBodyDto(proxyMethod, readerSourceId).toJsonRequestBody())
         .fetch(Fetch.XHR.from(chapterUrl(chapterId)))
         .build()
 
@@ -321,6 +357,7 @@ abstract class Comicomoe :
         private const val CHAPTER_PAGE_SIZE = 100
 
         private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
+        private val ATSU_CDN = "https://cdn.atsu.moe/static/".toHttpUrl()
 
         // The API refuses offset + limit above this
         private const val MAX_RESULTS = 10000
