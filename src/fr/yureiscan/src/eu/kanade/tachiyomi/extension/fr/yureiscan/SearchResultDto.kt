@@ -8,11 +8,7 @@ import kotlinx.serialization.Serializable
 class SearchResultDto(
     private val id: Int,
     private val title: String,
-    @SerialName("cover_image") private val coverImage: String? = null,
+    @SerialName("cover_image") private val coverImage: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = "/manga.php?id=$id"
-        title = this@SearchResultDto.title
-        thumbnailUrl = coverImage
-    }
+    fun toSManga() = SManga(url = "/manga.php?id=$id", title = title, thumbnailUrl = coverImage)
 }
