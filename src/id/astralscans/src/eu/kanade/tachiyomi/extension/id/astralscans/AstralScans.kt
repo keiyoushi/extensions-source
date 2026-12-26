@@ -4,12 +4,16 @@ import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.tryParseDate
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
@@ -31,59 +35,65 @@ abstract class AstralScans : MangaThemesia() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) getMangaDetails(manga) else manga },
-        chapters = { if (fetchChapters) getChapterList(manga) else chapters },
-    )
+    ): SMangaUpdate {
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        return SMangaUpdate(
+            manga = { if (fetchDetails) mangaDetailsParse(document) else manga },
+            chapters = { if (fetchChapters) getChapterList(document) else chapters },
+        )
+    }
 
-    private suspend fun getChapterList(manga: SManga): List<SChapter> {
+    private suspend fun getChapterList(document: Document): List<SChapter> {
+        val wrap = document.selectFirst("#reader-area-wrap")!!
+        val token = wrap.attr("data-k1").reversed() + wrap.attr("data-k2").reversed()
+
         val body = FormBody.Builder()
-            .add("v8_req", "get_list")
+            .add("v9_req", "fetch_v9")
+            .add("v9_token", token)
             .build()
 
         val headers = headersBuilder()
-            .add("X-V8-Key", "astral")
+            .add("X-V9-Sig", "ok")
             .build()
 
         val response = client.post(
-            getMangaUrl(manga),
+            document.location(),
             headers,
-            Fetch.XHR.from(getMangaUrl(manga)),
+            Fetch.XHR.from(document.location()),
             body,
         )
 
-        val responseText = response.body.string()
-        return if (responseText.startsWith("V8_")) {
-            parseChapters(responseText)
-        } else {
-            super.chapterListParse(responseText.asJsoup(baseUrl))
+        return parseChapters(response.body.string(), token)
+    }
+
+    private fun parseChapters(responseText: String, token: String): List<SChapter> {
+        val raw = Base64.decode(responseText.removePrefix("V9X_"), Base64.DEFAULT)
+        val tokenBytes = token.toByteArray(Charsets.US_ASCII)
+        val xored = ByteArray(raw.size) { (raw[it].toInt() xor tokenBytes[it % tokenBytes.size].toInt()).toByte() }
+        val payload = Base64.decode(xored, Base64.DEFAULT).decodeToString()
+        val (html, attribute) = payload.split("|||")
+
+        val document = html.asJsoup(baseUrl)
+        val orderMap = document.selectFirst("style")!!.data()
+            .let { css -> orderRegex.findAll(css).associate { it.groupValues[1] to it.groupValues[2].toInt() } }
+
+        return document.select("[$attribute]").map { element ->
+            val chapterUrl = Base64.decode(element.attr(attribute), Base64.DEFAULT).decodeToString()
+            val (name, date) = element.select("span").map { unscramble(it, orderMap) }
+            SChapter(
+                url = chapterUrl.toHttpUrl().encodedPath,
+                name = name,
+                dateUpload = dateFormat.tryParseDate(date),
+            )
         }
     }
 
-    private fun parseChapters(responseText: String): List<SChapter> {
-        val reversed = String(Base64.decode(responseText.removePrefix("V8_"), Base64.DEFAULT), Charsets.UTF_8).reversed()
-        val decoded = String(Base64.decode(reversed, Base64.DEFAULT), Charsets.UTF_8)
-        val parts = decoded.split("|||")
-        if (parts.size < 2) return emptyList()
-
-        val dynamicDataAttr = parts[1]
-        return parts[0].asJsoup(baseUrl).select("[$dynamicDataAttr]").map { element ->
-            val chapterUrl = String(Base64.decode(element.attr(dynamicDataAttr), Base64.DEFAULT), Charsets.UTF_8)
-            val spans = element.select("span")
-            SChapter.create().apply {
-                setUrlWithoutDomain(chapterUrl)
-                name = spans.getOrNull(0)?.let(::unscramble)?.ifEmpty { null } ?: "Chapter"
-                dateUpload = spans.getOrNull(1)?.let(::unscramble)?.parseChapterDate() ?: 0L
-            }
-        }
-    }
-
-    // Labels are split into <i> fragments shuffled in the markup and put back in place by CSS `order`
-    private fun unscramble(span: Element): String = span.select("i")
-        .sortedBy { orderRegex.find(it.attr("style"))?.groupValues?.get(1)?.toInt() ?: 0 }
-        .joinToString("") { it.wholeText() }
+    private fun unscramble(span: Element, orderMap: Map<String, Int>): String = span.select("i")
+        .mapNotNull { fragment -> orderMap[fragment.className()]?.let { it to fragment.wholeText() } }
+        .sortedBy { it.first }
+        .joinToString("") { it.second }
         .replace('\u00A0', ' ')
         .trim()
 
-    private val orderRegex = Regex("""order:\s*(\d+)""")
+    private val orderRegex = Regex("""\.([\w-]+)\s*\{\s*order:\s*(\d+)""")
 }
