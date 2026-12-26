@@ -13,4 +13,9 @@ keiyoushi {
         lang = "pt-BR"
         baseUrl = "https://bryaoi.com"
     }
+
+    deeplink {
+        path("/yaoi/..*")
+        path("/ler/..*")
+    }
 }
