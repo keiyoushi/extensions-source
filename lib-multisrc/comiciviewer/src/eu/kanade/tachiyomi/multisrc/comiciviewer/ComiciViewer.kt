@@ -75,11 +75,11 @@ abstract class ComiciViewer :
     protected open fun Response.toMangasPage(): MangasPage {
         val document = this.asJsoup()
         val mangas = document.select("div.series-list-item").map {
-            SManga.create().apply {
-                url = it.selectFirst("a.series-list-item-link")!!.absUrl("href").toHttpUrl().seriesHash()
-                title = it.selectFirst("div.series-list-item-h span[data-e2e=sliTitle]")!!.text()
-                thumbnailUrl = it.selectFirst("img.series-list-item-img")?.absUrl("src")
-            }
+            SManga(
+                url = it.selectFirst("a.series-list-item-link")!!.absUrl("href").toHttpUrl().seriesHash(),
+                title = it.selectFirst("div.series-list-item-h span[data-e2e=sliTitle]")!!.text(),
+                thumbnailUrl = it.selectFirst("img.series-list-item-img")?.absUrl("src"),
+            )
         }
 
         val hasNextPage = document.selectFirst("a.g-pager-link.mode-active + a.g-pager-link") != null
@@ -135,6 +135,11 @@ abstract class ComiciViewer :
             },
         )
     }
+
+    override val supportsRelatedMangas get() = true
+
+    // The series page lists the author's other works in the markup of the site's lists
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).toMangasPage().mangas
 
     protected open fun seriesApiUrl(path: String, seriesHash: String) = "$apiUrl/$path".toHttpUrl().newBuilder()
         .addQueryParameter("seriesHash", seriesHash)

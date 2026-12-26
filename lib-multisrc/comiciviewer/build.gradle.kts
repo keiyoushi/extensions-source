@@ -8,7 +8,7 @@ keiyoushi {
     deeplink {
         path("/series/..*")
         path("/episodes/..*")
-        // Rimacomi Plus: /<magazine>/series/<id>
+        // Some sites put the magazine first
         path("/..*/series/..*")
         path("/..*/episodes/..*")
     }
