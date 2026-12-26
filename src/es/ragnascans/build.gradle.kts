@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Ragna Scans"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -18,4 +18,8 @@ keiyoushi {
         path("/manga/..*")
         path("/manga.php")
     }
+}
+
+dependencies {
+    implementation(project(":lib:webshield"))
 }

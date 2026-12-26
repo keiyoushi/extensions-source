@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.vi.luvaholic
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.webshield.answerWebShield
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -14,7 +15,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
-import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -22,44 +22,16 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Luvaholic : KeiSource() {
 
-    override fun OkHttpClient.Builder.configureClient() = apply {
-        rateLimit(3)
-    }
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
+        .answerWebShield("Không vượt qua được bước kiểm tra bot của trang web") { client }
 
-    // =============================== Verify ================================
-
-    // The splash check only answers browser TLS; one WebView run sets its cookie for the rest of the session.
-    private val needsVerification = AtomicBoolean(false)
-
-    private fun Document.isVerificationPage() = selectFirst("script:contains(wsidchk)") != null
-
-    private suspend fun fetchPage(url: HttpUrl): Document {
-        val page = client.get(url, Fetch.DOCUMENT).asJsoup()
-        if (!page.isVerificationPage()) return page
-        passVerificationIfChecked(page)
-        return client.get(url, Fetch.DOCUMENT).asJsoup()
-    }
+    private suspend fun fetchPage(url: HttpUrl): Document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
     private suspend fun fetchMangaPage(url: HttpUrl): MangasPage = parseMangaPage(fetchPage(url))
-
-    private suspend fun passVerificationIfChecked(page: Document) {
-        if (!page.isVerificationPage() || !needsVerification.compareAndSet(false, true)) return
-        try {
-            runWebView<Unit>(timeout = 15.seconds) {
-                onPageStarted { url -> if (url != "$baseUrl/") resolve(Unit) }
-                loadUrl("$baseUrl/")
-            }
-        } catch (e: Exception) {
-            needsVerification.set(false)
-            throw e
-        }
-    }
 
     // ============================== Popular ===============================
 

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.tr.mangamac
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.webshield.answerWebShield
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -21,6 +22,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.ZoneId
@@ -28,6 +30,8 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class MangaMAC : KeiSource() {
+
+    override fun OkHttpClient.Builder.configureClient() = answerWebShield("Sitenin bot kontrolü geçilemedi") { client }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalog(page, sort = "popular")
 

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Asia Lotus"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
     theme = "mangathemesia"
 
@@ -14,4 +14,8 @@ keiyoushi {
         lang = "es"
         baseUrl = "https://asialotuss.com"
     }
+}
+
+dependencies {
+    implementation(project(":lib:webshield"))
 }

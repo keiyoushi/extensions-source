@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Mangatellers"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
     theme = "foolslide"
 
@@ -14,4 +14,8 @@ keiyoushi {
         lang = "en"
         baseUrl = "https://reader.mangatellers.gr"
     }
+}
+
+dependencies {
+    implementation(project(":lib:webshield"))
 }

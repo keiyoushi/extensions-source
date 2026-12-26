@@ -4,6 +4,7 @@ import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.webshield.answerWebShield
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -39,7 +40,7 @@ abstract class RagnaScans : KeiSource() {
                 "manga", "manga.php" -> true
                 else -> false
             }
-    }
+    }.answerWebShield("No se pudo pasar la verificación anti-bots del sitio") { client }
 
     private val dateFormat = DateTimeFormatter.ofPattern("dd MMMM, yyyy", Locale.forLanguageTag("es")).withZone(ZoneId.of("UTC"))
 
