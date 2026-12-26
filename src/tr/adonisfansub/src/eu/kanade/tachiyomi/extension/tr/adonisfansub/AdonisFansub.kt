@@ -11,7 +11,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -54,7 +53,7 @@ abstract class AdonisFansub : KeiSource() {
     private fun mangaFromElement(element: Element): SManga {
         val link = element.selectFirst("h3 a")!!
         return SManga(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             title = link.text(),
             thumbnailUrl = element.selectFirst("img")?.attrOrNull("data-am-fallback"),
         )
@@ -118,7 +117,7 @@ abstract class AdonisFansub : KeiSource() {
     private fun chapterFromElement(element: Element): SChapter {
         val label = element.selectFirst(".am-chapter-row__num")!!.text()
         return SChapter(
-            url = getUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href")),
+            url = element.selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath,
             name = listOfNotNull(label, element.selectFirst(".am-chapter-row__sub")?.text()).joinToString(": "),
             number = label.substringAfterLast(' ').toDoubleOrNull() ?: Double.NaN,
             dateUpload = Instant.tryParse(element.selectFirst("time")?.attr("datetime")),
