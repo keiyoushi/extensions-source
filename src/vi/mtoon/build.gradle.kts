@@ -11,9 +11,7 @@ keiyoushi {
 
     source {
         lang = "vi"
-        baseUrl {
-            custom("https://mtoon.win")
-        }
+        baseUrl = "https://mtoon.win"
     }
 
     deeplink {
