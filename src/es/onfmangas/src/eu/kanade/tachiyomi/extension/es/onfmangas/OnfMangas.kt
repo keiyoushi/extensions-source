@@ -17,7 +17,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.JSON_MEDIA_TYPE
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
@@ -116,7 +115,7 @@ abstract class OnfMangas :
         val document = client.get("$baseUrl/populares.php?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("a.disc-pod-card, a.disc-card").map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = element.absUrl("href").toHttpUrl().encodedPath,
                 title = element.selectFirst(".disc-pod-name, .disc-card-title")!!.text(),
                 thumbnailUrl = element.selectFirst("img")?.largestCover(),
             )
@@ -140,7 +139,7 @@ abstract class OnfMangas :
         val document = client.get(url.build(), Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".manga-grid .manga-card").map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href")),
+                url = element.selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath,
                 title = element.selectFirst(".manga-title")!!.text(),
                 thumbnailUrl = element.selectFirst(".card-cover img")?.largestCover(),
             )
@@ -168,7 +167,7 @@ abstract class OnfMangas :
             }
             else -> return null
         }
-        val mangaUrl = getUrlWithoutDomain(document.selectFirst("link[rel=canonical]")!!.absUrl("href"))
+        val mangaUrl = document.selectFirst("link[rel=canonical]")!!.absUrl("href").toHttpUrl().encodedPath
         return parseMangaDetails(document, mangaUrl).apply { initialized = true }
     }
 
@@ -210,7 +209,7 @@ abstract class OnfMangas :
         .select(".chapter-recommendation")
         .map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = element.absUrl("href").toHttpUrl().encodedPath,
                 title = element.selectFirst(".chapter-recommendation-title")!!.text(),
                 thumbnailUrl = element.selectFirst("img")?.let { coverUrl(it.absUrl("src")) },
             )
