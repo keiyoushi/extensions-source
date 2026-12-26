@@ -14,7 +14,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -63,7 +62,7 @@ abstract class RagnaScans : KeiSource() {
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select(".mod-grid .mod-card").map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = element.absUrl("href").toHttpUrl().run { listOfNotNull(encodedPath, query).joinToString("?") },
                 title = element.selectFirst(".mod-card-title")!!.text(),
                 thumbnailUrl = element.selectFirst(".mod-card-cover")?.absUrl("src"),
             )
@@ -170,7 +169,7 @@ abstract class RagnaScans : KeiSource() {
         .filterNot { it.hasClass("locked-neon") || it.selectFirst(".ph-lock-key") != null }
         .map { element ->
             SChapter(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = element.absUrl("href").toHttpUrl().run { listOfNotNull(encodedPath, query).joinToString("?") },
                 name = element.selectFirst(".chapter-item-title h4")!!.text().removeSuffix(".00"),
                 number = element.attr("data-chapter-number").toDoubleOrNull(),
                 dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-item-date")?.text()),

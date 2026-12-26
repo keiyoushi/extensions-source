@@ -11,7 +11,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -81,7 +80,7 @@ abstract class MangaMAC : KeiSource() {
     private fun Element.toSManga(): SManga {
         val link = selectFirst("h3 a")!!
         return SManga(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             title = link.text(),
             thumbnailUrl = selectFirst("img")?.absUrl("src"),
         )
@@ -162,7 +161,7 @@ abstract class MangaMAC : KeiSource() {
     // The site lists chapters from the first to the last.
     private fun Document.parseChapters() = select("#chaptersList a.chapter-item-minimal").map { element ->
         SChapter(
-            url = getUrlWithoutDomain(element.absUrl("href")),
+            url = element.absUrl("href").toHttpUrl().encodedPath,
             name = element.selectFirst("h4")!!.text(),
             dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-meta-minimal span:has(.fa-calendar)")?.text()),
             stats = SChapter.Stats(views = element.selectFirst(".chapter-meta-minimal span:has(.fa-eye)")?.text()?.parseCount()),

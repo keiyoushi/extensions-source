@@ -12,7 +12,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -105,7 +104,7 @@ abstract class Luvaholic : KeiSource() {
             ?: return null
 
         return SManga(
-            url = getUrlWithoutDomain(url),
+            url = baseUrl.toHttpUrl().resolve(url)!!.encodedPath,
             title = card.selectFirst("h3")?.text() ?: return null,
             thumbnailUrl = card.selectFirst("img")?.let(::thumbnailFromImg),
         )
@@ -168,7 +167,7 @@ abstract class Luvaholic : KeiSource() {
     private fun chapterListParse(document: Document): List<SChapter> = document.select("#chapter-list-container a.chap-item")
         .map { element ->
             SChapter(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = element.absUrl("href").toHttpUrl().encodedPath,
                 name = element.selectFirst("span")!!.text(),
             )
         }

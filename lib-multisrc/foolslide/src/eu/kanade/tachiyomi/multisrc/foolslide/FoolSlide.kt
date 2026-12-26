@@ -13,7 +13,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -85,7 +84,7 @@ abstract class FoolSlide :
 
     private fun mangaFromElement(element: Element): SManga {
         val link = element.selectFirst("a[title]")!!
-        return SManga(url = getUrlWithoutDomain(link.absUrl("href")), title = link.text())
+        return SManga(url = link.absUrl("href").toHttpUrl().encodedPath, title = link.text())
     }
 
     private fun coverUrl(image: Element): String = image.absUrl("src").replace("/thumb_", "/")
@@ -115,7 +114,7 @@ abstract class FoolSlide :
             .firstOrNull { (label, value) -> value.isNotEmpty() && names.any { it in label } }
             ?.value
         return SManga(
-            url = getUrlWithoutDomain(document.location()),
+            url = document.location().toHttpUrl().encodedPath,
             title = document.title().substringBeforeLast(" :: "),
             thumbnailUrl = getDetailsThumbnail(document),
             author = fact("author", "autore"),
@@ -166,7 +165,7 @@ abstract class FoolSlide :
     open fun chapterFromElement(element: Element): SChapter {
         val link = element.selectFirst(chapterUrlSelector)!!
         val release = element.selectFirst(chapterDateSelector)!!
-        val url = getUrlWithoutDomain(link.absUrl("href"))
+        val url = link.absUrl("href").toHttpUrl().encodedPath
         val numbers = CHAPTER_PATH.find(url)?.groupValues
         return SChapter(
             url = url,
