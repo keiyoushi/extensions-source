@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.extension.es.colorcitoscan
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -18,20 +20,16 @@ class ComicsResponseDto(
 class ComicDataDto(
     val name: String,
     private val slug: String,
-    private val urlImg: String? = null,
-    private val alternativeName: String? = null,
-    @SerialName("state_id") val stateId: Int? = null,
+    private val urlImg: String?,
+    private val alternativeName: String?,
+    @SerialName("state_id") val stateId: Int?,
     val origins: List<OriginItemDto> = emptyList(),
     val genders: List<GenderItemDto> = emptyList(),
-    val trending: TrendingDto? = null,
-    val actualizacionCap: String? = null,
-    val averageRating: Double? = null,
+    val trending: TrendingDto?,
+    val actualizacionCap: String?,
+    val averageRating: Double?,
 ) {
-    fun toSManga(): SManga = SManga.create().apply {
-        title = name
-        url = "/ver/$slug"
-        thumbnailUrl = urlImg
-    }
+    fun toSManga() = SManga(url = "/ver/$slug", title = name, thumbnailUrl = urlImg)
 
     fun containsQuery(query: String): Boolean = name.contains(query, ignoreCase = true) ||
         alternativeName?.contains(query, ignoreCase = true) == true
@@ -39,26 +37,22 @@ class ComicDataDto(
 
 @Serializable
 class OriginItemDto(
-    val origin: NamedDto? = null,
+    val origin: NamedDto?,
 )
 
 @Serializable
 class GenderItemDto(
-    val gender: NamedDto? = null,
+    val gender: NamedDto?,
 )
 
 @Serializable
 class NamedDto(
-    val id: Int? = null,
-    val name: String? = null,
+    val name: String?,
 )
 
 @Serializable
 class TrendingDto(
-    val visitas: Long = 0L,
-    val mensual: Long = 0L,
-    val semanal: Long = 0L,
-    val diario: Long = 0L,
+    val visitas: Long?,
 )
 
 @Serializable
@@ -68,23 +62,29 @@ class ProjectDetailsResponseDto(
 
 @Serializable
 class ProjectDetailsDto(
-    val id: Int? = null,
     private val name: String,
-    private val sinopsis: String? = null,
+    private val sinopsis: String?,
     private val slug: String,
-    private val urlImg: String? = null,
-    private val state: ProjectStateDto? = null,
+    private val urlImg: String?,
+    private val banner: String?,
+    private val alternativeName: String?,
+    private val averageRating: Double?,
+    private val ratingCount: Int?,
+    private val trending: TrendingDto?,
+    private val state: ProjectStateDto?,
     private val genders: List<GenderItemDto> = emptyList(),
     private val origins: List<OriginItemDto> = emptyList(),
     private val autors: List<NamedDto> = emptyList(),
     private val artists: List<NamedDto> = emptyList(),
     private val lastChapters: List<ChapterDto> = emptyList(),
 ) {
-    fun toSManga(): SManga = SManga.create().apply {
-        url = "/ver/$slug"
-        title = name
+    fun toSManga() = SManga(url = "/ver/$slug", title = name).apply {
+        altTitles = listOfNotNull(alternativeName?.takeIf { name -> name.any { it.isLetterOrDigit() } })
         thumbnailUrl = urlImg
-        description = sinopsis
+        banner = this@ProjectDetailsDto.banner?.ifBlank { null }
+        description = MarkdownDescription.Builder().description(sinopsis).build()
+        rating = SManga.Rating.of(averageRating, max = 5, votes = ratingCount)
+        stats = SManga.Stats(views = trending?.visitas)
         status = when (state?.estado?.lowercase(Locale.ROOT)) {
             "en emision", "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
@@ -99,6 +99,7 @@ class ProjectDetailsDto(
             )
             .distinct()
         originalLanguage = comicTypeLanguage(origins.firstNotNullOfOrNull { it.origin?.name }?.substringBefore(" "))
+        contentRating = if (origins.any { "+19" in it.origin?.name.orEmpty() }) SManga.ContentRating.Adults else null
         author = autors.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
         artist = artists.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
     }
@@ -110,21 +111,36 @@ class ProjectDetailsDto(
 
 @Serializable
 class ProjectStateDto(
-    val estado: String? = null,
+    val estado: String?,
 )
 
 @Serializable
 class ChapterDto(
-    val id: Int? = null,
-    private val num: String? = null,
-    private val name: String? = null,
+    private val num: String?,
+    private val name: String?,
     private val slug: String,
-    @SerialName("created_at") private val createdAt: String? = null,
+    private val portada: String?,
+    @SerialName("created_at") private val createdAt: String?,
 ) {
-    fun toSChapter(projectSlug: String): SChapter = SChapter.create().apply {
-        url = "/ver/$projectSlug/$slug"
-        name = if (!num.isNullOrBlank()) "Capítulo $num" else slug
-        scanlators = listOfNotNull(this@ChapterDto.name?.takeIf { it.isNotBlank() })
-        dateUpload = Instant.tryParse(createdAt)
+    fun toSChapter(projectSlug: String) = SChapter(
+        url = "/ver/$projectSlug/$slug",
+        name = if (!num.isNullOrBlank()) "Capítulo $num" else slug,
+        number = num?.toDoubleOrNull() ?: Double.NaN,
+        scanlators = listOfNotNull(name?.takeIf { it.isNotBlank() }),
+        dateUpload = Instant.tryParse(createdAt),
+        thumbnail = portada?.ifBlank { null }?.let { SChapter.Thumbnail(it, THUMBNAIL_RATIO) },
+    )
+
+    companion object {
+        private const val THUMBNAIL_RATIO = 670.0 / 364.0
     }
 }
+
+@Serializable
+class ReaderDto(private val pages: PagesDto?) {
+    val images get() = pages?.urlImg?.parseAs<List<String>>().orEmpty()
+}
+
+// A list of addresses, written as JSON in a string
+@Serializable
+class PagesDto(val urlImg: String)
