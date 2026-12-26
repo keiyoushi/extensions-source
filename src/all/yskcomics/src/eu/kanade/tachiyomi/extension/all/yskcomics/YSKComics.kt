@@ -14,15 +14,12 @@ import keiyoushi.utils.parseAs
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @Source
 abstract class YSKComics : KeiSource() {
     private val apiBaseUrl = "https://api.ysk-comics.com"
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("x-localization", lang)
-
-    // ---
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val data = client.get("$baseUrl/api/home/best-comics", Fetch.XHR).parseAs<PopularDto>().data
@@ -32,8 +29,6 @@ abstract class YSKComics : KeiSource() {
         )
     }
 
-    // ---
-
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val data = client.get("$baseUrl/api/home/latest-comics?page=$page", Fetch.XHR).parseAs<ComicListDto>().data
         return MangasPage(
@@ -42,18 +37,12 @@ abstract class YSKComics : KeiSource() {
         )
     }
 
-    // ---
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != lang) {
-            return null
-        }
-
-        val manga = SManga.create().apply {
-            setUrlWithoutDomain(url.toString())
-        }
-
-        return fetchMangaDetails(manga)
+        val host = baseUrl.toHttpUrl().host
+        val segments = url.pathSegments
+        if (url.host != host && "www.${url.host}" != host) return null
+        if (segments.size < 3 || segments[0] != lang || segments[1] != "comic") return null
+        return fetchMangaDetails(segments[2]).apply { initialized = true }
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -85,55 +74,33 @@ abstract class YSKComics : KeiSource() {
         )
     }
 
-    // ---
-
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) fetchMangaDetails(manga) else manga },
-        chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
+        manga = { if (fetchDetails) fetchMangaDetails(manga.url.substringAfterLast('/')) else manga },
+        chapters = { if (fetchChapters) fetchChapterList(manga.url.substringAfterLast('/')) else chapters },
     )
 
-    private suspend fun fetchMangaDetails(manga: SManga): SManga {
-        val slug = extractSlug(manga.url)
-        return client.get("$baseUrl/api/comic/$slug", Fetch.XHR).parseAs<DetailsDto>().data.toSManga(lang)
-    }
+    private suspend fun fetchMangaDetails(slug: String): SManga = client.get("$baseUrl/api/comic/$slug", Fetch.XHR)
+        .parseAs<DetailsDto>().data.toSManga(lang)
 
-    // ---
-
-    private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        val slug = extractSlug(manga.url)
-        return buildList {
-            var page = 1
-            do {
-                val data = client.get("$baseUrl/api/comic/chapter/$slug?page=$page", Fetch.XHR).parseAs<ChapterDto>().data
-                data.dataMessages.mapTo(this) { it.toSChapter(lang) }
-                page++
-            } while (data.meta.linkNext != null)
-        }.asReversed()
-    }
-
-    // ---
+    private suspend fun fetchChapterList(slug: String): List<SChapter> = buildList {
+        var page = 1
+        do {
+            val data = client.get("$baseUrl/api/comic/chapter/$slug?page=$page", Fetch.XHR).parseAs<ChapterDto>().data
+            data.dataMessages.mapTo(this) { it.toSChapter(lang) }
+            page++
+        } while (data.meta.linkNext != null)
+    }.asReversed()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val slug = extractSlug(chapter.url)
+        val slug = chapter.url.substringAfterLast('/')
         val data = client.get("$baseUrl/api/chapters/images/$slug", Fetch.XHR).parseAs<PageDto>().data
         return data.mapIndexed { index, imageUrl ->
             Page(index, imageUrl = imageUrl)
         }
-    }
-
-    // ---
-
-    private fun extractSlug(path: String): String {
-        val url = "$baseUrl$path"
-        return url
-            .toHttpUrlOrNull()
-            ?.pathSegments
-            ?.lastOrNull()
-            ?: throw Exception("Unable to parse URL:\n$url")
     }
 }

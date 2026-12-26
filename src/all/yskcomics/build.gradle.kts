@@ -18,6 +18,7 @@ keiyoushi {
 
     deeplink {
         host("www.ysk-comics.com")
+        host("ysk-comics.com")
         path("/ar/comic/..*")
         path("/en/comic/..*")
     }
