@@ -29,18 +29,16 @@ class MangaDto(
     private val year: Int?,
     private val tags: List<TagDto>,
     private val comickTags: List<String>,
-    private val description: String? = null,
+    private val description: String?,
     private val altTitles: List<AltTitleDto> = emptyList(),
     private val authors: List<AuthorDto> = emptyList(),
-    private val demographic: String? = null,
+    private val demographic: String?,
     private val links: List<LinkDto> = emptyList(),
-    private val originalLanguage: String? = null,
-    private val sourceId: String? = null,
-    private val sourceMangaId: String? = null,
+    private val originalLanguage: String?,
+    private val sourceId: String?,
+    private val sourceMangaId: String?,
 ) {
-    fun toSManga(baseUrl: String, metadata: MetadataDto? = null) = SManga.create().apply {
-        url = id
-        title = this@MangaDto.title
+    fun toSManga(baseUrl: String, metadata: MetadataDto? = null) = SManga(url = id, title = title).apply {
         thumbnailUrl = coverUrl?.let { coverUrl(baseUrl, it) }
         status = STATUSES[this@MangaDto.status] ?: SManga.Status.UNKNOWN
         // The site shows the metadata provider's fields when the title's own record lacks them
@@ -77,9 +75,18 @@ class MangaDto(
         rating = SManga.Rating.of(metadata?.rating?.takeIf { (metadata.ratingCount ?: 0) > 0 }, max = 10, votes = metadata?.ratingCount)
         altTitles = this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title }
         // The site merges both link lists, one per host
-        externalLinks = (links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
+        val allLinks = (links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
             .distinctBy { (_, url) -> url.toHttpUrlOrNull()?.host ?: url }
-            .map { (label, url) -> SManga.ExternalLink(label, url) }
+        externalLinks = allLinks.map { (label, url) -> SManga.ExternalLink(label, url) }
+        // Paths: /manga/<id>, /series/<id> on MangaUpdates
+        val trackerIds = allLinks.associate { (label, url) -> label to url.toHttpUrlOrNull()?.pathSegments?.getOrNull(1) }
+        trackers = SManga.Trackers(
+            aniList = trackerIds["AniList"],
+            animePlanet = trackerIds["Anime-Planet"],
+            kitsu = trackerIds["Kitsu"]?.takeIf { it.toIntOrNull() != null },
+            mangaUpdates = trackerIds["MangaUpdates"]?.toLongOrNull(36)?.toString(),
+            myAnimeList = trackerIds["MyAnimeList"],
+        )
     }
 
     companion object {
@@ -171,20 +178,23 @@ class ChapterDto(
     private val number: String?,
     private val scanlationGroup: String?,
     private val publishedAt: String?,
+    private val viewCount: Long?,
+    private val likeCount: Long?,
 ) {
-    fun toSChapter(provider: String) = SChapter.create().apply {
-        url = id
+    fun toSChapter(provider: String) = SChapter(
+        url = id,
         name = buildString {
-            this@ChapterDto.volume?.let { append("Vol. ", it, " ") }
-            this@ChapterDto.number?.let { append("Ch. ", it) }
+            volume?.let { append("Vol. ", it, " ") }
+            number?.let { append("Ch. ", it) }
             title?.let { if (isEmpty()) append(it) else append(" - ", it) }
             if (isEmpty()) append("Oneshot")
-        }.trim()
-        volume = this@ChapterDto.volume?.toIntOrNull()
-        this@ChapterDto.number?.toDoubleOrNull()?.let { number = it }
-        dateUpload = Instant.tryParse(publishedAt)
-        scanlators = listOfNotNull(scanlationGroup?.trim(), provider).distinct()
-    }
+        }.trim(),
+        volume = volume?.toIntOrNull(),
+        number = number?.toDoubleOrNull() ?: Double.NaN,
+        scanlators = listOfNotNull(scanlationGroup?.trim(), provider).distinct(),
+        dateUpload = Instant.tryParse(publishedAt),
+        stats = SChapter.Stats(views = viewCount, likes = likeCount),
+    )
 }
 
 @Serializable
@@ -206,6 +216,33 @@ class AccessDto(
 class OpenBodyDto(
     private val proxyMethod: String,
     private val readerSourceId: String?,
+)
+
+@Serializable
+class DirectDto(
+    val browserSources: List<BrowserSourceDto>,
+)
+
+@Serializable
+class BrowserSourceDto(
+    val readerSourceId: String,
+    val externalChapterId: String,
+)
+
+@Serializable
+class AtsuDto(
+    val readChapter: AtsuChapterDto,
+)
+
+@Serializable
+class AtsuChapterDto(
+    val pages: List<AtsuPageDto>,
+)
+
+@Serializable
+class AtsuPageDto(
+    val image: String,
+    val number: Int = 0,
 )
 
 @Serializable
