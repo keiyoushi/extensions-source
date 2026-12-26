@@ -212,6 +212,6 @@ abstract class Luvaholic : KeiSource() {
     )
 
     companion object {
-        private val CARD_URL_REGEX = Regex("location\\.href='([^']+)'")
+        private val CARD_URL_REGEX = Regex("""location\.href='([^']+)'""")
     }
 }
