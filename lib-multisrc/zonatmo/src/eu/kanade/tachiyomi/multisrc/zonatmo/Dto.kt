@@ -94,8 +94,10 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String): SChapter {
         // Many titles only repeat the number: "Capítulo 60.00", "<series> Capítulo 60"
         val ownTitle = title.takeIf { it.substringAfterLast("Capítulo ").toDoubleOrNull() != number }
+        // Chapters saved from Zonatmo.to have the id in their address
+        val storedUrl = "$mangaSlug/$slug#$id"
         return SChapter(
-            url = "$mangaSlug/$slug#$id",
+            url = storedUrl,
             name = listOfNotNull("Capítulo ${number.toString().removeSuffix(".0")}", ownTitle).joinToString(" - "),
             number = number,
             scanlators = listOfNotNull(group?.name),
