@@ -26,32 +26,23 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class YiqiqiManhua : KeiSource() {
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        // The view ranking (漫畫觀看排行) is only in the sidebar of the post pages
-        val newestPostUrl = restUrl("/wp/v2/posts")
-            .addQueryParameter("per_page", "1")
-            .addQueryParameter("_fields", "link")
-            .build()
-        val newestPost = client.get(newestPostUrl, Fetch.XHR).parseAs<List<PostLink>>().first()
-        val document = client.get(newestPost.link, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("#hot_post_widget li").map { item ->
-            postManga(item.selectFirst(".new-title a")!!, item.selectFirst("img"))
-        }
-        return MangasPage(mangas, false)
-    }
+    override val supportsLatest = false
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getPostList(listUrl("", page).build())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getPostList(allPostsUrl(page))
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selected
-        val url = if (query.isNotBlank()) {
-            listUrl("", page)
+        val url = when {
+            query.isNotBlank() -> listUrl("", page)
                 .addQueryParameter("s", query.trim())
                 .apply { category?.let { addQueryParameter("cat", it.id.toString()) } }
-        } else {
-            listUrl(category?.path.orEmpty(), page)
+                .build()
+            category != null -> listUrl(category.path, page).build()
+            else -> allPostsUrl(page)
         }
-        return getPostList(url.build())
+        return getPostList(url)
     }
 
     private suspend fun getPostList(url: HttpUrl): MangasPage {
@@ -118,6 +109,11 @@ abstract class YiqiqiManhua : KeiSource() {
         .addPathSegments(path)
         .apply { if (page > 1) addPathSegment("page").addPathSegment(page.toString()) }
         .addPathSegment("")
+
+    // The home page only has the newest eight posts of each category, all the categories together list every post by date
+    private fun allPostsUrl(page: Int) = listUrl("", page)
+        .addQueryParameter("cat", CATEGORIES.joinToString(",") { it.id.toString() })
+        .build()
 
     private fun postUrl(id: String) = baseUrl.toHttpUrl().newBuilder().addQueryParameter("p", id).build().toString()
 

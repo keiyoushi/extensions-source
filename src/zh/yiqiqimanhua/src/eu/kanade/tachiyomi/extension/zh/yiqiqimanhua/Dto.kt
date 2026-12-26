@@ -13,9 +13,6 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Serializable
-class PostLink(val link: String)
-
-@Serializable
 class Post(
     @SerialName("title") private val postTitle: Rendered,
     @SerialName("date_gmt") private val dateGmt: String,
