@@ -25,7 +25,7 @@ val LIST_QUERY = $$"""
 """.trimIndent()
 
 val DETAILS_QUERY = $$"""
-        query GetTitle($titleSlug: String!) {
+        query GetTitle($titleSlug: String!, $pageNumber: Int!) {
           getTitle(input: {slug: {eq: $titleSlug}}) {
             name
             name_hiragana
@@ -53,9 +53,13 @@ val DETAILS_QUERY = $$"""
           }
           listVolume(
             input: {title_slug: {eq: $titleSlug}}
-            page: {perPage: 1000, pageNumber: 0}
+            page: {perPage: 50, pageNumber: $pageNumber}
             orderBy: {field: VOLUME_NUMBER, sort: DESC}
           ) {
+            pageInfo {
+              totalPage
+              currentPage
+            }
             edges {
               node {
                 volume_number
@@ -73,9 +77,13 @@ val DETAILS_QUERY = $$"""
           }
           listChapter(
             input: {title_slug: {eq: $titleSlug}}
-            page: {perPage: 1000, pageNumber: 0}
+            page: {perPage: 50, pageNumber: $pageNumber}
             orderBy: {field: CHAPTER_NUMBER, sort: DESC}
           ) {
+            pageInfo {
+              totalPage
+              currentPage
+            }
             edges {
               node {
                 chapter_number
