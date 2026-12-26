@@ -11,7 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -142,7 +141,7 @@ abstract class YureiScan : KeiSource() {
 
     private fun Document.toSChapters() = select("a.chapter-card").map { card ->
         SChapter(
-            url = getUrlWithoutDomain(card.absUrl("href")),
+            url = card.absUrl("href").toHttpUrl().run { "$encodedPath?$query" },
             name = card.selectFirst(".chapter-number")!!.text(),
             dateUpload = DATE_FORMAT.tryParseDate(card.selectFirst(".chapter-date")?.text(), ZONE),
         )
