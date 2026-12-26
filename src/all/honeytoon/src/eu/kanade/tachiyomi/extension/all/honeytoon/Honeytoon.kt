@@ -19,7 +19,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -131,7 +130,7 @@ abstract class Honeytoon :
             .mapIndexed { index, element ->
                 val isLocked = element.hasClass("comic-list__item--lock")
                 SChapter(
-                    url = getUrlWithoutDomain(if (isLocked) "${document.location()}/$index#locked" else element.absUrl("href")),
+                    url = if (isLocked) "${document.location().toHttpUrl().encodedPath}/$index#locked" else element.absUrl("href").toHttpUrl().encodedPath,
                     name = element.selectFirst(".comic-list__title-desc, .ui-type-title-12-bold")!!.text(),
                     dateUpload = dateFormat.tryParseDate(element.selectFirst(".comic-list__title-date")?.text()),
                     thumbnail = SChapter.Thumbnail(element.selectFirst("img")!!.absUrl("src"), 5.0 / 3),
@@ -198,7 +197,7 @@ abstract class Honeytoon :
     private fun mangaParse(document: Document, cssSelector: String): MangasPage {
         val mangas = document.select("$cssSelector .preview-card__link").map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = element.absUrl("href").toHttpUrl().encodedPath,
                 title = element.selectFirst(".preview-card__title")!!.text(),
                 thumbnailUrl = element.selectFirst(".preview-card__image")!!.absUrl("src"),
             )
