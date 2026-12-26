@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Serializable
 class WorkDto(
@@ -31,25 +32,25 @@ class WorkDto(
 
     fun matches(query: String) = (altNames + name + listOfNotNull(author)).any { it.contains(query, ignoreCase = true) }
 
-    fun toSManga() = SManga.create().apply {
-        url = id
-        title = name
-        thumbnailUrl = images.firstOrNull()?.let { "$IMAGE_URL/${it.substringBeforeLast('.')}-900w.webp" }
-        author = this@WorkDto.author
-        genres = categories.orEmpty().flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }
-        originalLanguage = comicTypeLanguage(type)
-        description = MarkdownDescription.Builder()
-            .description(synopsisText())
-            .build()
-        extraInfo = listOf(SManga.ExtraInfo("Tipo", type))
-        altTitles = altNames
-        status = when (this@WorkDto.status?.lowercase()) {
+    fun toSManga() = SManga(
+        url = id,
+        title = name,
+        altTitles = altNames,
+        thumbnailUrl = images.firstOrNull()?.let { "$IMAGE_URL/${it.substringBeforeLast('.')}-900w.webp" },
+        author = author,
+        status = when (status?.lowercase()) {
             "activo" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
             "pausado" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
-        }
-    }
+        },
+        originalLanguage = comicTypeLanguage(type),
+        description = MarkdownDescription.Builder()
+            .description(synopsisText())
+            .build(),
+        genres = categories.orEmpty().flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() },
+        extraInfo = listOf(SManga.ExtraInfo("Tipo", type)),
+    )
 
     // The synopsis is a text, or a list whose last item is the text without the XML markup of the first
     private fun synopsisText() = ((synopsis as? JsonArray)?.lastOrNull()?.string ?: synopsis?.stringOrNull)
@@ -71,14 +72,14 @@ class ChapterDto(
 
     val isPdf get() = file.endsWith(".pdf", ignoreCase = true)
 
-    fun toSChapter(workId: String) = SChapter.create().apply {
-        url = "$workId/${this@ChapterDto.number}/$file"
-        name = "${this@ChapterDto.number}: ${this@ChapterDto.name}"
-        this@ChapterDto.number.toDoubleOrNull()?.let { number = it }
-        dateUpload = uploadDate
-    }
+    fun toSChapter(workId: String) = SChapter(
+        url = "$workId/$number/$file",
+        name = "$number: $name",
+        number = number.toDoubleOrNull() ?: Double.NaN,
+        dateUpload = uploadDate,
+    )
 }
 
 private const val IMAGE_URL = "https://img.jabrascan.net"
 
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy")
+private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ROOT)

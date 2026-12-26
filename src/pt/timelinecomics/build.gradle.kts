@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Timeline Comics"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -18,4 +18,8 @@ keiyoushi {
         path("/..*/..*/..*.html")
         path("/search/label/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:pdf"))
 }

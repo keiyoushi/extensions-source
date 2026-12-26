@@ -1,12 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.timelinecomics
 
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.pdf.PdfReader
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -15,52 +12,42 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.applicationContext
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okio.Buffer
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.File
 import java.io.IOException
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
 
 @Source
 abstract class TimelineComics : KeiSource() {
 
-    private val pdfCache by lazy { File(applicationContext.cacheDir, "timelinecomics_pdf").apply { mkdirs() } }
-
-    private val pdfLock = Mutex()
-
     // No time limit for the whole call since some files are over 100 MB (the read timeout still stops a stalled download)
     private val pdfClient by lazy { client.newBuilder().callTimeout(Duration.ZERO).build() }
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::renderPdfPage)
+    private val pdfReader = PdfReader("timelinecomics_pdf", download = ::downloadPdf)
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".PopularPosts li").map { post ->
-            SManga.create().apply {
-                val link = post.selectFirst(".item-title a")!!
-                setUrlWithoutDomain(link.absUrl("href"))
-                title = link.text()
-                thumbnailUrl = post.selectFirst(".item-thumbnail img")?.absUrl("src")?.let(::coverUrl)
-            }
+            val link = post.selectFirst(".item-title a")!!
+            SManga(
+                url = getUrlWithoutDomain(link.absUrl("href")),
+                title = link.text(),
+                thumbnailUrl = post.selectFirst(".item-thumbnail img")?.absUrl("src")?.let(::coverUrl),
+            )
         }
         return MangasPage(mangas, false)
     }
@@ -91,8 +78,7 @@ abstract class TimelineComics : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val isPost = url.pathSegments.size == 3 && url.encodedPath.endsWith(".html")
         if (url.host != baseUrl.toHttpUrl().host || !isPost) return null
-        val document = client.get(baseUrl + url.encodedPath, Fetch.DOCUMENT).asJsoup()
-        return document.toSManga().apply { this.url = url.encodedPath }
+        return getMangaUpdate(SManga(url = url.encodedPath, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -102,15 +88,19 @@ abstract class TimelineComics : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(document.toSManga().apply { url = manga.url }, document.toSChapters())
+        return SMangaUpdate(document.toSManga(manga.url), document.toSChapters())
     }
 
-    private fun Document.toSManga() = SManga.create().apply {
-        title = selectFirst(".post-title")!!.text()
-        thumbnailUrl = selectFirst("meta[property=og:image]")?.attr("content")?.let(::coverUrl)
+    private fun Document.toSManga(url: String): SManga {
         val labels = select(".post-labels a").map { it.text() }
-        genres = labels
-        status = if ("Completos" in labels) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
+        return SManga(
+            url = url,
+            title = selectFirst(".post-title")!!.text(),
+            thumbnailUrl = selectFirst("meta[property=og:image]")?.attr("content")?.let(::coverUrl),
+            contentRating = SManga.ContentRating.Adults.takeIf { "18+" in labels },
+            genres = labels,
+            status = if ("Completos" in labels) SManga.Status.COMPLETED else SManga.Status.UNKNOWN,
+        )
     }
 
     // One chapter per Drive file, as several links can lead to the same file, the post's last file first
@@ -119,10 +109,7 @@ abstract class TimelineComics : KeiSource() {
         .groupBy({ it.first }, { it.second })
         .mapNotNull { (file, links) ->
             val name = links.firstNotNullOfOrNull { it.chapterName() } ?: return@mapNotNull null
-            SChapter.create().apply {
-                url = file
-                this.name = name
-            }
+            SChapter(url = file, name = name)
         }
         .reversed()
 
@@ -139,7 +126,7 @@ abstract class TimelineComics : KeiSource() {
     // The caption under a cover can hold more than its link, like "Green Lantern" above a link "024"
     private fun Element.chapterName(): String? {
         val cell = closest("td")?.takeIf { td -> td.select("a[href]").mapNotNull { it.driveFile() }.distinct().size == 1 }
-        return (cell ?: this).text().ifEmpty { null }
+        return (cell ?: this).textOrNull()
     }
 
     override fun getChapterUrl(chapter: SChapter) = "https://drive.google.com${chapter.url}"
@@ -150,34 +137,17 @@ abstract class TimelineComics : KeiSource() {
             .encodedPath("/download")
             .addQueryParameter("export", "download")
             .build()
-        val pageCount = pdfFile(fileUrl).openPdf { it.pageCount }
-        // The page number goes in the fragment, which is never sent: renderPdfPage draws that page of the file
-        return List(pageCount) { Page(it, imageUrl = fileUrl.newBuilder().fragment(it.toString()).build().toString()) }
+        return pdfReader.getPageList(fileUrl)
     }
+
+    override suspend fun getImageUrl(page: Page): String = pdfReader.getImageUrl(page)
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         Filter.Header("Nome de um marcador do blog, como Batman ou 18+"),
         LabelFilter(),
     )
 
-    // PDFs stay in the app's cache until an hour after their last use
-    private fun cachedPdf(url: HttpUrl) = File(pdfCache, "${url.queryParameter("id")}.pdf")
-
-    private suspend fun pdfFile(url: HttpUrl): File {
-        val file = cachedPdf(url)
-        if (!file.exists()) {
-            pdfLock.withLock {
-                if (!file.exists()) download(url, file)
-            }
-        }
-        file.setLastModified(System.currentTimeMillis())
-        return file
-    }
-
-    private suspend fun download(url: HttpUrl, file: File) {
-        val expired = System.currentTimeMillis() - PDF_LIFETIME.inWholeMilliseconds
-        pdfCache.listFiles()?.filter { it.lastModified() < expired }?.forEach { it.delete() }
-
+    private suspend fun downloadPdf(url: HttpUrl): Response {
         var response = pdfClient.get(url, Fetch.DOCUMENT, NO_STORE, ensureSuccess = false)
         // Files that aren't public lead to a sign-in page, deleted ones to a 404
         if (response.request.url.host == SIGN_IN_HOST || response.code == 404) {
@@ -195,57 +165,17 @@ abstract class TimelineComics : KeiSource() {
             response = pdfClient.get(formUrl, Fetch.DOCUMENT.from(page.location()), NO_STORE, ensureSuccess = false)
             if (response.isHtml()) throw IOException(response.asJsoup().driveError())
         }
-        val part = File(pdfCache, "${file.name}.part")
-        response.use { part.outputStream().use { output -> it.body.byteStream().copyTo(output) } }
-        part.renameTo(file)
+        return response
     }
 
     private fun Response.isHtml() = body.contentType()?.subtype == "html"
 
     private fun Document.driveError() = selectFirst(".uc-error-subcaption")?.text() ?: title()
 
-    private fun renderPdfPage(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        val index = request.url.fragment?.toIntOrNull()
-        if (request.url.host != DOWNLOAD_HOST || index == null) return chain.proceed(request)
-
-        // getPageList downloaded the file: it's only gone if the chapter stayed open past the cache's lifetime
-        val pdf = cachedPdf(request.url.newBuilder().fragment(null).build()).takeIf { it.exists() }
-            ?: throw IOException("Open the chapter again to download it")
-        pdf.setLastModified(System.currentTimeMillis())
-        val image = Buffer()
-        pdf.openPdf { renderer ->
-            renderer.openPage(index).use { page ->
-                val scale = minOf(MAX_SCALE, MAX_WIDTH / page.width)
-                val bitmap = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
-                bitmap.eraseColor(Color.WHITE)
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, image.outputStream())
-                bitmap.recycle()
-            }
-        }
-        return Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(200)
-            .message("OK")
-            .body(image.asResponseBody(JPEG))
-            .build()
-    }
-
-    private fun <T> File.openPdf(block: (PdfRenderer) -> T): T {
-        val descriptor = ParcelFileDescriptor.open(this, ParcelFileDescriptor.MODE_READ_ONLY)
-        return descriptor.use { PdfRenderer(it).use(block) }
-    }
-
     private companion object {
         const val PAGE_SIZE = 20
         const val DOWNLOAD_HOST = "drive.usercontent.google.com"
         const val SIGN_IN_HOST = "accounts.google.com"
-        const val MAX_WIDTH = 1500f
-        const val MAX_SCALE = 2.5f
-        val PDF_LIFETIME = 1.hours
         val NO_STORE = CacheControl.Builder().noStore().build()
-        val JPEG = "image/jpeg".toMediaType()
     }
 }

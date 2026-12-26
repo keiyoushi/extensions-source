@@ -1,11 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.ucracizgiroman
 
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.pdf.PdfReader
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -15,47 +12,35 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
-import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okio.Buffer
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import java.io.File
 import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.time.temporal.ChronoField
 import java.util.Locale
-import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
 
 @Source
 abstract class UcraCizgiRoman : KeiSource() {
-    private val pdfCache by lazy { File(applicationContext.cacheDir, "ucracizgiroman_pdf").apply { mkdirs() } }
-
-    private val pdfLock = Mutex()
-
     // No time limit for the whole call since some files are large (the read timeout still stops a stalled download)
     private val pdfClient by lazy { client.newBuilder().callTimeout(Duration.ZERO).build() }
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::renderPdfPage)
+    private val pdfReader = PdfReader("ucracizgiroman_pdf", download = ::downloadPdf)
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 
     override suspend fun getPopularMangaList(page: Int) = getSeries(page, "", "published")
 
@@ -95,10 +80,7 @@ abstract class UcraCizgiRoman : KeiSource() {
             // Other posts, like the site's lists of series
             else -> return null
         }
-        return post.toSManga().apply {
-            this.url = path
-            initialized = true
-        }
+        return post.toSManga(path).apply { initialized = true }
     }
 
     private fun postPage(path: String) = baseUrl.toHttpUrl().newBuilder().encodedPath(path).build()
@@ -110,34 +92,39 @@ abstract class UcraCizgiRoman : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(document.toSManga().apply { url = manga.url }, document.toSChapters(manga.url))
+        return SMangaUpdate(document.toSManga(manga.url), document.toSChapters(manga.url))
     }
 
-    private fun Document.toSManga() = SManga.create().apply {
-        title = selectFirst("h1.post_title")!!.text()
-        thumbnailUrl = selectFirst("img#cover")?.absUrl("src")?.let(::coverUrl)
+    private fun Document.toSManga(url: String): SManga {
         // Lines like "YAYINEVİ: Marvel", then the summary
         val lines = selectFirst("p#description")?.html()?.split(LINE_BREAK_REGEX)
             ?.map { Jsoup.parseBodyFragment(it).text() }
             .orEmpty()
         val fields = lines.mapNotNull { FIELD_REGEX.matchEntire(it)?.destructured }.associate { (name, value) -> name to value }
-        extraInfo = listOf(
-            SManga.ExtraInfo("Ana seri", fields["ANA SERİ"]),
-            SManga.ExtraInfo("Yayınevi", fields["YAYINEVİ"]),
-            SManga.ExtraInfo("Yayın yılı", fields["YAYIN YILI"]),
-            SManga.ExtraInfo("Seri", fields["SERİ"]),
-        )
-        description = MarkdownDescription.Builder()
-            .description(lines.filterNot(FIELD_REGEX::matches).joinToString("\n").trim())
-            .build()
-        altTitles = listOfNotNull(fields["ORİJİNAL İSİM"])
-        status = when (fields["DURUM"]?.lowercase(TURKISH)) {
+        val status = when (fields["DURUM"]?.lowercase(TURKISH)) {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
             "teliflendi" -> SManga.Status.LICENSED
             else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.Status.COMPLETED || selectFirst("div.issue") == null) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        val isFinished = status == SManga.Status.COMPLETED || selectFirst("div.issue") == null
+        return SManga(
+            url = url,
+            title = selectFirst("h1.post_title")!!.text(),
+            altTitles = listOfNotNull(fields["ORİJİNAL İSİM"]),
+            thumbnailUrl = selectFirst("img#cover")?.absUrl("src")?.let(::coverUrl),
+            status = status,
+            description = MarkdownDescription.Builder()
+                .description(lines.filterNot(FIELD_REGEX::matches).joinToString("\n").trim())
+                .build(),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Ana seri", fields["ANA SERİ"]),
+                SManga.ExtraInfo("Yayınevi", fields["YAYINEVİ"]),
+                SManga.ExtraInfo("Yayın yılı", fields["YAYIN YILI"]),
+                SManga.ExtraInfo("Seri", fields["SERİ"]),
+            ),
+            updateStrategy = if (isFinished) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE,
+        )
     }
 
     // A series post lists its issues, each with a link to the post that reads it; a single issue reads in its own post
@@ -145,20 +132,21 @@ abstract class UcraCizgiRoman : KeiSource() {
         if (selectFirst("div.issue") == null) {
             if (!isReadable()) return emptyList()
             return listOf(
-                SChapter.create().apply {
-                    url = postUrl
-                    name = selectFirst("h1.post_title")!!.text()
-                    dateUpload = postDate(postUrl)
-                },
+                SChapter(
+                    url = postUrl,
+                    name = selectFirst("h1.post_title")!!.text(),
+                    dateUpload = postDate(postUrl),
+                ),
             )
         }
         val issues = select("div.issue li").mapNotNull { issue ->
             val link = issue.select("a[href]").firstOrNull { it.text().equals("Online Oku", ignoreCase = true) } ?: return@mapNotNull null
-            SChapter.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                name = issue.selectFirst(".uk-accordion-title")!!.text()
-                dateUpload = postDate(url)
-            }
+            val url = getUrlWithoutDomain(link.absUrl("href"))
+            SChapter(
+                url = url,
+                name = issue.selectFirst(".uk-accordion-title")!!.text(),
+                dateUpload = postDate(url),
+            )
         }.distinctBy { it.url }
         // The list is in reading order, which the titles' numbers don't always give (crossovers, years in titles)
         issues.forEachIndexed { i, chapter -> chapter.number = i + 1.0 }
@@ -183,29 +171,12 @@ abstract class UcraCizgiRoman : KeiSource() {
             .addQueryParameter("id", fileId)
             .addQueryParameter("export", "download")
             .build()
-        val pageCount = pdfFile(fileUrl).openPdf { it.pageCount }
-        // The page number goes in the fragment, which is never sent: renderPdfPage draws that page of the file
-        return List(pageCount) { Page(it, imageUrl = fileUrl.newBuilder().fragment(it.toString()).build().toString()) }
+        return pdfReader.getPageList(fileUrl)
     }
 
-    // PDFs stay in the app's cache until an hour after their last use
-    private fun cachedPdf(url: HttpUrl) = File(pdfCache, "${url.queryParameter("id")}.pdf")
+    override suspend fun getImageUrl(page: Page): String = pdfReader.getImageUrl(page)
 
-    private suspend fun pdfFile(url: HttpUrl): File {
-        val file = cachedPdf(url)
-        if (!file.exists()) {
-            pdfLock.withLock {
-                if (!file.exists()) download(url, file)
-            }
-        }
-        file.setLastModified(Clock.System.now().toEpochMilliseconds())
-        return file
-    }
-
-    private suspend fun download(url: HttpUrl, file: File) {
-        val expired = (Clock.System.now() - PDF_LIFETIME).toEpochMilliseconds()
-        pdfCache.listFiles()?.filter { it.lastModified() < expired }?.forEach { it.delete() }
-
+    private suspend fun downloadPdf(url: HttpUrl): Response {
         var response = pdfClient.get(url, Fetch.DOCUMENT, NO_STORE, ensureSuccess = false)
         // Files that aren't public lead to a sign-in page, deleted ones to a 404
         if (response.request.url.host == SIGN_IN_HOST || response.code == 404) {
@@ -223,48 +194,12 @@ abstract class UcraCizgiRoman : KeiSource() {
             response = pdfClient.get(formUrl, Fetch.DOCUMENT.from(page.location()), NO_STORE, ensureSuccess = false)
             if (response.isHtml()) throw IOException(response.asJsoup().driveError())
         }
-        val part = File(pdfCache, "${file.name}.part")
-        response.use { part.outputStream().use { output -> it.body.byteStream().copyTo(output) } }
-        part.renameTo(file)
+        return response
     }
 
     private fun Response.isHtml() = body.contentType()?.subtype == "html"
 
     private fun Document.driveError() = selectFirst(".uc-error-subcaption")?.text() ?: title()
-
-    private fun renderPdfPage(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        val index = request.url.fragment?.toIntOrNull()
-        if (request.url.host != DOWNLOAD_HOST || index == null) return chain.proceed(request)
-
-        // getPageList downloaded the file: it's only gone if the chapter stayed open past the cache's lifetime
-        val pdf = cachedPdf(request.url.newBuilder().fragment(null).build()).takeIf { it.exists() }
-            ?: throw IOException("Open the chapter again to download it")
-        pdf.setLastModified(Clock.System.now().toEpochMilliseconds())
-        val image = Buffer()
-        pdf.openPdf { renderer ->
-            renderer.openPage(index).use { page ->
-                val scale = minOf(MAX_SCALE, MAX_WIDTH / page.width)
-                val bitmap = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
-                bitmap.eraseColor(Color.WHITE)
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, image.outputStream())
-                bitmap.recycle()
-            }
-        }
-        return Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(200)
-            .message("OK")
-            .body(image.asResponseBody(JPEG))
-            .build()
-    }
-
-    private fun <T> File.openPdf(block: (PdfRenderer) -> T): T {
-        val descriptor = ParcelFileDescriptor.open(this, ParcelFileDescriptor.MODE_READ_ONLY)
-        return descriptor.use { PdfRenderer(it).use(block) }
-    }
 
     private companion object {
         const val PAGE_SIZE = 24
@@ -272,11 +207,7 @@ abstract class UcraCizgiRoman : KeiSource() {
         const val DRIVE_FRAME = "iframe[src*=drive.google.com/file/d/]"
         const val DOWNLOAD_HOST = "drive.usercontent.google.com"
         const val SIGN_IN_HOST = "accounts.google.com"
-        const val MAX_WIDTH = 1500f
-        const val MAX_SCALE = 2.5f
-        val PDF_LIFETIME = 1.hours
         val NO_STORE = CacheControl.Builder().noStore().build()
-        val JPEG = "image/jpeg".toMediaType()
         val TURKISH: Locale = Locale.forLanguageTag("tr")
         val TURKEY: ZoneId = ZoneId.of("Europe/Istanbul")
         val MONTH_FORMAT: DateTimeFormatter = DateTimeFormatterBuilder()
