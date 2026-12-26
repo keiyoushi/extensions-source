@@ -14,21 +14,23 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getStringOrNull
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
 
 @Source
@@ -42,15 +44,17 @@ abstract class RagnaScans : KeiSource() {
             }
     }.answerWebShield("No se pudo pasar la verificación anti-bots del sitio") { client }
 
-    private val dateFormat = DateTimeFormatter.ofPattern("dd MMMM, yyyy", Locale.forLanguageTag("es")).withZone(ZoneId.of("UTC"))
+    private val dateFormat = DateTimeFormatterBuilder()
+        .parseCaseInsensitive()
+        .appendPattern("d MMMM, yyyy")
+        .toFormatter(Locale.forLanguageTag("es"))
+        .withZone(ZoneId.of("UTC"))
 
-    // ============================== Popular ==============================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/directorio.php?page=$page&orden=vistas&q=", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
 
-    // ============================== Latest ===============================
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/directorio.php?page=$page&orden=actualizado&q=", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
@@ -58,17 +62,16 @@ abstract class RagnaScans : KeiSource() {
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select(".mod-grid .mod-card").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                title = element.selectFirst(".mod-card-title")!!.text()
-                thumbnailUrl = element.selectFirst(".mod-card-cover")?.absUrl("src")
-            }
+            SManga(
+                url = getUrlWithoutDomain(element.absUrl("href")),
+                title = element.selectFirst(".mod-card-title")!!.text(),
+                thumbnailUrl = element.selectFirst(".mod-card-cover")?.absUrl("src"),
+            )
         }
         val hasNextPage = document.selectFirst(".mod-pg-btn:contains(Sig)") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/directorio.php".toHttpUrl().newBuilder().apply {
             addQueryParameter("page", page.toString())
@@ -96,23 +99,18 @@ abstract class RagnaScans : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
-        if (url.encodedPath != "/manga.php" && url.encodedPathSegments.firstOrNull() != "manga") return null
-        if (url.encodedPath == "/manga.php" && url.queryParameter("id") == null) return null
-        if (url.encodedPathSegments.firstOrNull() == "manga" && url.encodedPathSegments.getOrNull(1) == null) return null
+        val pageUrl = when (url.pathSegments.first()) {
+            "manga.php" -> url.takeIf { it.queryParameter("id") != null }
+            "manga", "leer" -> url.pathSegments.getOrNull(1)?.ifEmpty { null }?.let { "$baseUrl/manga/$it".toHttpUrl() }
+            else -> null
+        } ?: return null
 
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangaId = document
-            .selectFirst("[data-manga-id]")
-            ?.attrOrNull("data-manga-id")
-            ?: throw Exception("Failed to extract manga ID")
+        val document = client.get(pageUrl, Fetch.DOCUMENT).asJsoup()
+        val mangaId = document.selectFirst("[data-manga-id]")!!.attr("data-manga-id")
 
-        return parseMangaDetails(document).apply {
-            this.url = "/manga.php?id=$mangaId"
-            initialized = true
-        }
+        return parseMangaDetails(document, "/manga.php?id=$mangaId").apply { initialized = true }
     }
 
-    // ============================== Details ==============================
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
@@ -120,7 +118,7 @@ abstract class RagnaScans : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseMangaDetails(document), parseChapterList(document))
+        return SMangaUpdate(parseMangaDetails(document, manga.url), parseChapterList(document))
     }
 
     override fun getMangaUrl(manga: SManga): String {
@@ -128,57 +126,58 @@ abstract class RagnaScans : KeiSource() {
         return manga.memo.getStringOrNull("slug")?.let { "$baseUrl/manga/$it" } ?: super.getMangaUrl(manga)
     }
 
-    private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
-        title = document.selectFirst("h1")!!.text()
-        thumbnailUrl = document.selectFirst(".cover-wrapper img")?.absUrl("src")
+    private fun parseMangaDetails(document: Document, url: String): SManga {
+        val metadata = document.select(".meta-table .meta-row")
+            .associate { it.selectFirst(".meta-label")!!.text().lowercase() to it.selectFirst(".meta-value")!! }
 
-        author = document.selectFirst(".flex.flex-wrap.items-center.gap-x-3 span:contains(Autor:)")?.text()?.substringAfter("Autor:")?.trim()
-        artist = document.selectFirst(".flex.flex-wrap.items-center.gap-x-3 span:contains(Ilustrador:)")?.text()?.substringAfter("Ilustrador:")?.trim()
-
-        description = document.selectFirst("#sinopsisWrapper p")?.text()
-
-        val metaRows = document.select(".meta-table .meta-row")
-
-        genres = metaRows.find { it.selectFirst(".meta-label")?.text()?.lowercase()?.contains("género") == true }
-            ?.select(".meta-value a")?.map { it.text() }.orEmpty()
-
-        val statusText = metaRows.find { it.selectFirst(".meta-label")?.text()?.lowercase()?.contains("estado") == true }
-            ?.selectFirst(".meta-value")?.text()?.lowercase()
-
-        status = when (statusText) {
-            "emision", "en emisión", "en emision" -> SManga.Status.ONGOING
-            "finalizado" -> SManga.Status.COMPLETED
-            "hiatus", "pausado" -> SManga.Status.ON_HIATUS
-            "cancelado" -> SManga.Status.CANCELLED
-            else -> SManga.Status.UNKNOWN
-        }
-
-        // Memo slug to skip 301
-        document.location()
-            .toHttpUrlOrNull()
-            ?.encodedPathSegments
-            ?.takeIf { it.firstOrNull() == "manga" }
-            ?.getOrNull(1)
-            ?.let { slug -> memo = buildJsonObject { put("slug", slug) } }
+        return SManga(
+            url = url,
+            title = document.selectFirst("h1")!!.text(),
+            thumbnailUrl = document.selectFirst(".cover-wrapper img")?.absUrl("src"),
+            artist = document.credit("Ilustrador:"),
+            author = document.credit("Autor:"),
+            status = when (metadata["estado"]?.text()?.lowercase()) {
+                "emision", "en emisión", "en emision" -> SManga.Status.ONGOING
+                "finalizado" -> SManga.Status.COMPLETED
+                "hiatus", "pausado" -> SManga.Status.ON_HIATUS
+                "cancelado" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = comicTypeLanguage(metadata["tipo"]?.text()),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("#sinopsisWrapper p"))
+                .build(),
+            genres = metadata["géneros"]?.select("a")?.map { it.text() }.orEmpty(),
+            stats = SManga.Stats(followers = document.selectFirst("#btnSeguirCount")?.text()?.parseCount()),
+            memo = buildJsonObject {
+                // Memo slug to skip 301
+                document.location().toHttpUrl().encodedPathSegments
+                    .takeIf { it.first() == "manga" }
+                    ?.let { put("slug", it[1]) }
+            },
+        )
     }
 
-    // ============================= Chapters ==============================
-    private fun parseChapterList(document: Document): List<SChapter> {
-        return document.select("#chaptersContainer .chapter-item").mapNotNull { element ->
-            // Filter out premium/locked chapters
-            if (element.hasClass("locked-neon") || element.selectFirst(".ph-lock-key") != null) {
-                return@mapNotNull null
-            }
+    // The site writes "Desconocido" when it doesn't know who made the series.
+    private fun Document.credit(label: String): String? = selectFirst(".flex.flex-wrap.items-center.gap-x-3 span:contains($label)")
+        ?.text()
+        ?.substringAfter(label)
+        ?.trim()
+        ?.takeUnless { it == "Desconocido" }
 
-            SChapter.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                name = element.selectFirst(".chapter-item-title h4")!!.text().removeSuffix(".00")
-                dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-item-date")?.text())
-            }
+    private fun parseChapterList(document: Document): List<SChapter> = document.select("#chaptersContainer .chapter-item")
+        // Filter out premium/locked chapters
+        .filterNot { it.hasClass("locked-neon") || it.selectFirst(".ph-lock-key") != null }
+        .map { element ->
+            SChapter(
+                url = getUrlWithoutDomain(element.absUrl("href")),
+                name = element.selectFirst(".chapter-item-title h4")!!.text().removeSuffix(".00"),
+                number = element.attr("data-chapter-number").toDoubleOrNull(),
+                dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-item-date")?.text()),
+                stats = SChapter.Stats(views = element.selectFirst(".chapter-item-meta span")?.text()?.parseCount()),
+            )
         }
-    }
 
-    // =============================== Pages ===============================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         return document.select("#pagesContainer .page-container img").mapIndexedNotNull { index, img ->
@@ -188,12 +187,7 @@ abstract class RagnaScans : KeiSource() {
                 try {
                     val decodedBytes = Base64.decode(dataVerify, Base64.DEFAULT)
                     val reversedUrl = String(decodedBytes).reversed()
-                    val imageUrl = when {
-                        reversedUrl.startsWith("http") -> reversedUrl
-                        reversedUrl.startsWith("//") -> "https:$reversedUrl"
-                        else -> baseUrl + reversedUrl
-                    }
-                    Page(index, imageUrl = imageUrl)
+                    Page(index, imageUrl = baseUrl.toHttpUrl().resolve(reversedUrl)!!.toString())
                 } catch (_: Exception) {
                     null
                 }
@@ -208,7 +202,6 @@ abstract class RagnaScans : KeiSource() {
         }
     }
 
-    // ============================== Filters ==============================
     override fun getFilterList(data: JsonElement?) = FilterList(
         GenreFilter(),
         StatusFilter(),
