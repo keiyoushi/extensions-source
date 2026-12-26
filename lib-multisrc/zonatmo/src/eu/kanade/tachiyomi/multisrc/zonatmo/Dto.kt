@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.es.zonatmoto
+package eu.kanade.tachiyomi.multisrc.zonatmo
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
