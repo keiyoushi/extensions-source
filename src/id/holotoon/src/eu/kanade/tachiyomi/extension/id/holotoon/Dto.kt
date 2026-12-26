@@ -49,25 +49,5 @@ class ChallengeAnswer(
     private val nonce: String,
     private val proof: String,
     private val turnstile: String?,
-    private val chapterId: String?,
     private val readerPass: String?,
-)
-
-@Serializable
-class PageTokensRequest(
-    private val chapterId: String,
-    private val passToken: String?,
-    private val readerPass: String?,
-)
-
-@Serializable
-class PageTokensDto(
-    val pageTokens: Map<Int, PageToken>,
-    val passToken: String?,
-    val readerPass: String?,
-)
-
-@Serializable
-class PageToken(
-    val url: String,
 )

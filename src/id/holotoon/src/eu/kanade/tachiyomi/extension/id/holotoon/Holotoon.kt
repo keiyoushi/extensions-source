@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
-import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -26,10 +25,7 @@ import keiyoushi.utils.selectLast
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -120,12 +116,11 @@ abstract class Holotoon : KeiSource() {
         get() = preferences.getString(READER_PASS_PREF, null)
         set(value) = preferences.edit().putString(READER_PASS_PREF, value).apply()
 
-    private suspend fun ChallengeDto.solve(url: String, chapterId: String? = null) = ChallengeAnswer(
+    private suspend fun ChallengeDto.solve(url: String) = ChallengeAnswer(
         challenge = challenge,
         nonce = proofOfWork(challenge.seed, challenge.difficulty),
         proof = readPuzzle(puzzle, baseUrl),
         turnstile = turnstile?.let { getTurnstileToken(url, it.siteKey, action = it.action, cData = challenge.id) },
-        chapterId = chapterId,
         // Sent in place of the Turnstile token
         readerPass = readerPass.takeIf { turnstile == null },
     )
@@ -247,34 +242,14 @@ abstract class Holotoon : KeiSource() {
         HIDDEN_RULE_REGEX.findAll(style.data()).map { it.groupValues[1] }
     }.toSet()
 
-    private val pageTokensMutex = Mutex()
-
-    private var passToken: String? = null
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterUrl = getChapterUrl(chapter)
-        val chapterId = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
-            .selectFirst("[data-page-wrap]")!!
-            .closest("[data-chapter-id]")!!
-            .attr("data-chapter-id")
+        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        val hiddenClasses = document.hiddenClasses()
 
-        val pageTokens = pageTokensMutex.withLock {
-            val url = "$baseUrl/api/reader/page-tokens"
-            val fetch = Fetch.XHR.from(chapterUrl)
-            var response = client.post(url, fetch, PageTokensRequest(chapterId, passToken, readerPass).toJsonRequestBody()).parseAs<JsonObject>()
-            if ("challenge" in response) {
-                val answer = response.parseAs<ChallengeDto>().solve(chapterUrl, chapterId)
-                response = client.post(url, fetch, answer.toJsonRequestBody()).parseAs<JsonObject>()
-            }
-            response.parseAs<PageTokensDto>().also { tokens ->
-                tokens.passToken?.let { passToken = it }
-                tokens.readerPass?.let { readerPass = it }
-            }
-        }
-
-        return pageTokens.pageTokens.toSortedMap().values.mapIndexed { index, token ->
-            Page(index, imageUrl = token.url)
-        }
+        return document.select("[data-page-wrap]")
+            .filter { it.isShown(hiddenClasses) }
+            .sortedBy { it.attr("data-page-idx").toInt() }
+            .mapIndexed { index, page -> Page(index, imageUrl = page.selectFirst("img")!!.absUrl("src")) }
     }
 
     private fun parseRelativeDate(text: String?): Long {
