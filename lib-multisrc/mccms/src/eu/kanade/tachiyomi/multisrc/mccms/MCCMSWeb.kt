@@ -50,14 +50,13 @@ abstract class MCCMSWeb : KeiSource() {
         .removeAll("Referer")
 
     open fun parseListing(document: Document): MangasPage {
+        // A search without results shows recommended series and no pagination
+        val pagination = document.selectFirst("#Pagination, .NewPages") ?: return MangasPage(emptyList(), false)
         val mangas = document.select(simpleMangaSelector()).map(::simpleMangaFromElement)
-        val hasNextPage = run {
-            // default pagination
-            val buttons = document.selectFirst("#Pagination, .NewPages")!!.select(Evaluator.Tag("a"))
-            val count = buttons.size
-            // Next page != Last page
-            buttons[count - 1].attr("href") != buttons[count - 2].attr("href")
-        }
+        val buttons = pagination.select(Evaluator.Tag("a"))
+        val count = buttons.size
+        // Next page != Last page
+        val hasNextPage = buttons[count - 1].attr("href") != buttons[count - 2].attr("href")
         return MangasPage(mangas, hasNextPage)
     }
 
