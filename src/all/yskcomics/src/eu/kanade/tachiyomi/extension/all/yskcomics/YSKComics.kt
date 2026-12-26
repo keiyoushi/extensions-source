@@ -17,7 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class YSKComics : KeiSource() {
-    private val apiBaseUrl = "https://api.ysk-comics.com"
+    private val apiBaseUrl get() = "https://api.${baseUrl.toHttpUrl().host.removePrefix("www.")}"
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("x-localization", lang)
 
