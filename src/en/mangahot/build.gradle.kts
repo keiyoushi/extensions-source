@@ -5,13 +5,17 @@ plugins {
 }
 
 keiyoushi {
-    name = "MangaHot"
-    theme = "madara"
-    versionCode = 1
+    name = "MangaFast"
+    versionCode = 71
     contentWarning = ContentWarning.NSFW
 
     source {
-        baseUrl = "https://mangahot.org"
         lang = "en"
+        baseUrl = "https://mangafast.to"
+        id = 1536742225206613908L
+    }
+
+    deeplink {
+        path("/manga/..*")
     }
 }
