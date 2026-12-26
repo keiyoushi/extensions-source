@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "DamCoNuong"
-    versionCode = 24
+    versionCode = 25
     contentWarning = ContentWarning.NSFW
 
     source {

@@ -16,8 +16,10 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonString
@@ -137,7 +139,7 @@ abstract class DamCoNuong : KeiSource() {
     }
 
     private suspend fun getMangaList(url: HttpUrl): MangasPage {
-        val document = client.get(url.toString(), Fetch.DOCUMENT).asJsoup()
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
         val mangaCards = document.select(".manga-vertical")
         val mangas = mangaCards.mapNotNull { card ->
@@ -145,11 +147,11 @@ abstract class DamCoNuong : KeiSource() {
             val href = link.attr("href").ifEmpty { return@mapNotNull null }
             val slug = href.toHttpUrl().encodedPath
 
-            SManga.create().apply {
-                this.url = slug
-                title = link.text().trim()
-                thumbnailUrl = card.selectFirst(".cover-frame img, img")?.absUrl("src")?.ifEmpty { null }
-            }
+            SManga(
+                url = slug,
+                title = link.text(),
+                thumbnailUrl = card.selectFirst(".cover-frame img, img")?.absUrl("src")?.ifEmpty { null },
+            )
         }
 
         val hasNextPage = document.selectFirst("nav[aria-label=Pagination] a[aria-label=Next]") != null
@@ -181,7 +183,7 @@ abstract class DamCoNuong : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
 
         val document = fetchHtmlDocument("$baseUrl/truyen/$slug")
-        return parseDetailsFromHtml(document, slug)
+        return parseDetailsFromHtml(document, slug).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -191,45 +193,106 @@ abstract class DamCoNuong : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.trimStart('/').substringAfterLast('/')
-        val document = fetchHtmlDocument("$baseUrl/truyen/$slug")
+        val document = if (fetchDetails || fetchChapters) {
+            fetchHtmlDocument("$baseUrl/truyen/$slug")
+        } else {
+            null
+        }
 
         return SMangaUpdate(
-            manga = parseDetailsFromHtml(document, slug).apply { this.url = manga.url },
-            chapters = parseChaptersFromHtml(document),
+            manga = {
+                if (fetchDetails && document != null) {
+                    parseDetailsFromHtml(document, slug).apply { this.url = manga.url }
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters && document != null) {
+                    parseChaptersFromHtml(document, scanlatorsFromHtml(document))
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
-    private fun parseDetailsFromHtml(document: Document, slug: String): SManga = SManga.create().apply {
-        url = "/truyen/$slug"
-        title = document.selectFirst("h1.md-title, h1")!!.text()
-        thumbnailUrl = document.selectFirst(".md-cover img, .cover-frame img")?.absUrl("src")?.ifEmpty { null }
-            ?: document.selectFirst("meta[property=og:image]")?.attrOrNull("content")?.ifEmpty { null }
-        description = document.selectFirst(".md-synopsis p[x-ref=text], .md-synopsis p")?.text()?.trim()?.ifEmpty { null }
-        author = document.select(".md-rail dt:contains(Tác giả) + dd a, .md-rail dt:contains(Tác giả) + dd span")
-            .joinToString { it.text().trim() }.ifEmpty { null }
-        artist = document.select(".md-rail dt:contains(Họa sĩ) + dd a, .md-rail dt:contains(Họa sĩ) + dd span")
-            .joinToString { it.text().trim() }.ifEmpty { null }
-        genres = document.select(".md-rail-genres a.md-chip, .md-rail dt:contains(Thể loại) + dd a.md-chip")
-            .map { it.text() }
-        status = when {
-            document.selectFirst(".md-badge-done") != null -> SManga.Status.COMPLETED
-            document.selectFirst(".md-badge")?.text()?.contains("hoàn thành", ignoreCase = true) == true -> SManga.Status.COMPLETED
-            document.selectFirst(".md-badge-ongoing") != null -> SManga.Status.ONGOING
-            document.selectFirst(".md-badge")?.text()?.contains("đang tiến hành", ignoreCase = true) == true -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
+    private fun scanlatorsFromHtml(document: Document): List<String> = document
+        .select(".md-rail dt:contains(Nhóm dịch) + dd a.md-chip, .md-rail dt:contains(Nhóm dịch) + dd span")
+        .mapNotNull { it.text().takeIf(String::isNotEmpty) }
+        .distinct()
+
+    private fun parseDetailsFromHtml(document: Document, slug: String): SManga {
+        val title = document.selectFirst("h1.md-title, h1")!!.text()
+        val altTitles = document.selectFirst("p.md-alt")?.text().orEmpty()
+            .split('/', '|')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            .distinct()
+        return SManga(
+            url = "/truyen/$slug",
+            title = title,
+            altTitles = altTitles,
+            thumbnailUrl = document.selectFirst(".md-cover img, .cover-frame img")?.absUrl("src")?.ifEmpty { null }
+                ?: document.selectFirst("meta[property=og:image]")?.attrOrNull("content")?.ifEmpty { null },
+            description = document.selectFirst(".md-synopsis p[x-ref=text], .md-synopsis p")?.text()?.ifEmpty { null },
+            author = document.select(".md-rail dt:contains(Tác giả) + dd a, .md-rail dt:contains(Tác giả) + dd span")
+                .joinToString { it.text() }.ifEmpty { null },
+            artist = document.select(".md-rail dt:contains(Họa sĩ) + dd a, .md-rail dt:contains(Họa sĩ) + dd span")
+                .joinToString { it.text() }.ifEmpty { null },
+            genres = document.select(".md-rail-genres a.md-chip, .md-rail dt:contains(Thể loại) + dd a.md-chip")
+                .map { it.text() },
+            originalLanguage = document.selectFirst(".md-badge-plain")?.text()?.let { comicTypeLanguage(it) },
+            contentRating = SManga.ContentRating.Adults,
+            rating = parseRating(document),
+            stats = SManga.Stats(
+                views = parseStats(document, "lượt xem"),
+                followers = parseStats(document, "theo dõi"),
+            ),
+            extraInfo = listOfNotNull(
+                scanlatorsFromHtml(document).takeIf { it.isNotEmpty() }
+                    ?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+            ),
+            status = when {
+                document.selectFirst(".md-badge-done") != null -> SManga.Status.COMPLETED
+                document.selectFirst(".md-badge")?.text()?.contains("hoàn thành", ignoreCase = true) == true -> SManga.Status.COMPLETED
+                document.selectFirst(".md-badge-ongoing") != null -> SManga.Status.ONGOING
+                document.selectFirst(".md-badge")?.text()?.contains("đang tiến hành", ignoreCase = true) == true -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
+            },
+        )
+    }
+
+    private fun parseRating(document: Document): SManga.Rating? {
+        val entry = document.selectFirst("ul.md-stats li:has(.sr-only:contains(Đánh giá))") ?: return null
+        val score = entry.selectFirst("strong")?.text()?.replace(',', '.')?.toDoubleOrNull() ?: return null
+        val votes = entry.select("span").lastOrNull { "lượt" in it.text() }?.text()?.parseCount()
+        return SManga.Rating.of(score, 5, votes)
+    }
+
+    private fun parseStats(document: Document, label: String): Long? = document
+        .select("ul.md-stats li")
+        .firstOrNull { !it.hasClass("md-stat-latest") && it.text().contains(label) }
+        ?.selectFirst("strong")
+        ?.text()
+        ?.parseCount()
+
+    private fun parseChaptersFromHtml(document: Document, scanlators: List<String>): List<SChapter> {
+        val chapterLinks = document.select("ul#md-chapter-list li a.md-ch, a.md-ch")
+        return chapterLinks.map { a ->
+            val chapterName = a.selectFirst(".md-ch-title")?.text() ?: a.text()
+            SChapter(
+                url = a.absUrl("href").toHttpUrl().encodedPath,
+                name = chapterName,
+                number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
+                scanlators = scanlators,
+                dateUpload = parseRelativeDate(a.selectFirst(".md-ch-meta span")?.text()),
+                stats = SChapter.Stats(views = a.selectFirst(".md-ch-views")?.text()?.parseCount()),
+            )
         }
     }
 
-    private fun parseChaptersFromHtml(document: Document): List<SChapter> {
-        val chapterLinks = document.select("ul#md-chapter-list li a.md-ch, a.md-ch")
-        return chapterLinks.map { a ->
-            SChapter.create().apply {
-                url = a.absUrl("href").toHttpUrl().encodedPath
-                name = a.selectFirst(".md-ch-title")?.text()?.trim() ?: a.text().trim()
-                dateUpload = parseRelativeDate(a.selectFirst(".md-ch-meta span")?.text())
-            }
-        }
-    }
+    private val chapterNumberRegex = Regex("""(?i)^(?:chapter|chương|chuong|chap)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private val numberRegex = Regex("""\d+""")
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
@@ -285,13 +348,13 @@ abstract class DamCoNuong : KeiSource() {
         return document.select("section[aria-labelledby=md-related-heading] ul.md-rel li a, ul.md-rel li a").mapNotNull { a ->
             val href = a.attr("href").ifEmpty { return@mapNotNull null }
             val mangaUrl = href.toHttpUrl().encodedPath
-            val title = a.selectFirst(".md-rel-name")?.text()?.trim() ?: a.text().trim()
+            val title = a.selectFirst(".md-rel-name")?.text() ?: a.text()
             if (title.isEmpty()) return@mapNotNull null
-            SManga.create().apply {
-                url = mangaUrl
-                this.title = title
-                thumbnailUrl = a.selectFirst(".md-thumb img, img")?.absUrl("src")?.ifEmpty { null }
-            }
+            SManga(
+                url = mangaUrl,
+                title = title,
+                thumbnailUrl = a.selectFirst(".md-thumb img, img")?.absUrl("src")?.ifEmpty { null },
+            )
         }
     }
 
@@ -387,7 +450,7 @@ abstract class DamCoNuong : KeiSource() {
         }
 
         val result = message.parseAs<CaptureResult>()
-        if (result.error == "login") throw LoginRequiredException()
+        if (result.error == "login") throw Exception(LOGIN_REQUIRED_MESSAGE)
         if (result.error != null) {
             val detail = result.detail?.let { " ($it)" }?.take(MAX_DETAIL_LENGTH).orEmpty()
             throw Exception("Không tải được danh sách ảnh: ${result.error}$detail")
@@ -415,16 +478,14 @@ abstract class DamCoNuong : KeiSource() {
     private fun spoolPage(dataUri: String, sessionTag: String, index: Int): String? {
         val comma = dataUri.indexOf(',')
         if (comma <= 0) return null
-        return runCatching {
-            val bytes = Base64.getDecoder().decode(dataUri.substring(comma + 1))
-            val file = File(pageCacheDir, "$sessionTag-$index.bin")
-            file.writeBytes(bytes)
-            "https://$CACHE_HOST/${file.name}"
-        }.getOrNull()
+        val bytes = Base64.getDecoder().decode(dataUri.substring(comma + 1))
+        val file = File(pageCacheDir, "$sessionTag-$index.bin")
+        file.writeBytes(bytes)
+        return "https://$CACHE_HOST/${file.name}"
     }
 
     private fun sweepPageCache() {
-        val cutoff = System.currentTimeMillis() - 1.days.inWholeMilliseconds
+        val cutoff = (Clock.System.now() - 1.days).toEpochMilliseconds()
         pageCacheDir.listFiles()?.forEach {
             if (it.name.endsWith(CACHE_FILE_SUFFIX) && it.lastModified() < cutoff) it.delete()
         }
@@ -440,25 +501,25 @@ abstract class DamCoNuong : KeiSource() {
 
     @Serializable
     private class CaptureEntry(
-        val src: String? = null,
-        val data: String? = null,
+        val src: String?,
+        val data: String?,
     )
 
     @Serializable
     private class CaptureResult(
-        val phase: String? = null,
-        @SerialName("p") val pages: List<CaptureEntry>? = null,
-        val error: String? = null,
-        val detail: String? = null,
+        val phase: String?,
+        @SerialName("p") val pages: List<CaptureEntry>?,
+        val error: String?,
+        val detail: String?,
     )
-
-    private class LoginRequiredException : Exception("Truyện này cần đăng nhập webview bằng tài khoản phù hợp để xem")
 
     private companion object {
         private const val CACHE_HOST = "damconuong-cache.local"
         private const val CACHE_FILE_SUFFIX = ".bin"
+        private const val LOGIN_REQUIRED_MESSAGE = "Truyện này cần đăng nhập webview bằng tài khoản phù hợp để xem"
         private val IMAGE_MEDIA_TYPE = "image/webp".toMediaType()
         private const val MAX_DETAIL_LENGTH = 200
+        private val GENRE_REGEX = Regex("""toggleGenre\('([^']+)'\)""")
     }
 
     // ============================== Filters ===============================
@@ -467,13 +528,12 @@ abstract class DamCoNuong : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement {
         val document = client.get("$baseUrl/tim-kiem", Fetch.DOCUMENT).asJsoup()
-        val genreRegex = Regex("""toggleGenre\('([^']+)'\)""")
 
         val genres = document.select("button").mapNotNull { button ->
             val click = button.attr("@click").ifEmpty { button.attr("x-on:click") }
-            val match = genreRegex.find(click) ?: return@mapNotNull null
+            val match = GENRE_REGEX.find(click) ?: return@mapNotNull null
             val id = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
-            val name = button.text().trim().ifEmpty { return@mapNotNull null }
+            val name = button.text().ifEmpty { return@mapNotNull null }
             GenreOption(id, name)
         }.distinctBy { it.id }
 
