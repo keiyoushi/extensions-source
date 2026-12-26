@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.vi.ariverse
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -44,37 +46,71 @@ class ChapterDetailResponse(
 
 @Serializable
 class ApiError(
-    val message: String? = null,
+    val message: String?,
 )
 
 @Serializable
 class Story(
     val slug: String,
     val title: String,
-    @SerialName("cover_path") val coverPath: String? = null,
-    val author: String? = null,
-    val artist: String? = null,
-    val description: String? = null,
-    val status: String? = null,
-    val genres: List<Genre>? = null,
+    @SerialName("cover_path") val coverPath: String?,
+    @SerialName("title_alt") val titleAlt: String?,
+    @SerialName("credit_banner_path") val creditBannerPath: String?,
+    val author: String?,
+    val artist: String?,
+    val description: String?,
+    val status: String?,
+    @SerialName("is_18_plus") val is18Plus: Boolean = false,
+    @SerialName("views_count") val viewsCount: Long?,
+    @SerialName("followers_count") val followersCount: Long?,
+    val team: Team?,
+    @SerialName("collab_teams") val collabTeams: List<Team>?,
+    val genres: List<Genre>?,
 ) {
-    fun toSManga(imageUrl: String, fullDetails: Boolean = false): SManga = SManga.create().apply {
-        url = "/comic/story/$slug"
-        title = this@Story.title
-        thumbnailUrl = coverPath?.let { imageUrlFor(it, imageUrl) }
+    fun teamNames(): List<String> = (listOfNotNull(team?.name) + collabTeams.orEmpty().mapNotNull { it.name })
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
 
+    private fun altTitles(): List<String> = titleAlt?.split("/").orEmpty()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.equals(title.trim(), ignoreCase = true) }
+        .distinct()
+
+    fun toSManga(imageUrl: String, fullDetails: Boolean = false): SManga {
+        val teams = if (fullDetails) teamNames() else emptyList()
+        val manga = SManga(
+            url = "/comic/story/$slug",
+            title = title,
+            altTitles = if (fullDetails) altTitles() else emptyList(),
+            thumbnailUrl = coverPath?.let { imageUrlFor(it, imageUrl) },
+            banner = if (fullDetails) creditBannerPath?.takeUnless { it.isBlank() }?.let { imageUrlFor(it, imageUrl) } else null,
+            artist = if (fullDetails) artist?.takeUnless { it.isBlank() } else null,
+            author = if (fullDetails) author?.takeUnless { it.isBlank() } else null,
+            status = if (fullDetails) parseStatus(status) else SManga.Status.UNKNOWN,
+            description = if (fullDetails) description?.let { htmlToText(it).escapeMarkdown() } else null,
+            genres = if (fullDetails) genres?.map { it.name }.orEmpty() else emptyList(),
+            originalLanguage = if (fullDetails) this.genres?.firstNotNullOfOrNull { comicTypeLanguage(it.name) } else null,
+            contentRating = if (fullDetails && is18Plus) SManga.ContentRating.Adults else null,
+            extraInfo = teams.takeIf { it.isNotEmpty() }
+                ?.let { listOf(SManga.ExtraInfo("Translation team", it)) }
+                .orEmpty(),
+            stats = if (fullDetails) SManga.Stats(views = viewsCount, followers = followersCount) else SManga.Stats(),
+        )
         if (fullDetails) {
-            author = this@Story.author?.takeUnless { it.isBlank() }
-            artist = this@Story.artist?.takeUnless { it.isBlank() }
-            description = this@Story.description?.let { htmlToText(it) }
-            genres = this@Story.genres?.map { it.name }.orEmpty()
-            status = parseStatus(this@Story.status)
-            memo = buildJsonObject {
+            manga.memo = buildJsonObject {
                 this@Story.genres?.firstOrNull()?.slug?.let { put("genreSlug", it) }
+                teams.takeIf { it.isNotEmpty() }?.let { put("team", it.joinToString()) }
             }
         }
+        return manga
     }
 }
+
+@Serializable
+class Team(
+    val name: String?,
+)
 
 @Serializable
 class Genre(
@@ -87,7 +123,7 @@ class ChapterData(
     val story: StoryInfo,
     val chapters: List<Chapter>,
 ) {
-    fun toSChapters(): List<SChapter> = chapters.map { it.toSChapter(story.slug) }
+    fun toSChapters(scanlators: List<String>): List<SChapter> = chapters.map { it.toSChapter(story.slug, scanlators) }
 }
 
 @Serializable
@@ -98,24 +134,28 @@ class StoryInfo(
 @Serializable
 class Chapter(
     val number: Double,
-    val title: String? = null,
+    val title: String?,
     val slug: String,
-    @SerialName("published_at") val publishedAt: String? = null,
+    @SerialName("published_at") val publishedAt: String?,
 ) {
-    fun toSChapter(storySlug: String): SChapter = SChapter.create().apply {
-        url = "/comic/story/$storySlug/$slug"
-        name = title?.takeUnless { it.isBlank() }
-            ?: this@Chapter.number.toString().removeSuffix(".0")
-        number = this@Chapter.number
-        dateUpload = Instant.tryParse(publishedAt)
+    fun toSChapter(storySlug: String, scanlators: List<String>): SChapter {
+        val chapterName = title?.takeUnless { it.isBlank() }
+            ?: number.toString().removeSuffix(".0")
+        return SChapter(
+            url = "/comic/story/$storySlug/$slug",
+            name = chapterName,
+            number = number,
+            scanlators = scanlators,
+            dateUpload = Instant.tryParse(publishedAt),
+        )
     }
 }
 
 @Serializable
 class ChapterDetail(
-    val content: List<String>? = null,
+    val content: List<String>?,
     @SerialName("content_locked") val contentLocked: Boolean = false,
-    @SerialName("content_gating_message") val contentGatingMessage: String? = null,
+    @SerialName("content_gating_message") val contentGatingMessage: String?,
 )
 
 private fun imageUrlFor(coverPath: String, imageUrl: String): String {

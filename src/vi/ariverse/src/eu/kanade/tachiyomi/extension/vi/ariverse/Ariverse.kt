@@ -72,7 +72,7 @@ abstract class Ariverse :
         }
         authMutex.withLock {
             if (cachedAuthToken == null && !notLoggedIn) {
-                val token = runCatching { getLocalStorage(baseUrl, "token") }.getOrNull()
+                val token = getLocalStorage(baseUrl, "token")
                 if (token.isNullOrBlank()) {
                     notLoggedIn = true
                 } else {
@@ -229,7 +229,11 @@ abstract class Ariverse :
 
         val code = response.code
         val apiMessage = response.use {
-            runCatching { it.parseAs<ApiError>().message }.getOrNull()
+            if (it.body.contentType()?.subtype?.contains("json") == true) {
+                it.parseAs<ApiError>().message
+            } else {
+                null
+            }
         }
         if (!apiMessage.isNullOrBlank()) throw Exception(apiMessage)
         throw HttpException(code)
@@ -243,19 +247,29 @@ abstract class Ariverse :
     ): SMangaUpdate {
         loadAuthToken()
         val slug = manga.url.substringAfterLast("/")
+        val memoTeam = manga.memo["team"]?.stringOrNull
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+        val detail = if (fetchDetails || (fetchChapters && memoTeam == null)) {
+            getStoryDetail(slug)
+        } else {
+            null
+        }
 
         return SMangaUpdate(
             manga = {
                 if (fetchDetails) {
-                    getStoryDetail(slug).toSManga(imageUrl, fullDetails = true)
+                    detail!!.toSManga(imageUrl, fullDetails = true)
                 } else {
                     manga
                 }
             },
             chapters = {
                 if (fetchChapters) {
+                    val scanlators = memoTeam ?: detail?.teamNames().orEmpty()
                     client.get("$apiUrl/stories/$slug/chapters", Fetch.XHR)
-                        .parseAs<ChapterListResponse>().data.toSChapters()
+                        .parseAs<ChapterListResponse>().data.toSChapters(scanlators)
                         .sortedByDescending { it.number!! }
                 } else {
                     chapters
