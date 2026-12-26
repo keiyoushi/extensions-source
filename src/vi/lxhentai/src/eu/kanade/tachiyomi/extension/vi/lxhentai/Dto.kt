@@ -54,6 +54,7 @@ internal class LivewireUpdatePayload(
 @Serializable
 internal class LivewireResponse(
     val effects: LivewireEffects?,
+    val serverMemo: JsonObject?,
 )
 
 @Serializable
@@ -70,12 +71,13 @@ internal class LivewireDispatch(
 @Serializable
 internal class LivewireDispatchData(
     val data: String?,
+    val flags: List<Int>?,
 )
 
 @Serializable
 internal class ImageManifest(
     val u: List<String> = emptyList(),
-    val f: List<Int> = emptyList(),
+    val f: List<Int>?,
     val k: Int?,
     val n: String?,
     val m: Int?,
