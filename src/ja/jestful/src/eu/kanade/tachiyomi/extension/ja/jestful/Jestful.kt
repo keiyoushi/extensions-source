@@ -162,9 +162,7 @@ abstract class Jestful : KeiSource() {
     // ================================ Utilities ==============================
     private fun fullResCover(url: String?): String? {
         val u = url?.let { COVER_PARAM.find(it)?.groupValues?.get(1) } ?: return url
-        return runCatching {
-            String(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(u))
-        }.getOrElse { url }
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(u).decodeToString()
     }
 
     private fun metaRow(document: Document, label: String): Element? = document.select(".manga-metadata-grid .meta-row").firstOrNull {
