@@ -46,10 +46,10 @@ abstract class GalaxScanlator :
         val raw = document.selectFirst("#zeist-raw-data")!!.text().trim()
         if ("drive.google.com" in raw) throw Exception("Capítulo de novel no Google Drive: abra no WebView")
         val images = raw.asJsoup(baseUrl).select("img[src]")
-        if (images.isNotEmpty()) return images.mapIndexed { i, img -> Page(i, imageUrl = img.attr("abs:src")) }
+        if (images.isNotEmpty()) return images.mapIndexed { i, img -> Page(i, imageUrl = img.attr("abs:src").toOriginalSize()) }
         val encrypted = raw.replace(WHITESPACE_REGEX, "")
         if (!BASE64_REGEX.matches(encrypted)) throw Exception("Capítulo de novel: abra no WebView")
-        return decrypt(encrypted).mapIndexed { i, url -> Page(i, imageUrl = url) }
+        return decrypt(encrypted).mapIndexed { i, url -> Page(i, imageUrl = url.toOriginalSize()) }
     }
 
     // base64(salt[16] | iv[12] | AES-256-GCM ciphertext), keyed by PBKDF2 over a password the site hands out on Discord

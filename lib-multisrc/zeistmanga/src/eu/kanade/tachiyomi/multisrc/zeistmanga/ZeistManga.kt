@@ -412,7 +412,7 @@ abstract class ZeistManga : KeiSource() {
     open fun pageListParse(document: Document): List<Page> {
         val images = document.select(pageListSelector)
         return images.select("img[src]").mapIndexed { i, img ->
-            Page(i, "", img.attr("abs:src"))
+            Page(i, imageUrl = img.attr("abs:src").toOriginalSize())
         }
     }
 
@@ -520,6 +520,13 @@ abstract class ZeistManga : KeiSource() {
 
     // Utils
 
+    // Blogger serves an image at the size its address names, and at 1600 px when it names none
+    protected fun String.toOriginalSize(): String = when {
+        !BLOGGER_IMAGE_REGEX.containsMatchIn(this) -> this
+        NO_SIZE_REGEX.containsMatchIn(this) -> "$this=s0"
+        else -> replace(SIZE_REGEX, "s0")
+    }
+
     private fun FeedUrl.isValid() = old == useOldChapterFeed &&
         new == useNewChapterFeed &&
         category == chapterCategory
@@ -546,6 +553,9 @@ abstract class ZeistManga : KeiSource() {
 
     companion object {
         private val POST_PATH_REGEX = Regex("""/\d{4}/\d{2}/[^/]+\.html""")
+        private val BLOGGER_IMAGE_REGEX = Regex("""^https?://[^/]+\.(?:blogspot|googleusercontent)\.com/""")
+        private val NO_SIZE_REGEX = Regex("""/img/a/[^/=]+$""")
+        private val SIZE_REGEX = Regex("""(?<=[/=])[swh]\d+(?:-[a-z]+\d*)*(?=/[^/]*$|$)""")
         private const val MAX_MANGA_RESULTS = 20
         private const val MAX_CHAPTER_RESULTS = 150
     }

@@ -38,7 +38,7 @@ abstract class TraducoesDoLipe : ZeistManga() {
             PAGES_REGEX.find(it)!!.groups[1]!!.value.parseAs<List<String>>()
         }
         return pages.mapIndexed { index, imageUrl ->
-            Page(index, imageUrl = imageUrl)
+            Page(index, imageUrl = imageUrl.toOriginalSize())
         }
     }
 

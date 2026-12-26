@@ -55,7 +55,7 @@ abstract class AesirScans : ZeistManga() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val content = getPost(apiUrl().addQueryParameter("path", chapter.url))!!.content!!.t
         return Jsoup.parseBodyFragment(content, baseUrl).select("img[src]").mapIndexed { i, img ->
-            Page(i, imageUrl = img.absUrl("src"))
+            Page(i, imageUrl = img.absUrl("src").toOriginalSize())
         }
     }
 

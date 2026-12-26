@@ -103,12 +103,8 @@ abstract class JenTranslation : ZeistManga() {
 
     private fun ZeistMangaEntryDto.document() = Jsoup.parseBodyFragment(content!!.t, baseUrl)
 
-    // Blogger serves an image at the size written before its file name, and s0 is the original
-    private fun String.toOriginalSize() = replace(IMAGE_SIZE_REGEX, "/s0/")
-
     companion object {
         private const val SERIES_LABEL = "Series"
         private val POST_PATH_REGEX = Regex("""/\d{4}/\d{2}/[^/]+\.html""")
-        private val IMAGE_SIZE_REGEX = Regex("""/[swh]\d+[^/]*/(?=[^/]+$)""")
     }
 }

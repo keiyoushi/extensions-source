@@ -10,7 +10,6 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.MangasPage
-import keiyoushi.source.model.Page
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
@@ -81,10 +80,6 @@ abstract class IniOtaku : ZeistManga() {
 
     override val pageListSelector = "#reader"
 
-    override fun pageListParse(document: Document) = super.pageListParse(document).map {
-        Page(it.index, imageUrl = it.imageUrl!!.fullSize())
-    }
-
     override val hasFilters = true
     override val hasLanguageFilter = false
 
@@ -112,9 +107,7 @@ abstract class IniOtaku : ZeistManga() {
         mangas.forEach { it.thumbnailUrl = it.thumbnailUrl?.coverSize() }
     }
 
-    // Blogger image size segment: s0 is the original upload, w600 the theme's listing cover.
-    private fun String.fullSize() = replace(IMAGE_SIZE_REGEX, "/s0/$1")
-
+    // Blogger image size segment: w600 is the theme's listing cover.
     private fun String.coverSize() = replace(IMAGE_SIZE_REGEX, "/w600/$1")
 
     private fun Document.extraInfo(name: String) = selectFirst("#extra-info dl:has(dt:contains($name)) dd")?.text()
