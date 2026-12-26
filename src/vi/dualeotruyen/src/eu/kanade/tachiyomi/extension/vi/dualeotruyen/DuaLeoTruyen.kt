@@ -12,7 +12,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
@@ -80,11 +79,14 @@ abstract class DuaLeoTruyen : KeiSource() {
     private fun mangaFromElement(element: Element): SManga {
         val linkElement = element.selectFirst("a[href*=/truyen-tranh/]")!!
         return SManga(
-            url = getUrlWithoutDomain(linkElement.absUrl("href")),
+            url = linkElement.path(),
             title = linkElement.selectFirst(".name")!!.text(),
             thumbnailUrl = linkElement.selectFirst(".img img")?.absUrl("data-src"),
         )
     }
+
+    // Not encodedPath: a few slugs have letters like "ō", which are saved as they are
+    private fun Element.path() = absUrl("href").toHttpUrl().pathSegments.joinToString("/", prefix = "/")
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen-tranh") return null
@@ -151,7 +153,7 @@ abstract class DuaLeoTruyen : KeiSource() {
         return document.select(".chapter-item").map { element ->
             val linkElement = element.selectFirst(".chap_name a")!!
             SChapter(
-                url = getUrlWithoutDomain(linkElement.absUrl("href")),
+                url = linkElement.path(),
                 name = linkElement.text(),
                 scanlators = scanlators,
                 dateUpload = parseDate(element.selectFirst(".chap_update")?.text()),
