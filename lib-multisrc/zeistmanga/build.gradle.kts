@@ -7,7 +7,7 @@ dependencies {
 }
 
 keiyoushi {
-    baseVersionCode = 21
+    baseVersionCode = 22
 
     deeplink {
         path("/..*/..*/..*.html")

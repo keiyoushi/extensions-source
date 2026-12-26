@@ -6,43 +6,42 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
 
+private val CROPPED_SEGMENT_REGEX = Regex("""/s.+?-c/""")
+private val CROPPED_SUFFIX_REGEX = Regex("""=s(?!.*=s).+?-c$""")
+
 @Serializable
 class ZeistMangaDto(
-    val feed: ZeistMangaFeedDto? = null,
+    val feed: ZeistMangaFeedDto?,
 )
 
 @Serializable
 class ZeistMangaFeedDto(
-    @SerialName("openSearch\$totalResults") val totalResults: TotalResult? = null,
+    @SerialName("openSearch\$totalResults") val totalResults: TotalResult?,
     val category: List<ZeistMangaCategoryDto>? = emptyList(),
     val entry: List<ZeistMangaEntryDto>? = emptyList(),
 )
 
 @Serializable
 class ZeistMangaEntryDto(
-    val title: ZeistMangaEntryTitleDto? = null,
-    val published: ZeistMangaEntryPublishedDto? = null,
-    val updated: ZeistMangaEntryUpdatedDto? = null,
+    val title: ZeistMangaEntryTitleDto?,
+    val published: ZeistMangaEntryPublishedDto?,
+    val updated: ZeistMangaEntryUpdatedDto?,
     val category: List<ZeistMangaEntryCategory>? = emptyList(),
     @SerialName("link") val url: List<ZeistMangaEntryLink>? = emptyList(),
-    val content: ZeistMangaEntryContentDto? = null,
-    @SerialName("media\$thumbnail") val thumbnail: ZeistMangaEntryThumbnail? = null,
+    val content: ZeistMangaEntryContentDto?,
+    @SerialName("media\$thumbnail") val thumbnail: ZeistMangaEntryThumbnail?,
 ) {
-    fun toSManga(baseurl: String): SManga = SManga.create().apply {
-        title = this@ZeistMangaEntryDto.title!!.t
-        url = getChapterLink(this@ZeistMangaEntryDto.url!!).substringAfter(baseurl)
-        thumbnailUrl = if (this@ZeistMangaEntryDto.thumbnail == null) {
-            getThumbnailFromContent(this@ZeistMangaEntryDto.content!!)
-        } else {
-            getThumbnail(this@ZeistMangaEntryDto.thumbnail)
-        }
-    }
+    fun toSManga(baseurl: String): SManga = SManga(
+        url = getChapterLink(url!!).substringAfter(baseurl),
+        title = title!!.t,
+        thumbnailUrl = if (thumbnail == null) getThumbnailFromContent(content!!) else getThumbnail(thumbnail),
+    )
 
-    fun toSChapter(baseurl: String, dateUpload: Long = 0L): SChapter = SChapter.create().apply {
-        name = this@ZeistMangaEntryDto.title!!.t
-        url = getChapterLink(this@ZeistMangaEntryDto.url!!).substringAfter(baseurl)
-        this.dateUpload = dateUpload
-    }
+    fun toSChapter(baseurl: String, dateUpload: Long = 0L): SChapter = SChapter(
+        url = getChapterLink(url!!).substringAfter(baseurl),
+        name = title!!.t,
+        dateUpload = dateUpload,
+    )
 
     fun getPublishedDate() = published?.t?.trim()
 
@@ -50,11 +49,11 @@ class ZeistMangaEntryDto(
 
     private fun getChapterLink(list: List<ZeistMangaEntryLink>): String = list.first { it.rel == "alternate" }.href
 
-    private fun getThumbnail(thumbnail: ZeistMangaEntryThumbnail): String = thumbnail.url.replace("""\/s.+?-c\/""".toRegex(), "/w600/")
-        .replace("""=s(?!.*=s).+?-c$""".toRegex(), "=w600")
+    private fun getThumbnail(thumbnail: ZeistMangaEntryThumbnail): String = thumbnail.url.replace(CROPPED_SEGMENT_REGEX, "/w600/")
+        .replace(CROPPED_SUFFIX_REGEX, "=w600")
 
     private fun getThumbnailFromContent(html: ZeistMangaEntryContentDto): String {
-        val document = Jsoup.parse(html.t)
+        val document = Jsoup.parseBodyFragment(html.t)
         return document.selectFirst("img")!!.attr("src")
     }
 }
