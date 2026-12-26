@@ -3,14 +3,22 @@ package eu.kanade.tachiyomi.extension.tr.mikrokosmosfansub
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
+import org.jsoup.Jsoup
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 private val zone = ZoneId.of("Europe/Istanbul")
+
+private val SIZE_REGEX = Regex("""(?<=[/=])s\d+(?=/[^/]+$|$)""")
+
+// Some chapters list links that aren't images
+private val NOT_IMAGES = listOf("https://imgbox.com/", "http://www.w3.org/")
 
 @Serializable
 class SeriesListDto(
@@ -22,30 +30,53 @@ class SeriesDto(
     val slug: String,
     val title: String,
     val type: String,
-    val status: String? = null,
+    val status: String?,
     val rating: Float = 0f,
     val isDraft: Boolean = false,
-    val updatedAt: String? = null,
-    private val coverImage: String? = null,
-    private val synopsis: String? = null,
+    val updatedAt: String?,
+    private val coverImage: String?,
+    private val bannerImage: String?,
+    private val synopsis: String?,
     private val genres: List<String> = emptyList(),
-    private val author: String? = null,
-    private val artist: String? = null,
+    private val author: String?,
+    private val artist: String?,
+    private val is18Plus: Boolean = false,
+    private val releaseDay: String?,
+    private val releaseYear: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = slug
-        title = this@SeriesDto.title
-        thumbnailUrl = coverImage
-        description = synopsis
-        author = this@SeriesDto.author
-        artist = this@SeriesDto.artist
-        genres = (listOf(type) + this@SeriesDto.genres)
-        originalLanguage = comicTypeLanguage(type)
-        status = when (this@SeriesDto.status) {
+    fun toSManga() = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverImage,
+        // One series has its banner inlined as data
+        banner = bannerImage?.takeIf { it.startsWith("http") },
+        artist = artist,
+        author = author,
+        status = when (status) {
             "Devam Ediyor" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
-        }
+        },
+        originalLanguage = comicTypeLanguage(type),
+        contentRating = if (is18Plus) SManga.ContentRating.Adults else null,
+        rating = SManga.Rating.of(rating, max = 10),
+        description = toDescription(),
+        // The API has the same genre as "BL" and "Bl"
+        genres = (listOf(type) + genres).distinctBy(String::lowercase),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Çıkış Yılı", releaseYear?.takeUnless { it == "Bilinmiyor" }),
+            SManga.ExtraInfo("Yayın Günü", releaseDay),
+        ),
+        initialized = true,
+    )
+
+    // One series has a whole Blogger post in place of its summary
+    private fun toDescription(): String? {
+        synopsis ?: return null
+        val summary = Jsoup.parseBodyFragment(synopsis).selectFirst("#synopsis")
+        return MarkdownDescription.Builder()
+            .run { if (summary != null) description(summary) else description(synopsis) }
+            .build()
     }
 }
 
@@ -58,16 +89,20 @@ class ChapterListDto(
 class ChapterDto(
     val id: String,
     val number: Double,
-    val publishedDate: String? = null,
+    val publishedDate: String?,
     private val title: String,
+    private val specialTag: String?,
     private val images: List<String> = emptyList(),
 ) {
-    fun toSChapter(slug: String) = SChapter.create().apply {
-        url = "$slug/$id"
-        name = title
-        number = this@ChapterDto.number
-        dateUpload = dateFormat.tryParseDate(publishedDate, zone)
-    }
+    fun toSChapter(slug: String) = SChapter(
+        url = "$slug/$id",
+        name = title,
+        number = number,
+        dateUpload = dateFormat.tryParseDate(publishedDate, zone),
+        note = specialTag?.ifBlank { null },
+    )
 
-    fun toPages() = images.mapIndexed { index, url -> Page(index, imageUrl = url) }
+    fun toPages() = images
+        .filterNot { url -> NOT_IMAGES.any(url::startsWith) }
+        .mapIndexed { index, url -> Page(index, imageUrl = url.replace(SIZE_REGEX, "s0")) }
 }
