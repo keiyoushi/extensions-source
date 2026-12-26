@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -99,9 +100,7 @@ abstract class DaoMeoDen : KeiSource() {
 
     // ============================== Details ===============================
 
-    private fun mangaId(manga: SManga): Int? = manga.url
-        .substringAfterLast('-')
-        .toIntOrNull()
+    private fun mangaId(manga: SManga): Int? = manga.url.substringAfterLast('-').toIntOrNull()
 
     private fun chapterId(chapter: SChapter): Int? = chapter.url
         .substringAfterLast('/')
@@ -110,17 +109,19 @@ abstract class DaoMeoDen : KeiSource() {
         .getOrNull(1)
         ?.toIntOrNull()
 
-    private suspend fun fetchMangaDetail(manga: SManga): MangaDetailDto {
-        val id = mangaId(manga) ?: return MangaDetailDto()
-        return client.get("$apiUrl/api/manga/$id", Fetch.XHR.from(getMangaUrl(manga)))
-            .parseAs<MangaDetailResponse>()
-            .data
+    private suspend fun fetchMangaDetail(manga: SManga): MangaDetailDto? {
+        val id = mangaId(manga) ?: return null
+        return fetchMangaDetail(id, getMangaUrl(manga))
     }
+
+    private suspend fun fetchMangaDetail(id: Int, pageUrl: String): MangaDetailDto = client.get("$apiUrl/api/manga/$id", Fetch.XHR.from(pageUrl))
+        .parseAs<MangaDetailResponse>()
+        .data
 
     private suspend fun fetchRelatedFromApi(manga: SManga): List<SManga> {
         if (mangaId(manga) == null) return emptyList()
         return fetchMangaDetail(manga)
-            .recommendations
+            ?.recommendations
             .let { it as? JsonArray }
             ?.map { it.parseAs<BookDto>().toSManga() }
             .orEmpty()
@@ -139,9 +140,9 @@ abstract class DaoMeoDen : KeiSource() {
             }
             else -> return null
         }
-        val manga = SManga.create().apply { setUrlWithoutDomain(mangaPath) }
+        val id = mangaPath.substringAfterLast('-').toIntOrNull() ?: return null
 
-        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
+        return fetchMangaDetail(id, "$baseUrl$mangaPath").toSManga(mangaPath).apply {
             initialized = true
         }
     }
@@ -157,7 +158,7 @@ abstract class DaoMeoDen : KeiSource() {
 
         return SMangaUpdate(
             manga = {
-                if (fetchDetails) fetchMangaDetail(manga).toSManga(manga.url) else manga
+                if (fetchDetails) fetchMangaDetail(manga)?.toSManga(manga.url) ?: manga else manga
             },
             chapters = {
                 if (fetchChapters) {
@@ -189,16 +190,12 @@ abstract class DaoMeoDen : KeiSource() {
         }
     }
 
-    override fun getImageRequest(page: Page): Request {
-        val imageHeaders = headers.newBuilder()
-            .set("Referer", page.url.ifEmpty { "$baseUrl/" })
-            .build()
-        return Request.Builder()
-            .url(page.imageUrl!!)
-            .headers(imageHeaders)
-            .cacheControl(DEFAULT_CACHE_CONTROL)
-            .build()
-    }
+    override fun getImageRequest(page: Page): Request = Request.Builder()
+        .url(page.imageUrl!!)
+        .headers(headers)
+        .cacheControl(DEFAULT_CACHE_CONTROL)
+        .fetch(Fetch.IMAGE.from(page.url.ifEmpty { "$baseUrl/" }))
+        .build()
 
     // ============================== Filters ===============================
 
