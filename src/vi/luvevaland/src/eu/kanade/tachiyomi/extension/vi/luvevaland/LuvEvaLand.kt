@@ -11,14 +11,18 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -81,11 +85,11 @@ abstract class LuvEvaLand : KeiSource() {
 
         val mangaTitle = element.selectFirst("a.comic-name")!!.text()
 
-        return SManga.create().apply {
-            title = mangaTitle
-            setUrlWithoutDomain(mangaLinkElement.absUrl("href"))
-            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst(".comic-img img, img")))
-        }
+        return SManga(
+            url = mangaLinkElement.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return null,
+            title = mangaTitle,
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst(".comic-img img, img"))),
+        )
     }
 
     // ============================== Latest ================================
@@ -113,11 +117,11 @@ abstract class LuvEvaLand : KeiSource() {
 
         val mangaTitle = element.selectFirst(".book__lg-title a")!!.text()
 
-        return SManga.create().apply {
-            title = mangaTitle
-            setUrlWithoutDomain(mangaUrl)
-            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst(".book__lg-image img, img")))
-        }
+        return SManga(
+            url = mangaUrl.toHttpUrlOrNull()?.encodedPath ?: return null,
+            title = mangaTitle,
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst(".book__lg-image img, img"))),
+        )
     }
 
     // ============================== Search ================================
@@ -147,11 +151,11 @@ abstract class LuvEvaLand : KeiSource() {
 
         val mangaTitle = element.selectFirst("td.book__list-name a")!!.text()
 
-        return SManga.create().apply {
-            title = mangaTitle
-            setUrlWithoutDomain(mangaUrl)
-            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst("td.book__list-image img, img")))
-        }
+        return SManga(
+            url = mangaUrl.toHttpUrlOrNull()?.encodedPath ?: return null,
+            title = mangaTitle,
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst("td.book__list-image img, img"))),
+        )
     }
 
     // ============================== Details ===============================
@@ -160,11 +164,8 @@ abstract class LuvEvaLand : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen-tranh") return null
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        val manga = SManga.create().apply {
-            title = slug
-            setUrlWithoutDomain("/truyen-tranh/$slug")
-        }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val document = getDocument("$baseUrl/truyen-tranh/$slug")
+        return parseMangaDetails(document, "/truyen-tranh/$slug").apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -173,38 +174,94 @@ abstract class LuvEvaLand : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = getDocument("$baseUrl${manga.url}")
+        val document = if (fetchDetails || fetchChapters) getDocument("$baseUrl${manga.url}") else null
         return SMangaUpdate(
-            manga = parseMangaDetails(document, manga),
-            chapters = parseChapterList(document),
+            manga = {
+                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
+            },
+            chapters = {
+                if (fetchChapters && document != null) {
+                    parseChapterList(document, scanlatorsFromDocument(document))
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
-    private fun parseMangaDetails(document: Document, manga: SManga): SManga {
+    private fun scanlatorsFromDocument(document: Document): List<String> = document
+        .select(".book__detail-text")
+        .firstOrNull { it.selectFirst("span")?.text()?.trimEnd(':') == "Chuyển ngữ" }
+        ?.select("a")
+        ?.mapNotNull { it.text().takeIf(String::isNotEmpty) }
+        .orEmpty()
+        .distinct()
+
+    private fun parseMangaDetails(document: Document, url: String): SManga {
         val detailElement = document.selectFirst(".book__detail-container, .book__detail-contain, .comic-info")
         val titleElement = detailElement?.selectFirst(".book__detail-name, .comic-name-detail, .comic-name")
             ?: document.selectFirst(".book__detail-name, .comic-name-detail, .comic-name")
         val thumbnailElement = detailElement?.selectFirst(".book__detail-image img[alt], .comic-image img[alt], img[alt]")
             ?: document.selectFirst(".book__detail-image img[alt], .comic-image img[alt]")
+        val genres = (detailElement ?: document).select(".book__detail-text:matchesOwn((?i)^\\s*Tag:) a[href*=/the-loai/], a[href*=/the-loai/]")
+            .map { it.text() }
+            .filter { it.isNotEmpty() }
+        val ratingScore = document.selectFirst(".comic-score")?.text()?.replace(',', '.')?.toDoubleOrNull()
+        val voteCount = document.select(".star-count").mapNotNull { it.text().parseCount() }.sum()
+        val rating = if (ratingScore != null && ratingScore > 0 && voteCount > 0) {
+            SManga.Rating.of(ratingScore, 5, voteCount)
+        } else {
+            null
+        }
 
-        return SManga.create().apply {
-            setUrlWithoutDomain(manga.url)
-            title = titleElement!!.text()
-            thumbnailUrl = normalizeThumbnail(extractImageUrl(thumbnailElement))
+        return SManga(
+            url = url,
+            title = titleElement!!.text(),
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(thumbnailElement)),
             author = detailElement?.selectFirst(".book__detail-text:matchesOwn((?i)^\\s*Tác giả:) a, .comic-author a")
                 ?.text()
                 ?: detailElement?.selectFirst(".book__detail-text:matchesOwn((?i)^\\s*Tác giả:), .comic-author")
                     ?.text()
-                    ?.substringAfter(": ")
+                    ?.substringAfter(": "),
+            genres = genres,
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = if (genres.any { it in adultTags }) SManga.ContentRating.Adults else null,
             status = parseStatus(
                 detailElement?.selectFirst(".book__detail-text:matchesOwn((?i)^\\s*Tình trạng:), .comic-status-detail, .comic-status")?.text()
                     ?: document.selectFirst(".comic-status-detail, .comic-status")?.text(),
-            )
-            genres = (detailElement ?: document).select(".book__detail-text:matchesOwn((?i)^\\s*Tag:) a[href*=/the-loai/], a[href*=/the-loai/]")
-                .map { it.text() }
-            description = parseDescription(document)
-        }
+            ),
+            description = MarkdownDescription.Builder()
+                .description(parseDescription(document))
+                .build(),
+            rating = rating,
+            stats = SManga.Stats(
+                views = viewRegex.find(document.selectFirst(".comic-review-inner")?.text().orEmpty())
+                    ?.groupValues
+                    ?.get(1)
+                    ?.parseCount(),
+                followers = document.select(".comic-follow-icon")
+                    .firstOrNull { it.attr("title").isEmpty() }
+                    ?.parent()
+                    ?.selectFirst("strong")
+                    ?.text()
+                    ?.parseCount(),
+            ),
+            extraInfo = listOfNotNull(
+                detailValue(document, "Chuyển ngữ")?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+                detailValue(document, "Tổng số chương")?.let { SManga.ExtraInfo("Tổng số chương", it) },
+            ),
+        )
     }
+
+    private fun detailValue(document: Document, label: String): String? = document
+        .select(".book__detail-text")
+        .firstOrNull { it.selectFirst("span")?.text()?.trimEnd(':') == label }
+        ?.text()
+        ?.substringAfter(':', "")
+        ?.takeIf { it.isNotEmpty() }
+
+    private val viewRegex = Regex("""([0-9.,]+)\s*views""")
+    private val adultTags = setOf("18+", "19+", "Adult", "Smut", "Hentai", "NSFW")
 
     private fun parseDescription(document: Document): String? {
         val introPaneId = document.selectFirst("a[role=tab][href^=#]:matchesOwn((?i)GIỚI THIỆU)")
@@ -227,8 +284,8 @@ abstract class LuvEvaLand : KeiSource() {
 
     // ============================== Chapters ==============================
 
-    private fun parseChapterList(document: Document): List<SChapter> = extractChapterRows(document)
-        .mapNotNull(::chapterFromRow)
+    private fun parseChapterList(document: Document, scanlators: List<String>): List<SChapter> = extractChapterRows(document)
+        .mapNotNull { chapterFromRow(it, scanlators) }
         .sortedByDescending { it.first }
         .map { it.second }
         .distinctBy { it.url }
@@ -237,7 +294,7 @@ abstract class LuvEvaLand : KeiSource() {
         .select("table.list-chapter tbody tr, table.list-chapter__container tbody tr, .chapter-list-inner tr, tr.sort-item")
         .ifEmpty { document.select("table tr") }
 
-    private fun chapterFromRow(element: Element): Pair<Int, SChapter>? {
+    private fun chapterFromRow(element: Element, scanlators: List<String>): Pair<Int, SChapter>? {
         val chapterNameElement = element.selectFirst("td.list-chapter__name a, td:first-child a") ?: return null
 
         val chapterLinkElement = element.selectFirst("a[href*=/chap], a[href*=/chuong], a[href*=/chapter]") ?: return null
@@ -255,12 +312,19 @@ abstract class LuvEvaLand : KeiSource() {
             ?.let(::parseDate)
             ?: 0L
 
-        return chapterOrder to SChapter.create().apply {
-            name = chapterName
-            setUrlWithoutDomain(chapterUrl)
-            dateUpload = chapterDate
-        }
+        return chapterOrder to SChapter(
+            url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl,
+            name = chapterName,
+            number = chapterNameNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
+            scanlators = scanlators,
+            dateUpload = chapterDate,
+            stats = SChapter.Stats(
+                views = element.selectFirst("td.list-chapter__view")?.text()?.parseCount(),
+            ),
+        )
     }
+
+    private val chapterNameNumberRegex = Regex("""(?i)(?:chap|chương|chuong|chapter)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private fun parseDate(date: String): Long = dateFormat.tryParseDate(date, dateZone)
 
