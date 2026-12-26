@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "ONF MANGAS"
-    versionCode = 14
+    versionCode = 15
     contentWarning = ContentWarning.MIXED
 
     source {

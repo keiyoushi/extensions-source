@@ -17,6 +17,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.JSON_MEDIA_TYPE
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
@@ -24,7 +25,6 @@ import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.selectLast
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -112,17 +112,16 @@ abstract class OnfMangas :
     private val authorPlaceholders = setOf("Autor Desconocido", "Desconocido", "Sin dato")
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val document = client.get("$baseUrl/populares.php", Fetch.DOCUMENT).asJsoup()
-        // The podium lists #2 before #1
-        val entries = document.select("a.pop-podium-card.gold") + document.select("a.pop-podium-card:not(.gold), a.pop-card")
-        val mangas = entries.map { element ->
-            SManga.create().apply {
-                title = element.selectFirst(".pop-podium-name, .pop-name")!!.text()
-                setUrlWithoutDomain(element.attr("abs:href"))
-                thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:src")
-            }
+        val document = client.get("$baseUrl/populares.php?page=$page", Fetch.DOCUMENT).asJsoup()
+        val mangas = document.select("a.disc-pod-card, a.disc-card").map { element ->
+            SManga(
+                url = getUrlWithoutDomain(element.absUrl("href")),
+                title = element.selectFirst(".disc-pod-name, .disc-card-title")!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:src"),
+            )
         }
-        return MangasPage(mangas, false)
+        val hasNextPage = document.selectFirst(".disc-pagination a[rel=next]") != null
+        return MangasPage(mangas, hasNextPage)
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
@@ -180,7 +179,7 @@ abstract class OnfMangas :
         genres = document.select(".genre-tag").eachText()
         thumbnailUrl = document.selectFirst(".manga-poster")?.attrOrNull("abs:src")
 
-        val statusText = document.selectLast(".manga-meta span")?.text().orEmpty().lowercase()
+        val statusText = document.selectFirst(".manga-status-pill")?.text().orEmpty().lowercase()
         status = when {
             "emisión" in statusText -> SManga.Status.ONGOING
             "finalizado" in statusText -> SManga.Status.COMPLETED
