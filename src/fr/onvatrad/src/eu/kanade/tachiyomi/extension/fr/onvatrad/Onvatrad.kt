@@ -50,7 +50,7 @@ import kotlin.time.Duration.Companion.hours
 @Source
 abstract class Onvatrad : KeiSource() {
 
-    private val pdfCache by lazy { File(applicationContext.cacheDir, "onvatrad_files").apply { mkdirs() } }
+    private val pdfCache by lazy { File(applicationContext.cacheDir, "onvatrad_files") }
 
     private val pdfLock = Mutex()
 
@@ -220,10 +220,16 @@ abstract class Onvatrad : KeiSource() {
         val ranges = jpegRanges(file, pageCount)
         return if (ranges != null) {
             // Every page is a single embedded JPEG: serve its bytes straight from the file, at native resolution
-            ranges.mapIndexed { i, (offset, length) -> Page(i, imageUrl = fileUrl.withFragment("jpeg=$offset-$length")) }
+            ranges.mapIndexed { i, (offset, length) -> Page(i, url = fileUrl.withFragment("jpeg=$offset-$length")) }
         } else {
-            List(pageCount) { Page(it, imageUrl = fileUrl.withFragment("pdf=$it")) }
+            List(pageCount) { Page(it, url = fileUrl.withFragment("pdf=$it")) }
         }
+    }
+
+    // Mihon keeps a chapter's page list, so the file may be gone when the chapter is opened again
+    override suspend fun getImageUrl(page: Page): String {
+        downloadedFile(page.url.toHttpUrl())
+        return page.url
     }
 
     // Each image's location in the archive travels in the URL fragment, for ZipInterceptor to range-fetch
@@ -327,6 +333,8 @@ abstract class Onvatrad : KeiSource() {
         val expired = (Clock.System.now() - CACHE_LIFETIME).toEpochMilliseconds()
         pdfCache.listFiles()?.filter { it.lastModified() < expired }?.forEach { it.delete() }
 
+        // The system can empty the app's cache at any time, folders included
+        pdfCache.mkdirs()
         val part = File(pdfCache, "${file.name}.part")
         pdfClient.get(url, Fetch.NONE, NO_STORE).use { response ->
             part.outputStream().use { output -> response.body.byteStream().copyTo(output) }
