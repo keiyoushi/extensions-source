@@ -22,8 +22,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -105,11 +103,9 @@ abstract class CoTruyenDay : KeiSource() {
             ?.let { url.pathSegments[url.pathSegments.indexOf(it) - 1] }
             ?: url.pathSegments.last()
         val id = slug.substringAfterLast("-").toLongOrNull() ?: return null
-        val manga = SManga.create().apply {
-            this.url = id.toString()
-            memo = buildJsonObject { put("mangaSlug", slug) }
-        }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val detail = client.get("${apiBase()}/manga/$id", Fetch.XHR)
+            .use { it.parseAs<DetailResponse>() }.data
+        return detail.toSManga(id.toString()).apply { initialized = true }
     }
 
     // =========================== Manga Details ============================
@@ -121,11 +117,16 @@ abstract class CoTruyenDay : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val base = apiBase()
+        val detail = if (fetchDetails || fetchChapters) {
+            client.get("$base/manga/${manga.url}", Fetch.XHR)
+                .use { it.parseAs<DetailResponse>() }.data
+        } else {
+            null
+        }
         return SMangaUpdate(
             manga = {
-                if (fetchDetails) {
-                    client.get("$base/manga/${manga.url}", Fetch.XHR)
-                        .use { it.parseAs<DetailResponse>() }.data.toSManga(manga.url)
+                if (fetchDetails && detail != null) {
+                    detail.toSManga(manga.url)
                 } else {
                     manga
                 }
@@ -133,7 +134,10 @@ abstract class CoTruyenDay : KeiSource() {
             chapters = {
                 if (fetchChapters) {
                     val mangaSlug = manga.memo["mangaSlug"]?.stringOrNull ?: "x-${manga.url}"
-                    fetchAllChapters(base, manga.url).map { it.toSChapter(mangaSlug) }.sortedByDescending { it.chapterNumber }
+                    val scanlators = listOfNotNull(detail?.partner?.name?.takeUnless { it.isBlank() })
+                    fetchAllChapters(base, manga.url)
+                        .map { it.toSChapter(mangaSlug, scanlators) }
+                        .sortedByDescending { it.number?.takeIf { n -> n.isFinite() } ?: -1.0 }
                 } else {
                     chapters
                 }
