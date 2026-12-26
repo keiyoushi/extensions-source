@@ -1,106 +1,118 @@
 package eu.kanade.tachiyomi.multisrc.uzaymanga
 
 import eu.kanade.tachiyomi.source.model.Filter
+import okhttp3.HttpUrl
 
-open class UriPartFilter(displayName: String, private val vals: Array<Pair<String, String>>) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray()) {
-    fun toUriPart() = vals[state].second
+abstract class SelectFilter(
+    name: String,
+    private val parameter: String,
+    private val options: List<Pair<String, String>>,
+) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
+    fun addTo(url: HttpUrl.Builder) {
+        val value = options[state].second
+        if (value.isNotEmpty()) url.addQueryParameter(parameter, value)
+    }
 }
 
-open class SortFilter :
-    UriPartFilter(
+class SortFilter :
+    SelectFilter(
         "Sıralama",
-        arrayOf(
-            Pair("En Yeni", "new"),
-            Pair("En Popüler", "popular"),
-            Pair("A-Z", "name"),
-            Pair("Son Güncelleme", "update"),
+        "sort",
+        listOf(
+            "En Yeni" to "new",
+            "En Popüler" to "popular",
+            "A-Z" to "name",
+            "Son Güncelleme" to "update",
         ),
     )
 
-open class StatusFilter :
-    UriPartFilter(
+class StatusFilter :
+    SelectFilter(
         "Durum",
-        arrayOf(
-            Pair("Seçiniz...", ""),
-            Pair("Devam Ediyor", "1"),
-            Pair("Tamamlandı", "2"),
-            Pair("Durduruldu", "3"),
+        "status",
+        listOf(
+            "Seçiniz..." to "",
+            "Devam Ediyor" to "1",
+            "Tamamlandı" to "2",
+            "Durduruldu" to "3",
         ),
     )
 
-open class CountryFilter :
-    UriPartFilter(
+class CountryFilter :
+    SelectFilter(
         "Ülke",
-        arrayOf(
-            Pair("Seçiniz...", ""),
-            Pair("Japonya", "1"),
-            Pair("Güney Kore", "2"),
-            Pair("Çin", "3"),
-            Pair("Diğer", "4"),
+        "country",
+        listOf(
+            "Seçiniz..." to "",
+            "Japonya" to "3",
+            "Güney Kore" to "2",
+            "Çin" to "1",
+            "Diğer" to "9",
         ),
     )
 
-open class CategoryFilter :
-    UriPartFilter(
+class CategoryFilter :
+    SelectFilter(
         "Kategori",
-        arrayOf(
-            Pair("Seçiniz...", ""),
-            Pair("Aksiyon", "aksiyon"),
-            Pair("Avcı", "avci"),
-            Pair("Bebek", "bebek"),
-            Pair("Büyü", "buyu"),
-            Pair("Canavar", "canavar"),
-            Pair("Çete", "cete"),
-            Pair("Cin", "cin"),
-            Pair("Cin-serisi", "cin-serisi"),
-            Pair("Doğaüstü", "dogaustu"),
-            Pair("Doktor", "doktor"),
-            Pair("Dövüş", "dovus"),
-            Pair("Dövüş-sanatları", "dovus-sanatlari"),
-            Pair("Dram", "dram"),
-            Pair("Drama", "drama"),
-            Pair("Ecchi", "ecchi"),
-            Pair("Fantastik", "fantastik"),
-            Pair("Fantezi", "fantezi"),
-            Pair("Geçmişe-dönme", "gecmise-donme"),
-            Pair("Geri-dönüş", "geri-donus"),
-            Pair("Gizem", "gizem"),
-            Pair("Harem", "harem"),
-            Pair("Hayattan-kesitler", "hayattan-kesitler"),
-            Pair("Intikam", "intikam"),
-            Pair("Isekai", "isekai"),
-            Pair("Komedi", "komedi"),
-            Pair("Kule", "kule"),
-            Pair("Macera", "macera"),
-            Pair("Manhua", "manhua"),
-            Pair("Manhwa", "manhwa"),
-            Pair("Mature", "mature"),
-            Pair("Murim", "murim"),
-            Pair("Okul", "okul"),
-            Pair("Okul-hayatı", "okul-hayati"),
-            Pair("Oyun", "oyun"),
-            Pair("Peri", "peri"),
-            Pair("Reankarnasyon", "reankarnasyon"),
-            Pair("Reankarne", "reankarne"),
-            Pair("Romantik", "romantik"),
-            Pair("Romantizm", "romantizm"),
-            Pair("Sanal-gerçeklik", "sanal-gerceklik"),
-            Pair("Sci-fi", "sci-fi"),
-            Pair("Seinen", "seinen"),
-            Pair("Şeytani", "seytani"),
-            Pair("Shounen", "shounen"),
-            Pair("Şiddet", "siddet"),
-            Pair("Sistem", "sistem"),
-            Pair("Spor", "spor"),
-            Pair("Super-güç", "super-guc"),
-            Pair("Tarihi", "tarihi"),
-            Pair("Trajedi", "trajedi"),
-            Pair("Uzay Manga", "uzay-manga"),
-            Pair("Webtoon", "webtoon"),
-            Pair("Yetişkin", "yetiskin"),
-            Pair("Yıldız", "yildiz"),
-            Pair("Zindan", "zindan"),
-            Pair("Zindanlar", "zindanlar"),
-            Pair("Zorbalar", "zorbalar"),
+        "category",
+        listOf(
+            "Seçiniz..." to "",
+            "Aksiyon" to "aksiyon",
+            "Avcı" to "avci",
+            "Bebek" to "bebek",
+            "Büyü" to "buyu",
+            "Canavar" to "canavar",
+            "Çete" to "cete",
+            "Cin" to "cin",
+            "Cin-serisi" to "cin-serisi",
+            "Doğaüstü" to "dogaustu",
+            "Doktor" to "doktor",
+            "Dövüş" to "dovus",
+            "Dövüş-sanatları" to "dovus-sanatlari",
+            "Dram" to "dram",
+            "Drama" to "drama",
+            "Ecchi" to "ecchi",
+            "Fantastik" to "fantastik",
+            "Fantezi" to "fantezi",
+            "Geçmişe-dönme" to "gecmise-donme",
+            "Geri-dönüş" to "geri-donus",
+            "Gizem" to "gizem",
+            "Harem" to "harem",
+            "Hayattan-kesitler" to "hayattan-kesitler",
+            "Intikam" to "intikam",
+            "Isekai" to "isekai",
+            "Komedi" to "komedi",
+            "Kule" to "kule",
+            "Macera" to "macera",
+            "Manhua" to "manhua",
+            "Manhwa" to "manhwa",
+            "Mature" to "mature",
+            "Murim" to "murim",
+            "Okul" to "okul",
+            "Okul-hayatı" to "okul-hayati",
+            "Oyun" to "oyun",
+            "Peri" to "peri",
+            "Reankarnasyon" to "reankarnasyon",
+            "Reankarne" to "reankarne",
+            "Romantik" to "romantik",
+            "Romantizm" to "romantizm",
+            "Sanal-gerçeklik" to "sanal-gerceklik",
+            "Sci-fi" to "sci-fi",
+            "Seinen" to "seinen",
+            "Şeytani" to "seytani",
+            "Shounen" to "shounen",
+            "Şiddet" to "siddet",
+            "Sistem" to "sistem",
+            "Spor" to "spor",
+            "Super-güç" to "super-guc",
+            "Tarihi" to "tarihi",
+            "Trajedi" to "trajedi",
+            "Uzay Manga" to "uzay-manga",
+            "Webtoon" to "webtoon",
+            "Yetişkin" to "yetiskin",
+            "Yıldız" to "yildiz",
+            "Zindan" to "zindan",
+            "Zindanlar" to "zindanlar",
+            "Zorbalar" to "zorbalar",
         ),
     )
