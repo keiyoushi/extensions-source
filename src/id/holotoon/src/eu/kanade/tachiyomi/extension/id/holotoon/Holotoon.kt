@@ -35,8 +35,9 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import java.util.Base64
-import java.util.Calendar
 import kotlin.time.Duration.Companion.minutes
 
 @Source
@@ -196,7 +197,7 @@ abstract class Holotoon : KeiSource() {
         return SManga(
             url = path,
             title = title,
-            altTitles = listOfNotNull(document.selectFirst("p:has(> span:containsOwn(Judul alternatif))")?.ownTextOrNull()),
+            altTitles = document.selectFirst("p:has(> span:containsOwn(Judul alternatif))")?.ownTextOrNull()?.split(" / ").orEmpty(),
             thumbnailUrl = document.select("img[alt]")
                 .firstOrNull { it.attr("alt") == title && it.isShown(hiddenClasses) }
                 ?.attrOrNull("abs:src"),
@@ -204,7 +205,12 @@ abstract class Holotoon : KeiSource() {
             artist = details.selectFirst("span:containsOwn(Artist:) > span")?.textOrNull(),
             status = badges.firstNotNullOfOrNull(STATUSES::get) ?: SManga.Status.UNKNOWN,
             originalLanguage = badges.firstNotNullOfOrNull(::comicTypeLanguage),
-            genres = details.select("a[href*=genre=]").filter { it.isShown(hiddenClasses) }.map { it.text() },
+            // 0.00 means no rating
+            rating = SManga.Rating.of(
+                details.selectFirst("span:containsOwn(/ 10)")?.previousElementSibling()?.text()?.toDouble()?.takeIf { it > 0 },
+                max = 10,
+            ),
+            genres = details.select("a[href^=/browse?genre]").filter { it.isShown(hiddenClasses) }.map { it.text() },
             description = MarkdownDescription.Builder()
                 .description(synopsis?.attrOrNull("data-sr")?.let { String(Base64.getDecoder().decode(it)) })
                 .description(synopsis?.takeUnless { it.hasAttr("data-sr") }, keepNewlines = true)
@@ -226,11 +232,13 @@ abstract class Holotoon : KeiSource() {
             .map { row ->
                 SChapter(
                     url = getUrlWithoutDomain(row.absUrl("href")),
-                    name = row.child(0).select("span").map { it.text().removePrefix("—").trim() }
+                    name = row.child(0).select("span").map { it.text().removePrefix("\u2014").trim() }
                         .filter { it.isNotEmpty() }
                         .joinToString(" - "),
                     number = CHAPTER_NUMBER_REGEX.find(row.attr(numberAttr))?.value?.toDouble() ?: Double.NaN,
+                    scanlators = listOfNotNull((row.selectFirst("[data-team-href]") ?: row.selectFirst("[data-user-href]"))?.textOrNull()),
                     dateUpload = parseRelativeDate(row.selectLast("span")?.text()),
+                    stats = SChapter.Stats(views = row.selectFirst("span:not([title]):has(> svg)")?.text()?.parseCount()),
                 )
             }
     }
@@ -253,19 +261,8 @@ abstract class Holotoon : KeiSource() {
     }
 
     private fun parseRelativeDate(text: String?): Long {
-        val normalized = text?.lowercase() ?: return 0L
-        val amount = NUMBER_REGEX.find(normalized)?.value?.toInt() ?: return 0L
-        val field = when {
-            "detik" in normalized -> Calendar.SECOND
-            "menit" in normalized -> Calendar.MINUTE
-            "jam" in normalized -> Calendar.HOUR
-            "hari" in normalized -> Calendar.DAY_OF_MONTH
-            "minggu" in normalized -> Calendar.WEEK_OF_YEAR
-            "bulan" in normalized -> Calendar.MONTH
-            "tahun" in normalized -> Calendar.YEAR
-            else -> return 0L
-        }
-        return Calendar.getInstance().apply { add(field, -amount) }.timeInMillis
+        val (amount, unit) = RELATIVE_DATE_REGEX.find(text?.lowercase() ?: return 0L)?.destructured ?: return 0L
+        return ZonedDateTime.now().minus(amount.toLong(), DATE_UNITS[unit] ?: return 0L).toInstant().toEpochMilli()
     }
 
     override val supportsFilterFetching = true
@@ -296,7 +293,16 @@ abstract class Holotoon : KeiSource() {
         private const val HIDDEN_SELECTOR = "template, [hidden], [aria-hidden=true], [style~=$HIDDEN_STYLE], [style~=-9999px]"
         private val HIDDEN_RULE_REGEX = Regex("""\.([\w-]+)\s*\{[^}]*(?:$HIDDEN_STYLE)""")
         private val CHAPTER_NUMBER_REGEX = Regex("""\d+(?:\.\d+)?""")
-        private val NUMBER_REGEX = Regex("""\d+""")
+        private val RELATIVE_DATE_REGEX = Regex("""(\d+) (\w+)""")
+        private val DATE_UNITS = mapOf(
+            "detik" to ChronoUnit.SECONDS,
+            "menit" to ChronoUnit.MINUTES,
+            "jam" to ChronoUnit.HOURS,
+            "hari" to ChronoUnit.DAYS,
+            "minggu" to ChronoUnit.WEEKS,
+            "bulan" to ChronoUnit.MONTHS,
+            "tahun" to ChronoUnit.YEARS,
+        )
         private val STATUSES = mapOf(
             "ongoing" to SManga.Status.ONGOING,
             "completed" to SManga.Status.COMPLETED,
