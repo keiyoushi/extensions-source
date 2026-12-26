@@ -15,5 +15,6 @@ class OtherChapterDto(
             append("Capítulo ", number)
             if (!title.isNullOrBlank()) append(": ", title)
         },
+        number = number.toDoubleOrNull() ?: Double.NaN,
     )
 }

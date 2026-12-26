@@ -20,6 +20,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
@@ -128,10 +129,12 @@ abstract class Kumanga : KeiSource() {
 
     private fun parseChapters(document: Document, mangaId: Int): List<SChapter> {
         val listed = document.select("a[href*=/capitulo/]:has(strong)").map { element ->
+            val url = element.absUrl("href")
             SChapter(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = getUrlWithoutDomain(url),
                 name = listOfNotNull(element.selectFirst("strong")!!.text(), element.selectFirst("strong + span")?.textOrNull())
                     .joinToString(": "),
+                number = url.toHttpUrl().pathSegments.last().toDoubleOrNull() ?: Double.NaN,
             )
         }
         val others = document.selectFirst("script:containsData(\"NumCap\")")?.data()
@@ -139,7 +142,7 @@ abstract class Kumanga : KeiSource() {
             .orEmpty()
             .map { it.toSChapter(mangaId) }
         val chapters = listed + others
-        val total = document.infoValue("Capítulos disponibles")?.toInt()
+        val total = document.infoValue("Capítulos disponibles")?.parseCount()
         if (total != null && chapters.size < total) throw IOException("La lista de capítulos está incompleta")
         return chapters
     }
@@ -216,6 +219,6 @@ abstract class Kumanga : KeiSource() {
 
     companion object {
         private val HEX_REGEX = Regex("(?:[0-9A-Fa-f]{2})+")
-        private val OTHER_CHAPTERS_REGEX = Regex("""\[\{"NumCap":.*?\}\]""")
+        private val OTHER_CHAPTERS_REGEX = Regex("""\[\{[^}]*"NumCap":.*?\}\]""")
     }
 }
