@@ -71,8 +71,10 @@ abstract class HentaiBox : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val segments = url.pathSegments
         if (url.host != baseUrl.toHttpUrl().host || segments.size < 2 || segments[0] != "truyen" || segments[1].isEmpty()) return null
-        val manga = SManga(url = "/truyen/${segments[1]}", title = "")
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val mangaUrl = "/truyen/${segments[1]}"
+        return client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup()
+            .toSManga(mangaUrl)
+            .apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
