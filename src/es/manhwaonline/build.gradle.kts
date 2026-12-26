@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "ManhwaOnline"
-    versionCode = -4
+    versionCode = 0
     contentWarning = ContentWarning.NSFW
     theme = "madara"
 
