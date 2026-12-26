@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.cerisescans
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -82,8 +83,10 @@ abstract class CeriseScan : KeiSource() {
             .addQueryParameter("chapterId", chapter.url)
             .build()
         val siteUrl = baseUrl.toHttpUrl()
-        return client.get(url, Fetch.XHR).parseAs<List<String>>().mapIndexed { index, path ->
-            Page(index, imageUrl = siteUrl.resolve(path)!!.toString())
+        return client.get(url, Fetch.XHR, ensureSuccess = false).use { response ->
+            if (response.code == 401) throw Exception("Faça login pela WebView para ler os capítulos")
+            if (!response.isSuccessful) throw HttpException(response.code)
+            response.parseAs<List<String>>().mapIndexed { index, path -> Page(index, imageUrl = siteUrl.resolve(path)!!.toString()) }
         }
     }
 
