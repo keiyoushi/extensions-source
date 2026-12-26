@@ -11,9 +11,12 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -56,16 +59,17 @@ abstract class LoppyToon : KeiSource() {
         val linkElement = element.selectFirst("a.story-result-title, a.story-result-cover, a") ?: return null
         val mangaUrl = linkElement.absUrl("href")
         if (mangaUrl.isNovelUrl()) return null
+        val title = element.selectFirst("a.story-result-title, h3.comic-title")?.text()
+            ?.takeIf(String::isNotEmpty)
+            ?: element.selectFirst("img")?.attr("alt")?.takeIf(String::isNotEmpty)
+            ?: return null
 
-        return SManga.create().apply {
-            setUrlWithoutDomain(mangaUrl)
-            title = element.selectFirst("a.story-result-title, h3.comic-title")?.text()
-                ?.takeIf(String::isNotEmpty)
-                ?: element.selectFirst("img")?.attr("alt")?.takeIf(String::isNotEmpty)
-                ?: return null
+        return SManga(
+            url = mangaUrl.toHttpUrlOrNull()?.encodedPath ?: mangaUrl,
+            title = title,
             thumbnailUrl = element.selectFirst("a.story-result-cover img, .comic-cover img, img")?.absUrl("src")
-                ?.normalizeThumbnailUrl()
-        }
+                ?.normalizeThumbnailUrl(),
+        )
     }
 
     private fun String.isNovelUrl(): Boolean {
@@ -96,13 +100,13 @@ abstract class LoppyToon : KeiSource() {
                 val mangaUrl = "/truyen/${result.slug}"
                 if (mangaUrl.isNovelUrl()) return@mapNotNull null
 
-                SManga.create().apply {
-                    setUrlWithoutDomain(mangaUrl)
-                    title = result.title.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                SManga(
+                    url = mangaUrl,
+                    title = result.title.takeIf(String::isNotEmpty) ?: return@mapNotNull null,
                     thumbnailUrl = result.cover?.let { cover ->
                         if (cover.startsWith("http")) cover else "$baseUrl/storage/$cover"
-                    }?.normalizeThumbnailUrl()
-                }
+                    }?.normalizeThumbnailUrl(),
+                )
             }
             return MangasPage(mangaList, false)
         }
@@ -135,8 +139,9 @@ abstract class LoppyToon : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         if (url.toString().isNovelUrl()) return null
-        val manga = SManga.create().apply { setUrlWithoutDomain("/truyen/$slug") }
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val mangaUrl = "/truyen/$slug"
+        val document = client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, mangaUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -145,24 +150,32 @@ abstract class LoppyToon : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val document = if (fetchDetails || fetchChapters) {
+            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        } else {
+            null
+        }
         return SMangaUpdate(
-            manga = parseMangaDetails(document, manga),
-            chapters = if (fetchChapters) fetchChapterList(document, manga) else chapters,
+            manga = {
+                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
+            },
+            chapters = {
+                if (fetchChapters && document != null) fetchChapterList(document, manga) else chapters
+            },
         )
     }
 
-    private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
-        setUrlWithoutDomain(manga.url)
-        title = document.selectFirst("div.info-title h2, h1.manga-title, div.info-title")!!.text()
-        author = document.selectFirst(".info-row:has(.info-label:contains(Tác giả)) .info-value, span.meta-label:contains(Tác giả) + *")?.text()
-        genres = document.select(".tags a[href*='/the-loai/'], a[href*='/the-loai/'], .manga-tags a.tag")
-            .map { it.text().removePrefix("#").trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-        thumbnailUrl = document.selectFirst(".info-cover img.main-img, .info-cover img:not(.blur-bg), img.cover-image")
-            ?.absUrl("src")?.normalizeThumbnailUrl()
+    private fun scanlatorsFromDocument(document: Document): List<String> = document
+        .select(".info-row:has(.info-label:contains(Nhóm dịch)) .info-value a, .info-row:has(.info-label:contains(Nhóm dịch)) .info-value")
+        .mapNotNull { it.text().takeIf(String::isNotEmpty) }
+        .distinct()
 
+    private fun parseMangaDetails(document: Document, url: String): SManga {
+        val title = document.selectFirst("div.info-title h2, h1.manga-title, div.info-title")!!.text()
+        val genres = document.select(".tags a[href*='/the-loai/'], a[href*='/the-loai/'], .manga-tags a.tag")
+            .map { it.text().removePrefix("#").trim() }
+            .filter { it.isNotEmpty() && it != "Thể Loại" }
+            .distinct()
         val altName = document.selectFirst("div.other-name p, div.other-name, span.meta-label:contains(Tên khác) + *")?.text()
         val descriptionElement = document.selectFirst("div.description, #desc, div.manga-description")
         val descriptionText = descriptionElement?.select("p")
@@ -171,10 +184,7 @@ abstract class LoppyToon : KeiSource() {
             ?.joinToString("\n\n")
             ?.ifEmpty { descriptionElement.text() }
             .orEmpty()
-        description = descriptionText
-        altTitles = listOfNotNull(altName)
-
-        status = document.selectFirst(".info-row:has(.info-label:contains(Tình trạng)) .info-value, span.meta-label:contains(Tình trạng) + *")
+        val status = document.selectFirst(".info-row:has(.info-label:contains(Tình trạng)) .info-value, span.meta-label:contains(Tình trạng) + *")
             ?.text()?.lowercase()?.let { statusText ->
                 when {
                     "ongoing" in statusText || "dang-tien-hanh" in statusText -> SManga.Status.ONGOING
@@ -182,10 +192,36 @@ abstract class LoppyToon : KeiSource() {
                     else -> SManga.Status.UNKNOWN
                 }
             } ?: SManga.Status.UNKNOWN
+
+        return SManga(
+            url = url,
+            title = title,
+            altTitles = listOfNotNull(altName),
+            thumbnailUrl = document.selectFirst(".info-cover img.main-img, .info-cover img:not(.blur-bg), img.cover-image")
+                ?.absUrl("src")?.normalizeThumbnailUrl(),
+            author = document.selectFirst(".info-row:has(.info-label:contains(Tác giả)) .info-value, span.meta-label:contains(Tác giả) + *")?.text(),
+            genres = genres,
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = if (genres.any { it.equals("18+", ignoreCase = true) || it.equals("Adult", ignoreCase = true) || it.equals("Smut", ignoreCase = true) }) {
+                SManga.ContentRating.Adults
+            } else {
+                null
+            },
+            status = status,
+            description = MarkdownDescription.Builder()
+                .description(descriptionText)
+                .build(),
+            stats = SManga.Stats(views = infoValue(document, "Lượt xem")?.parseCount()),
+            extraInfo = listOfNotNull(
+                scanlatorsFromDocument(document).takeIf { it.isNotEmpty() }
+                    ?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+            ),
+        )
     }
 
     private suspend fun fetchChapterList(document: Document, manga: SManga): List<SChapter> {
-        val chapters = parseChapters(document).toMutableList()
+        val scanlators = scanlatorsFromDocument(document)
+        val chapters = parseChapters(document, scanlators).toMutableList()
         val slug = baseUrl.toHttpUrl().resolve(manga.url)?.pathSegments?.getOrNull(1)
             ?: return chapters
 
@@ -201,7 +237,7 @@ abstract class LoppyToon : KeiSource() {
             val chapterData = client.get(url, Fetch.XHR).parseAs<ChapterResponse>()
             val newChapters = chapterData.html
                 .takeIf(String::isNotBlank)
-                ?.let { parseChapters(Jsoup.parseBodyFragment(it, baseUrl)) }
+                ?.let { parseChapters(Jsoup.parseBodyFragment(it, baseUrl), scanlators) }
                 .orEmpty()
             chapters += newChapters
             offset += newChapters.size
@@ -211,7 +247,7 @@ abstract class LoppyToon : KeiSource() {
         return chapters.distinctBy { it.url }
     }
 
-    private fun parseChapters(document: Document): List<SChapter> = document.select("li.chapter-item, li.episode-item, a.chapter-item").mapNotNull { element ->
+    private fun parseChapters(document: Document, scanlators: List<String> = emptyList()): List<SChapter> = document.select("li.chapter-item, li.episode-item, a.chapter-item").mapNotNull { element ->
         val linkElement = if (element.tagName() == "a") element else element.selectFirst("div.episode-title a, a[href]") ?: return@mapNotNull null
         val chapterUrl = linkElement.absUrl("href").takeIf(String::isNotEmpty) ?: return@mapNotNull null
         val chapterName = element.selectFirst("h3")?.text()?.takeIf(String::isNotBlank)
@@ -219,12 +255,24 @@ abstract class LoppyToon : KeiSource() {
             ?: linkElement.text().takeIf(String::isNotBlank)
             ?: return@mapNotNull null
 
-        SChapter.create().apply {
-            setUrlWithoutDomain(chapterUrl)
-            name = chapterName
-            dateUpload = element.selectFirst("span.chapter-date")?.text().toDate()
-        }
+        SChapter(
+            url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl,
+            name = chapterName,
+            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
+            scanlators = scanlators,
+            dateUpload = element.selectFirst("span.chapter-date")?.text().toDate(),
+            thumbnail = element.selectFirst(".episode-cover img, img")?.absUrl("src")
+                ?.takeIf { it.isNotBlank() }
+                ?.let { SChapter.Thumbnail(it) },
+        )
     }
+
+    private fun infoValue(document: Document, label: String): String? = document
+        .selectFirst(".info-row:has(.info-label:containsOwn($label)) .info-value")
+        ?.text()
+        ?.takeIf { it.isNotEmpty() }
+
+    private val chapterNumberRegex = Regex("""(?i)(?:chap|chương|chuong|chapter)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private fun String?.toDate(): Long {
         val value = this?.trim() ?: return 0L
@@ -265,12 +313,12 @@ abstract class LoppyToon : KeiSource() {
     override suspend fun fetchFilterData(): JsonElement {
         val document = client.get("$baseUrl/the-loai?type=1", Fetch.DOCUMENT).asJsoup()
         val groups = document.select(".filter-table .frow").mapNotNull { row ->
-            val label = row.selectFirst(".flabel")?.text()?.trim() ?: return@mapNotNull null
+            val label = row.selectFirst(".flabel")?.text() ?: return@mapNotNull null
             val isPhanLoai = label.contains("Phân Loại", ignoreCase = true)
 
             val options = row.select(".fchips .gchip[data-id]").mapNotNull { chip ->
                 val id = chip.attr("data-id").trim()
-                val name = chip.text().trim()
+                val name = chip.text()
                 if (id.isEmpty() || name.isEmpty()) return@mapNotNull null
                 if (isPhanLoai && name.equals("Light Novel", ignoreCase = true)) return@mapNotNull null
                 FilterOptionData(name, id)
