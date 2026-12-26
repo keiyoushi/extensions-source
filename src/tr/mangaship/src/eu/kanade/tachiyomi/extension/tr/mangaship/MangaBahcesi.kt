@@ -13,7 +13,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.aesGcm
@@ -77,7 +76,7 @@ abstract class MangaBahcesi : KeiSource() {
         val doc = response.asJsoup()
         val mangas = doc.select("article.series-card").map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.selectFirst("a.series-card__link")!!.absUrl("href")),
+                url = element.selectFirst("a.series-card__link")!!.absUrl("href").toHttpUrl().pathSegments.joinToString("/", "/"),
                 title = element.selectFirst(".series-card__title")!!.text(),
                 thumbnailUrl = element.selectFirst("img.series-card__image")!!.absUrl("src"),
             )
@@ -155,7 +154,7 @@ abstract class MangaBahcesi : KeiSource() {
             .associate { it.selectFirst("dt")!!.text() to it.selectFirst("dd")!!.text() }
 
         return SManga(
-            url = getUrlWithoutDomain(document.location()),
+            url = document.location().toHttpUrl().pathSegments.joinToString("/", "/"),
             title = document.selectFirst("h1.manga-detail__title")!!.text(),
             altTitles = listOfNotNull(facts["Diğer adı"]),
             thumbnailUrl = document.selectFirst("div#mangaKapakRes img")!!.absUrl("src"),
@@ -184,7 +183,7 @@ abstract class MangaBahcesi : KeiSource() {
         val isVip = element.selectFirst("span:contains(VIP)") != null
 
         SChapter(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().pathSegments.joinToString("/", "/"),
             name = link.text(),
             // Mihon reads "120.Bölüm" as 120.2
             number = link.attr("href").substringAfterLast('/').replace(',', '.').toDoubleOrNull() ?: Double.NaN,
