@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.fr.lelscan
+package eu.kanade.tachiyomi.extension.fr.lelscannet
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -10,7 +10,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -19,7 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.format.DateTimeFormatter
 
 @Source
-abstract class Lelscan : KeiSource() {
+abstract class LelscanNet : KeiSource() {
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalogue().toMangasPage()
 
@@ -34,10 +33,12 @@ abstract class Lelscan : KeiSource() {
 
     private fun List<MangaDto>.toMangasPage() = MangasPage(map { it.toSManga(baseUrl.toHttpUrl()) }, false)
 
+    override fun getMangaUrl(manga: SManga) = "$baseUrl/${manga.url}/"
+
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val slug = url.pathSegments[0]
         if (url.host != baseUrl.toHttpUrl().host || slug.isEmpty()) return null
-        return getMangaUpdate(SManga(url = "/$slug/", title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = slug, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -55,7 +56,7 @@ abstract class Lelscan : KeiSource() {
             ),
             chapters = document.select("li.chap").map {
                 SChapter(
-                    url = getUrlWithoutDomain(it.selectFirst("a")!!.absUrl("href")),
+                    url = it.selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath.trim('/'),
                     name = it.selectFirst(".chap-num")!!.text(),
                     number = it.attr("data-c").toDouble(),
                     dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(it.selectFirst("time")?.attr("datetime")),
@@ -63,6 +64,8 @@ abstract class Lelscan : KeiSource() {
             },
         )
     }
+
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/${chapter.url}/"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val url = getChapterUrl(chapter).toHttpUrl()

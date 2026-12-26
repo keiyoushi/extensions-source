@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.fr.lelscan
+package eu.kanade.tachiyomi.extension.fr.lelscannet
 
 import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
@@ -15,7 +15,7 @@ class MangaDto(
     val date: Long,
 ) {
     fun toSManga(baseUrl: HttpUrl) = SManga(
-        url = url,
+        url = url.trim('/'),
         title = name,
         thumbnailUrl = cover?.let { baseUrl.resolve(it)!!.toString() },
     )

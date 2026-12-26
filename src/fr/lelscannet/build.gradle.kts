@@ -5,8 +5,8 @@ plugins {
 }
 
 keiyoushi {
-    name = "Lelscan"
-    versionCode = 2
+    name = "Lelscan.net (unoriginal)"
+    versionCode = 0
     contentWarning = ContentWarning.SAFE
 
     source {
