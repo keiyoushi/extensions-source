@@ -90,10 +90,14 @@ abstract class CeriseScan : KeiSource() {
         }
     }
 
-    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
-        SelectFilter("Gênero", "genre", GENRES.map { it to it }),
-        SelectFilter("Status", "status", STATUSES),
-    )
+    override val supportsFilterFetching get() = true
+
+    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/api/genres", Fetch.XHR).parseAs()
+
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val genres = data?.parseAs<List<GenreDto>>()?.map { it.name to it.name }
+        return FilterList(listOfNotNull(genres?.let { SelectFilter("Gênero", "genre", it) }, SelectFilter("Status", "status", STATUSES)))
+    }
 
     private class SelectFilter(
         name: String,
@@ -124,48 +128,6 @@ abstract class CeriseScan : KeiSource() {
             "Dropado" to "dropped",
             "Inativo" to "inactive",
             "Cancelado" to "cancelled",
-        )
-
-        private val GENRES = listOf(
-            "Ação",
-            "Adulto",
-            "Apocalíptico",
-            "Artes Marciais",
-            "Aventura",
-            "BL",
-            "Comédia",
-            "Drama",
-            "Escolar",
-            "Esportes",
-            "Fantasia",
-            "Ficção Científica",
-            "Gore",
-            "Harem",
-            "Harém",
-            "Histórico",
-            "Horror",
-            "Isekai",
-            "Josei",
-            "Magia",
-            "Mistério",
-            "Psicológico",
-            "Reencarnação",
-            "Regressão",
-            "Romance",
-            "Sci-fi",
-            "Seinen",
-            "Shoujo",
-            "Shounen",
-            "Slice of Life",
-            "Smut",
-            "Sobrenatural",
-            "Suspense",
-            "Tragédia",
-            "Vida Escolar",
-            "Vingança",
-            "Webtoon",
-            "Yaoi",
-            "Yuri",
         )
     }
 }
