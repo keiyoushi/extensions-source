@@ -94,8 +94,10 @@ abstract class CuuTruyen :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "mangas") return null
         val mangaId = url.pathSegments.getOrNull(1)?.toIntOrNull() ?: return null
-        val manga = SManga.create().apply { this.url = mangaId.toString() }
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val detail = client.get("$baseUrl/api/v2/mangas/$mangaId", Fetch.XHR)
+            .parseAs<MangaDetailResponse>()
+            .data
+        return detail.toSManga(useMobileCover).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -105,24 +107,30 @@ abstract class CuuTruyen :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val mangaId = manga.url.substringAfterLast('/')
+        val detail = if (fetchDetails || fetchChapters) {
+            client.get("$baseUrl/api/v2/mangas/$mangaId", Fetch.XHR)
+                .parseAs<MangaDetailResponse>()
+                .data
+        } else {
+            null
+        }
 
         return SMangaUpdate(
             manga = {
-                if (fetchDetails) {
-                    client.get("$baseUrl/api/v2/mangas/$mangaId", Fetch.XHR)
-                        .parseAs<MangaDetailResponse>()
-                        .data
-                        .toSManga(useMobileCover)
+                if (fetchDetails && detail != null) {
+                    detail.toSManga(useMobileCover)
                 } else {
                     manga
                 }
             },
             chapters = {
                 if (fetchChapters) {
+                    val scanlators = detail?.teamNames().orEmpty()
                     client.get("$baseUrl/api/v2/mangas/$mangaId/chapters", Fetch.XHR)
                         .parseAs<ChapterListResponse>()
                         .data
-                        .map { it.toSChapter(mangaId) }
+                        .let { ChapterDto.sortDescending(it) }
+                        .map { it.toSChapter(mangaId, scanlators) }
                 } else {
                     chapters
                 }
