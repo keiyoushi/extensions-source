@@ -6,6 +6,7 @@ plugins {
 
 keiyoushi {
     name = "FastScan"
+    theme = "fastscan"
     versionCode = 5
     contentWarning = ContentWarning.SAFE
 
@@ -14,9 +15,5 @@ keiyoushi {
         baseUrl {
             custom("https://fastscan.org")
         }
-    }
-
-    deeplink {
-        path("/..*")
     }
 }
