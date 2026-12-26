@@ -23,7 +23,6 @@ import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -40,6 +39,11 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class DuaLeoTruyen : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(5)
+
+    // Old domains redirect to the current one
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
+        client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() },
+    )
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get("$baseUrl/truyen-tranh-hot?page=$page", Fetch.DOCUMENT).asJsoup())
 
@@ -227,7 +231,7 @@ abstract class DuaLeoTruyen : KeiSource() {
 
             poll(interval = 500.milliseconds) {
                 evaluateJs("window.$resultName || ''") { value ->
-                    val text = runCatching { Json.decodeFromString<String>(value) }.getOrNull()
+                    val text = value.parseAs<String?>()
                     if (text.isNullOrBlank()) return@evaluateJs
                     resolve(text)
                 }
@@ -265,8 +269,8 @@ abstract class DuaLeoTruyen : KeiSource() {
     @Serializable
     private class CaptureResult(
         val ok: Boolean = false,
-        val payload: CapturePayload? = null,
-        val error: String? = null,
+        val payload: CapturePayload?,
+        val error: String?,
     )
 
     @Serializable
