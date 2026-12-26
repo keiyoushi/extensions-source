@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "YSK Comics"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
     listOf("ar", "en").forEach {

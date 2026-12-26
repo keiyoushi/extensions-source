@@ -35,7 +35,7 @@ abstract class YSKComics : KeiSource() {
     // ---
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val data = client.get("$baseUrl/api/home/latest-comics?page=$page", Fetch.XHR).parseAs<LatestDto>().data
+        val data = client.get("$baseUrl/api/home/latest-comics?page=$page", Fetch.XHR).parseAs<ComicListDto>().data
         return MangasPage(
             mangas = data.dataMessages.map { it.toSManga(lang) },
             hasNextPage = data.meta.linkNext != null,
@@ -57,13 +57,28 @@ abstract class YSKComics : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.trim().length < 3) throw Exception("Search query must be at least 3 characters")
-
-        val url = "$apiBaseUrl/api/v1/search-comics-home".toHttpUrl().newBuilder()
-            .addQueryParameter("name", query)
+        val title = query.trim()
+        val url = "$apiBaseUrl/api/v1/filter/comics".toHttpUrl().newBuilder()
+            .addQueryParameter("page", page.toString())
+            .apply { if (title.isNotEmpty()) addQueryParameter("comic_name", title) }
             .build()
 
-        val data = client.get(url, Fetch.XHR).parseAs<SearchDto>().data
+        val data = client.get(url, Fetch.XHR).parseAs<ComicListDto>().data
+        if (page == 1 && data.dataMessages.isEmpty() && title.length >= 3) return quickSearch(title)
+        return MangasPage(
+            // A search by title returns the comics of every language
+            mangas = data.dataMessages.filter { it.isIn(lang) }.map { it.toSManga(lang) },
+            hasNextPage = data.meta.linkNext != null,
+        )
+    }
+
+    // The search box in the header of the site: ten comics at most, but it forgives typos and missing hyphens
+    private suspend fun quickSearch(title: String): MangasPage {
+        val url = "$apiBaseUrl/api/v1/search-comics-home".toHttpUrl().newBuilder()
+            .addQueryParameter("name", title)
+            .build()
+
+        val data = client.get(url, Fetch.XHR).parseAs<QuickSearchDto>().data
         return MangasPage(
             mangas = data.map { it.toSManga(lang) },
             hasNextPage = false,

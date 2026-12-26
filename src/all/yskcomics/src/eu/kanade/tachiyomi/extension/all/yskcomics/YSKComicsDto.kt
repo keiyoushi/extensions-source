@@ -9,8 +9,8 @@ import org.jsoup.Jsoup
 import java.util.Locale
 
 typealias PopularDto = ResponseDto<List<MangaPopularRaw>>
-typealias LatestDto = ResponseDto<ResponseInnerDto<MangaLatestRaw>>
-typealias SearchDto = ResponseDto<List<MangaSearchRaw>>
+typealias ComicListDto = ResponseDto<ResponseInnerDto<ComicRaw>>
+typealias QuickSearchDto = ResponseDto<List<MangaSearchRaw>>
 typealias DetailsDto = ResponseDto<DetailsRaw>
 typealias ChapterDto = ResponseDto<ResponseInnerDto<ChapterRaw>>
 typealias PageDto = ResponseDto<List<String>>
@@ -66,7 +66,7 @@ class MangaPopularRaw(
 }
 
 @Serializable
-class MangaLatestRaw(
+class ComicRaw(
     private val image: String,
     @SerialName("full_name") private val fullName: String,
     private val slug: String,
@@ -80,10 +80,13 @@ class MangaLatestRaw(
         title = fullName
         author = writer
         rating = parseRating(rate, rateCount)
-        genres = this@MangaLatestRaw.genres.map { it.name }
+        genres = this@ComicRaw.genres.map { it.name }
         status = SManga.Status.UNKNOWN
         thumbnailUrl = image
     }
+
+    // Only the address of the cover has the language: /comics/<id>/<language>/<file>
+    fun isIn(lang: String) = "/$lang/" in image
 }
 
 @Serializable
