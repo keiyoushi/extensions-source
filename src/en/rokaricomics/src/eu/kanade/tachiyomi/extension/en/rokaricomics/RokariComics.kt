@@ -4,8 +4,13 @@ import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesiaAlt
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.parseCount
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 
 @Source
 abstract class RokariComics : MangaThemesiaAlt() {
@@ -22,9 +27,18 @@ abstract class RokariComics : MangaThemesiaAlt() {
         else -> false
     }
 
-    // Filter out chapters that have the coin cost indicator (paywalled chapters)
-    // These chapters have a span with "text-gold" class containing the coin price
-    override fun chapterListSelector() = "#chapterlist li:has(div.chbox):has(div.eph-num):has(a[href]):not(:has(.text-gold))"
+    // The selectors of the theme also match the "Author" label of the comments
+    override val seriesAuthorSelector = ".infotable tr:contains(Author) td:last-child"
+    override val seriesArtistSelector = ".infotable tr:contains(Artist) td:last-child"
+
+    override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
+        stats = SManga.Stats(followers = document.selectFirst(".bmc")?.text()?.parseCount())
+    }
+
+    // A chapter to buy shows its price
+    override fun chapterFromElement(element: Element) = super.chapterFromElement(element).apply {
+        if (element.selectFirst(".text-gold") != null) contentAccess = SChapter.ContentAccess.Locked
+    }
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val filters = super.getFilterList(data).filterNot { it is AuthorFilter || it is YearFilter }
