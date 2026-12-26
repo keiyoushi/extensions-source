@@ -34,7 +34,7 @@ import kotlinx.serialization.json.putJsonArray
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.util.Locale
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 @Source
 abstract class MrBlue :
@@ -51,7 +51,7 @@ abstract class MrBlue :
         .build()
 
     // The pages draw a new one for each call, the session is in the cookies
-    private fun randomToken() = UUID.randomUUID().toString().replace("-", "")
+    private fun randomToken() = Uuid.random().toHexString()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
@@ -158,17 +158,24 @@ abstract class MrBlue :
     override fun getChapterUrl(chapter: SChapter): String = "$READER_URL/comics/${chapter.memo.getString("manga")}/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.memo.getBoolean("isPaid")) return emptyList()
         val headers = apiHeaders.newBuilder()
             .set("X-Auth-Token", randomToken())
             .set("X-Client-Agent", "daddy-mobile/2.45.0")
             .set("X-Wasm-Support", "N")
             .build()
-        val url = "$READER_URL/home/api/gateway/api/v4/contents/access/${chapter.memo.getString("manga")}/${chapter.url}?mode=view&channel=$CHANNEL"
+        val referer = Fetch.XHR.from(getChapterUrl(chapter))
+        fun accessUrl(mode: String) = "$READER_URL/home/api/gateway/api/v4/contents/access/${chapter.memo.getString("manga")}/${chapter.url}?mode=$mode&channel=$CHANNEL"
         val response = try {
-            client.get(url, headers, Fetch.XHR.from(getChapterUrl(chapter)))
+            client.get(accessUrl("view"), headers, referer)
         } catch (e: HttpException) {
-            throw if (e.code == 401) Exception("WebView에서 로그인하세요") else e
+            if (e.code != 401) throw e
+            try {
+                client.get(accessUrl("preview"), headers, referer)
+            } catch (e2: HttpException) {
+                if (e2.code != 401) throw e2
+                if (chapter.memo.getBoolean("isPaid")) return emptyList()
+                throw Exception("WebView에서 로그인하세요")
+            }
         }
         return response.parseAs<PagesDto>().images.mapIndexed { index, image -> Page(index, imageUrl = image) }
     }
