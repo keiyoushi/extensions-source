@@ -95,7 +95,7 @@ abstract class TimelineComics : KeiSource() {
         return SManga(
             url = url,
             title = selectFirst(".post-title")!!.text(),
-            thumbnailUrl = selectFirst("meta[property=og:image]")?.attr("content")?.let(::coverUrl),
+            thumbnailUrl = selectFirst("meta[property=og:image]")?.absUrl("content")?.let(::coverUrl),
             contentRating = SManga.ContentRating.Adults.takeIf { "18+" in labels },
             genres = labels,
             status = if ("Completos" in labels) SManga.Status.COMPLETED else SManga.Status.UNKNOWN,

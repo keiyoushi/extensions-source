@@ -21,6 +21,10 @@ import kotlin.time.Clock
 @Source
 abstract class JabraScan : KeiSource() {
 
+    private val imageUrl get() = "https://img.${baseUrl.toHttpUrl().host}"
+
+    private val booksUrl get() = "https://books.${baseUrl.toHttpUrl().host}"
+
     private val pdfReader = PdfReader("jabrascan_pdf") { url -> client.get(url, Fetch.XHR, NO_STORE) }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
@@ -28,13 +32,13 @@ abstract class JabraScan : KeiSource() {
     // The site lists its works by their latest chapter, and has no other order
     override val supportsLatest = false
 
-    override suspend fun getPopularMangaList(page: Int) = MangasPage(getWorks().map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getWorks().map { it.toSManga(imageUrl) }, false)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val works = getWorks().filter { it.matches(query.trim()) }
-        return MangasPage(works.map { it.toSManga() }, false)
+        return MangasPage(works.map { it.toSManga(imageUrl) }, false)
     }
 
     private suspend fun getWorks() = client.get("$baseUrl/obras/carrousel", Fetch.XHR).parseAs<List<WorkDto>>()
@@ -44,7 +48,7 @@ abstract class JabraScan : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val id = url.fragment?.substringBefore('/')?.takeIf { it.isNotEmpty() } ?: return null
-        return getWorks().firstOrNull { it.id == id }?.toSManga()?.apply { initialized = true }
+        return getWorks().firstOrNull { it.id == id }?.toSManga(imageUrl)?.apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/#${manga.url}"
@@ -60,7 +64,7 @@ abstract class JabraScan : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) getWorks().first { it.id == manga.url }.toSManga() else manga },
+        manga = { if (fetchDetails) getWorks().first { it.id == manga.url }.toSManga(imageUrl) else manga },
         chapters = { if (fetchChapters) getChapters(manga.url) else chapters },
     )
 
@@ -79,14 +83,13 @@ abstract class JabraScan : KeiSource() {
         val (workId, number, file) = chapter.url.split('/', limit = 3)
         // As the site's reader: chapters past 999 are in a folder of their own, the work's id followed by the thousands
         val folder = workId + if ((number.toDoubleOrNull() ?: 0.0) > 999) number.dropLast(3) else ""
-        val fileUrl = "https://$BOOKS_HOST".toHttpUrl().newBuilder().addPathSegment(folder).addPathSegment(file).build()
+        val fileUrl = booksUrl.toHttpUrl().newBuilder().addPathSegment(folder).addPathSegment(file).build()
         return pdfReader.getPageList(fileUrl)
     }
 
     override suspend fun getImageUrl(page: Page): String = pdfReader.getImageUrl(page)
 
     private companion object {
-        const val BOOKS_HOST = "books.jabrascan.net"
         val NO_STORE = CacheControl.Builder().noStore().build()
     }
 }

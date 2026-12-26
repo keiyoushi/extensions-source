@@ -32,11 +32,11 @@ class WorkDto(
 
     fun matches(query: String) = (altNames + name + listOfNotNull(author)).any { it.contains(query, ignoreCase = true) }
 
-    fun toSManga() = SManga(
+    fun toSManga(imageUrl: String) = SManga(
         url = id,
         title = name,
         altTitles = altNames,
-        thumbnailUrl = images.firstOrNull()?.let { "$IMAGE_URL/${it.substringBeforeLast('.')}-900w.webp" },
+        thumbnailUrl = images.firstOrNull()?.let { "$imageUrl/${it.substringBeforeLast('.')}-900w.webp" },
         author = author,
         status = when (status?.lowercase()) {
             "activo" -> SManga.Status.ONGOING
@@ -79,7 +79,5 @@ class ChapterDto(
         dateUpload = uploadDate,
     )
 }
-
-private const val IMAGE_URL = "https://img.jabrascan.net"
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ROOT)
