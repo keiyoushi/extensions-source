@@ -12,7 +12,7 @@ import kotlin.time.Instant
 @Serializable
 class WorkDto(
     val id: String,
-    private val slug: String,
+    private val slug: String?,
     @SerialName("title_ar") private val titleAr: String?,
     @SerialName("title_en") private val titleEn: String?,
     @SerialName("cover_url") private val coverUrl: String? = null,
@@ -23,7 +23,8 @@ class WorkDto(
 ) {
     fun toSManga() = SManga.create().apply {
         val mainTitle = titleAr?.takeIf { it.isNotBlank() } ?: titleEn!!
-        url = slug
+        // The newest works have no slug: the site takes their id in its place
+        url = slug ?: id
         title = mainTitle
         thumbnailUrl = coverUrl
         author = authorOrStudio?.takeIf { it.isNotBlank() }

@@ -54,8 +54,8 @@ abstract class DespairManga : KeiSource() {
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "series") return null
-        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        val slug = SERIES_PATH_REGEX.find(url.encodedPath)?.groupValues?.get(1) ?: return null
         return getWork(slug)?.toSManga()
     }
 
@@ -67,7 +67,7 @@ abstract class DespairManga : KeiSource() {
     private suspend fun getWork(slug: String): WorkDto? {
         val url = "$apiUrl/manga_works".toHttpUrl().newBuilder()
             .addQueryParameter("select", WORK_COLUMNS)
-            .addQueryParameter("slug", "eq.$slug")
+            .addQueryParameter("or", "(slug.eq.\"$slug\",id.eq.\"$slug\")")
             .addQueryParameter("limit", "1")
             .build()
         return client.get(url, apiHeaders, Fetch.XHR).parseAs<List<WorkDto>>().firstOrNull()
@@ -118,5 +118,8 @@ abstract class DespairManga : KeiSource() {
         private const val ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkwMzczMDE4LCJleHAiOjE5NDgwNTMwMTh9.xYgAlC_9SuUCdzdff6wBYGWzYFmAI9apP_mk4DCPaVI"
         private const val WORK_COLUMNS = "id,slug,title_ar,title_en,cover_url,genres,synopsis,status,author_or_studio"
         private const val PAGE_SIZE = 24
+
+        // "/series/<type>/<slug>-<code>", the type and the code being optional
+        private val SERIES_PATH_REGEX = Regex("""^/series/(?:(?:manga|manhwa)/)?([\w-]+?)(?:-\d{6}[a-z])?(?:/|$)""")
     }
 }
