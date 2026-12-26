@@ -23,7 +23,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import java.net.URLDecoder
 import java.net.URLEncoder
 
 // Built through HttpUrl because cover paths contain spaces, parentheses, '#' and
@@ -139,27 +138,16 @@ abstract class Mokuro :
                 val fragment = url.fragment ?: ""
                 val cbzParam = fragment.substringAfter("cbz=", "").substringBefore("&").takeIf { it.isNotEmpty() }
                     ?: url.queryParameter("cbz")
-                cbzParam?.let { raw ->
-                    val decoded = runCatching { URLDecoder.decode(raw, Charsets.UTF_8.name()) }.getOrDefault(raw)
-                    val cbzHttpUrl = decoded.toHttpUrlOrNull()
-                    if (cbzHttpUrl != null && cbzHttpUrl.pathSegments.firstOrNull() == "mokuro-reader") {
-                        cbzHttpUrl.pathSegments.getOrNull(1)
-                    } else {
-                        null
-                    }
-                }
+                cbzParam?.toHttpUrlOrNull()?.pathSegments
+                    ?.takeIf { it.first() == "mokuro-reader" }
+                    ?.getOrNull(1)
             }
             else -> null
         }
 
         if (seriesTitle.isNullOrEmpty()) return null
 
-        val decodedTitle = runCatching { URLDecoder.decode(seriesTitle, Charsets.UTF_8.name()) }.getOrDefault(seriesTitle)
-        val catalog = getCatalog()
-        val entry = catalog.series.find {
-            it.seriesTitle.equals(seriesTitle, ignoreCase = true) ||
-                it.seriesTitle.equals(decodedTitle, ignoreCase = true)
-        } ?: return null
+        val entry = getCatalog().series.find { it.seriesTitle.equals(seriesTitle, ignoreCase = true) } ?: return null
 
         return entry.toSManga(titleLang)
     }

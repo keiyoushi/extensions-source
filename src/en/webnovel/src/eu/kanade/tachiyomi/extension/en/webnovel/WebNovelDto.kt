@@ -93,7 +93,7 @@ data class ComicDetailInfo(
             append(description)
             if (status == ONGOING && updateCycle.isNotBlank()) {
                 append("\n\nInformation:")
-                append("\n• ${updateCycle.replaceFirstChar { c -> c.uppercase() }}")
+                append("\n- ${updateCycle.replaceFirstChar { c -> c.uppercase() }}")
             }
         }
         it.genres = listOf(genre)
