@@ -13,4 +13,9 @@ keiyoushi {
         lang = "en"
         baseUrl = "https://emaqi.com"
     }
+
+    deeplink {
+        path("/manga/..*")
+        path("/reader/..*")
+    }
 }

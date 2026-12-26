@@ -41,25 +41,43 @@ val SEARCH_QUERY = $$"""
     }
 """.trimIndent()
 
+private val COMIC_DETAILS_FRAGMENT = """
+    fragment ComicDetails on Comic {
+      comicId
+      slug
+      title
+      titleJa
+      titleSearchLatin
+      synopsis
+      rating
+      creators
+      publisher
+      completed
+      totalLikes
+      cover {
+        url
+      }
+      genres {
+        ... on Tag {
+          name
+        }
+      }
+    }
+""".trimIndent()
+
+val COMIC_BY_SLUG_QUERY = $$"""
+    query FetchComicBySlug($slug: String!) {
+      comic(slug: $slug) {
+        ...ComicDetails
+      }
+    }
+""".trimIndent() + "\n" + COMIC_DETAILS_FRAGMENT
+
 val COMIC_QUERY = $$"""
     query FetchComicData($comicId: String!) {
       comicVolumes(comicId: $comicId) {
         comic {
-          slug
-          title
-          synopsis
-          rating
-          creators
-          publisher
-          completed
-          cover {
-            url
-          }
-          genres {
-            ... on Tag {
-              name
-            }
-          }
+          ...ComicDetails
         }
         volumes {
           comicId
@@ -67,6 +85,9 @@ val COMIC_QUERY = $$"""
           eisbn
           slug
           name
+          cover {
+            url
+          }
           trialPage
           purchased
           free
@@ -77,10 +98,33 @@ val COMIC_QUERY = $$"""
       chapters(comicId: $comicId) {
         comicId
         chapterNumber
+        linkVolumeNumber
         name
+        cover {
+          url
+        }
         purchased
         free
         releasesAt
+      }
+    }
+""".trimIndent() + "\n" + COMIC_DETAILS_FRAGMENT
+
+val RELATED_QUERY = $$"""
+    query FetchReaderEndSections($comicId: String!) {
+      readerEndSections(comicId: $comicId) {
+        items {
+          manga {
+            comic {
+              comicId
+              slug
+              title
+              cover {
+                url
+              }
+            }
+          }
+        }
       }
     }
 """.trimIndent()
