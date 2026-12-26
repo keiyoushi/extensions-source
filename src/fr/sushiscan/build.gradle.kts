@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Sushi-Scan"
-    versionCode = 19
+    versionCode = 20
     contentWarning = ContentWarning.MIXED
     theme = "mangathemesia"
 
