@@ -10,7 +10,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Instant
 
-private const val CDN_URL = "https://cdn.mtoon.win"
 private val WHITESPACE = Regex("""\s+""")
 
 @Serializable
@@ -95,18 +94,14 @@ val ComicDto.types: List<String>
 
 val ComicDto.team: String? get() = groups?.name?.takeIf { it.isNotBlank() }
 
-private val ComicDto.coverImage: String? get() = CDN_URL.image(coverKey) ?: coverUrl?.takeIf { it.isNotBlank() }
-
-private val ComicDto.bannerImage: String? get() = CDN_URL.image(bannerKey) ?: bannerUrl?.takeIf { it.isNotBlank() }
-
 private fun String.image(key: String?): String? = key?.takeIf { it.isNotBlank() }?.let { "$this/$it" }
 
-fun ComicDto.toSManga(): SManga = SManga(
+fun ComicDto.toSManga(cdnUrl: String): SManga = SManga(
     url = slug,
     title = title,
     altTitles = listOfNotNull(originalTitle?.takeIf { it.isNotBlank() }),
-    thumbnailUrl = coverImage,
-    banner = bannerImage,
+    thumbnailUrl = cdnUrl.image(coverKey) ?: coverUrl?.takeIf { it.isNotBlank() },
+    banner = cdnUrl.image(bannerKey) ?: bannerUrl?.takeIf { it.isNotBlank() },
     author = author?.takeIf { it.isNotBlank() },
     artist = artist?.takeIf { it.isNotBlank() },
     status = when (status) {

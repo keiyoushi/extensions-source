@@ -53,9 +53,11 @@ abstract class MToon :
 
     private fun supabase(table: String): HttpUrl = "$SUPABASE_URL/rest/v1/$table".toHttpUrl()
 
+    private val cdnUrl: String get() = "https://cdn.${baseUrl.toHttpUrl().host}"
+
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchComics().sortedFor("views").toMangaPage()
 
-    private fun List<ComicDto>.toMangaPage(): MangasPage = MangasPage(map { it.toSManga() }, hasNextPage = false)
+    private fun List<ComicDto>.toMangaPage(): MangasPage = MangasPage(map { it.toSManga(cdnUrl) }, hasNextPage = false)
 
     private fun List<ComicDto>.sortedFor(sort: String): List<ComicDto> = when (sort) {
         "created" -> sortedByDescending { Instant.tryParse(it.publishedAt ?: it.createdAt) }
@@ -215,7 +217,7 @@ abstract class MToon :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) fetchComic(manga.url).toSManga() else manga },
+        manga = { if (fetchDetails) fetchComic(manga.url).toSManga(cdnUrl) else manga },
         chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
     )
 
@@ -257,7 +259,7 @@ abstract class MToon :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
-        return fetchComicOrNull(slug)?.toSManga()?.apply { initialized = true }
+        return fetchComicOrNull(slug)?.toSManga(cdnUrl)?.apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/truyen/${manga.url}"
@@ -268,7 +270,7 @@ abstract class MToon :
         .filter { it.slug != manga.url }
         .sortedFor("updated")
         .take(RELATED_LIMIT)
-        .map { it.toSManga() }
+        .map { it.toSManga(cdnUrl) }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterId = chapter.memo["chapter_id"]?.stringOrNull ?: resolveChapterId(chapter)
