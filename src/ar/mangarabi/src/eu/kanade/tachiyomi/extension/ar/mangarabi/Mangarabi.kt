@@ -39,8 +39,12 @@ import kotlin.time.TimeSource
 @Source
 abstract class Mangarabi : KeiSource() {
 
+    private val apiHost get() = "api.${baseUrl.toHttpUrl().host}"
+
+    private val apiUrl get() = "https://$apiHost/api/v1"
+
     // The site's own limits are 120 API requests and 20 opened chapters a minute
-    override fun OkHttpClient.Builder.configureClient() = rateLimit(100, 1.minutes) { it.host == API_HOST }
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(100, 1.minutes) { it.host == apiHost }
         .rateLimit(18, 1.minutes) { it.encodedPath.startsWith("/read/") }
         .addInterceptor(::renewImageLink)
 
@@ -54,7 +58,7 @@ abstract class Mangarabi : KeiSource() {
     }
 
     private suspend fun getMangaList(path: String, page: Int, parameters: HttpUrl.Builder.() -> Unit = {}): MangasPage {
-        val url = "$API_URL/$path".toHttpUrl().newBuilder()
+        val url = "$apiUrl/$path".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .apply(parameters)
             .build()
@@ -78,7 +82,7 @@ abstract class Mangarabi : KeiSource() {
         chapters = { if (fetchChapters) getChapterList(manga.url) else chapters },
     )
 
-    private suspend fun getMangaDetails(slug: String) = client.get("$API_URL/series/$slug", Fetch.XHR).parseAs<DataDto<DetailsDto>>().data.toSManga()
+    private suspend fun getMangaDetails(slug: String) = client.get("$apiUrl/series/$slug", Fetch.XHR).parseAs<DataDto<DetailsDto>>().data.toSManga()
 
     private suspend fun getChapterList(slug: String): List<SChapter> = coroutineScope {
         val firstPage = getChapterPage(slug, 1)
@@ -86,7 +90,7 @@ abstract class Mangarabi : KeiSource() {
         (listOf(firstPage) + otherPages).flatMap { it.data }.map { it.toSChapter(slug) }
     }
 
-    private suspend fun getChapterPage(slug: String, page: Int) = client.get("$API_URL/series/$slug/chapters?per_page=200&page=$page", Fetch.XHR)
+    private suspend fun getChapterPage(slug: String, page: Int) = client.get("$apiUrl/series/$slug/chapters?per_page=200&page=$page", Fetch.XHR)
         .parseAs<ListDto<ChapterDto>>()
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
@@ -125,7 +129,7 @@ abstract class Mangarabi : KeiSource() {
         client.post(chapterUrl, headers, Fetch.XHR.from(chapterUrl), listOf(chapterId).toJsonRequestBody()).close()
     }
 
-    private suspend fun getState(chapterId: String) = client.get("$API_URL/chapters/$chapterId/status", Fetch.XHR).parseAs<DataDto<StateDto>>().data
+    private suspend fun getState(chapterId: String) = client.get("$apiUrl/chapters/$chapterId/status", Fetch.XHR).parseAs<DataDto<StateDto>>().data
 
     override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
         .tag(ChapterUrl::class.java, ChapterUrl(page.url))
@@ -161,19 +165,17 @@ abstract class Mangarabi : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun getRelatedMangaList(manga: SManga) = client.get("$API_URL/series/${manga.url}/recommendations", Fetch.XHR)
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get("$apiUrl/series/${manga.url}/recommendations", Fetch.XHR)
         .parseAs<DataDto<List<SeriesDto>>>().data
         .map { it.toSManga() }
 
     override val supportsFilterFetching get() = true
 
-    override suspend fun fetchFilterData(): JsonElement = client.get("$API_URL/genres", Fetch.XHR).parseAs<DataDto<List<GenreDto>>>().data.toJsonElement()
+    override suspend fun fetchFilterData(): JsonElement = client.get("$apiUrl/genres", Fetch.XHR).parseAs<DataDto<List<GenreDto>>>().data.toJsonElement()
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<List<GenreDto>>())
 
     companion object {
-        private const val API_HOST = "api.mangarabi.com"
-        private const val API_URL = "https://$API_HOST/api/v1"
         private const val TOKEN = "t"
 
         private val ACTION_REGEX = Regex(""""(\w+)",[^"]*"startChapterAction"""")
