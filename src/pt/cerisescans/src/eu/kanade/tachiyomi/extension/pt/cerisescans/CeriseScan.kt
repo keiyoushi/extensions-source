@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.cerisescans
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -82,15 +83,21 @@ abstract class CeriseScan : KeiSource() {
             .addQueryParameter("chapterId", chapter.url)
             .build()
         val siteUrl = baseUrl.toHttpUrl()
-        return client.get(url, Fetch.XHR).parseAs<List<String>>().mapIndexed { index, path ->
-            Page(index, imageUrl = siteUrl.resolve(path)!!.toString())
+        return client.get(url, Fetch.XHR, ensureSuccess = false).use { response ->
+            if (response.code == 401) throw Exception("Faça login pela WebView para ler os capítulos")
+            if (!response.isSuccessful) throw HttpException(response.code)
+            response.parseAs<List<String>>().mapIndexed { index, path -> Page(index, imageUrl = siteUrl.resolve(path)!!.toString()) }
         }
     }
 
-    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
-        SelectFilter("Gênero", "genre", GENRES.map { it to it }),
-        SelectFilter("Status", "status", STATUSES),
-    )
+    override val supportsFilterFetching get() = true
+
+    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/api/genres", Fetch.XHR).parseAs()
+
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val genres = data?.parseAs<List<GenreDto>>()?.map { it.name to it.name }
+        return FilterList(listOfNotNull(genres?.let { SelectFilter("Gênero", "genre", it) }, SelectFilter("Status", "status", STATUSES)))
+    }
 
     private class SelectFilter(
         name: String,
@@ -121,48 +128,6 @@ abstract class CeriseScan : KeiSource() {
             "Dropado" to "dropped",
             "Inativo" to "inactive",
             "Cancelado" to "cancelled",
-        )
-
-        private val GENRES = listOf(
-            "Ação",
-            "Adulto",
-            "Apocalíptico",
-            "Artes Marciais",
-            "Aventura",
-            "BL",
-            "Comédia",
-            "Drama",
-            "Escolar",
-            "Esportes",
-            "Fantasia",
-            "Ficção Científica",
-            "Gore",
-            "Harem",
-            "Harém",
-            "Histórico",
-            "Horror",
-            "Isekai",
-            "Josei",
-            "Magia",
-            "Mistério",
-            "Psicológico",
-            "Reencarnação",
-            "Regressão",
-            "Romance",
-            "Sci-fi",
-            "Seinen",
-            "Shoujo",
-            "Shounen",
-            "Slice of Life",
-            "Smut",
-            "Sobrenatural",
-            "Suspense",
-            "Tragédia",
-            "Vida Escolar",
-            "Vingança",
-            "Webtoon",
-            "Yaoi",
-            "Yuri",
         )
     }
 }
