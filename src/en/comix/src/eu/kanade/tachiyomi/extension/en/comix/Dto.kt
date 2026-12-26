@@ -10,7 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import java.util.Calendar
+import java.time.ZonedDateTime
 
 const val CHAPTER_ID_MEMO = "chapterId"
 const val CHAPTER_VOTES_MEMO = "votes"
@@ -246,24 +246,19 @@ class ChapterPages(
 private val DATE_REGEX = Regex("""^(\d+)\s*(s|m|h|d|w|mo|mos|y|yr|yrs|min|mins|sec|secs|hr|hrs|day|days|week|weeks|month|months|year|years)$""")
 
 fun parseRelativeDate(dateStr: String): Long {
-    if (dateStr.isEmpty()) return 0L
-    val trimmed = dateStr.trim().lowercase().removeSuffix(" ago")
-    val match = DATE_REGEX.find(trimmed) ?: return 0L
-
-    val amount = match.groupValues[1].toIntOrNull() ?: return 0L
-    val unit = match.groupValues[2]
-
-    val calendar = Calendar.getInstance()
-    when (unit) {
-        "s", "sec", "secs" -> calendar.add(Calendar.SECOND, -amount)
-        "m", "min", "mins" -> calendar.add(Calendar.MINUTE, -amount)
-        "h", "hr", "hrs" -> calendar.add(Calendar.HOUR_OF_DAY, -amount)
-        "d", "day", "days" -> calendar.add(Calendar.DAY_OF_YEAR, -amount)
-        "w", "week", "weeks" -> calendar.add(Calendar.WEEK_OF_YEAR, -amount)
-        "mo", "mos", "month", "months" -> calendar.add(Calendar.MONTH, -amount)
-        "y", "yr", "yrs", "year", "years" -> calendar.add(Calendar.YEAR, -amount)
+    val match = DATE_REGEX.find(dateStr.trim().lowercase().removeSuffix(" ago")) ?: return 0L
+    val amount = match.groupValues[1].toLong()
+    val now = ZonedDateTime.now()
+    val date = when (match.groupValues[2]) {
+        "s", "sec", "secs" -> now.minusSeconds(amount)
+        "m", "min", "mins" -> now.minusMinutes(amount)
+        "h", "hr", "hrs" -> now.minusHours(amount)
+        "d", "day", "days" -> now.minusDays(amount)
+        "w", "week", "weeks" -> now.minusWeeks(amount)
+        "mo", "mos", "month", "months" -> now.minusMonths(amount)
+        else -> now.minusYears(amount)
     }
-    return calendar.timeInMillis
+    return date.toInstant().toEpochMilli()
 }
 
 @Serializable

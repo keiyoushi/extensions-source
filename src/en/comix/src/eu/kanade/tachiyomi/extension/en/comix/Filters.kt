@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.extension.en.comix
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import okhttp3.HttpUrl
-import java.util.Calendar
+import java.time.Year
 
 class Filters(
     private val contentRating: String,
@@ -26,10 +26,6 @@ class Filters(
     }
 
     companion object {
-        private val currentYear by lazy {
-            Calendar.getInstance()[Calendar.YEAR]
-        }
-
         private const val OLDEST_YEAR = 1928
 
         private val CONTENT_RATING_OPTIONS = arrayOf(
@@ -41,7 +37,7 @@ class Filters(
         )
 
         private fun getYearsArray(forFromFilter: Boolean): Array<Pair<String, String>> {
-            val newest = currentYear + 1
+            val newest = Year.now().value + 1
             val years = (newest downTo OLDEST_YEAR).map { it.toString() to it.toString() }
             val any = "Any" to ""
             return if (forFromFilter) {
@@ -124,7 +120,7 @@ class Filters(
         ContentRatingFilter(contentRating),
         TypeFilter(),
         Filter.Separator(),
-        Filter.Header("Tags — comma separated, -Tag to exclude"),
+        Filter.Header("Tags (comma separated, -Tag to exclude)"),
         TagsFilter(),
         Filter.Header("Match: AND requires every selection, OR matches any"),
         MatchModeFilter(),
@@ -140,7 +136,7 @@ class Filters(
         YearFromFilter(),
         YearToFilter(),
         Filter.Separator(),
-        Filter.Header("Author / Artist — comma separated"),
+        Filter.Header("Author / Artist (comma separated)"),
         AuthorFilter(),
         ArtistFilter(),
     )
