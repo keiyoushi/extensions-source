@@ -7,7 +7,7 @@ plugins {
 keiyoushi {
     name = "ViViComi"
     theme = "vivicomi"
-    versionCode = 7
+    versionCode = 0
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -15,7 +15,5 @@ keiyoushi {
         baseUrl {
             custom("https://vivicomi21.info")
         }
-        // Kept from "Vcomycs"
-        id = 5613705645187939531L
     }
 }

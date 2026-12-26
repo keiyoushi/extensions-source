@@ -11,7 +11,6 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -68,7 +67,7 @@ abstract class ViViComi : KeiSource() {
     }
 
     private fun mangaFromElement(element: Element): SManga = SManga(
-        url = storedUrl(element.selectFirst("a")!!.absUrl("href").toHttpUrl().pathSegments[0]),
+        url = "/${element.selectFirst("a")!!.absUrl("href").toHttpUrl().pathSegments[0]}",
         title = element.selectFirst("h3.comic-title")!!.text(),
         thumbnailUrl = element.selectFirst("img")?.let(::coverUrl),
     )
@@ -77,9 +76,6 @@ abstract class ViViComi : KeiSource() {
     private fun coverUrl(image: Element): String? = image.attrOrNull("data-src")?.substringAfter("/storage/")
         ?.let { if (it.startsWith("http")) it else "$baseUrl/storage/$it" }
 
-    /** The address a series is saved under, [getMangaUrl] has to be able to open it. */
-    protected open fun storedUrl(slug: String): String = "/$slug"
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         // A site can number its domain and change the number
         if (url.host.filterNot(Char::isDigit) != baseUrl.toHttpUrl().host.filterNot(Char::isDigit)) return null
@@ -87,7 +83,7 @@ abstract class ViViComi : KeiSource() {
         val document = client.get("$baseUrl/$slug", Fetch.DOCUMENT).asJsoup()
         if (document.selectFirst(".comic-info") == null) return null
         // "/random" opens a series at its own address
-        return parseDetails(storedUrl(document.location().toHttpUrl().pathSegments[0]), document).apply { initialized = true }
+        return parseDetails("/${document.location().toHttpUrl().pathSegments[0]}", document).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -149,7 +145,7 @@ abstract class ViViComi : KeiSource() {
     private fun chapterFromElement(row: Element): SChapter {
         val link = row.selectFirst("a.text-capitalize")!!
         return SChapter(
-            url = getUrlWithoutDomain(link.absUrl("href")),
+            url = link.absUrl("href").toHttpUrl().encodedPath,
             // "<title> [...] - Chap <label>", and the label can repeat the title or the word
             name = link.selectFirst("span")!!.text().substringAfterLast("\u2013 ").replace("Chap Chap", "Chap"),
             dateUpload = DATE_FORMAT.tryParseDate(row.selectLast("td")?.text()),
