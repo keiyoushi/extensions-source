@@ -7,7 +7,7 @@ plugins {
 keiyoushi {
     name = "Shinobi Scans"
     theme = "madara"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
 
     source {

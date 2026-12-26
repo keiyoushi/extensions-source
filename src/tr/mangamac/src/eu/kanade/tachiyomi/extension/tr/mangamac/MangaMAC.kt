@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.tr.mangamac
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.webshield.answerWebShield
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -13,6 +14,8 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.parseCount
+import keiyoushi.utils.selectLast
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -21,13 +24,17 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Source
 abstract class MangaMAC : KeiSource() {
+
+    override fun OkHttpClient.Builder.configureClient() = answerWebShield("Sitenin bot kontrolü geçilemedi") { client }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalog(page, sort = "popular")
 
@@ -70,11 +77,13 @@ abstract class MangaMAC : KeiSource() {
         )
     }
 
-    private fun Element.toSManga() = SManga.create().apply {
+    private fun Element.toSManga(): SManga {
         val link = selectFirst("h3 a")!!
-        setUrlWithoutDomain(link.absUrl("href"))
-        title = link.text()
-        thumbnailUrl = selectFirst("img")?.absUrl("src")
+        return SManga(
+            url = link.absUrl("href").toHttpUrl().encodedPath,
+            title = link.text(),
+            thumbnailUrl = selectFirst("img")?.absUrl("src"),
+        )
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -88,8 +97,7 @@ abstract class MangaMAC : KeiSource() {
             "oku-webtoon" -> "/webtoon/$slug"
             else -> return null
         }
-        val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = path, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -102,18 +110,39 @@ abstract class MangaMAC : KeiSource() {
         return SMangaUpdate(document.parseDetails(manga.url), document.parseChapters())
     }
 
-    private fun Document.parseDetails(url: String) = SManga.create().apply {
-        this.url = url
-        title = selectFirst("h1.manga-title-minimal")!!.text()
-        thumbnailUrl = selectFirst(".manga-cover-minimal img")?.absUrl("src")
-        author = metaItem("fa-pen")
-        artist = metaItem("fa-palette")
-        status = parseStatus(metaItem("fa-info-circle"))
-        genres = select(".manga-genres-minimal a").map { it.text() }
-        extraInfo = listOf(SManga.ExtraInfo("Kaynak", selectFirst(".manga-source-box .source-name")?.text()))
-        description = MarkdownDescription.Builder()
-            .description(selectFirst(".manga-description-minimal"))
-            .build()
+    private fun Document.parseDetails(url: String): SManga {
+        // The heart counts the likes of a manga, but the favorites of a webtoon.
+        val isWebtoon = url.startsWith("/webtoon/")
+        val hearts = statCount("fa-heart")
+
+        return SManga(
+            url = url,
+            title = selectFirst("h1.manga-title-minimal")!!.text(),
+            thumbnailUrl = selectFirst(".manga-cover-minimal img")?.absUrl("src"),
+            artist = metaItem("fa-palette"),
+            author = metaItem("fa-pen"),
+            status = parseStatus(metaItem("fa-info-circle")),
+            rating = parseRating(),
+            description = MarkdownDescription.Builder()
+                .description(selectFirst(".manga-description-minimal"))
+                .build(),
+            genres = select(".manga-genres-minimal a").map { it.text() },
+            extraInfo = listOf(SManga.ExtraInfo("Kaynak", selectFirst(".manga-source-box .source-name")?.text())),
+            stats = SManga.Stats(
+                views = statCount("fa-eye"),
+                likes = hearts.takeUnless { isWebtoon },
+                followers = if (isWebtoon) hearts else statCount("fa-star"),
+            ),
+        )
+    }
+
+    private fun Document.statCount(icon: String) = selectFirst(".stat-value-minimal:has(i.$icon)")?.text()?.parseCount()
+
+    // The favorites of a manga have a star too: the rating is the last one.
+    private fun Document.parseRating(): SManga.Rating? {
+        val card = selectLast(".stat-card-minimal:has(i.fa-star)") ?: return null
+        val votes = card.selectFirst(".stat-label-minimal")!!.text().parseCount()?.takeIf { it > 0 } ?: return null
+        return SManga.Rating.of(card.selectFirst(".stat-value-minimal")!!.text().toDouble(), max = 5, votes = votes)
     }
 
     private fun Document.metaItem(icon: String) = selectFirst(".manga-meta-item:has(i.$icon)")?.textOrNull()
@@ -131,11 +160,12 @@ abstract class MangaMAC : KeiSource() {
 
     // The site lists chapters from the first to the last.
     private fun Document.parseChapters() = select("#chaptersList a.chapter-item-minimal").map { element ->
-        SChapter.create().apply {
-            setUrlWithoutDomain(element.absUrl("href"))
-            name = element.selectFirst("h4")!!.text()
-            dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-meta-minimal span:has(.fa-calendar)")?.text())
-        }
+        SChapter(
+            url = element.absUrl("href").toHttpUrl().encodedPath,
+            name = element.selectFirst("h4")!!.text(),
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-meta-minimal span:has(.fa-calendar)")?.text()),
+            stats = SChapter.Stats(views = element.selectFirst(".chapter-meta-minimal span:has(.fa-eye)")?.text()?.parseCount()),
+        )
     }.reversed()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -150,6 +180,6 @@ abstract class MangaMAC : KeiSource() {
     )
 
     companion object {
-        private val dateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneId.of("Europe/Istanbul"))
+        private val dateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT).withZone(ZoneId.of("Europe/Istanbul"))
     }
 }

@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Ragna Scans"
-    versionCode = 2
-    contentWarning = ContentWarning.SAFE
+    versionCode = 3
+    contentWarning = ContentWarning.MIXED
 
     source {
         lang = "es"
@@ -17,5 +17,10 @@ keiyoushi {
     deeplink {
         path("/manga/..*")
         path("/manga.php")
+        path("/leer/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:webshield"))
 }

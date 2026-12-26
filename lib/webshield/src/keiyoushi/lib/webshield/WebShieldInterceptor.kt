@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.multisrc.madara
+package keiyoushi.lib.webshield
 
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -10,6 +10,23 @@ import okhttp3.Response
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+
+/**
+ * Passes the Imunify360 WebShield check, the "One moment, please..." page that some hosts show to some IPs instead of
+ * the site and that a source otherwise reads as an empty list.
+ *
+ * Call it in `configureClient()`, for example
+ * `override fun OkHttpClient.Builder.configureClient() = answerWebShield("Couldn't pass the site's bot check") { client }`.
+ * The Madara theme has its own `answerWebShield()` for its sources, with the message translated.
+ *
+ * Add `implementation(project(":lib:webshield"))`.
+ *
+ * @param errorMessage what the user reads when the check isn't passed, in the source's language.
+ * @param client the source's own client, only read once a check shows up.
+ */
+fun OkHttpClient.Builder.answerWebShield(errorMessage: String, client: () -> OkHttpClient): OkHttpClient.Builder = addInterceptor(
+    WebShieldInterceptor(errorMessage, client),
+)
 
 /** Answers the Imunify360 WebShield "One moment, please..." page the way its script does in a browser. */
 internal class WebShieldInterceptor(

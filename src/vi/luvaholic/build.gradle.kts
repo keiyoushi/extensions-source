@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Luvaholic"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -19,4 +19,8 @@ keiyoushi {
     deeplink {
         path("/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:webshield"))
 }

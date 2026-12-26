@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.vi.luvaholic
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.webshield.answerWebShield
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -11,10 +12,12 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
-import keiyoushi.utils.runWebView
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -22,54 +25,22 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Luvaholic : KeiSource() {
 
-    override fun OkHttpClient.Builder.configureClient() = apply {
-        rateLimit(3)
-    }
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
+        .answerWebShield("Không vượt qua được bước kiểm tra bot của trang web") { client }
 
-    // =============================== Verify ================================
-
-    // The splash check only answers browser TLS; one WebView run sets its cookie for the rest of the session.
-    private val needsVerification = AtomicBoolean(false)
-
-    private fun Document.isVerificationPage() = selectFirst("script:contains(wsidchk)") != null
-
-    private suspend fun fetchPage(url: HttpUrl): Document {
-        val page = client.get(url, Fetch.DOCUMENT).asJsoup()
-        if (!page.isVerificationPage()) return page
-        passVerificationIfChecked(page)
-        return client.get(url, Fetch.DOCUMENT).asJsoup()
-    }
+    private suspend fun fetchPage(url: HttpUrl): Document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
     private suspend fun fetchMangaPage(url: HttpUrl): MangasPage = parseMangaPage(fetchPage(url))
-
-    private suspend fun passVerificationIfChecked(page: Document) {
-        if (!page.isVerificationPage() || !needsVerification.compareAndSet(false, true)) return
-        try {
-            runWebView<Unit>(timeout = 15.seconds) {
-                onPageStarted { url -> if (url != "$baseUrl/") resolve(Unit) }
-                loadUrl("$baseUrl/")
-            }
-        } catch (e: Exception) {
-            needsVerification.set(false)
-            throw e
-        }
-    }
-
-    // ============================== Popular ===============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = fetchPage(baseUrl.toHttpUrl())
         val manga = document.select(".td-hot-slider .comic-card").mapNotNull(::mangaFromCard)
         return MangasPage(manga, hasNextPage = false)
     }
-
-    // =============================== Latest ===============================
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
@@ -83,8 +54,6 @@ abstract class Luvaholic : KeiSource() {
 
         return fetchMangaPage(url)
     }
-
-    // =============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -130,19 +99,15 @@ abstract class Luvaholic : KeiSource() {
 
     private fun mangaFromCard(element: Element): SManga? {
         val card = if (element.hasAttr("onclick")) element else element.selectFirst("[onclick]") ?: return null
-        val onclick = card.attr("onclick")
-        val url = Regex("location\\.href='([^']+)'").find(onclick)?.groupValues?.get(1)
+        val url = CARD_URL_REGEX.find(card.attr("onclick"))?.groupValues?.get(1)
             ?: card.selectFirst("a[href]")?.absUrl("href")
             ?: return null
 
-        val title = card.selectFirst("h3")?.text()?.trim() ?: return null
-        val thumbnail = card.selectFirst("img")?.let(::thumbnailFromImg)
-
-        return SManga.create().apply {
-            setUrlWithoutDomain(url)
-            this.title = title
-            thumbnailUrl = thumbnail
-        }
+        return SManga(
+            url = baseUrl.toHttpUrl().resolve(url)!!.encodedPath,
+            title = card.selectFirst("h3")?.text() ?: return null,
+            thumbnailUrl = card.selectFirst("img")?.let(::thumbnailFromImg),
+        )
     }
 
     private fun thumbnailFromImg(img: Element): String? {
@@ -155,27 +120,11 @@ abstract class Luvaholic : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
 
-        val segments = url.pathSegments.filter { it.isNotBlank() }
-        if (segments.isEmpty()) return null
-
-        var document = fetchPage(url)
-
-        val mangaUrl = if (document.selectFirst("#chapter-list-container") == null && segments.size > 1) {
-            "$baseUrl/${segments.dropLast(1).last()}/"
-        } else {
-            url.toString()
-        }
-
-        if (mangaUrl != url.toString()) {
-            document = fetchPage(mangaUrl.toHttpUrl())
-        }
-
-        return mangaDetailsParse(document).apply {
-            setUrlWithoutDomain(mangaUrl)
-        }
+        // Chapter links are /<manga>/<chapter>/.
+        val slug = url.pathSegments.first().ifEmpty { return null }
+        val manga = SManga(url = "/$slug/", title = "")
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
-
-    // =========================== Manga Details ============================
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -184,60 +133,52 @@ abstract class Luvaholic : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = fetchPage(getMangaUrl(manga).toHttpUrl())
-
-        return SMangaUpdate(
-            mangaDetailsParse(document).apply { setUrlWithoutDomain(manga.url) },
-            chapterListParse(document),
-        )
+        return SMangaUpdate(mangaDetailsParse(document, manga.url), chapterListParse(document))
     }
 
-    private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
-        title = document.selectFirst("main h1")?.text()?.trim().orEmpty()
+    private fun mangaDetailsParse(document: Document, url: String) = SManga(
+        url = url,
+        title = document.selectFirst("main h1")!!.text(),
         thumbnailUrl = document.selectFirst("main .ratio img.wp-post-image, main img.wp-post-image")
-            ?.let(::thumbnailFromImg)
+            ?.let(::thumbnailFromImg),
+        artist = document.info("Họa sĩ") ?: document.info("Artist"),
+        author = document.info("Tác giả"),
+        status = parseStatus(document.info("Tình trạng").orEmpty()),
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst("main h3:contains(Tóm tắt nội dung) + div"))
+            .build(),
+        genres = document.select("main a.badge[href*=\"/category/\"]").map { it.text() },
+        rating = document.rating(),
+        stats = SManga.Stats(views = document.info("Lượt xem")?.parseCount()),
+    )
 
-        document.select("main .row.g-3 > [class*=col-]").forEach { block ->
-            val label = block.selectFirst(".small")?.text()?.trim().orEmpty()
-            val value = block.selectFirst("a, strong")?.text()?.trim().orEmpty()
-            when {
-                label.contains("Tác giả", true) -> author = value
-                label.contains("Họa sĩ", true) || label.contains("Artist", true) -> artist = value
-                label.contains("Tình trạng", true) -> status = parseStatus(value)
-            }
-        }
+    private fun Document.info(label: String): String? = selectFirst("main .row.g-3 > [class*=col-]:has(.small:contains($label))")
+        ?.selectFirst("a, strong")
+        ?.text()
 
-        genres = document.select("main a.badge[href*=\"/category/\"]")
-            .map { it.text() }
-
-        val descContainer = document.selectFirst("main h3:contains(Tóm tắt nội dung) + div")
-        description = descContainer?.let { container ->
-            val paragraphs = container.select("p")
-            if (paragraphs.isNotEmpty()) {
-                paragraphs.joinToString("\n\n") { it.text().trim() }
-            } else {
-                container.text().trim()
-            }
-        }
+    private fun Document.rating(): SManga.Rating? {
+        // Without votes the site shows a rating of 0
+        val votes = selectFirst(".rating-count")?.text()?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+        return SManga.Rating.of(selectFirst(".td-rating-box")?.attr("data-score")?.toDoubleOrNull(), 5, votes)
     }
 
     private fun parseStatus(value: String): SManga.Status = when {
         value.contains("Hoàn thành", true) -> SManga.Status.COMPLETED
-        value.contains("Đang cập nhật", true) -> SManga.Status.ONGOING
+        value.contains("Đang", true) -> SManga.Status.ONGOING
         value.contains("Tạm", true) -> SManga.Status.ON_HIATUS
-        value.contains("Drop", true) -> SManga.Status.DROPPED
+        value.contains("Drop", true) || value.contains("ngừng", true) -> SManga.Status.DROPPED
         value.contains("Hủy", true) -> SManga.Status.CANCELLED
         else -> SManga.Status.UNKNOWN
     }
 
-    private fun chapterListParse(document: Document): List<SChapter> = document.select("#chapter-list-container a.chap-item").map { element ->
-        SChapter.create().apply {
-            setUrlWithoutDomain(element.absUrl("href"))
-            name = element.selectFirst("span")?.text()?.trim()
-                ?: element.text().trim()
+    private fun chapterListParse(document: Document): List<SChapter> = document.select("#chapter-list-container a.chap-item")
+        .map { element ->
+            SChapter(
+                url = element.absUrl("href").toHttpUrl().encodedPath,
+                name = element.selectFirst("span")!!.text(),
+            )
         }
-    }.reversed()
-
-    // =============================== Pages ================================
+        .reversed()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = fetchPage(getChapterUrl(chapter).toHttpUrl())
@@ -250,22 +191,19 @@ abstract class Luvaholic : KeiSource() {
             }
     }
 
-    // =============================== Filters ==============================
-
     override val supportsFilterFetching get() = true
 
     override suspend fun fetchFilterData(): JsonElement {
         val document = fetchPage(baseUrl.toHttpUrl())
         val genres = document.select(".dropdown-mega .dropdown-menu a[href*=\"/category/\"]")
             .mapNotNull { a ->
-                val name = a.text().trim()
                 val slug = a.absUrl("href")
                     .toHttpUrl()
                     .pathSegments
                     .filter { it.isNotBlank() }
                     .lastOrNull()
                     ?: return@mapNotNull null
-                Genre(name, slug)
+                Genre(a.text(), slug)
             }
             .distinctBy { it.slug }
             .sortedBy { it.name }
@@ -273,12 +211,13 @@ abstract class Luvaholic : KeiSource() {
         return genres.toJsonElement()
     }
 
-    override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = parseGenreList(data)
-        return FilterList(
-            GenreFilter(genres),
-            StatusFilter(),
-            SortFilter(),
-        )
+    override fun getFilterList(data: JsonElement?) = FilterList(
+        GenreFilter(data?.parseAs<List<Genre>>().orEmpty()),
+        StatusFilter(),
+        SortFilter(),
+    )
+
+    companion object {
+        private val CARD_URL_REGEX = Regex("""location\.href='([^']+)'""")
     }
 }
