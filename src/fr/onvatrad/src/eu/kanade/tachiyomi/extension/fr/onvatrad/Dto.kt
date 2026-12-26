@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.onvatrad
 
 import keiyoushi.source.model.SManga
+import keiyoushi.zip.dataRange
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -62,6 +63,18 @@ class TermDto(
     val name: String = "",
     val taxonomy: String = "",
 )
+
+// Image page inside a ZIP, carried in the page URL's fragment for ZipInterceptor
+@Serializable
+class ZipImage(
+    val name: String,
+    private val offset: Long,
+    val compressedSize: Long,
+    val method: Int,
+    private val localHeaderAllowance: Int,
+) {
+    fun dataRange() = dataRange(offset, compressedSize, localHeaderAllowance)
+}
 
 // Site tags whose series are left out
 val EXCLUDED_TAGS = listOf(153, 110, 109, 154, 2564, 95, 1604, 612, 1558, 863)

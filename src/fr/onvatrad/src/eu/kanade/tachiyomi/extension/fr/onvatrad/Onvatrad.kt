@@ -20,6 +20,9 @@ import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
+import keiyoushi.utils.toJsonString
+import keiyoushi.zip.range
+import keiyoushi.zip.zipDirectory
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -30,6 +33,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
@@ -39,8 +43,6 @@ import org.jsoup.nodes.Document
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.util.Collections
-import java.util.zip.ZipFile
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -55,7 +57,7 @@ abstract class Onvatrad : KeiSource() {
     // No whole-call limit: a chapter file can be several MB (the read timeout still stops a stalled download)
     private val pdfClient by lazy { client.newBuilder().callTimeout(Duration.ZERO).build() }
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::servePage)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::servePage).addInterceptor(ZipInterceptor())
 
     override suspend fun getPopularMangaList(page: Int) = list(page, "date", ALL_SECTIONS, null)
 
@@ -202,21 +204,18 @@ abstract class Onvatrad : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val fileUrl = chapter.url.toHttpUrl()
-        val file = downloadedFile(fileUrl)
-        val magic = ByteArray(4)
-        file.inputStream().use { it.read(magic) }
-        return when {
-            magic.startsWith(PDF_MAGIC) -> pdfPages(fileUrl, file)
-            magic.startsWith(ZIP_MAGIC) -> zipPages(fileUrl, file)
-            else -> {
-                // An error page came instead of the file: drop it, so the next try downloads again
-                file.delete()
-                emptyList()
-            }
+        val magic = client.get(fileUrl, headers.newBuilder().set("Range", "bytes=0-3").build(), Fetch.NONE)
+            .use { it.body.source().readByteString(4) }
+        return when (magic) {
+            PDF_MAGIC -> pdfPages(fileUrl)
+            ZIP_MAGIC -> zipPages(fileUrl)
+            // An error page came instead of the file
+            else -> emptyList()
         }
     }
 
-    private fun pdfPages(fileUrl: HttpUrl, file: File): List<Page> {
+    private suspend fun pdfPages(fileUrl: HttpUrl): List<Page> {
+        val file = downloadedFile(fileUrl)
         val pageCount = file.openPdf { it.pageCount }
         val ranges = jpegRanges(file, pageCount)
         return if (ranges != null) {
@@ -227,9 +226,20 @@ abstract class Onvatrad : KeiSource() {
         }
     }
 
-    private fun zipPages(fileUrl: HttpUrl, file: File): List<Page> {
-        val count = ZipFile(file).use { it.imageEntries().size }
-        return List(count) { Page(it, imageUrl = fileUrl.withFragment("zip=$it")) }
+    // Each image's location in the archive travels in the URL fragment, for ZipInterceptor to range-fetch
+    private suspend fun zipPages(fileUrl: HttpUrl): List<Page> = client.zipDirectory(fileUrl.toString()).entries
+        .filter { it.name.substringAfterLast('.').lowercase() in IMAGE_EXTENSIONS }
+        .sortedBy { it.name }
+        .mapIndexed { i, entry ->
+            val image = ZipImage(entry.name, entry.localHeaderOffset, entry.compressedSize, entry.method, entry.localHeaderAllowance)
+            Page(i, imageUrl = fileUrl.withFragment(ZIP_MODE + image.toJsonString()))
+        }
+
+    // Mihon resumes a stopped download with a Range of its own unless the request already has one
+    override fun getImageRequest(page: Page): Request {
+        val request = super.getImageRequest(page)
+        val image = request.url.zipImage() ?: return request
+        return request.newBuilder().range(image.dataRange()).build()
     }
 
     // Offset and length of each page's embedded JPEG, in page order (object order equals page order on this
@@ -275,10 +285,7 @@ abstract class Onvatrad : KeiSource() {
                     body.write(bytes)
                 }
             }
-            "pdf=" -> renderPdfPage(file, value.toInt(), body)
-            else -> ZipFile(file).use { zip ->
-                body.write(zip.getInputStream(zip.imageEntries()[value.toInt()]).use { it.readBytes() })
-            }
+            else -> renderPdfPage(file, value.toInt(), body)
         }
         return Response.Builder()
             .request(request)
@@ -330,10 +337,6 @@ abstract class Onvatrad : KeiSource() {
     private fun <T> File.openPdf(block: (PdfRenderer) -> T): T = ParcelFileDescriptor.open(this, ParcelFileDescriptor.MODE_READ_ONLY)
         .use { PdfRenderer(it).use(block) }
 
-    private fun ZipFile.imageEntries() = Collections.list(entries())
-        .filter { !it.isDirectory && it.name.substringAfterLast('.').lowercase() in IMAGE_EXTENSIONS }
-        .sortedBy { it.name }
-
     private fun postsUrl(block: HttpUrl.Builder.() -> Unit): HttpUrl = "$baseUrl/wp-json/wp/v2/posts".toHttpUrl().newBuilder()
         .addQueryParameter("_embed", "1")
         .apply(block)
@@ -344,11 +347,6 @@ abstract class Onvatrad : KeiSource() {
         .firstOrNull()
 
     private fun HttpUrl.withFragment(fragment: String) = newBuilder().fragment(fragment).build().toString()
-
-    private fun ByteArray.startsWith(prefix: ByteArray): Boolean {
-        if (size < prefix.size) return false
-        return prefix.indices.all { this[it] == prefix[it] }
-    }
 
     private companion object {
         const val ALL_SECTIONS = "4,13"
@@ -361,14 +359,14 @@ abstract class Onvatrad : KeiSource() {
         const val MAX_SCALE = 2.5f
 
         val READER_URL = "https://lirecomic.top/".toHttpUrl()
-        val PAGE_MODES = listOf("jpeg=", "pdf=", "zip=")
+        val PAGE_MODES = listOf("jpeg=", "pdf=")
         val SKIP_HOSTS = setOf("www.clictune.com", "clictune.com", "passemoi.link", "ouo.io", "shorty.cfd", "webtoons.space")
         val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif")
 
         val CACHE_LIFETIME = 1.hours
         val NO_STORE = CacheControl.Builder().noStore().build()
-        val PDF_MAGIC = byteArrayOf(0x25, 0x50, 0x44, 0x46)
-        val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+        val PDF_MAGIC = "%PDF".encodeUtf8()
+        val ZIP_MAGIC = "PK\u0003\u0004".encodeUtf8()
 
         val LINE_BREAK = Regex("""\r?\n""")
         val STARTXREF = Regex("""startxref\s+(\d+)""")
