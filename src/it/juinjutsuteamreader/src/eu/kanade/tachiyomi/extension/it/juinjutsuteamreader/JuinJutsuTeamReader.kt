@@ -4,8 +4,8 @@ import eu.kanade.tachiyomi.multisrc.foolslide.FoolSlide
 import keiyoushi.annotation.Source
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
@@ -22,7 +22,7 @@ abstract class JuinJutsuTeamReader : FoolSlide() {
     override suspend fun mangaDetailsParse(document: Document): SManga {
         val info = document.selectFirst("div.info_comic")!!
         return SManga(
-            url = getUrlWithoutDomain(document.location()),
+            url = document.location().toHttpUrl().encodedPath,
             title = document.selectFirst("div.title_high")!!.text(),
             thumbnailUrl = document.selectFirst("div.thumbnail_comic img")?.absUrl("src")?.replace("/thumb_", "/"),
             author = info.fact("autore"),
