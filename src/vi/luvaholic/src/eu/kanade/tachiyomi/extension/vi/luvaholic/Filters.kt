@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.vi.luvaholic
 
 import eu.kanade.tachiyomi.source.model.Filter
+import keiyoushi.utils.array
+import keiyoushi.utils.get
+import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 class Genre(
@@ -48,10 +48,9 @@ class SortFilter :
 
 fun parseGenreList(data: JsonElement?): List<Genre> {
     if (data == null) return emptyList()
-    return data.jsonArray.mapNotNull { el ->
-        val obj = el.jsonObject
-        val name = obj["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
-        val slug = obj["slug"]?.jsonPrimitive?.content ?: return@mapNotNull null
+    return data.array.mapNotNull { el ->
+        val name = el["name"]?.stringOrNull ?: return@mapNotNull null
+        val slug = el["slug"]?.stringOrNull ?: return@mapNotNull null
         Genre(name, slug)
     }
 }
