@@ -607,7 +607,8 @@ class MangaDex(
                 .ifEmpty { "Oneshot" }
                 .removeEntities(),
             dateUpload = Instant.tryParse(attr.publishAt),
-            scanlators = credits.map { languagePrefix + unavailablePrefix + it },
+            // older apps join the list into one string, so only the first gets the prefix
+            scanlators = credits.mapIndexed { i, credit -> if (i == 0) languagePrefix + unavailablePrefix + credit else credit },
         ).apply {
             volume = attr.volume?.toIntOrNull()
             number = attr.chapter?.toDoubleOrNull()
