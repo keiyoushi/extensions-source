@@ -217,19 +217,11 @@ abstract class MeoSua : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) fetchChapters(manga, document) else chapters
-            },
+            manga = parseMangaDetails(document, manga.url),
+            chapters = { if (fetchChapters) fetchChapters(manga, document) else chapters },
         )
     }
 
@@ -281,17 +273,9 @@ abstract class MeoSua : KeiSource() {
         return SChapter(
             url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl,
             name = chapterName,
-            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
-            dateUpload = parseDate(chapterDate),
+            dateUpload = dateFormat.tryParseDate(chapterDate, dateZone),
             contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
         )
-    }
-
-    private val chapterNumberRegex = Regex("""(?i)chap\s*([0-9]+(?:\.[0-9]+)?)""")
-
-    private fun parseDate(date: String?): Long {
-        if (date == null) return 0L
-        return dateFormat.tryParseDate(date, dateZone)
     }
 
     private fun parseStatus(statusText: String): SManga.Status {
