@@ -17,13 +17,10 @@ import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
-import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -111,14 +108,9 @@ abstract class DeDe : KeiSource() {
         if (type != "story" && type != "cosplay") return null
         val slug = segments.getOrNull(1) ?: return null
 
-        val mangaUrl = "$baseUrl/$type/$slug"
-        val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
-        val existing = SManga(
-            url = slug,
-            title = "",
-            memo = buildJsonObject { put("type", type) },
-        )
-        return parseMangaDetails(document, existing).apply {
+        val mangaUrl = "/$type/$slug"
+        val document = client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, mangaUrl, null).apply {
             initialized = true
         }
     }
@@ -128,17 +120,10 @@ abstract class DeDe : KeiSource() {
         val type = segments.getOrNull(0)?.takeIf { it == "story" || it == "cosplay" } ?: return null
         val slug = segments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         return SManga(
-            url = slug,
+            url = "/$type/$slug",
             title = title,
             thumbnailUrl = thumbnailUrl,
-            memo = buildJsonObject { put("type", type) },
         )
-    }
-
-    override fun getMangaUrl(manga: SManga): String {
-        if (manga.url.startsWith("/")) return baseUrl + manga.url
-        val type = manga.memo["type"]?.stringOrNull ?: "story"
-        return "$baseUrl/$type/${manga.url}"
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
@@ -149,25 +134,17 @@ abstract class DeDe : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) parseMangaDetails(document, manga) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) parseChapterList(document) else chapters
-            },
+            manga = parseMangaDetails(document, manga.url, manga.title),
+            chapters = parseChapterList(document),
         )
     }
 
-    private fun parseMangaDetails(document: Document, existing: SManga): SManga {
+    private fun parseMangaDetails(document: Document, url: String, fallbackTitle: String?): SManga {
         val title = document.selectFirst(".if-desc__title h1")?.textOrNull()
             ?: document.selectFirst("h1.h3-title")?.textOrNull()
-            ?: existing.title.takeIf { it.isNotBlank() }
+            ?: fallbackTitle?.takeIf { it.isNotBlank() }
             ?: error("Missing manga title")
 
         val status = when (document.infoValue("Trạng thái")?.lowercase()) {
@@ -178,7 +155,7 @@ abstract class DeDe : KeiSource() {
         }
 
         return SManga(
-            url = existing.url,
+            url = url,
             title = title,
             thumbnailUrl = document.selectFirst(".if-thumbnail-img img")?.absUrl("src"),
             author = document.infoValue("Tác giả"),
@@ -193,7 +170,6 @@ abstract class DeDe : KeiSource() {
                 likes = document.likeCount()?.parseCount(),
             ),
             contentRating = SManga.ContentRating.Adults,
-            memo = existing.memo,
         )
     }
 
@@ -235,26 +211,11 @@ abstract class DeDe : KeiSource() {
         val chapterSlug = segments.drop(2).joinToString("/").takeIf { it.isNotEmpty() } ?: return null
         val chapterName = attr("title").trim()
         return SChapter(
-            url = chapterSlug,
+            url = "/$type/$mangaSlug/$chapterSlug",
             name = chapterName,
-            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
             dateUpload = chapterDateFormat.tryParseDate(date, ZoneId.of("Asia/Ho_Chi_Minh")),
-            memo = buildJsonObject {
-                put("type", type)
-                put("mangaSlug", mangaSlug)
-            },
         )
     }
-
-    override fun getChapterUrl(chapter: SChapter): String {
-        if (chapter.url.startsWith("/")) return baseUrl + chapter.url
-        val type = chapter.memo["type"]?.stringOrNull
-        val mangaSlug = chapter.memo["mangaSlug"]?.stringOrNull
-        if (type == null || mangaSlug == null) return "$baseUrl/${chapter.url}"
-        return "$baseUrl/$type/$mangaSlug/${chapter.url}"
-    }
-
-    private val chapterNumberRegex = Regex("""(?i)chương\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private val chapterDateFormat = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ROOT)
 
