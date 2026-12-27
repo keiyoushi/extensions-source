@@ -27,6 +27,7 @@ import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Source
 abstract class HentaiVNReal : KeiSource() {
@@ -265,6 +266,6 @@ abstract class HentaiVNReal : KeiSource() {
     private fun imageElement(element: Element): String? = element.attr("abs:data-src").takeIf { it.isNotBlank() }
         ?: element.attr("abs:src")
 
-    private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+    private val dateFormat = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ROOT)
     private val backgroundUrlRegex = Regex("""url\((['"]?)([^'")\s]+)\1""")
 }
