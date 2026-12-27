@@ -51,10 +51,10 @@ class ImageInterceptor : Interceptor {
 
     private fun unscramble(source: Bitmap, drmData: String): Bitmap {
         val decoded = Base64.decode(drmData, Base64.DEFAULT)
-        val key = decryptionKey.toByteArray()
+        val key = decryptionKey.encodeToByteArray()
         val mapping = decoded.mapIndexed { index, byte ->
             (byte.toInt() xor key[index % key.size].toInt()).toByte()
-        }.toByteArray().toString(Charsets.UTF_8)
+        }.toByteArray().decodeToString()
 
         if (!mapping.startsWith(drmVersion)) {
             throw IOException("Unsupported CuuTruyen DRM data")
