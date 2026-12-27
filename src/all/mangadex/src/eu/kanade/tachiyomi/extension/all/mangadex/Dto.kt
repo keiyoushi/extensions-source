@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.mangadex
 
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -64,11 +65,35 @@ class MangaAttributesDto(
     val availableTranslatedLanguages: List<String?> = emptyList(),
     val lastVolume: String?,
     val lastChapter: String?,
+    val year: Int?,
+    @Serializable(LocalizedStringSerializer::class)
+    val links: Map<String, String>?,
     val contentRating: String,
     val publicationDemographic: String?,
     val status: String,
     val tags: List<TagDto>,
 )
+
+@Serializable
+class StatisticsDto(val statistics: Map<String, MangaStatisticsDto>)
+
+@Serializable
+class MangaStatisticsDto(
+    private val rating: RatingDto,
+    private val follows: Long,
+) {
+    fun toRating(): SManga.Rating? = rating.votes.takeIf { it > 0 }?.let { SManga.Rating.of(rating.bayesian, 10, it) }
+
+    fun toStats() = SManga.Stats(followers = follows)
+}
+
+@Serializable
+class RatingDto(
+    val bayesian: Double,
+    private val distribution: Map<String, Int>,
+) {
+    val votes get() = distribution.values.sum()
+}
 
 @Serializable
 class TagDto(
