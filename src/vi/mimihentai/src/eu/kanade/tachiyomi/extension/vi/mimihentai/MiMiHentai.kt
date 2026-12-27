@@ -13,7 +13,9 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toMarkdown
@@ -21,6 +23,7 @@ import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -109,12 +112,14 @@ abstract class MiMiHentai : KeiSource() {
 
     private fun mangaListParse(document: Document, page: Int): MangasPage {
         val mangaList = document.select("a.group").mapNotNull { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                title = element.selectFirst("h1")?.text()?.takeIf(String::isNotEmpty)
-                    ?: return@mapNotNull null
-                thumbnailUrl = element.selectFirst("img")?.let(::imageUrl)
-            }
+            val href = element.absUrl("href")
+            val title = element.selectFirst("h1")?.text()?.takeIf(String::isNotEmpty)
+                ?: return@mapNotNull null
+            SManga(
+                url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+                title = title,
+                thumbnailUrl = element.selectFirst("img")?.let(::imageUrl),
+            )
         }
         val hasNextPage = document.selectFirst("a[href*='page=${page + 1}']") != null
         return MangasPage(mangaList, hasNextPage)
@@ -160,10 +165,9 @@ abstract class MiMiHentai : KeiSource() {
         }
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        val manga = SManga.create().apply {
-            setUrlWithoutDomain("/truyen/$slug")
-        }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val mangaUrl = "/truyen/$slug"
+        val document = client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup()
+        return mangaDetailsParse(document, mangaUrl).apply { initialized = true }
     }
 
     // =============================== Details ==============================
@@ -175,18 +179,31 @@ abstract class MiMiHentai : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val team = document.teamNames()
         return SMangaUpdate(
-            manga = mangaDetailsParse(document, manga),
-            chapters = chapterListParse(document),
+            manga = mangaDetailsParse(document, manga.url),
+            chapters = chapterListParse(document, team),
         )
     }
 
-    private fun mangaDetailsParse(document: Document, manga: SManga): SManga {
+    private fun mangaDetailsParse(document: Document, url: String): SManga {
+        val title = document.selectFirst("div.title p")!!.text()
         val bodyText = document.body().text()
+        val genres = document.select("a[href*='/the-loai/']")
+            .map { it.text() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        val altTitles = document.selectFirst("div.title > div[title]")?.text()
+            ?.split(" | ")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            ?.distinct()
+            .orEmpty()
+
         return SManga(
-            url = manga.url,
-            title = document.selectFirst("div.title p")!!.text(),
-            altTitles = document.selectFirst("div.title > div[title]")?.text()?.split(" | ").orEmpty(),
+            url = url,
+            title = title,
+            altTitles = altTitles,
             thumbnailUrl = document.selectFirst("img.rounded.shadow-md.w-full")?.let(::imageUrl),
             author = document.selectFirst("a[href*='/tac-gia/']")?.text(),
             status = when {
@@ -194,26 +211,53 @@ abstract class MiMiHentai : KeiSource() {
                 bodyText.contains("Đang tiến hành") -> SManga.Status.ONGOING
                 else -> SManga.Status.UNKNOWN
             },
+            genres = genres,
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = SManga.ContentRating.Adults,
             stats = SManga.Stats(
-                views = document.selectFirst("[style*=buttons] .abbreviation-number")?.attr("abbreviation")?.toLongOrNull(),
-                followers = document.selectFirst("[wire:click=toggleFavorite] span.text-xl")?.text()?.toLongOrNull(),
+                views = document.selectFirst("[style*=buttons] .abbreviation-number")
+                    ?.let { it.attr("abbreviation").toLongOrNull() ?: it.text().parseCount() },
+                followers = document.select("button")
+                    .firstOrNull { it.attr("wire:click") == "toggleFavorite" }
+                    ?.selectFirst("span.text-xl")
+                    ?.text()
+                    ?.parseCount(),
             ),
             description = document.selectFirst("[style*=synopsis] .md-md-container")?.toMarkdown(),
-            genres = document.select("a[href*='/the-loai/']").map { it.text() },
+            extraInfo = listOfNotNull(
+                SManga.ExtraInfo("Nhóm dịch", document.teamNames()),
+                SManga.ExtraInfo("Nhân vật", document.linkedNames("nhan-vat")),
+                document.selectFirst("h1:containsOwn(Danh sách chapter)")?.nextElementSibling()?.text()
+                    ?.substringBefore(' ')
+                    ?.let { SManga.ExtraInfo("Số chương", it) },
+            ),
         )
     }
 
+    private fun Document.linkedNames(path: String): List<String> = select("div.title a[href*='/$path/']")
+        .map { it.text() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
+    private fun Document.teamNames(): List<String> = linkedNames("nhom-dich")
+
     // ============================== Chapters ==============================
 
-    private fun chapterListParse(document: Document): List<SChapter> = document.select("div.chapter-list a").map { element ->
-        SChapter.create().apply {
-            setUrlWithoutDomain(element.absUrl("href"))
-            name = element.selectFirst("h1")?.text()
-                ?: element.attr("title").takeIf(String::isNotEmpty)
-                ?: element.text()
-
-            dateUpload = DATE_FORMAT.tryParseDateTime(element.parent()?.selectFirst("span.timeago")?.attr("datetime"))
-        }
+    private fun chapterListParse(document: Document, scanlators: List<String>): List<SChapter> = document.select("div.chapter-list a").map { element ->
+        val chapterName = element.selectFirst("h1")?.text()
+            ?: element.attr("title").takeIf(String::isNotEmpty)
+            ?: element.text()
+        val href = element.absUrl("href")
+        SChapter(
+            url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+            name = chapterName,
+            scanlators = scanlators,
+            dateUpload = DATE_FORMAT.tryParseDateTime(element.parent()?.selectFirst("span.timeago")?.attr("datetime")),
+            stats = SChapter.Stats(
+                views = element.parent()?.parent()?.selectFirst(".abbreviation-number")
+                    ?.let { it.attr("abbreviation").toLongOrNull() ?: it.text().parseCount() },
+            ),
+        )
     }
 
     // =============================== Pages ================================
@@ -257,12 +301,13 @@ abstract class MiMiHentai : KeiSource() {
             val link = card.selectFirst("a.group[href*=/truyen/]") ?: return@mapNotNull null
             val title = link.selectFirst("h1")?.text()?.takeIf(String::isNotEmpty)
                 ?: return@mapNotNull null
+            val href = link.absUrl("href")
 
-            SManga.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                this.title = title
-                thumbnailUrl = link.selectFirst("img")?.let(::imageUrl)
-            }
+            SManga(
+                url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+                title = title,
+                thumbnailUrl = link.selectFirst("img")?.let(::imageUrl),
+            )
         }.distinctBy { it.url }
     }
 
