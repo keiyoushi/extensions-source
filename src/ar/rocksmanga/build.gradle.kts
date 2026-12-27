@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Rocks Manga"
-    versionCode = 63
+    versionCode = 64
     contentWarning = ContentWarning.SAFE
 
     source {

@@ -73,7 +73,7 @@ abstract class RocksManga : KeiSource() {
     private fun Element.toSManga(): SManga {
         val link = selectFirst(".info > a[href]")!!
         return SManga(
-            url = link.absUrl("href").toHttpUrl().encodedPath,
+            url = "/manga/${link.absUrl("href").toHttpUrl().pathSegments[1]}",
             title = link.text(),
             thumbnailUrl = selectFirst("img")?.absUrl("src"),
         )
