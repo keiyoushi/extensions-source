@@ -4,8 +4,8 @@ import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.lib.webshield.answerWebShield
 import keiyoushi.network.Fetch
+import keiyoushi.network.answerWebShield
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource

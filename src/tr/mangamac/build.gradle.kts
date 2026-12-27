@@ -21,7 +21,3 @@ keiyoushi {
         path("/oku-webtoon/..*")
     }
 }
-
-dependencies {
-    implementation(project(":lib:webshield"))
-}

@@ -4,8 +4,8 @@ import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.lib.i18n.Intl
-import keiyoushi.lib.webshield.answerWebShield
 import keiyoushi.network.Fetch
+import keiyoushi.network.answerWebShield
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post

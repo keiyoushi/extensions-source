@@ -15,7 +15,3 @@ keiyoushi {
         baseUrl = "https://reader.mangatellers.gr"
     }
 }
-
-dependencies {
-    implementation(project(":lib:webshield"))
-}

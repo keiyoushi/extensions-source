@@ -4,7 +4,6 @@ plugins {
 
 dependencies {
     api(project(":lib:i18n"))
-    api(project(":lib:webshield"))
 }
 
 keiyoushi {

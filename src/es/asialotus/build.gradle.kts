@@ -15,7 +15,3 @@ keiyoushi {
         baseUrl = "https://asialotuss.com"
     }
 }
-
-dependencies {
-    implementation(project(":lib:webshield"))
-}

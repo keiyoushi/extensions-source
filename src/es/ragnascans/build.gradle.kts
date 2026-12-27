@@ -20,7 +20,3 @@ keiyoushi {
         path("/leer/..*")
     }
 }
-
-dependencies {
-    implementation(project(":lib:webshield"))
-}

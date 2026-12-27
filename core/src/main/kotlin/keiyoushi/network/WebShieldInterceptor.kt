@@ -1,7 +1,5 @@
-package keiyoushi.lib.webshield
+package keiyoushi.network
 
-import keiyoushi.network.Fetch
-import keiyoushi.network.fetch
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -18,8 +16,6 @@ import kotlin.time.TimeSource
  * Call it in `configureClient()`, for example
  * `override fun OkHttpClient.Builder.configureClient() = answerWebShield("Couldn't pass the site's bot check") { client }`.
  * The Madara theme has its own `answerWebShield()` for its sources, with the message translated.
- *
- * Add `implementation(project(":lib:webshield"))`.
  *
  * @param errorMessage what the user reads when the check isn't passed, in the source's language.
  * @param client the source's own client, only read once a check shows up.
