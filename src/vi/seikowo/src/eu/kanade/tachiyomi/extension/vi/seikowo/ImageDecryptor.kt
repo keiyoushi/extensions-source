@@ -5,7 +5,6 @@ import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.nio.charset.StandardCharsets
 import java.util.zip.GZIPInputStream
 
 object ImageDecryptor {
@@ -29,7 +28,7 @@ object ImageDecryptor {
             ENCRYPTION_KEY.length > 32 -> ENCRYPTION_KEY.take(32)
             else -> ENCRYPTION_KEY
         }
-        return normalized.toByteArray(StandardCharsets.UTF_8)
+        return normalized.encodeToByteArray()
     }
 
     private fun decompressGzip(compressed: ByteArray): String {
@@ -41,7 +40,7 @@ object ImageDecryptor {
                     output.write(buffer, 0, read)
                     read = gzipInput.read(buffer)
                 }
-                return output.toString(StandardCharsets.UTF_8.name())
+                return output.toByteArray().decodeToString()
             }
         }
     }
