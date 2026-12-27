@@ -103,22 +103,11 @@ abstract class NavyTeam : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val scanlators = scanlatorsFrom(document)
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) {
-                    parseChapterList(document, scanlatorsFrom(document))
-                } else {
-                    chapters
-                }
-            },
+            manga = parseMangaDetails(document, manga.url),
+            chapters = parseChapterList(document, scanlators),
         )
     }
 
@@ -175,13 +164,10 @@ abstract class NavyTeam : KeiSource() {
             SChapter(
                 url = href.toHttpUrlOrNull()?.encodedPath ?: href,
                 name = name,
-                number = chapterNumberRegex.find(name)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
                 scanlators = scanlators,
                 dateUpload = parseChapterDate(link.selectFirst(".chapter-date")?.text()),
             )
         }
-
-    private val chapterNumberRegex = Regex("""(?i)(?:chap|chương|chuong|chapter)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl${manga.url}"
 
