@@ -15,10 +15,13 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -147,29 +150,35 @@ abstract class GocTruyenTranhVui :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = client.get(getMangaUrl(manga).toHttpUrl(), Fetch.DOCUMENT).use { response ->
-        val document = response.asJsoup()
-        val newManga = parseMangaDetails(document, response.request.url)
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get(getMangaUrl(manga).toHttpUrl(), Fetch.DOCUMENT).use { response ->
+                    parseMangaDetails(response.asJsoup(), response.request.url, manga.url)
+                }
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) parseChapterList(manga) else chapters
+        },
+    )
 
-        val newChapters = if (fetchChapters) {
-            parseChapterList(newManga)
-        } else {
-            chapters
-        }
-
-        SMangaUpdate(
-            manga = newManga,
-            chapters = newChapters,
-        )
-    }
-
-    private fun parseMangaDetails(document: Document, requestUrl: HttpUrl): SManga {
+    private fun parseMangaDetails(document: Document, requestUrl: HttpUrl, existingUrl: String? = null): SManga {
         val title = document.select(".v-card-title").text()
         val genres = document.select(".group-content > .v-chip-link").map { it.text() }
         val thumbnailUrl = document.selectFirst("img.image")?.absUrl("src")
-        val status = parseStatus(document.selectFirst(".mb-1:contains(Trạng thái:) span")?.text())
-        val author = document.selectFirst(".mb-1:contains(Tác giả:) span")?.text()
-        val description = document.select(".v-card-text").joinToString { it.wholeText().trim() }
+        val status = parseStatus(document.selectFirst(".information-section .row:contains(Trạng thái) span")?.text())
+        val author = document.selectFirst(".information-section .row:contains(Tác giả) span")?.text()
+        val description = MarkdownDescription.Builder()
+            .description(document.selectFirst(".v-card-text"))
+            .build()
+        val altTitles = document.select(".information-section .other-name")
+            .flatMap { it.text().split('/', '|') }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals(title.trim(), ignoreCase = true) }
+            .distinct()
 
         val script = document.select("script").firstOrNull { it.data().contains("const comic = {") }?.data()
         val id = script?.let { COMIC_ID_REGEX.find(it)?.groupValues?.get(1) }
@@ -179,16 +188,36 @@ abstract class GocTruyenTranhVui :
             ?: requestUrl.pathSegments.getOrNull(1)
             ?: throw Exception("Không tìm thấy Slug truyện")
 
+        val ratingScore = ratingRegex.find(document.selectFirst(".rating")?.text().orEmpty())
+            ?.groupValues
+            ?.get(1)
+            ?.replace(',', '.')
+            ?.toDoubleOrNull()
+        val ratingVotes = document.statByTitle("Lượt đánh giá")
+
         return SManga(
-            url = "$id:$nameEn",
+            url = existingUrl ?: "$id:$nameEn",
             title = title,
             thumbnailUrl = thumbnailUrl,
-            author = author,
+            author = author?.takeUnless { it.isBlank() || it.equals("Updating", ignoreCase = true) },
             status = status,
             description = description,
             genres = genres,
+            altTitles = altTitles,
+            rating = SManga.Rating.of(ratingScore, 5, ratingVotes),
+            stats = SManga.Stats(
+                views = document.statByTitle("Lượt xem"),
+                followers = document.statByTitle("Lượt theo dõi"),
+            ),
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
         )
     }
+
+    private fun Document.statByTitle(title: String): Long? = selectFirst(".icon-group [title='$title'] .text-caption")
+        ?.text()
+        ?.parseCount()
+
+    private val ratingRegex = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*/\s*5""")
 
     private suspend fun parseChapterList(manga: SManga): List<SChapter> {
         val mangaId = manga.url.substringBefore(':')
