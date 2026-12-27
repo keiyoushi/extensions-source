@@ -13,7 +13,7 @@ const val POPULAR_REQUEST_TYPE = "Popular"
 const val SEARCH_REQUEST_TYPE = "Search"
 
 private val nonAlphanumericRegex = Regex("[^A-Za-z0-9]")
-private val whitespaceRegex = Regex("\\s+")
+private val whitespaceRegex = Regex("""\s+""")
 
 open class URIFilter(open val name: String, open val uri: String)
 

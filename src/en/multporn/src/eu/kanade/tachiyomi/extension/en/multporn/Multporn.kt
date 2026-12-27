@@ -98,7 +98,7 @@ abstract class Multporn : KeiSource() {
                         val document = response.asJsoup()
                         val mangas = document.select("#content .col-1:contains(Views:),.col-2:contains(Views:)")
                             .map { element -> popularMangaFromElement(element) }
-                        val hasNextPage = document.select(popularMangaNextPageSelector).firstOrNull() != null
+                        val hasNextPage = document.selectFirst(popularMangaNextPageSelector) != null
 
                         MangasPage(mangas, hasNextPage)
                     }
@@ -127,7 +127,7 @@ abstract class Multporn : KeiSource() {
     private suspend fun fetchMangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector).map { popularMangaFromElement(it) }
-        val hasNextPage = document.select(popularMangaNextPageSelector).firstOrNull() != null
+        val hasNextPage = document.selectFirst(popularMangaNextPageSelector) != null
         return MangasPage(mangas, hasNextPage)
     }
 
@@ -177,23 +177,24 @@ abstract class Multporn : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val updatedManga = if (fetchDetails) {
-            mangaDetailsParse(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
-        } else {
-            manga
-        }
-
-        val updatedChapters = listOf(
-            SChapter.create().apply {
-                url = manga.url
-                name = "Chapter"
-                number = 1.0
-            },
-        )
-
-        return SMangaUpdate(updatedManga, updatedChapters)
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                mangaDetailsParse(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            listOf(
+                SChapter(
+                    url = manga.url,
+                    name = "Chapter",
+                    number = 1.0,
+                ),
+            )
+        },
+    )
 
     // Pages
 
@@ -210,11 +211,13 @@ abstract class Multporn : KeiSource() {
     private val popularMangaSelector = ".masonry-item"
     private val popularMangaNextPageSelector = ".pager-next a"
 
-    private fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
+    private fun popularMangaFromElement(element: Element): SManga {
         val link = element.select(".views-field-title a, .views-field-item-label h3 a").first { it.text().isNotBlank() }
-        setUrlWithoutDomain(link.attr("abs:href"))
-        title = link.text()
-        thumbnailUrl = element.selectFirst(".views-field-field-preview img")?.attr("abs:src")
+        return SManga(
+            url = link.absUrl("href").toHttpUrl().encodedPath,
+            title = link.text(),
+            thumbnailUrl = element.selectFirst(".views-field-field-preview img")?.attr("abs:src"),
+        )
     }
 
     // Filters
