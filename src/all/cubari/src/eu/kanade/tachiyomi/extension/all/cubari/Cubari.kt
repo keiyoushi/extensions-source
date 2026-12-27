@@ -17,7 +17,7 @@ import keiyoushi.utils.array
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import kotlin.time.Duration.Companion.seconds
@@ -94,7 +94,7 @@ abstract class Cubari : KeiSource() {
         // Only tag for recently read on search; a failed tag shouldn't fail the search
         runCatching { tagHistory(source, slug) }
 
-        return series.toSManga("/read/$source/$slug")
+        return series.toSManga("/read/$source/$slug").apply { initialized = true }
     }
 
     // The series page adds itself to the site's history. tag() is re-run so that
@@ -161,7 +161,7 @@ abstract class Cubari : KeiSource() {
             val src = host.substringBefore(".")
             val path = url.encodedPath
 
-            "gist" to Base64.encodeToString("$src$path".toByteArray(), Base64.NO_PADDING)
+            "gist" to Base64.encodeToString("$src$path".toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         } else {
             null
         }
@@ -169,13 +169,13 @@ abstract class Cubari : KeiSource() {
 
     // ------------- Helpers and whatnot ---------------
 
-    private val volumeNotSpecifiedTerms = setOf("Uncategorized", "null", "")
+    private val volumeNotSpecifiedTerms = setOf("Uncategorized", "NA", "null", "")
 
     private fun parseChapterList(series: SeriesDto, manga: SManga): List<SChapter> {
         val chapterList = series.chapters.entries.flatMap { chapterEntry ->
             val chapterNum = chapterEntry.key
             val chapterObj = chapterEntry.value
-            val volumeText = chapterObj.volume.content.let {
+            val volumeText = chapterObj.volume.content.removePrefix("Volume ").let {
                 if (volumeNotSpecifiedTerms.contains(it)) null else it
             }
             val title = chapterObj.title.orEmpty()
@@ -188,11 +188,9 @@ abstract class Cubari : KeiSource() {
                     scanlators = listOfNotNull(series.groups[groupNum]?.ifEmpty { null })
                     chapterNumber = chapterNum.toFloatOrNull() ?: -1f
 
-                    dateUpload = if (releaseDate != null) {
-                        releaseDate.double.toLong() * 1000
-                    } else {
-                        0L
-                    }
+                    dateUpload = releaseDate?.doubleOrNull?.let { it.toLong() * 1000 } ?: 0L
+
+                    volume = volumeText?.toIntOrNull()
 
                     name = buildString {
                         if (!volumeText.isNullOrBlank()) append("Vol.$volumeText ")
