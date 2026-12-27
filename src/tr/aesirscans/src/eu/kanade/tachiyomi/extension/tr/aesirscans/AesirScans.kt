@@ -34,6 +34,12 @@ abstract class AesirScans : ZeistManga() {
     override val statusCompletedList = super.statusCompletedList + listOf("tamamlandı")
     override val statusDroppedList = super.statusDroppedList + listOf("bırakıldı")
 
+    override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
+        extraInfo = listOf("Çevirmen", "Editör", "Yayınlanma yılı").map {
+            SManga.ExtraInfo(it, document.selectFirst(".infotable .fmed:has(b:matchesOwn(^$it$)) span")?.text())
+        }
+    }
+
     // Chapter links lead to their series, the post that carries the same label
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
@@ -55,7 +61,7 @@ abstract class AesirScans : ZeistManga() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val content = getPost(apiUrl().addQueryParameter("path", chapter.url))!!.content!!.t
         return Jsoup.parseBodyFragment(content, baseUrl).select("img[src]").mapIndexed { i, img ->
-            Page(i, imageUrl = img.absUrl("src"))
+            Page(i, imageUrl = img.absUrl("src").toOriginalSize())
         }
     }
 

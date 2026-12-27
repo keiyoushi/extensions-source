@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -37,19 +38,28 @@ abstract class GalaxScanlator :
     override val mangaDetailsSelectorInfo = "#append-info > div, #extra-info > dl"
     override val mangaDetailsSelectorInfoTitle = "dt"
     override val mangaDetailsSelectorInfoDescription = "dd"
+    override val mangaDetailsSelectorAltName = "#extra-info dt:contains(Título Alternativo) + dd"
+
+    override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
+        rating = SManga.Rating.of(document.selectFirst("[itemprop=ratingValue]")?.text()?.toDoubleOrNull(), max = 10)
+        contentRating = if (document.selectFirst("p:contains(Aviso de Conteúdo Adulto)") != null) SManga.ContentRating.Adults else null
+        extraInfo = listOf("Formato", "Serialização", "Publicação").map {
+            SManga.ExtraInfo(it, document.selectFirst("#extra-info dt:contains($it) + dd")?.text())
+        }
+    }
 
     override val useNewChapterFeed = true
     override val chapterCategory = "Chapter"
 
     // Like the site's reader: plain chapters list <img> tags, newer ones are encrypted, novels are Drive files or text
     override fun pageListParse(document: Document): List<Page> {
-        val raw = document.selectFirst("#zeist-raw-data")!!.text().trim()
-        if ("drive.google.com" in raw) throw Exception("Capítulo de novel no Google Drive: abra no WebView")
+        val raw = document.selectFirst("#zeist-raw-data")!!.text()
+        if ("drive.google.com" in raw) return emptyList()
         val images = raw.asJsoup(baseUrl).select("img[src]")
-        if (images.isNotEmpty()) return images.mapIndexed { i, img -> Page(i, imageUrl = img.attr("abs:src")) }
+        if (images.isNotEmpty()) return images.mapIndexed { i, img -> Page(i, imageUrl = img.attr("abs:src").toOriginalSize()) }
         val encrypted = raw.replace(WHITESPACE_REGEX, "")
-        if (!BASE64_REGEX.matches(encrypted)) throw Exception("Capítulo de novel: abra no WebView")
-        return decrypt(encrypted).mapIndexed { i, url -> Page(i, imageUrl = url) }
+        if (!BASE64_REGEX.matches(encrypted)) return emptyList()
+        return decrypt(encrypted).mapIndexed { i, url -> Page(i, imageUrl = url.toOriginalSize()) }
     }
 
     // base64(salt[16] | iv[12] | AES-256-GCM ciphertext), keyed by PBKDF2 over a password the site hands out on Discord
