@@ -17,6 +17,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.AsyncTimeout
 import okio.Buffer
 import java.io.File
 import kotlin.time.Clock
@@ -63,6 +64,10 @@ class PdfReader(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.url.host != HOST) return chain.proceed(request)
+
+        // The app gives a call two minutes, which a big file can outlast on a slow connection: the page's call stops counting
+        // here, and the download keeps the limits of its own client
+        (chain.call().timeout() as? AsyncTimeout)?.exit()
 
         val index = request.url.fragment!!.toInt()
         val file = runBlocking { getFile(request.url.queryParameter(FILE)!!.toHttpUrl()) }
