@@ -92,25 +92,14 @@ abstract class MangaMori : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.substringAfterLast('/')
-        val document = if (fetchDetails || fetchChapters) {
-            client.get("$baseUrl/truyen/$slug", Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
+        val document = client.get("$baseUrl/truyen/$slug", Fetch.DOCUMENT).asJsoup()
+        val chapterPayload = document.extractNextJs<ChapterPayload> { element ->
+            element is JsonObject && "chapters" in element && "rawChapters" in element
         }
-        val details = if (document != null && fetchDetails) parseMangaDetails(document, slug) else null
 
         return SMangaUpdate(
-            manga = { details ?: manga },
-            chapters = {
-                if (fetchChapters && document != null) {
-                    val chapterPayload = document.extractNextJs<ChapterPayload> { element ->
-                        element is JsonObject && "chapters" in element && "rawChapters" in element
-                    }
-                    chapterPayload?.toSChapterList(slug) ?: chapters
-                } else {
-                    chapters
-                }
-            },
+            manga = parseMangaDetails(document, slug) ?: manga,
+            chapters = chapterPayload?.toSChapterList(slug) ?: chapters,
         )
     }
 

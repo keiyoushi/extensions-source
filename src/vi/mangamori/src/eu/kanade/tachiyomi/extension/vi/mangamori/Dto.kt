@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.vi.mangamori
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -41,11 +42,11 @@ class ChapterPayload(
 
 @Serializable
 class ChapterDto(
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val title: String?,
     private val createdAt: String?,
     private val uploaderId: String?,
-    @kotlinx.serialization.SerialName("_count") private val count: ChapterCountDto?,
+    @SerialName("_count") private val count: ChapterCountDto?,
 ) {
     fun toSChapter(
         slug: String,
@@ -62,7 +63,7 @@ class ChapterDto(
         return SChapter(
             url = "$slug/$number${if (raw) "?mode=raw" else ""}",
             name = chapterName,
-            number = chapterNumber.toDouble(),
+            number = chapterNumber,
             scanlators = listOfNotNull(
                 uploaderId?.let { uploaderNames[it] }?.takeIf { it.isNotBlank() }
                     ?: fallbackUploaderName?.takeIf { it.isNotBlank() }
