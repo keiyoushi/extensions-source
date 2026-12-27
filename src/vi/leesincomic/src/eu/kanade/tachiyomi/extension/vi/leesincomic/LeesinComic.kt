@@ -229,22 +229,10 @@ abstract class LeesinComic : KeiSource() {
         val teamNames = listOfNotNull(comic.teamName?.takeIf { it.isNotBlank() })
 
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails) {
-                    comic.toSManga(manga.url, teamNames, manga.thumbnailUrl)
-                } else {
-                    manga
-                }
-            },
-            chapters = {
-                if (fetchChapters) {
-                    comic.chapters
-                        .reversed()
-                        .map { it.toSChapter(comic.slug, teamNames) }
-                } else {
-                    chapters
-                }
-            },
+            manga = comic.toSManga(manga.url, teamNames, manga.thumbnailUrl),
+            chapters = comic.chapters
+                .reversed()
+                .map { it.toSChapter(comic.slug, teamNames) },
         )
     }
 
