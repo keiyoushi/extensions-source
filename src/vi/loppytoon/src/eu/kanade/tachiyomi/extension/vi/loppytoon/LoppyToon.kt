@@ -250,7 +250,6 @@ abstract class LoppyToon : KeiSource() {
         SChapter(
             url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl,
             name = chapterName,
-            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
             scanlators = scanlators,
             dateUpload = element.selectFirst("span.chapter-date")?.text().toDate(),
             thumbnail = element.selectFirst(".episode-cover img, img")?.absUrl("src")
@@ -263,8 +262,6 @@ abstract class LoppyToon : KeiSource() {
         .selectFirst(".info-row:has(.info-label:containsOwn($label)) .info-value")
         ?.text()
         ?.takeIf { it.isNotEmpty() }
-
-    private val chapterNumberRegex = Regex("""(?i)(?:chap|chương|chuong|chapter)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private fun String?.toDate(): Long {
         val value = this?.trim() ?: return 0L
