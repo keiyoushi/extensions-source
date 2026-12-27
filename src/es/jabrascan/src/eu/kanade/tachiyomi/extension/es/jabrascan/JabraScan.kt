@@ -2,9 +2,9 @@ package eu.kanade.tachiyomi.extension.es.jabrascan
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.lib.pdf.PdfReader
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.pdf.PdfReader
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -86,8 +86,6 @@ abstract class JabraScan : KeiSource() {
         val fileUrl = booksUrl.toHttpUrl().newBuilder().addPathSegment(folder).addPathSegment(file).build()
         return pdfReader.getPageList(fileUrl)
     }
-
-    override suspend fun getImageUrl(page: Page): String = pdfReader.getImageUrl(page)
 
     private companion object {
         val NO_STORE = CacheControl.Builder().noStore().build()

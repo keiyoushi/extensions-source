@@ -18,7 +18,3 @@ keiyoushi {
         path("/chapter.html.*")
     }
 }
-
-dependencies {
-    implementation(project(":lib:pdf"))
-}

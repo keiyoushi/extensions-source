@@ -36,7 +36,6 @@ class PaginationDto(
 class ChapterDataDto(
     val pdfUrl: String?,
     val pdfUrlFallback: String?,
-    val capituloId: Int,
     val isUserLoggedIn: Boolean,
 )
 

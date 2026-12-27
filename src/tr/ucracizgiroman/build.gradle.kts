@@ -20,7 +20,3 @@ keiyoushi {
         path("/..*/..*/..*.html")
     }
 }
-
-dependencies {
-    implementation(project(":lib:pdf"))
-}

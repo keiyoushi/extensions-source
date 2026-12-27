@@ -81,7 +81,6 @@ use case. Each lib is documented in KDoc, published with `core` as the [API refe
 | [`lib-i18n`](https://github.com/keiyoushi/extensions-source/tree/main/lib/i18n)                           | Internationalization helper (`Intl`) for multi-language UI strings in extensions        |
 | [`lib-imagedecoder`](https://github.com/keiyoushi/extensions-source/tree/main/lib/imagedecoder)           | Decodes images to a `Bitmap` with the host app's decoder (AVIF, JPEG XL, HEIF)          |
 | [`lib-lzstring`](https://github.com/keiyoushi/extensions-source/tree/main/lib/lzstring)                   | LZ-String decompression and compression                                                 |
-| [`lib-pdf`](https://github.com/keiyoushi/extensions-source/tree/main/lib/pdf)                             | Draws the pages of chapters that are PDF files, from a copy in the app's cache          |
 | [`lib-publus`](https://github.com/keiyoushi/extensions-source/tree/main/lib/publus)                       | Handles Publus DRM-protected reader decryption, unscrambling, and page loading          |
 | [`lib-speedbinb`](https://github.com/keiyoushi/extensions-source/tree/main/lib/speedbinb)                 | Processes, decrypts, and descrambles SpeedBinb reader payloads                          |
 | [`lib-synchrony`](https://github.com/keiyoushi/extensions-source/tree/main/lib/synchrony)                 | JavaScript deobfuscation via the Synchrony engine (QuickJS sandbox)                     |
@@ -125,6 +124,7 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 | zlib / raw DEFLATE              | `inflate`                                                                                           | [`utils/Inflater.kt`](core/src/main/kotlin/keiyoushi/utils/Inflater.kt)                               |
 | JS-compatible seeded random     | `SeedRandom`                                                                                        | [`utils/SeedRandom.kt`](core/src/main/kotlin/keiyoushi/utils/SeedRandom.kt)                           |
 | Pages in a remote ZIP           | `zipDirectory`, `readZipEntry`; in interceptors `dataRange`, `rangeSource`, `readEntry`             | [`zip/`](core/src/main/kotlin/keiyoushi/zip)                                                          |
+| Pages in a PDF                  | `PdfReader`                                                                                         | [`pdf/PdfReader.kt`](core/src/main/kotlin/keiyoushi/pdf/PdfReader.kt)                                 |
 | Public Firestore database       | `Firestore`, `structuredQuery`, `fieldsAs`                                                          | [`firestore/`](core/src/main/kotlin/keiyoushi/firestore)                                              |
 
 - Make every request with the `client` helpers and the `Fetch` matching the site's own request (see

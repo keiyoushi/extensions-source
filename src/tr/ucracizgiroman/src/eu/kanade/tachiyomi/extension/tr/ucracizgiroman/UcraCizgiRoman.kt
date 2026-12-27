@@ -2,9 +2,9 @@ package eu.kanade.tachiyomi.extension.tr.ucracizgiroman
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.lib.pdf.PdfReader
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.pdf.PdfReader
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -172,8 +172,6 @@ abstract class UcraCizgiRoman : KeiSource() {
             .build()
         return pdfReader.getPageList(fileUrl)
     }
-
-    override suspend fun getImageUrl(page: Page): String = pdfReader.getImageUrl(page)
 
     private suspend fun downloadPdf(url: HttpUrl): Response {
         var response = pdfClient.get(url, Fetch.DOCUMENT, NO_STORE, ensureSuccess = false)

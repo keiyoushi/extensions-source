@@ -3,9 +3,9 @@ package eu.kanade.tachiyomi.extension.pt.timelinecomics
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.lib.pdf.PdfReader
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.pdf.PdfReader
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -138,8 +138,6 @@ abstract class TimelineComics : KeiSource() {
             .build()
         return pdfReader.getPageList(fileUrl)
     }
-
-    override suspend fun getImageUrl(page: Page): String = pdfReader.getImageUrl(page)
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         Filter.Header("Nome de um marcador do blog, como Batman ou 18+"),

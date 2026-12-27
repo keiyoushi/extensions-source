@@ -19,7 +19,3 @@ keiyoushi {
         path("/search/label/..*")
     }
 }
-
-dependencies {
-    implementation(project(":lib:pdf"))
-}
