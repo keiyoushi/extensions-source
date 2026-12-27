@@ -225,12 +225,10 @@ abstract class MiMiHentai : KeiSource() {
             ),
             description = document.selectFirst("[style*=synopsis] .md-md-container")?.toMarkdown(),
             extraInfo = listOfNotNull(
-                document.teamNames().takeIf { it.isNotEmpty() }?.let { SManga.ExtraInfo("Nhóm dịch", it) },
-                document.linkedNames("nhan-vat").takeIf { it.isNotEmpty() }?.let { SManga.ExtraInfo("Nhân vật", it) },
+                SManga.ExtraInfo("Nhóm dịch", document.teamNames()),
+                SManga.ExtraInfo("Nhân vật", document.linkedNames("nhan-vat")),
                 document.selectFirst("h1:containsOwn(Danh sách chapter)")?.nextElementSibling()?.text()
-                    ?.takeIf { it.isNotEmpty() }
                     ?.substringBefore(' ')
-                    ?.takeIf { it.isNotEmpty() }
                     ?.let { SManga.ExtraInfo("Số chương", it) },
             ),
         )
@@ -253,7 +251,6 @@ abstract class MiMiHentai : KeiSource() {
         SChapter(
             url = href.toHttpUrlOrNull()?.encodedPath ?: href,
             name = chapterName,
-            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
             scanlators = scanlators,
             dateUpload = DATE_FORMAT.tryParseDateTime(element.parent()?.selectFirst("span.timeago")?.attr("datetime")),
             stats = SChapter.Stats(
@@ -262,8 +259,6 @@ abstract class MiMiHentai : KeiSource() {
             ),
         )
     }
-
-    private val chapterNumberRegex = Regex("""(?i)(?:chapter|chap|chương|chuong)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     // =============================== Pages ================================
 
