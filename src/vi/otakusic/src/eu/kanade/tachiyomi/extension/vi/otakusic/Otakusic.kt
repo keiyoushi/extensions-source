@@ -233,15 +233,12 @@ abstract class Otakusic : KeiSource() {
                 SChapter(
                     url = chapterUrl,
                     name = name,
-                    number = chapterNumberRegex.find(numberText)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
                     scanlators = scanlators,
                     dateUpload = dateFormat.tryParseDateTime(dto.publicAt ?: dto.updatedAt, dateZone),
                     contentAccess = if (dto.isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
                 )
             }
     }
-
-    private val chapterNumberRegex = Regex("""^([0-9]+(?:\.[0-9]+)?)""")
 
     override fun getChapterUrl(chapter: SChapter): String {
         val parts = chapterPathSegments(chapter)
