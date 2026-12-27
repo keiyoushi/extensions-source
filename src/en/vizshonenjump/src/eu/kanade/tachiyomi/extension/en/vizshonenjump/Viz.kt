@@ -130,8 +130,8 @@ abstract class Viz :
             description = MarkdownDescription.Builder()
                 .description(seriesIntro.selectFirst("h2 + div"))
                 .build()
-            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
-                ?: document.selectFirst("section.section_chapters td a > img")?.absUrl("data-original")
+            thumbnailUrl = document.selectFirst("section.section_chapters td a > img")?.absUrl("data-original")
+            banner = document.selectFirst("img.o_hero-media")?.absUrl("src")
         }
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
@@ -153,13 +153,12 @@ abstract class Viz :
             val isLocked = isMarkupLocked && !isSubscriber
             if (hideLocked && isLocked) return@mapNotNull null
 
-            val lock = if (isLocked) "🔒 " else ""
             val dateTable = it.selectFirst("div:nth-child(1) table")
 
             val chapterName = if (dateTable == null) {
-                lock + it.text()
+                it.text()
             } else {
-                lock + (it.selectFirst("div:nth-child(2) table")?.selectFirst("td")?.text() ?: "Oneshot")
+                it.selectFirst("div:nth-child(2) table")?.selectFirst("td")?.text() ?: "Oneshot"
             }
 
             val cleanUrl = if (isMarkupLocked) urlStr.substringAfter(",'").substringBeforeLast("'") else urlStr
@@ -172,7 +171,12 @@ abstract class Viz :
             SChapter(
                 url = chapterUrl,
                 name = chapterName,
-                number = chapterName.substringAfter("Ch. ").substringBefore(':').trim().toFloatOrNull()?.toDouble() ?: -1.0,
+                number = chapterName.substringAfter("Ch. ").substringBefore(':').trim().toDoubleOrNull() ?: Double.NaN,
+                contentAccess = when {
+                    !isMarkupLocked -> SChapter.ContentAccess.Open
+                    isSubscriber -> SChapter.ContentAccess.Unlocked
+                    else -> SChapter.ContentAccess.Locked
+                },
             ).apply {
                 if (dateTable != null) {
                     dateTable.selectFirst("td[align=right], td > span")?.text()?.let { dateStr ->
@@ -185,9 +189,14 @@ abstract class Viz :
                     put("slug", paths[1])
                 }
             }
-        }.sortedByDescending { it.number }
+        }
 
-        return SMangaUpdate(sManga, chapterList)
+        // Finished series are listed oldest first
+        val firstId = elements.firstOrNull()?.id()?.removePrefix("ch-")?.toIntOrNull()
+        val lastId = elements.lastOrNull()?.id()?.removePrefix("ch-")?.toIntOrNull()
+        val listedOldestFirst = firstId != null && lastId != null && firstId < lastId
+
+        return SMangaUpdate(sManga, if (listedOldestFirst) chapterList.reversed() else chapterList)
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
