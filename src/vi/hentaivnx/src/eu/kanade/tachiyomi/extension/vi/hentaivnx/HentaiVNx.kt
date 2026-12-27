@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
@@ -154,18 +155,10 @@ abstract class HentaiVNx : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) mangaDetailsParse(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) chapterListParse(document) else chapters
-            },
+            manga = mangaDetailsParse(document, manga.url),
+            chapters = chapterListParse(document),
         )
     }
 
@@ -186,7 +179,9 @@ abstract class HentaiVNx : KeiSource() {
             title = document.selectFirst("h1.title-detail")!!.text(),
             thumbnailUrl = document.selectFirst(".detail-info .col-image img")?.let(::imageElement),
             author = document.selectFirst("li.author .col-xs-8")?.text(),
-            description = document.select(".detail-content").joinToString { it.wholeText().trim() },
+            description = MarkdownDescription.Builder()
+                .description(document.select(".detail-content").joinToString { it.wholeText().trim() })
+                .build(),
             genres = genres,
             originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
             contentRating = SManga.ContentRating.Adults,
@@ -212,12 +207,10 @@ abstract class HentaiVNx : KeiSource() {
         SChapter(
             url = link.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return@mapNotNull null,
             name = chapterName,
-            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
             dateUpload = element.selectFirst("div.col-xs-4")?.text().toDate(),
         )
     }
 
-    private val chapterNumberRegex = Regex("""(?i)(?:chap|chương|chuong|chapter)\s*([0-9]+(?:\.[0-9]+)?)""")
     private val ratingRegex = Regex("""Xếp hạng:\s*([0-9]+(?:[.,][0-9]+)?)\s*/\s*5\s*-\s*([0-9.,]+)""")
 
     private fun String?.toDate(): Long {
