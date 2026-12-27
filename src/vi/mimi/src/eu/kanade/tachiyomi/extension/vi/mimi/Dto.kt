@@ -3,12 +3,11 @@ package eu.kanade.tachiyomi.extension.vi.mimi
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.tryParseDateTime
+import keiyoushi.utils.escapeMarkdown
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.time.Instant
 
 @Serializable
 class DataDto(
@@ -46,7 +45,7 @@ class MangaDto(
             altTitles = differentNames,
             thumbnailUrl = coverUrl,
             author = authors.joinToString { it.name },
-            description = description,
+            description = description?.escapeMarkdown(),
             genres = genreNames,
             originalLanguage = genreNames.firstNotNullOfOrNull { keiyoushi.utils.comicTypeLanguage(it) },
             contentRating = SManga.ContentRating.Adults,
@@ -54,9 +53,9 @@ class MangaDto(
             stats = SManga.Stats(views = view, likes = totalLikes, followers = follows),
             extraInfo = listOfNotNull(
                 chapterCount?.let { SManga.ExtraInfo("Số chương", it.toString()) },
-                SManga.ExtraInfo("Parody", parodies.map { it.name }).takeIf { parodies.isNotEmpty() },
-                SManga.ExtraInfo("Nhân vật", characters.map { it.name }).takeIf { characters.isNotEmpty() },
-                SManga.ExtraInfo("Code author", authors.map { it.id.toString() }).takeIf { authors.isNotEmpty() },
+                SManga.ExtraInfo("Parody", parodies.map { it.name }),
+                SManga.ExtraInfo("Nhân vật", characters.map { it.name }),
+                SManga.ExtraInfo("Code author", authors.map { it.id.toString() }),
                 SManga.ExtraInfo("Code manga", "$id"),
             ),
             initialized = true,
@@ -95,13 +94,10 @@ class ChapterDto(
         url = "$mangaId/$id",
         name = title?.takeIf { it.isNotBlank() } ?: "Chapter $order",
         number = order.toDouble(),
-        dateUpload = dateFormat.tryParseDateTime(createdAt, dateZone),
+        dateUpload = Instant.tryParse(createdAt),
         stats = SChapter.Stats(likes = likes),
     )
 }
-
-private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
-private val dateZone = ZoneId.of("Asia/Ho_Chi_Minh")
 
 @Serializable
 class PageDto(
