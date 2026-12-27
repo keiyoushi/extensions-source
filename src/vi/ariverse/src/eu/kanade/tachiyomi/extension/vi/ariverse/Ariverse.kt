@@ -22,6 +22,7 @@ import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -72,7 +73,7 @@ abstract class Ariverse :
         }
         authMutex.withLock {
             if (cachedAuthToken == null && !notLoggedIn) {
-                val token = getLocalStorage(baseUrl, "token")
+                val token = readWebViewToken()
                 if (token.isNullOrBlank()) {
                     notLoggedIn = true
                 } else {
@@ -81,6 +82,14 @@ abstract class Ariverse :
             }
         }
         confirmR18()
+    }
+
+    private suspend fun readWebViewToken(): String? = try {
+        getLocalStorage(baseUrl, "token")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private suspend fun retryLoginCheck() {

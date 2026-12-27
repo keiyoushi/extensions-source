@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Ariverse"
-    versionCode = 57
+    versionCode = 58
     contentWarning = ContentWarning.MIXED
 
     source {
