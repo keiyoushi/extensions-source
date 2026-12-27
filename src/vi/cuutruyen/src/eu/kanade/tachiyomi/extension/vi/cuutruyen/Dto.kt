@@ -123,7 +123,7 @@ class ChapterDto(
     private val order: Int?,
     @SerialName("views_count") private val viewsCount: Long?,
 ) {
-    private val sortOrder: Int get() = order ?: id
+    internal val sortOrder: Int get() = order ?: id
 
     fun toSChapter(mangaId: String, scanlators: List<String>): SChapter {
         val chapterName = buildString {
@@ -143,10 +143,6 @@ class ChapterDto(
             stats = SChapter.Stats(views = viewsCount),
             memo = buildJsonObject { put("mangaId", JsonPrimitive(mangaId)) },
         )
-    }
-
-    companion object {
-        fun sortDescending(chapters: List<ChapterDto>): List<ChapterDto> = chapters.sortedByDescending { it.sortOrder }
     }
 }
 
