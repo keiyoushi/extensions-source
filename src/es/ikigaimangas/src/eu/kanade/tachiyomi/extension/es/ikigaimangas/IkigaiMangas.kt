@@ -67,7 +67,7 @@ abstract class IkigaiMangas : KeiSource() {
             .build()
         val document = client.get(latestUrl, Fetch.DOCUMENT).asJsoup()
 
-        // Every page repeats the pinned series
+        // The pinned series are in the normal list too
         val mangaList = document.select("section[aria-labelledby=new-chapters-heading] > ul > li > a:not(:has(.ph--push-pin-fill))").map { it.toSManga() }
         return MangasPage(mangaList, document.hasNextPage())
     }
@@ -237,11 +237,12 @@ abstract class IkigaiMangas : KeiSource() {
         else -> SManga.Status.UNKNOWN
     }
 
-    private fun parseRating(button: Element?): SManga.Rating? {
-        // Reads "Calificar" on an unrated series
-        val value = button?.firstElementChild()?.text()?.replace(',', '.')?.toDoubleOrNull() ?: return null
-        return SManga.Rating.of(value, 5, button.lastElementChild()?.text()?.parseSpanishCount())
-    }
+    // Reads "Calificar" on an unrated series
+    private fun parseRating(button: Element?) = SManga.Rating.of(
+        button?.firstElementChild()?.text()?.replace(',', '.')?.toDoubleOrNull(),
+        5,
+        button?.lastElementChild()?.text()?.parseSpanishCount(),
+    )
 
     private fun String.parseSpanishCount() = replace(" mil", "K").parseCount()
 
