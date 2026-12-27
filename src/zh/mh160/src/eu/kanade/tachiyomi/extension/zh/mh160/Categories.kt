@@ -1,19 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.mh160
 
-import eu.kanade.tachiyomi.source.model.Filter
-
-class CategoryFilter :
-    Filter.Select<String>(
-        "分类",
-        CATEGORY_OPTIONS.map { it.first }.toTypedArray(),
-    ) {
-    val selectedSlug: String? get() = CATEGORY_OPTIONS[state].second
-}
-
-// Browse categories for the mobile site: Pair<label, path slug under /kanmanhua/>.
-// The site only supports browsing one category at a time, so they are flattened into one selector.
-private val CATEGORY_OPTIONS: List<Pair<String, String?>> = listOf(
-    "全部分类" to null,
+val CATEGORIES = listOf(
     "连载中" to "lianzai",
     "完结" to "wanjie",
     "日韩" to "zaixian_rhmh",
