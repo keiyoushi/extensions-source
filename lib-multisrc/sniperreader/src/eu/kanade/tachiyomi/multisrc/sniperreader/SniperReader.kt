@@ -127,11 +127,9 @@ abstract class SniperReader : KeiSource() {
     private fun Document.info(label: String) = selectFirst(".nk-series-facts span:contains($label) + b")?.textOrNull()
 
     private fun Document.toSChapters() = select("a[data-sr-chapter]").map { chapter ->
-        val name = chapter.selectFirst("strong")!!.text()
         SChapter(
             url = chapter.absUrl("href").toHttpUrl().encodedPath,
-            name = name,
-            number = NUMBER_REGEX.find(name)?.value?.replace(',', '.')?.toDouble() ?: Double.NaN,
+            name = chapter.selectFirst("strong")!!.text(),
             dateUpload = DATE_FORMAT.tryParseDate(chapter.selectFirst("time")?.text(), ISTANBUL),
         )
     }
@@ -164,6 +162,5 @@ abstract class SniperReader : KeiSource() {
     companion object {
         private val ISTANBUL = ZoneId.of("Europe/Istanbul")
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT)
-        private val NUMBER_REGEX = Regex("""\d+(?:[.,]\d+)?""")
     }
 }
