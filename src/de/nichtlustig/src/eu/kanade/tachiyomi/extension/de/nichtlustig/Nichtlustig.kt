@@ -48,7 +48,15 @@ abstract class Nichtlustig : KeiSource() {
         val cartoons = fetchCartoonList()
         return SMangaUpdate(
             manga = { buildManga(cartoons) },
-            chapters = { cartoons.sortedBy { it.dateUpload }.map { it.toSChapter(baseUrl) } },
+            // Wie auf der Website: featured-Cartoons zuerst, danach newest-first.
+            chapters = {
+                cartoons
+                    .sortedWith(
+                        compareByDescending<CartoonDto> { it.featured }
+                            .thenByDescending { it.dateUpload },
+                    )
+                    .map { it.toSChapter(baseUrl) }
+            },
         )
     }
 

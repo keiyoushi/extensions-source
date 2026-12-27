@@ -15,6 +15,8 @@ class CartoonDto(
     val title: String,
     @SerialName("bonus_image") val bonusImage: String = "",
     val tags: String = "",
+    /** Von Joscha herausgehobener Cartoon ("featured"), der auf der Website ganz oben steht. */
+    val featured: Boolean = false,
 ) {
     val dateUpload: Long get() = epochMillis(parseDate())
 
