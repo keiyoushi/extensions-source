@@ -114,7 +114,7 @@ abstract class HentaiVNReal : KeiSource() {
             val title = element.selectFirst(".box-description p a")?.text()
                 ?: link.attr("title").ifEmpty { link.text() }
             SManga(
-                url = link.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return@mapNotNull null,
+                url = link.absUrl("href").toStoredPath() ?: return@mapNotNull null,
                 title = title,
                 thumbnailUrl = element.selectFirst("img")?.let(::imageElement),
             )
@@ -123,6 +123,9 @@ abstract class HentaiVNReal : KeiSource() {
         val hasNextPage = document.selectFirst("ul.pagination a:contains(Next)") != null
         return MangasPage(mangas, hasNextPage)
     }
+
+    // Keep the decoded path as stored by the old setUrlWithoutDomain (Vietnamese/Japanese slugs stay decoded)
+    private fun String.toStoredPath(): String? = toHttpUrlOrNull()?.pathSegments?.joinToString("/", prefix = "/")
 
     // ============================== Details ===============================
 
@@ -143,22 +146,10 @@ abstract class HentaiVNReal : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) mangaDetailsParse(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) {
-                    chapterListParse(document, scanlators(document))
-                } else {
-                    chapters
-                }
-            },
+            manga = mangaDetailsParse(document, manga.url),
+            chapters = chapterListParse(document, scanlators(document)),
         )
     }
 
@@ -241,7 +232,7 @@ abstract class HentaiVNReal : KeiSource() {
     private fun relatedMangaParse(item: Element): SManga {
         val link = item.selectFirst("a[href^=/truyen/]")!!
         return SManga(
-            url = link.absUrl("href").toHttpUrl().encodedPath,
+            url = link.absUrl("href").toStoredPath() ?: link.absUrl("href"),
             title = item.selectFirst(".des-same b")?.text() ?: link.text(),
             thumbnailUrl = item.selectFirst(".img-same div[style*=url]")
                 ?.attr("style")
@@ -255,15 +246,12 @@ abstract class HentaiVNReal : KeiSource() {
         val link = row.selectFirst("td a") ?: return@mapNotNull null
         val chapterName = link.text()
         SChapter(
-            url = link.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return@mapNotNull null,
+            url = link.absUrl("href").toStoredPath() ?: return@mapNotNull null,
             name = chapterName,
-            number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
             scanlators = scanlators,
             dateUpload = dateFormat.tryParseDate(row.select("td:last-child").text()),
         )
     }
-
-    private val chapterNumberRegex = Regex("""(?i)(?:chap|chương|chuong)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     // ============================== Pages =================================
 
