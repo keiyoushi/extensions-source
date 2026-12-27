@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -49,7 +50,7 @@ class ComicDto(
         },
         originalLanguage = comicTypeLanguage(type?.slug),
         rating = SManga.Rating.of(stats?.ratingAvg, 5, stats?.ratingCount),
-        description = synopsis,
+        description = synopsis?.escapeMarkdown(),
         genres = listOfNotNull(type?.name) + genres.map { it.name },
         stats = SManga.Stats(views = stats?.viewsTotal, followers = stats?.bookmarksCount),
     )
