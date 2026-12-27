@@ -50,12 +50,16 @@ abstract class Nichtlustig : KeiSource() {
             manga = { buildManga(cartoons) },
             // Wie auf der Website: featured-Cartoons zuerst, danach newest-first.
             chapters = {
+                // Chronologische Nummerierung (ältester Cartoon = Kapitel 1), damit die App
+                // keine eigenen willkürlichen Nummern erfinden muss, wenn der Name keine enthält.
+                val numbers = cartoons.sortedBy { it.dateUpload }.withIndex()
+                    .associate { (i, c) -> c.slug to i + 1 }
                 cartoons
                     .sortedWith(
                         compareByDescending<CartoonDto> { it.featured }
                             .thenByDescending { it.dateUpload },
                     )
-                    .map { it.toSChapter(baseUrl) }
+                    .map { it.toSChapter(baseUrl, numbers[it.slug] ?: 0) }
             },
         )
     }

@@ -25,9 +25,10 @@ class CartoonDto(
         return title.lowercase().contains(q) || tags.lowercase().split(' ').any { it.isNotBlank() && it.contains(q) }
     }
 
-    fun toSChapter(baseUrl: String): SChapter {
+    fun toSChapter(baseUrl: String, number: Int): SChapter {
         val d = parseDate()
         return SChapter(url = slug, name = title).apply {
+            this.number = number.toDouble()
             dateUpload = epochMillis(d)
             thumbnail = SChapter.Thumbnail("$baseUrl/data/media/cartoons/thumbs/$image")
             memo = buildJsonObject {
