@@ -134,22 +134,10 @@ abstract class LxHentai : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) {
-                    parseChapterList(document, scanlatorsFrom(document))
-                } else {
-                    chapters
-                }
-            },
+            manga = parseMangaDetails(document, manga.url),
+            chapters = parseChapterList(document, scanlatorsFrom(document)),
         )
     }
 
