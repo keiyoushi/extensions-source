@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.all.pratilipicomics
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -55,7 +54,6 @@ class SearchResponseDto(
 @Serializable
 class SearchHitsDto(
     val data: List<ComicCardWrapperDto> = emptyList(),
-    @SerialName("next_segment") val nextSegment: String?,
 )
 
 @Serializable
@@ -132,12 +130,6 @@ class SubscriptionDto(
 internal const val WEB_FREE_EPISODE_COUNT = 3
 internal const val DEFAULT_IMAGE_BASE_URL = "https://static-assets.pratilipicomics.com/pratilipi/content/image"
 
-internal enum class EpisodeAccessRestriction {
-    APP_ONLY,
-    DAILY_PASS,
-    PREMIUM,
-}
-
 internal fun mapPublishedEpisodesToChapters(
     episodes: List<EpisodeWrapperDto>,
     hasUserSession: Boolean = false,
@@ -155,13 +147,12 @@ internal fun mapPublishedEpisodesToChapters(
     return published
         .mapIndexed { publishedIndex, (id, publishedAt, nameAndAttr) ->
             val (nameText, attr) = nameAndAttr
-            val restrictions = attr.restrictionsFor(publishedIndex, hasUserSession)
             SChapter(
                 url = id.toString(),
                 name = nameText,
                 number = attr.part?.toDouble() ?: Double.NaN,
                 dateUpload = publishedAt,
-                contentAccess = if (restrictions.isNotEmpty()) {
+                contentAccess = if (attr.isLocked(publishedIndex, hasUserSession)) {
                     SChapter.ContentAccess.Locked
                 } else {
                     SChapter.ContentAccess.Open
@@ -201,29 +192,7 @@ class EpisodeListResponseDto(
 @Serializable
 class EpisodeWrapperDto(
     val attributes: EpisodeAttributesDto?,
-) {
-    fun toSChapter(publishedIndex: Int): SChapter? {
-        val attr = attributes ?: return null
-        val id = attr.pratilipiId ?: return null
-        val published = attr.publishedAt ?: return null
-        val nameText = attr.title ?: attr.displayTitle ?: return null
-        val restrictions = attr.restrictionsFor(publishedIndex)
-        return SChapter(
-            url = id.toString(),
-            name = nameText,
-            number = attr.part?.toDouble() ?: Double.NaN,
-            dateUpload = published,
-            contentAccess = if (restrictions.isNotEmpty()) {
-                SChapter.ContentAccess.Locked
-            } else {
-                SChapter.ContentAccess.Open
-            },
-        )
-    }
-
-    val partNumber: Int
-        get() = attributes?.part ?: 0
-}
+)
 
 @Serializable
 class EpisodeAttributesDto(
@@ -243,14 +212,8 @@ class EpisodeAttributesDto(
 
     internal fun isAppOnlyOnWeb(publishedIndex: Int): Boolean = publishedIndex >= WEB_FREE_EPISODE_COUNT
 
-    internal fun restrictionsFor(
-        publishedIndex: Int,
-        hasUserSession: Boolean = false,
-    ): Set<EpisodeAccessRestriction> = buildSet {
-        if (isDailyPassLocked()) add(EpisodeAccessRestriction.DAILY_PASS)
-        if (isPremiumRestricted()) add(EpisodeAccessRestriction.PREMIUM)
-        if (!hasUserSession && isAppOnlyOnWeb(publishedIndex)) add(EpisodeAccessRestriction.APP_ONLY)
-    }
+    internal fun isLocked(publishedIndex: Int, hasUserSession: Boolean): Boolean =
+        isDailyPassLocked() || isPremiumRestricted() || (!hasUserSession && isAppOnlyOnWeb(publishedIndex))
 }
 
 @Serializable

@@ -1,11 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.pratilipicomics
 
-import android.text.InputType
-import androidx.preference.EditTextPreference
-import androidx.preference.Preference
-import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -18,10 +13,12 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
-import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonElement
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,10 +28,7 @@ import java.io.IOException
 
 @Source
 abstract class PratilipiComics :
-    KeiSource(),
-    ConfigurableSource {
-
-    private val preferences by getPreferencesLazy()
+    KeiSource() {
 
     private val apiLang: String
         get() = when (lang) {
@@ -58,6 +52,8 @@ abstract class PratilipiComics :
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
+    override fun getHomeUrl(): String = LOGIN_URL
+
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchList(listName = "comic-for-you", page = page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = fetchList(listName = "comic-recently-updated", page = page)
@@ -65,17 +61,17 @@ abstract class PratilipiComics :
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val trimmed = query.trim()
         if (trimmed.isNotEmpty()) {
-            val offset = (page - 1) * PAGE_SIZE
+            val offset = (page - 1) * SEARCH_PAGE_SIZE
             val url = "$COMICS_API/comic-backend/v1.0/web/search".toHttpUrl().newBuilder()
                 .addQueryParameter("query", trimmed)
                 .addQueryParameter("language", apiLang)
                 .addQueryParameter("offset", offset.toString())
-                .addQueryParameter("limit", PAGE_SIZE.toString())
+                .addQueryParameter("limit", SEARCH_PAGE_SIZE.toString())
                 .build()
             val hits = getWithAuth(url).parseAs<SearchResponseDto>().hits
                 ?: return MangasPage(emptyList(), hasNextPage = false)
             val mangas = hits.data.mapNotNull { it.toSManga() }
-            return MangasPage(mangas, hasNextPage = !hits.nextSegment.isNullOrEmpty())
+            return MangasPage(mangas, hasNextPage = hits.data.size == SEARCH_PAGE_SIZE)
         }
         val listName = filters.firstInstanceOrNull<ListFilter>()?.toListName() ?: "comic-for-you"
         return fetchList(listName = listName, page = page)
@@ -147,7 +143,7 @@ abstract class PratilipiComics :
             if (response.code == 401 || response.code == 403) {
                 val code = response.code
                 response.close()
-                throw IOException("Account access denied (HTTP $code). Verify your Pratilipi access token and episode entitlement.")
+                throw IOException("Account access denied (HTTP $code). Log in again through WebView and check that your account can read this episode.")
             }
             if (!response.isSuccessful) {
                 val code = response.code
@@ -167,56 +163,7 @@ abstract class PratilipiComics :
         }
     }
 
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        fun tokenSummary(value: String?) = if (value.isNullOrBlank()) {
-            "Not set (guest web mode: first 3 episodes)"
-        } else {
-            "Configured (Android reader mode)"
-        }
-
-        fun sessionSummary() = if (userAccessToken() != null) {
-            "Signed in (manual token)"
-        } else {
-            "Guest mode (first 3 episodes on web)"
-        }
-
-        val sessionStatusPref = Preference(screen.context).apply {
-            key = PREF_SESSION_STATUS
-            title = "Session status"
-            summary = sessionSummary()
-        }.also(screen::addPreference)
-
-        Preference(screen.context).apply {
-            key = PREF_LOGOUT
-            title = "Log out"
-            summary = "Clear saved access token and return to guest mode"
-            setOnPreferenceClickListener {
-                preferences.edit()
-                    .remove(PREF_USER_ACCESS_TOKEN)
-                    .apply()
-                sessionStatusPref.summary = sessionSummary()
-                true
-            }
-        }.also(screen::addPreference)
-
-        EditTextPreference(screen.context).apply {
-            key = PREF_USER_ACCESS_TOKEN
-            title = "Pratilipi Access Token (optional)"
-            dialogTitle = "Pratilipi Access Token"
-            dialogMessage = "Sign in at english.pratilipi.com (or hindi.pratilipi.com), open DevTools → Storage/Application → Cookies, and copy the access_token cookie value. Leave blank for guest web mode (first 3 episodes)."
-            summary = tokenSummary(preferences.getString(PREF_USER_ACCESS_TOKEN, null))
-            setOnBindEditTextListener {
-                it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            }
-            setOnPreferenceChangeListener { _, newValue ->
-                summary = tokenSummary(newValue as? String)
-                sessionStatusPref.summary = sessionSummary()
-                true
-            }
-        }.also(screen::addPreference)
-    }
-
-    override fun getFilterList(data: kotlinx.serialization.json.JsonElement?) = FilterList(
+    override fun getFilterList(data: JsonElement?) = FilterList(
         ListFilter(supportsLatest),
     )
 
@@ -269,13 +216,30 @@ abstract class PratilipiComics :
         return response
     }
 
-    private fun userAccessToken(): String? = preferences.getString(PREF_USER_ACCESS_TOKEN, null)?.trim()?.takeIf(String::isNotEmpty)
+    // Set by logging in through WebView.
+    private fun userAccessToken(): String? = client.cookieJar.loadForRequest(ACCESS_TOKEN_URL.toHttpUrl())
+        .firstOrNull { it.name == "access_token" }
+        ?.value
+        ?.takeIf(String::isNotEmpty)
+
+    // Never store the guest token cookie, or it would look like a login.
+    private val guestTokenClient by lazy {
+        val cookies = client.cookieJar
+        client.newBuilder()
+            .cookieJar(
+                object : CookieJar {
+                    override fun loadForRequest(url: HttpUrl) = cookies.loadForRequest(url)
+                    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) = Unit
+                },
+            )
+            .build()
+    }
 
     private suspend fun getOrFetchToken(forceRefresh: Boolean): String = tokenMutex.withLock {
         if (!forceRefresh) {
             cachedToken?.let { return@withLock it }
         }
-        val token = client.get(ACCESS_TOKEN_URL, headers, Fetch.XHR).parseAs<AccessTokenDto>().accessToken
+        val token = guestTokenClient.get(ACCESS_TOKEN_URL, headers, Fetch.XHR).parseAs<AccessTokenDto>().accessToken
         cachedToken = token
         token
     }
@@ -296,13 +260,12 @@ abstract class PratilipiComics :
     companion object {
         private const val COMICS_API = "https://prod.pratilipicomics.com"
         private const val ACCESS_TOKEN_URL = "https://prod.pratilipi.com/api/user/accesstoken"
-        private const val PREF_SESSION_STATUS = "pratilipi_session_status"
-        private const val PREF_LOGOUT = "pratilipi_logout"
-        private const val PREF_USER_ACCESS_TOKEN = "pratilipi_user_access_token"
+        private const val LOGIN_URL = "https://english.pratilipi.com/login"
         private const val APP_VERSION_CODE = "449"
         private const val APP_VERSION_NAME = "4.35.1"
         private const val APP_USER_AGENT = "PratilipiComics/android/4.35.1 449"
         private const val PAGE_SIZE = 24
+        private const val SEARCH_PAGE_SIZE = 20
         private const val CHAPTER_PAGE_SIZE = 100
         private val LATEST_LANGS = setOf("hi", "en", "te")
     }
