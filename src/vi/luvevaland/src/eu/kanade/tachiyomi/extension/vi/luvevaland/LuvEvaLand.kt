@@ -307,7 +307,6 @@ abstract class LuvEvaLand : KeiSource() {
         return chapterOrder to SChapter(
             url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl,
             name = chapterName,
-            number = chapterNameNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
             scanlators = scanlators,
             dateUpload = chapterDate,
             stats = SChapter.Stats(
@@ -315,8 +314,6 @@ abstract class LuvEvaLand : KeiSource() {
             ),
         )
     }
-
-    private val chapterNameNumberRegex = Regex("""(?i)(?:chap|chương|chuong|chapter)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private fun parseDate(date: String): Long = dateFormat.tryParseDate(date, dateZone)
 
