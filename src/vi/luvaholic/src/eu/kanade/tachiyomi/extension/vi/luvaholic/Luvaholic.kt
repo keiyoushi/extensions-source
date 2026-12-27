@@ -189,27 +189,11 @@ abstract class Luvaholic : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            fetchPage(getMangaUrl(manga).toHttpUrl())
-        } else {
-            null
-        }
+        val document = fetchPage(getMangaUrl(manga).toHttpUrl())
 
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) {
-                    mangaDetailsParse(document, manga.url)
-                } else {
-                    manga
-                }
-            },
-            chapters = {
-                if (fetchChapters && document != null) {
-                    chapterListParse(document, scanlatorsFrom(document))
-                } else {
-                    chapters
-                }
-            },
+            manga = mangaDetailsParse(document, manga.url),
+            chapters = chapterListParse(document, scanlatorsFrom(document)),
         )
     }
 
