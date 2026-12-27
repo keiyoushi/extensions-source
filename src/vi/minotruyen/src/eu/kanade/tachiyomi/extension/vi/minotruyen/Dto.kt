@@ -133,8 +133,6 @@ class BookDetail(
 @Serializable
 class AltInfo(
     val title: String?,
-    val language: String?,
-    val isDefault: Boolean?,
 )
 
 @Serializable
@@ -142,7 +140,6 @@ class CountDto(
     val views: Long?,
     val followers: Long?,
     val chapters: Int?,
-    val comments: Int?,
 )
 
 @Serializable
@@ -159,7 +156,6 @@ class TeamWrapperDto(
 @Serializable
 class TeamIdDto(
     val name: String?,
-    val teamId: Int?,
 )
 
 @Serializable
