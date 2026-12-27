@@ -44,3 +44,13 @@ class ChapterImage(
     @SerialName("image_page") val page: Int,
     @SerialName("image_file") val file: String,
 )
+
+@Serializable
+class TranslatorResponse(
+    val data: TranslatorDto,
+)
+
+@Serializable
+class TranslatorDto(
+    val fullname: String,
+)

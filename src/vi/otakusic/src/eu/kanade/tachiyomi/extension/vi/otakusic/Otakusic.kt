@@ -133,27 +133,27 @@ abstract class Otakusic : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
-        val scanlators = document?.scanlators().orEmpty()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters) loadChapterList(manga, scanlators) else chapters
-            },
+            manga = parseMangaDetails(document, manga.url),
+            chapters = { if (fetchChapters) loadChapterList(manga, document.scanlators()) else chapters },
         )
     }
 
-    private fun Document.scanlators(): List<String> = select("a[href*='/dich-gia/'] .font-black, a.font-black[href*='/dich-gia/']")
-        .mapNotNull { it.text().takeIf(String::isNotEmpty) }
-        .distinct()
+    private suspend fun Document.scanlators(): List<String> {
+        val names = select("a[href*='/dich-gia/'] .font-black, a.font-black[href*='/dich-gia/']")
+            .mapNotNull { it.text().takeIf(String::isNotEmpty) }
+            .distinct()
+        if (names.isNotEmpty()) return names
 
-    private fun parseMangaDetails(document: Document, mangaUrl: String): SManga {
+        val translatorId = translatorIdRegex.find(html())?.groupValues?.get(1) ?: return emptyList()
+        return listOf(fetchTranslatorName(translatorId))
+    }
+
+    private suspend fun fetchTranslatorName(id: String): String = client.get("$baseUrl/api/v1/user/translator/$id", apiHeaders, Fetch.XHR)
+        .parseAs<TranslatorResponse>().data.fullname
+
+    private suspend fun parseMangaDetails(document: Document, mangaUrl: String): SManga {
         val title = document.selectFirst("h1")!!.text()
         val genres = document.select("div.flex.flex-wrap.gap-2 a")
             .map { it.text() }
@@ -212,6 +212,7 @@ abstract class Otakusic : KeiSource() {
     }
 
     private val adultGenres = setOf("18+", "Adult", "Smut", "Hentai", "NSFW")
+    private val translatorIdRegex = Regex("""teamCard\((\d+)\)""")
 
     // ============================== Chapters ==============================
 
