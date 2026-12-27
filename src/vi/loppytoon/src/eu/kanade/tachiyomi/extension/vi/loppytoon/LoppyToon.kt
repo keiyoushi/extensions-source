@@ -150,18 +150,10 @@ abstract class LoppyToon : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) fetchChapterList(document, manga) else chapters
-            },
+            manga = parseMangaDetails(document, manga.url),
+            chapters = fetchChapterList(document, manga),
         )
     }
 
