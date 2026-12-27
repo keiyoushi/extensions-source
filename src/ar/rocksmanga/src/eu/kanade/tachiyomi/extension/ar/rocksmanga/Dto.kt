@@ -62,7 +62,7 @@ class DetailsDto(val manga: MangaDto) {
 
         // Some entries hold a JSON array of {lang, title} in this string instead of plain text
         private fun altTitles(): List<String> {
-            val titles = alternativeTitles?.takeIf { it.isNotBlank() } ?: return emptyList()
+            val titles = alternativeTitles ?: return emptyList()
             return if (titles.startsWith("[")) titles.parseAs<List<AltTitleDto>>().map { it.title } else listOf(titles)
         }
     }
@@ -85,7 +85,7 @@ class ChapterListDto(val mangaSlug: String, val chapters: List<ChapterDto>) {
     ) {
         fun toSChapter(slug: String) = SChapter(
             url = "/manga/$slug/chapter/$number",
-            name = "الفصل $number" + (title?.takeIf { it.isNotBlank() }?.let { " - $it" } ?: ""),
+            name = "الفصل $number" + (title?.let { " - $it" } ?: ""),
             number = number.toDoubleOrNull() ?: Double.NaN,
             dateUpload = Instant.tryParse(createdAt),
         )
