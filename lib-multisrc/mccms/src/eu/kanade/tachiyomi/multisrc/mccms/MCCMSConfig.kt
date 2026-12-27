@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.mccms
 
 import android.util.Base64
+import keiyoushi.network.setDesktopUserAgent
 import keiyoushi.source.model.Page
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -12,7 +13,10 @@ import org.jsoup.select.Evaluator
 
 const val PAGE_SIZE = 30
 
-val pcHeaders = Headers.headersOf("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0")
+val pcHeaders = Headers.Builder()
+    .set("User-Agent", System.getProperty("http.agent")!!)
+    .setDesktopUserAgent()
+    .build()
 
 fun String.removePathPrefix() = removePrefix("/index.php")
 
@@ -53,7 +57,7 @@ open class MCCMSConfig(
 private val PARAMS_REGEX = Regex("""params = '([^']+)'""")
 
 // Key from the site reader's script
-private val PARAMS_KEY = "9S8\$vJnU2ANeSRoF".toByteArray()
+private val PARAMS_KEY = "9S8\$vJnU2ANeSRoF".encodeToByteArray()
 
 private fun decryptParams(literal: String): ImageListDto {
     // A JavaScript string literal, with \/ and \u002b escapes on some sites
