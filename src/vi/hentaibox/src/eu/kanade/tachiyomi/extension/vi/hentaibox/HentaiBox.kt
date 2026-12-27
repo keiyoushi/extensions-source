@@ -83,18 +83,10 @@ abstract class HentaiBox : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) {
-            client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        } else {
-            null
-        }
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) document.toSManga(manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) document.toSChapters() else chapters
-            },
+            manga = document.toSManga(manga.url),
+            chapters = document.toSChapters(),
         )
     }
 
