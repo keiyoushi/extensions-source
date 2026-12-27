@@ -198,17 +198,23 @@ abstract class Comicomoe :
         val token = client.call(accessRequest(chapter.url)).parseAs<AccessDto>().token
         val session = try {
             client.call(openRequest(chapter.url, token, null)).parseAs<SessionDto>()
-        } catch (_: HttpException) {
-            return getAtsuPageList(chapter.url, token)
+        } catch (e: HttpException) {
+            return getAtsuPageList(chapter.url, token) ?: throw e
         }
         sessions.put(chapter.url, session)
         return session.pages.indices.map { index -> Page(index, imageUrl = session.imageUrl(chapter.url, index)) }
     }
 
-    // When the site can't proxy a chapter, its reader asks the provider itself, and Atsu is the only one it can ask
-    private suspend fun getAtsuPageList(chapterId: String, token: String): List<Page> {
-        val sources = client.call(openRequest(chapterId, token, null, "direct")).parseAs<DirectDto>().browserSources
-        val (atsuMangaId, atsuChapterId) = sources.first { it.readerSourceId == "atsu" }.externalChapterId.split(':')
+    // When the site can't proxy a chapter, its reader asks the provider itself, and Atsu is the only one it can ask.
+    // Null when Atsu doesn't have the chapter
+    private suspend fun getAtsuPageList(chapterId: String, token: String): List<Page>? {
+        val sources = try {
+            client.call(openRequest(chapterId, token, null, "direct")).parseAs<DirectDto>().browserSources
+        } catch (_: HttpException) {
+            return null
+        }
+        val source = sources.firstOrNull { it.readerSourceId == "atsu" } ?: return null
+        val (atsuMangaId, atsuChapterId) = source.externalChapterId.split(':')
         val url = "https://atsu.moe/api/read/chapter".toHttpUrl().newBuilder()
             .addQueryParameter("mangaId", atsuMangaId)
             .addQueryParameter("chapterId", atsuChapterId)
