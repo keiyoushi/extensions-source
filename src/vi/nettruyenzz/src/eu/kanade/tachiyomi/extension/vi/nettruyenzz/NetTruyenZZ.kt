@@ -148,8 +148,7 @@ abstract class NetTruyenZZ : KeiSource() {
     }
 
     // Keep the decoded path as stored by the old setUrlWithoutDomain (special characters stay decoded)
-    private fun String.toStoredPath(): String =
-        toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
