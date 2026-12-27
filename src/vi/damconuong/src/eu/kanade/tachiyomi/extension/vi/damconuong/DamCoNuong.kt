@@ -13,6 +13,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -193,27 +194,11 @@ abstract class DamCoNuong : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.trimStart('/').substringAfterLast('/')
-        val document = if (fetchDetails || fetchChapters) {
-            fetchHtmlDocument("$baseUrl/truyen/$slug")
-        } else {
-            null
-        }
+        val document = fetchHtmlDocument("$baseUrl/truyen/$slug")
 
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) {
-                    parseDetailsFromHtml(document, slug).apply { this.url = manga.url }
-                } else {
-                    manga
-                }
-            },
-            chapters = {
-                if (fetchChapters && document != null) {
-                    parseChaptersFromHtml(document, scanlatorsFromHtml(document))
-                } else {
-                    chapters
-                }
-            },
+            manga = parseDetailsFromHtml(document, slug).apply { this.url = manga.url },
+            chapters = parseChaptersFromHtml(document, scanlatorsFromHtml(document)),
         )
     }
 
@@ -235,7 +220,9 @@ abstract class DamCoNuong : KeiSource() {
             altTitles = altTitles,
             thumbnailUrl = document.selectFirst(".md-cover img, .cover-frame img")?.absUrl("src")?.ifEmpty { null }
                 ?: document.selectFirst("meta[property=og:image]")?.attrOrNull("content")?.ifEmpty { null },
-            description = document.selectFirst(".md-synopsis p[x-ref=text], .md-synopsis p")?.text()?.ifEmpty { null },
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst(".md-synopsis p[x-ref=text], .md-synopsis p")?.text())
+                .build(),
             author = document.select(".md-rail dt:contains(Tác giả) + dd a, .md-rail dt:contains(Tác giả) + dd span")
                 .joinToString { it.text() }.ifEmpty { null },
             artist = document.select(".md-rail dt:contains(Họa sĩ) + dd a, .md-rail dt:contains(Họa sĩ) + dd span")
@@ -284,15 +271,12 @@ abstract class DamCoNuong : KeiSource() {
             SChapter(
                 url = a.absUrl("href").toHttpUrl().encodedPath,
                 name = chapterName,
-                number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
                 scanlators = scanlators,
                 dateUpload = parseRelativeDate(a.selectFirst(".md-ch-meta span")?.text()),
                 stats = SChapter.Stats(views = a.selectFirst(".md-ch-views")?.text()?.parseCount()),
             )
         }
     }
-
-    private val chapterNumberRegex = Regex("""(?i)^(?:chapter|chương|chuong|chap)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private val numberRegex = Regex("""\d+""")
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
