@@ -212,8 +212,7 @@ class EpisodeAttributesDto(
 
     internal fun isAppOnlyOnWeb(publishedIndex: Int): Boolean = publishedIndex >= WEB_FREE_EPISODE_COUNT
 
-    internal fun isLocked(publishedIndex: Int, hasUserSession: Boolean): Boolean =
-        isDailyPassLocked() || isPremiumRestricted() || (!hasUserSession && isAppOnlyOnWeb(publishedIndex))
+    internal fun isLocked(publishedIndex: Int, hasUserSession: Boolean): Boolean = isDailyPassLocked() || isPremiumRestricted() || (!hasUserSession && isAppOnlyOnWeb(publishedIndex))
 }
 
 @Serializable

@@ -27,8 +27,7 @@ import okhttp3.Response
 import java.io.IOException
 
 @Source
-abstract class PratilipiComics :
-    KeiSource() {
+abstract class PratilipiComics : KeiSource() {
 
     private val apiLang: String
         get() = when (lang) {
