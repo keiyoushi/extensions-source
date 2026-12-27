@@ -3,8 +3,6 @@ package eu.kanade.tachiyomi.extension.vi.goctruyentranhvui
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 @Serializable
 class ResultDto<T>(
@@ -38,12 +36,9 @@ class ChapterDto(
     private val translationTeam: String?,
 ) {
     fun toSChapter(slug: String): SChapter = SChapter(
-        url = "/truyen/$slug/chuong-$numberChapter",
+        url = "/truyen/$slug/chuong-$numberChapter#$comicId",
         name = numberChapter,
         dateUpload = updateTime,
-        memo = buildJsonObject {
-            put("comicId", comicId)
-        },
     ).apply {
         number = this@ChapterDto.numberChapter.toDoubleOrNull() ?: Double.NaN
         scanlators = translationTeam?.split(",", "/")
