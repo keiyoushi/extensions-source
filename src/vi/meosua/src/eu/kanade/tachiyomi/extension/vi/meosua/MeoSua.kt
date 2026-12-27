@@ -29,6 +29,11 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MeoSua : KeiSource() {
@@ -273,9 +278,30 @@ abstract class MeoSua : KeiSource() {
         return SChapter(
             url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl,
             name = chapterName,
-            dateUpload = dateFormat.tryParseDate(chapterDate, dateZone),
+            dateUpload = parseDate(chapterDate),
             contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
         )
+    }
+
+    private fun parseDate(dateStr: String?): Long {
+        val text = dateStr?.lowercase(Locale.ROOT) ?: return 0L
+
+        relativeDateRegex.find(text)?.let { match ->
+            val amount = match.groupValues[1].toLongOrNull() ?: return@let
+            val elapsed = when (match.groupValues[2]) {
+                "giây" -> amount.seconds
+                "phút" -> amount.minutes
+                "giờ" -> amount.hours
+                "ngày" -> amount.days
+                "tuần" -> (amount * 7).days
+                "tháng" -> (amount * 30).days
+                "năm" -> (amount * 365).days
+                else -> return@let
+            }
+            return (Clock.System.now() - elapsed).toEpochMilliseconds()
+        }
+
+        return dateFormat.tryParseDate(dateStr, dateZone)
     }
 
     private fun parseStatus(statusText: String): SManga.Status {
@@ -369,4 +395,5 @@ abstract class MeoSua : KeiSource() {
     private val placeholderImageRegex = Regex("""/wp-content/uploads/\d{4}/\d{2}/(?:0|999)\.webp$""", RegexOption.IGNORE_CASE)
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
     private val dateZone = ZoneId.of("Asia/Ho_Chi_Minh")
+    private val relativeDateRegex = Regex("""(\d+)\s*(giây|phút|giờ|ngày|tuần|tháng|năm)""")
 }
