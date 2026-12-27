@@ -192,7 +192,6 @@ abstract class KiraKira :
             SChapter(
                 url = chapterUrl,
                 name = chapterTitle,
-                number = chapterNumberRegex.find(chapterTitle)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
                 scanlators = scanlators,
                 dateUpload = chapterDate,
                 contentAccess = if (locked) {
@@ -206,8 +205,6 @@ abstract class KiraKira :
             )
         }
     }
-
-    private val chapterNumberRegex = Regex("""(?i)(?:chapter|chương|chuong|chap)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private fun formatUnlockDate(dateText: String): String? = Instant.parseOrNull(dateText)?.let {
         unlockLabelDateFormat.format(JavaInstant.ofEpochMilli(it.toEpochMilliseconds()).atZone(dateZone))
