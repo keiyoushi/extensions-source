@@ -92,18 +92,16 @@ abstract class Viz :
 
         if (service != servicePath) return null
 
-        val manga = SManga.create().apply {
-            this.url = seriesSlug
-        }
+        val manga = SManga(url = seriesSlug, title = "")
 
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
-        title = element.selectFirst("div.pad-x-rg")!!.text()
-        thumbnailUrl = element.selectFirst("div.pos-r img.disp-bl")?.absUrl("data-original")
-        url = element.absUrl("href").toHttpUrl().pathSegments[2]
-    }
+    private fun mangaFromElement(element: Element): SManga = SManga(
+        url = element.absUrl("href").toHttpUrl().pathSegments[2],
+        title = element.selectFirst("div.pad-x-rg")!!.text(),
+        thumbnailUrl = element.selectFirst("div.pos-r img.disp-bl")?.absUrl("data-original"),
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/$servicePath/chapters/${manga.url}"
 
@@ -123,9 +121,10 @@ abstract class Viz :
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT, cacheControl = CacheControl.FORCE_NETWORK).asJsoup()
 
         val seriesIntro = document.selectFirst("section#series-intro")!!
-        val sManga = SManga.create().apply {
-            url = manga.url
-            title = seriesIntro.selectFirst("h2")!!.text()
+        val sManga = SManga(
+            url = manga.url,
+            title = seriesIntro.selectFirst("h2")!!.text(),
+        ).apply {
             author = seriesIntro.selectFirst("span.disp-bl--bm")?.text()?.replace("Created by ", "")
             description = seriesIntro.selectFirst("h2 + div")?.text()
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
@@ -154,21 +153,27 @@ abstract class Viz :
             val lock = if (isLocked) "🔒 " else ""
             val dateTable = it.selectFirst("div:nth-child(1) table")
 
-            SChapter.create().apply {
-                if (dateTable == null) {
-                    name = lock + it.text()
-                } else {
-                    name = lock + (it.selectFirst("div:nth-child(2) table")?.selectFirst("td")?.text() ?: "Oneshot")
+            val chapterName = if (dateTable == null) {
+                lock + it.text()
+            } else {
+                lock + (it.selectFirst("div:nth-child(2) table")?.selectFirst("td")?.text() ?: "Oneshot")
+            }
+
+            val cleanUrl = if (isMarkupLocked) urlStr.substringAfter(",'").substringBeforeLast("'") else urlStr
+            val absoluteUrl = if (cleanUrl.startsWith("http")) cleanUrl else "$baseUrl$cleanUrl"
+            val paths = absoluteUrl.toHttpUrl().pathSegments
+
+            SChapter(
+                url = "${paths[3]}#${paths[1]}",
+                name = chapterName,
+            ).apply {
+                if (dateTable != null) {
                     dateTable.selectFirst("td[align=right], td > span")?.text()?.let { dateStr ->
                         dateUpload = DATE_FORMATTER.tryParseDate(dateStr, ZoneOffset.UTC)
                     }
                 }
 
                 chapterNumber = name.substringAfter("Ch. ").substringBefore(':').trim().toFloatOrNull() ?: -1F
-                val cleanUrl = if (isMarkupLocked) urlStr.substringAfter(",'").substringBeforeLast("'") else urlStr
-                val absoluteUrl = if (cleanUrl.startsWith("http")) cleanUrl else "$baseUrl$cleanUrl"
-                val paths = absoluteUrl.toHttpUrl().pathSegments
-                url = "${paths[3]}#${paths[1]}"
                 memo = buildJsonObject {
                     put("id", paths[3])
                     put("slug", paths[1])

@@ -10,7 +10,6 @@ keiyoushi {
     contentWarning = ContentWarning.SAFE
 
     deeplink {
-        host("www.viz.com")
         path("/..*/chapters/..*")
         path("/..*/..*/chapter/..*")
     }
