@@ -274,7 +274,6 @@ abstract class LxHentai : KeiSource() {
                 name = chapterName,
                 dateUpload = parseChapterDate(element.selectFirst("span.timeago")),
             ).apply {
-                number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN
                 this.scanlators = scanlators
                 stats = SChapter.Stats(
                     views = element.selectFirst("div.flex > span:not(.timeago)")?.text()?.parseCount(),
@@ -282,8 +281,6 @@ abstract class LxHentai : KeiSource() {
             }
         }
     }
-
-    private val chapterNumberRegex = Regex("""(?i)(?:chap(?:ter)?|chương|chuong)\s*([0-9]+(?:\.[0-9]+)?)""")
 
     private fun parseChapterDate(timeElement: Element?): Long = Instant.parseOrNull(timeElement?.attr("datetime").orEmpty())?.toEpochMilliseconds() ?: 0L
 
