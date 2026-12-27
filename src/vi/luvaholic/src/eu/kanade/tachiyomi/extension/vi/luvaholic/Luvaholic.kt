@@ -104,11 +104,14 @@ abstract class Luvaholic : KeiSource() {
             ?: return null
 
         return SManga(
-            url = baseUrl.toHttpUrl().resolve(url)!!.encodedPath,
+            url = baseUrl.toHttpUrl().resolve(url)!!.path(),
             title = card.selectFirst("h3")?.text() ?: return null,
             thumbnailUrl = card.selectFirst("img")?.let(::thumbnailFromImg),
         )
     }
+
+    // Not encodedPath: some slugs have an emoji, which is saved as it is
+    private fun HttpUrl.path() = pathSegments.joinToString("/", prefix = "/")
 
     private fun thumbnailFromImg(img: Element): String? {
         img.absUrl("src").takeIf { it.isNotBlank() }?.let { return it }
@@ -174,7 +177,7 @@ abstract class Luvaholic : KeiSource() {
     private fun chapterListParse(document: Document): List<SChapter> = document.select("#chapter-list-container a.chap-item")
         .map { element ->
             SChapter(
-                url = element.absUrl("href").toHttpUrl().encodedPath,
+                url = element.absUrl("href").toHttpUrl().path(),
                 name = element.selectFirst("span")!!.text(),
             )
         }
