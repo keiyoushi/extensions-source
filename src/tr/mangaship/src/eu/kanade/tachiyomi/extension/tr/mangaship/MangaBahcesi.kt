@@ -1,9 +1,11 @@
 package eu.kanade.tachiyomi.extension.tr.mangaship
 
+import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -11,13 +13,16 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.aesDecryptWithPrependedIv
+import keiyoushi.utils.aesGcm
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
-import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -25,55 +30,32 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
-import java.io.IOException
-import java.net.URLEncoder
-import java.util.Calendar
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class MangaBahcesi : KeiSource() {
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::decryptInterceptor)
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::pageInterceptor)
 
-    // Manga Bahçesi encrypts their image URLs (both covers and pages).
-    // Instead of overriding 'imageUrlRequest' individually, we intercept generic requests internally,
-    // hit their decryption API (/PartialView/SifreCoz), and seamlessly stream the decrypted image URLs to Coil/Mihon.
-    private fun decryptInterceptor(chain: Interceptor.Chain): Response {
+    private fun pageInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        val key = request.url.fragment ?: return chain.proceed(request)
 
-        if (request.url.pathSegments.firstOrNull() == "decrypt") {
-            val id = request.url.queryParameter("id") ?: return chain.proceed(request)
-
-            val token = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
-                .firstOrNull { it.name == "mangaToken" }?.value ?: ""
-
-            val formBody = FormBody.Builder()
-                .add("id", id)
-                .add("token", token)
-                .build()
-
-            val postRequest = Request.Builder()
-                .url("$baseUrl/PartialView/SifreCoz")
-                .post(formBody)
-                .header("X-Requested-With", "XMLHttpRequest")
-                .header("Accept", "*/*")
-                .header("Origin", baseUrl)
-                .header("Referer", baseUrl)
-                .build()
-
-            val response = chain.proceed(postRequest)
-
-            if (response.isSuccessful) {
-                val path = response.body.string().trim('"')
-                if (path.isNotBlank()) {
-                    val realUrl = if (path.startsWith("http")) path else baseUrl + path
-                    val realReq = request.newBuilder().url(realUrl).get().build()
-                    return chain.proceed(realReq)
-                }
-            }
-
+        var response = chain.proceed(request)
+        if (response.code == 403) {
             response.close()
-            throw IOException("Resim adresi çözülemedi. HTTP ${response.code}")
+            val chapterUrl = request.tag(Page::class.java)!!.url
+            chain.proceed(request.newBuilder().url(chapterUrl).fetch(Fetch.DOCUMENT).build()).close()
+            response = chain.proceed(request)
         }
-        return chain.proceed(request)
+        if (!response.isSuccessful) return response
+
+        return response.aesDecryptWithPrependedIv(37) { header ->
+            aesGcm(Base64.decode(key, Base64.DEFAULT), header.copyOfRange(25, 37)).apply { updateAAD(header) }
+        }
     }
 
     override suspend fun getPopularMangaList(page: Int) = parseMangas(
@@ -93,15 +75,11 @@ abstract class MangaBahcesi : KeiSource() {
     private fun parseMangas(response: Response): MangasPage {
         val doc = response.asJsoup()
         val mangas = doc.select("article.series-card").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.selectFirst("a.series-card__link")!!.attr("abs:href"))
-                title = element.selectFirst(".series-card__title")!!.text()
-
-                val id = element.selectFirst("img.series-card__image")?.attrOrNull("data-cover-id")
-                if (id != null) {
-                    thumbnailUrl = "$baseUrl/decrypt?id=${URLEncoder.encode(id, "UTF-8")}"
-                }
-            }
+            SManga(
+                url = element.selectFirst("a.series-card__link")!!.absUrl("href").toHttpUrl().pathSegments.joinToString("/", "/"),
+                title = element.selectFirst(".series-card__title")!!.text(),
+                thumbnailUrl = element.selectFirst("img.series-card__image")!!.absUrl("src"),
+            )
         }
 
         // the "next" arrow stays on the last page, just with a javascript:void(0) href
@@ -111,13 +89,10 @@ abstract class MangaBahcesi : KeiSource() {
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.pathSegments.count(String::isNotBlank) < 3) return null
-        return getMangaUpdate(
-            SManga.create().apply { this.url = url.encodedPath },
-            emptyList(),
-            true,
-            false,
-        ).manga()
+        val slug = url.pathSegments.getOrNull(2)
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(1) != "Manga" || slug.isNullOrEmpty()) return null
+        val document = client.get("$baseUrl/Tr/Manga/$slug/", Fetch.DOCUMENT).asJsoup()
+        return parseDetails(document).apply { initialized = true }
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -156,7 +131,11 @@ abstract class MangaBahcesi : KeiSource() {
         return parseMangas(response)
     }
 
+    override val supportsRelatedMangas = true
+
     override val supportRelatedMangasBySearch = true
+
+    override suspend fun getRelatedMangaList(manga: SManga) = parseMangas(client.get(getMangaUrl(manga), Fetch.DOCUMENT)).mangas
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -167,71 +146,64 @@ abstract class MangaBahcesi : KeiSource() {
         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val details = parseDetails(doc)
 
-        return SMangaUpdate(details, parseChapters(doc, details.title))
+        return SMangaUpdate(details, parseChapters(doc))
     }
 
-    private fun parseDetails(document: Document) = SManga.create().apply {
-        title = document.selectFirst("h1.manga-detail__title")!!.text()
-        setUrlWithoutDomain(document.location())
-        description = document.select("div.details-dectiontion p").text()
+    private fun parseDetails(document: Document): SManga {
+        val facts = document.select("dl.manga-detail__facts > div")
+            .associate { it.selectFirst("dt")!!.text() to it.selectFirst("dd")!!.text() }
 
-        val script = document.selectFirst("div#mangaKapakRes script")?.data()
-        val id = script?.substringAfter("\"id\": '")?.substringBefore("'")
-        if (!id.isNullOrEmpty()) {
-            thumbnailUrl = "$baseUrl/decrypt?id=${URLEncoder.encode(id, "UTF-8")}"
-        }
-
-        author = document.selectFirst("dl.manga-detail__facts dt:contains(Yazar) + dd")?.text()
-
-        val badges = document.select("div.manga-detail__badges span").text().lowercase()
-        status = when {
-            badges.contains("devam ediyor") -> SManga.Status.ONGOING
-            badges.contains("tamamlandı") -> SManga.Status.COMPLETED
-            else -> SManga.Status.UNKNOWN
-        }
-
-        val genres = document.select("div.manga-detail__genres a").map { it.text() }
-        if (genres.isNotEmpty()) {
-            this.genres = genres
-        }
+        return SManga(
+            url = document.location().toHttpUrl().pathSegments.joinToString("/", "/"),
+            title = document.selectFirst("h1.manga-detail__title")!!.text(),
+            altTitles = listOfNotNull(facts["Diğer adı"]),
+            thumbnailUrl = document.selectFirst("div#mangaKapakRes img")!!.absUrl("src"),
+            author = facts["Yazar"]?.takeIf { it != "--" },
+            status = when (document.selectFirst("div.manga-detail__badges span")!!.text()) {
+                "Devam ediyor" -> SManga.Status.ONGOING
+                "Tamamlandı" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = comicTypeLanguage(document.selectFirst("div.manga-detail__badges a")!!.text()),
+            rating = SManga.Rating.of(
+                document.selectFirst("[data-rating-average]")!!.text().replace(',', '.').toDoubleOrNull(),
+                max = 5,
+                votes = document.selectFirst("[data-rating-count]")!!.text().parseCount(),
+            ),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("div.manga-detail__description-copy"))
+                .build(),
+            genres = document.select("div.manga-detail__badges a, div.manga-detail__genres a").map { it.text() },
+            extraInfo = listOf("Yıl", "Ekleyen").map { SManga.ExtraInfo(it, facts[it]) },
+        )
     }
 
-    private fun parseChapters(document: Document, mangaTitle: String): List<SChapter> = document.select("div.plylist-single").mapNotNull { element ->
-        SChapter.create().apply {
-            val a = element.selectFirst(".plylist-single-content > a") ?: return@mapNotNull null
-            setUrlWithoutDomain(a.attr("abs:href"))
+    private fun parseChapters(document: Document): List<SChapter> = document.select("div.plylist-single").map { element ->
+        val link = element.selectFirst(".plylist-single-content > a")!!
+        val isVip = element.selectFirst("span:contains(VIP)") != null
 
-            val chapterName = a.text().removePrefix(mangaTitle).trim()
-            val isVip = element.select("span:contains(VIP)").isNotEmpty()
-            name = if (isVip) "[VIP] $chapterName" else chapterName
-
-            dateUpload = element.selectFirst(".manga-detail__chapter-date")?.text()?.let { parseDate(it) } ?: 0L
-        }
+        SChapter(
+            url = link.absUrl("href").toHttpUrl().pathSegments.joinToString("/", "/"),
+            name = link.text(),
+            // Mihon reads "120.Bölüm" as 120.2
+            number = link.attr("href").substringAfterLast('/').replace(',', '.').toDoubleOrNull() ?: Double.NaN,
+            dateUpload = parseDate(element.selectFirst(".manga-detail__chapter-date")!!.text()),
+            contentAccess = if (isVip) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+            stats = SChapter.Stats(views = element.selectFirst(".view-movi")!!.text().parseCount()),
+        )
     }
 
-    // VIP chapters come back without any page scripts unless logged in as a VIP member
+    // VIP chapters come without a reader unless logged in as a VIP member
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val pages = mutableListOf<Page>()
-        var i = 0
-
-        document.select("div.reading-content script:containsData(SifreCoz), div.reading-content-manga script:containsData(SifreCoz)").forEach { script ->
-            val id = script.data().substringAfter("\"id\": '").substringBefore("'")
-            if (id.isNotBlank()) {
-                pages.add(Page(i++, imageUrl = "$baseUrl/decrypt?id=${URLEncoder.encode(id, "UTF-8")}"))
-            }
-        }
-
-        document.select("div.reading-content img#mangaOkuResim, div.reading-content-manga img#mangaOkuResim").forEach { img ->
-            val src = img.attr("abs:src")
-            // site assets like the end-of-chapter banner (son2.jpg) and the readingcontent.jpg placeholder
-            if (!src.contains("/Content/img/", true)) {
-                pages.add(Page(i++, imageUrl = src))
-            }
-        }
-
-        return pages
+        val chapterUrl = getChapterUrl(chapter)
+        val reader = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup().selectFirst("[data-binary-manifest]") ?: return emptyList()
+        return client.get(reader.absUrl("data-binary-manifest"), Fetch.XHR.from(chapterUrl)).parseAs<Manifest>().toPages(chapterUrl)
     }
+
+    override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
+        .tag(Page::class.java, page)
+        .fetch(Fetch.XHR.from(page.url))
+        .build()
 
     override val supportsFilterFetching = true
 
@@ -254,18 +226,18 @@ abstract class MangaBahcesi : KeiSource() {
             }
         },
     )
-    private fun parseDate(dateStr: String): Long {
-        val now = Calendar.getInstance()
-        val num = dateStr.filter { it.isDigit() }.toIntOrNull() ?: 1
 
-        when {
-            dateStr.contains("dakika", true) -> now.add(Calendar.MINUTE, -num)
-            dateStr.contains("saat", true) -> now.add(Calendar.HOUR_OF_DAY, -num)
-            dateStr.contains("gün", true) -> now.add(Calendar.DAY_OF_YEAR, -num)
-            dateStr.contains("hafta", true) -> now.add(Calendar.WEEK_OF_YEAR, -num)
-            dateStr.contains("ay", true) -> now.add(Calendar.MONTH, -num)
-            dateStr.contains("yıl", true) -> now.add(Calendar.YEAR, -num)
+    private fun parseDate(date: String): Long {
+        val amount = date.substringBefore(' ').toIntOrNull() ?: 0
+        val unit = when {
+            "dakika" in date -> 1.minutes
+            "saat" in date -> 1.hours
+            "gün" in date -> 1.days
+            "hafta" in date -> 7.days
+            "ay" in date -> 30.days
+            "yıl" in date -> 365.days
+            else -> Duration.ZERO
         }
-        return now.timeInMillis
+        return (Clock.System.now() - unit * amount).toEpochMilliseconds()
     }
 }
