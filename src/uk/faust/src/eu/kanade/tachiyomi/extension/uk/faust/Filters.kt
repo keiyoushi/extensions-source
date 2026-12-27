@@ -18,7 +18,7 @@ class TriStateFilter(name: String, val value: String) : Filter.TriState(name)
 
 abstract class TriStateGroup(
     name: String,
-    val options: List<Pair<String, String>>,
+    options: List<Pair<String, String>>,
 ) : Filter.Group<TriStateFilter>(
     name,
     options.map { TriStateFilter(it.first, it.second) },

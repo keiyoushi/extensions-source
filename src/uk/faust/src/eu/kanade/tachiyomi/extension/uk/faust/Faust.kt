@@ -27,7 +27,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -48,8 +47,6 @@ abstract class Faust :
         addInterceptor(AuthInterceptor({ client }, { baseUrl }))
     }
 
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = add("Content-Type", "application/json")
-
     // ============================== Popular ===============================
     override suspend fun getPopularMangaList(page: Int): MangasPage = makeSearchRequest(sort = "-popularity", page = page)
 
@@ -60,7 +57,7 @@ abstract class Faust :
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeSearchRequest(null, page, query, filters)
 
     // ============================== Search/Utility ===============================
-    private suspend fun makeSearchRequest(sort: String? = null, page: Int, query: String? = "", filters: FilterList? = null): MangasPage {
+    private suspend fun makeSearchRequest(sort: String? = null, page: Int, query: String? = null, filters: FilterList? = null): MangasPage {
         val url = "$apiUrl/titles/search/library"
         val checkYear = Calendar.getInstance().get(Calendar.YEAR) + 1
         val requestBodyData = SearchRequestBody(
@@ -119,9 +116,10 @@ abstract class Faust :
     // =========================== Deeplink ============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host == baseUrl.toHttpUrl().host && url.pathSegments[0] == "manga") {
-            val tmpManga = SManga.create().apply {
-                this.url = url.pathSegments[1]
-            }
+            val tmpManga = SManga(
+                url = url.pathSegments[1],
+                title = "Title",
+            )
             return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
