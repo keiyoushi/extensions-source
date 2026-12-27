@@ -25,9 +25,8 @@ class ImageInterceptor : Interceptor {
 
         val source = response.body.source()
         val contentLength = response.body.contentLength()
-        val metadata = runCatching {
-            source.peek().inputStream().use { readMetadata(it, contentLength) }
-        }.getOrNull() ?: return response
+        val metadata = source.peek().inputStream().use { readMetadata(it, contentLength) }
+            ?: return response
 
         val bitmap = BitmapFactory.decodeStream(source.inputStream())
         val result = unscramble(bitmap, metadata)

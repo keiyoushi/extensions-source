@@ -14,6 +14,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getString
@@ -126,7 +127,9 @@ abstract class Viz :
             title = seriesIntro.selectFirst("h2")!!.text(),
         ).apply {
             author = seriesIntro.selectFirst("span.disp-bl--bm")?.text()?.replace("Created by ", "")
-            description = seriesIntro.selectFirst("h2 + div")?.text()
+            description = MarkdownDescription.Builder()
+                .description(seriesIntro.selectFirst("h2 + div"))
+                .build()
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
                 ?: document.selectFirst("section.section_chapters td a > img")?.absUrl("data-original")
         }
@@ -163,9 +166,13 @@ abstract class Viz :
             val absoluteUrl = if (cleanUrl.startsWith("http")) cleanUrl else "$baseUrl$cleanUrl"
             val paths = absoluteUrl.toHttpUrl().pathSegments
 
+            // "id#slug" is the chapter url already stored in users' libraries, so keep this form.
+            val chapterUrl = "${paths[3]}#${paths[1]}"
+
             SChapter(
-                url = "${paths[3]}#${paths[1]}",
+                url = chapterUrl,
                 name = chapterName,
+                number = chapterName.substringAfter("Ch. ").substringBefore(':').trim().toFloatOrNull()?.toDouble() ?: -1.0,
             ).apply {
                 if (dateTable != null) {
                     dateTable.selectFirst("td[align=right], td > span")?.text()?.let { dateStr ->
@@ -173,13 +180,12 @@ abstract class Viz :
                     }
                 }
 
-                chapterNumber = name.substringAfter("Ch. ").substringBefore(':').trim().toFloatOrNull() ?: -1F
                 memo = buildJsonObject {
                     put("id", paths[3])
                     put("slug", paths[1])
                 }
             }
-        }.sortedByDescending { it.chapterNumber }
+        }.sortedByDescending { it.number }
 
         return SMangaUpdate(sManga, chapterList)
     }
