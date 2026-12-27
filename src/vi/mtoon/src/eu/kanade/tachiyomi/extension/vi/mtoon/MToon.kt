@@ -218,8 +218,24 @@ abstract class MToon :
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
         manga = { if (fetchDetails) fetchComic(manga.url).toSManga(cdnUrl) else manga },
-        chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
+        chapters = {
+            if (fetchChapters) {
+                val team = teamFromExtra(manga) ?: fetchComicOrNull(manga.url)?.team
+                val scanlators = listOfNotNull(team)
+                fetchChapterList(manga, scanlators)
+            } else {
+                chapters
+            }
+        },
     )
+
+    private fun teamFromExtra(manga: SManga): String? = manga.extraInfo
+        .firstOrNull { it.label == "Nhóm dịch" }
+        ?.value
+        ?.split(",")
+        ?.firstOrNull()
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
 
     private suspend fun fetchComic(slug: String): ComicDto = fetchComicOrNull(slug) ?: error("Comic not found: $slug")
 
@@ -233,7 +249,7 @@ abstract class MToon :
         return client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<ComicDto>>().firstOrNull()
     }
 
-    private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
+    private suspend fun fetchChapterList(manga: SManga, scanlators: List<String> = emptyList()): List<SChapter> {
         val comicId = manga.memo["comic_id"]?.stringOrNull ?: fetchComicId(manga.url)
         val url = supabase("chapters").newBuilder()
             .addQueryParameter("select", CHAPTER_FIELDS)
@@ -243,7 +259,7 @@ abstract class MToon :
             .addQueryParameter("order", "number.desc")
             .addQueryParameter("limit", "2000")
             .build()
-        return client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<ChapterDto>>().map { it.toSChapter(manga.url) }
+        return client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<ChapterDto>>().map { it.toSChapter(manga.url, scanlators) }
     }
 
     private suspend fun fetchComicId(slug: String): String {
@@ -320,10 +336,10 @@ abstract class MToon :
         private const val RELATED_LIMIT = 4
         private val COMBINING_MARKS = Regex("[\u0300-\u036f]")
 
-        private const val CHAPTER_FIELDS = "id,number,title,label,published_at"
+        private const val CHAPTER_FIELDS = "id,number,title,label,published_at,view_count"
 
         private const val COMIC_FIELDS = "id,slug,title,original_title,author,artist,synopsis,cover_key,cover_url," +
-            "banner_key,banner_url,status,rating_avg,like_count,follow_count,view_count,release_year," +
+            "banner_key,banner_url,status,rating_avg,rating_count,like_count,follow_count,view_count,release_year," +
             "is_adult,is_explicit,published_at,created_at,last_chapter_at,groups(name)," +
             "comic_genres(genres(name)),comic_tags(tags(name))"
 
