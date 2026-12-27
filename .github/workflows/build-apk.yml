@@ -1,0 +1,21 @@
+name: Build ImageFap APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: chmod +x gradlew
+      - run: ./gradlew :src:en:imagefap:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imagefap-apk
+          path: src/en/imagefap/build/outputs/apk/debug/*.apk
