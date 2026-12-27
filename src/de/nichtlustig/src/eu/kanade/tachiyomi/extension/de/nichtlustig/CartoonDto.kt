@@ -38,9 +38,20 @@ class CartoonDto(
         }
     }
 
-    private fun parseDate(): LocalDate? = runCatching {
-        LocalDate.of(2000 + slug.take(2).toInt(), slug.substring(2, 4).toInt(), slug.substring(4, 6).toInt())
-    }.getOrNull()
+    /**
+     * Slug-Format ist YYMMDD (z.B. "231205" = 5. Dezember 2023).
+     * Manche Cartoons könnten davon abweichen; das Datum ist für die Sortierung
+     * optional, daher werden ungültige Slugs bewusst zu null gemappt.
+     */
+    private fun parseDate(): LocalDate? {
+        if (slug.length != 6 || !slug.all { it.isDigit() }) return null
+        return try {
+            LocalDate.of(2000 + slug.take(2).toInt(), slug.substring(2, 4).toInt(), slug.substring(4, 6).toInt())
+        } catch (_: java.time.DateTimeException) {
+            // Ungültiges Datum (z.B. Monat 13) – bewusst tolerieren, Sortierung fällt auf 0 zurück
+            null
+        }
+    }
 }
 
 private fun epochMillis(date: LocalDate?): Long = date?.atStartOfDay(ZoneId.of("Europe/Berlin"))?.toInstant()?.toEpochMilli() ?: 0L
