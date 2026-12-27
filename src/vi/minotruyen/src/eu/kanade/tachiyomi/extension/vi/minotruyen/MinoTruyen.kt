@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.minotruyen
 
 import android.util.Base64
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -23,7 +24,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import java.nio.charset.StandardCharsets
+import java.io.IOException
 
 @Source
 abstract class MinoTruyen : KeiSource() {
@@ -93,8 +94,11 @@ abstract class MinoTruyen : KeiSource() {
         if (categoryIndex == -1 || url.pathSegments.getOrNull(categoryIndex + 1) != "books") return null
 
         val bookId = url.pathSegments.getOrNull(categoryIndex + 2)?.toIntOrNull() ?: return null
-        val manga = SManga.create().apply { setUrlWithoutDomain("/books/$bookId") }
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val apiUrl = getApiUrl()
+        return client.get("$apiUrl/books/$bookId", Fetch.XHR)
+            .parseAs<BookDetailResponse>()
+            .toSManga(baseUrl)
+            .apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -200,13 +204,13 @@ abstract class MinoTruyen : KeiSource() {
     private fun decodeDrmMap(drmData: String): List<StripInfo> {
         val encrypted = Base64.decode(drmData, Base64.DEFAULT)
 
-        val key = drmXorKey.toByteArray(StandardCharsets.US_ASCII)
+        val key = drmXorKey.encodeToByteArray()
         val plainBytes = ByteArray(encrypted.size)
         for (i in encrypted.indices) {
             plainBytes[i] = (encrypted[i].toInt() xor key[i % key.size].toInt()).toByte()
         }
 
-        val plain = plainBytes.toString(StandardCharsets.UTF_8)
+        val plain = plainBytes.decodeToString()
         if (!plain.startsWith(drmMapPrefix)) {
             return emptyList()
         }
@@ -243,21 +247,31 @@ abstract class MinoTruyen : KeiSource() {
     private suspend fun getApiUrl(): String {
         resolvedApiUrl?.let { return it }
 
-        val resolved = runCatching {
+        val resolved = try {
             client.get("$apiUrlDefault/books?take=1&category=$category", Fetch.DOCUMENT).close()
             apiUrlDefault
-        }.getOrElse {
-            val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
-            document.select("script[src*=chunks]").firstNotNullOfOrNull { script ->
-                runCatching {
-                    val text = client.get(script.absUrl("src"), Fetch.SCRIPT).use { it.body.string() }
-                    apiUrlRegex.find(text)?.groupValues?.get(1)?.let { "$it/api" }
-                }.getOrNull()
-            } ?: apiUrlDefault
+        } catch (e: IOException) {
+            discoverApiUrl()
+        } catch (e: HttpException) {
+            discoverApiUrl()
         }
 
         resolvedApiUrl = resolved
         return resolved
+    }
+
+    private suspend fun discoverApiUrl(): String {
+        val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
+        return document.select("script[src*=chunks]").firstNotNullOfOrNull { script ->
+            try {
+                val text = client.get(script.absUrl("src"), Fetch.SCRIPT).use { it.body.string() }
+                apiUrlRegex.find(text)?.groupValues?.get(1)?.let { "$it/api" }
+            } catch (e: IOException) {
+                null
+            } catch (e: HttpException) {
+                null
+            }
+        } ?: apiUrlDefault
     }
 
     private val categories = setOf("manga", "comics", "hentai")
