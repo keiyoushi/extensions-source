@@ -174,18 +174,10 @@ abstract class LuvEvaLand : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = if (fetchDetails || fetchChapters) getDocument("$baseUrl${manga.url}") else null
+        val document = getDocument("$baseUrl${manga.url}")
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails && document != null) parseMangaDetails(document, manga.url) else manga
-            },
-            chapters = {
-                if (fetchChapters && document != null) {
-                    parseChapterList(document, scanlatorsFromDocument(document))
-                } else {
-                    chapters
-                }
-            },
+            manga = parseMangaDetails(document, manga.url),
+            chapters = parseChapterList(document, scanlatorsFromDocument(document)),
         )
     }
 
