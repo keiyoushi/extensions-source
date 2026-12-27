@@ -32,7 +32,7 @@ abstract class NetTruyenZZ : KeiSource() {
         val mangas = document.select(".rank-list a.rank-item").map { item ->
             val href = item.absUrl("href")
             SManga(
-                url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+                url = href.toStoredPath(),
                 title = item.selectFirst(".rank-name")!!.text(),
                 thumbnailUrl = item.selectFirst(".rank-thumb")?.backgroundImage(),
             )
@@ -61,7 +61,7 @@ abstract class NetTruyenZZ : KeiSource() {
         val mangas = document.select("article.manga-card a.manga-link").map { link ->
             val href = link.absUrl("href")
             SManga(
-                url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+                url = href.toStoredPath(),
                 title = link.selectFirst(".manga-title")!!.text(),
                 thumbnailUrl = link.selectFirst(".cover-bg")?.backgroundImage(),
             )
@@ -140,12 +140,16 @@ abstract class NetTruyenZZ : KeiSource() {
     private fun Element.toSChapter(): SChapter {
         val href = absUrl("href")
         return SChapter(
-            url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+            url = href.toStoredPath(),
             name = selectFirst(".chapter-title")!!.text(),
             number = attr("data-chapter-index").toDoubleOrNull() ?: Double.NaN,
             dateUpload = parseRelativeDate(selectFirst(".chapter-time")?.text()),
         )
     }
+
+    // Keep the decoded path as stored by the old setUrlWithoutDomain (special characters stay decoded)
+    private fun String.toStoredPath(): String =
+        toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -167,6 +171,6 @@ abstract class NetTruyenZZ : KeiSource() {
         private const val ALL_GENRES = "truyen-tranh"
         private const val SEO_SUMMARY = "được cập nhật nhanh và đầy đủ nhất tại"
         private val BACKGROUND_IMAGE_REGEX = Regex("""url\('([^']+)'\)""")
-        private val ADULT_GENRES = setOf("adult", "18+", "smut", "mature", "ecchi", "nsfw", "sexual violence")
+        private val ADULT_GENRES = setOf("adult", "18+", "smut", "nsfw", "sexual violence")
     }
 }
