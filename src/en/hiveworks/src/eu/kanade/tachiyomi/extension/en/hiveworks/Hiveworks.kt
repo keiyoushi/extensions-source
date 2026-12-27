@@ -12,11 +12,17 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -64,57 +70,9 @@ abstract class Hiveworks : KeiSource() {
     // Source's website doesn't appear to have a search function; so searching locally
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val uri = Uri.parse(baseUrl).buildUpon()
-        if (filters.isNotEmpty()) uri.appendPath("home")
-        // Append uri filters
-        filters.forEach { filter ->
-            when (filter) {
-                is UriFilter -> filter.addToUri(uri)
-                is OriginalsFilter -> if (filter.state) return searchList("$baseUrl/originals", transform = ::searchOriginalMangaFromElement)
-                is KidsFilter -> if (filter.state) return searchList("$baseUrl/kids")
-                is CompletedFilter -> if (filter.state) return searchList("$baseUrl/completed")
-                is HiatusFilter -> if (filter.state) return searchList("$baseUrl/hiatus")
-                else -> { /*Do nothing*/ }
-            }
-        }
-        return searchList(uri.toString(), query)
-    }
-
-    private suspend fun searchList(
-        url: String,
-        query: String = "",
-        transform: (Element) -> SManga = ::mangaFromElement,
-    ): MangasPage {
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-
-        val mangas = document.select(SEARCH_MANGA_SELECTOR)
-            .filter { query.isEmpty() || it.text().contains(query, true) }
-            .map(transform)
-
+        val targets = searchTargets(baseUrl, filters)
+        val mangas = searchResults(targets, query, filters) { url -> client.get(url, Fetch.DOCUMENT).asJsoup() }
         return MangasPage(mangas, false)
-    }
-
-    private fun searchOriginalMangaFromElement(element: Element): SManga = SManga.create().apply {
-        thumbnailUrl = element.select("img")[1].attr("abs:src")
-        title = element.select("div.header").text().substringBefore("by").trim()
-        author = element.select("div.header").text().substringAfter("by").trim()
-        artist = author
-        description = element.select("div.description").text()
-        url = element.select("a").first()!!.attr("href")
-    }
-
-    // Common
-
-    private fun mangaFromElement(element: Element): SManga {
-        val manga = SManga.create()
-        manga.url = element.select("a.comiclink").first()!!.attr("abs:href")
-        manga.title = element.select("h1").text()
-        manga.thumbnailUrl = element.select("img").attr("abs:src")
-        manga.artist = element.select("h2").text().removePrefix("by").trim()
-        manga.author = manga.artist
-        manga.description = element.select("div.description").text()
-        manga.genres = element.select("div.comicrating").eachText()
-        return manga
     }
 
     override fun getMangaUrl(manga: SManga): String = manga.url
@@ -219,15 +177,13 @@ abstract class Hiveworks : KeiSource() {
     // Filters
 
     override fun getFilterList(data: JsonElement?) = FilterList(
-        Filter.Header("Only one filter can be used at a time"),
-        Filter.Separator(),
         UpdateDay(),
         RatingFilter(),
         GenreFilter(),
         TitleFilter(),
         SortFilter(),
         Filter.Separator(),
-        Filter.Header("Extra Lists"),
+        Filter.Header("Extra Lists (only Sort By applies to these lists)"),
         OriginalsFilter(),
         KidsFilter(),
         CompletedFilter(),
@@ -321,7 +277,83 @@ abstract class Hiveworks : KeiSource() {
         private val AWKWARDZOMBIE_DATE_FORMAT = DateTimeFormatter.ofPattern("M-d-yy", Locale.US)
 
         private const val POPULAR_MANGA_SELECTOR = "div.comicblock"
-        private const val SEARCH_MANGA_SELECTOR = "div.comicblock, div.originalsblock"
         private const val CHAPTER_LIST_SELECTOR = "select[name=comic] option"
     }
+}
+
+internal fun searchTargets(baseUrl: String, filters: FilterList): List<Pair<String, Boolean>> {
+    val extraLists = filters.filterIsInstance<ExtraListFilter>().filter { it.state }
+    if (extraLists.isNotEmpty()) {
+        return extraLists.map { "$baseUrl/${it.path}" to (it is OriginalsFilter) }
+    }
+
+    val uriFilters = filters.filterIsInstance<UriFilter>().filter { it.isActive }
+    if (uriFilters.isNotEmpty()) {
+        val url = baseUrl.toHttpUrl().newBuilder().addPathSegment("home")
+        uriFilters.forEach { it.addToUri(url) }
+        return listOf(url.toString() to false)
+    }
+
+    return listOf(
+        baseUrl to false,
+        "$baseUrl/completed" to false,
+        "$baseUrl/hiatus" to false,
+        "$baseUrl/kids" to false,
+        "$baseUrl/originals" to true,
+    )
+}
+
+internal suspend fun searchResults(
+    targets: List<Pair<String, Boolean>>,
+    query: String,
+    filters: FilterList,
+    fetch: suspend (String) -> Document,
+): List<SManga> {
+    val pages = coroutineScope {
+        targets.map { (url, isOriginals) ->
+            async {
+                fetch(url).select(if (isOriginals) "div.originalsblock" else "div.comicblock")
+                    .filter { it.text().contains(query, ignoreCase = true) }
+                    .map { if (isOriginals) searchOriginalMangaFromElement(it) else mangaFromElement(it) }
+            }
+        }.awaitAll()
+    }
+
+    val mangas = pages.flatten().distinctBy { it.url }
+    val sort = filters.filterIsInstance<SortFilter>().firstOrNull { it.isActive }
+    if (sort != null && filters.none { it is ExtraListFilter && it.state }) return mangas
+
+    val byTitle = compareBy<SManga, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
+    val order = if (sort != null && sort.vals[sort.state].first == "z-a") byTitle.reversed() else byTitle
+    return mangas.sortedWith(order.thenBy { it.url })
+}
+
+// Original comics link to their own sites.
+@Suppress("KeiAbsoluteStoredUrl")
+private fun searchOriginalMangaFromElement(element: Element): SManga {
+    val header = element.select("div.header").text()
+    val author = header.substringAfterLast(" by ", "").ifEmpty { null }
+    return SManga(
+        url = element.selectFirst("a")!!.absUrl("href"),
+        title = header.substringBeforeLast(" by "),
+        thumbnailUrl = element.select("img").getOrNull(1)?.absUrl("src"),
+        author = author,
+        artist = author,
+        description = MarkdownDescription.Builder().description(element.selectFirst("div.description")).build(),
+    )
+}
+
+// Existing library entries use the absolute comic URL as their identifier.
+@Suppress("KeiAbsoluteStoredUrl")
+private fun mangaFromElement(element: Element): SManga {
+    val artist = element.select("h2").text().removePrefix("by").trim()
+    return SManga(
+        url = element.selectFirst("a.comiclink")!!.absUrl("href"),
+        title = element.select("h1").text(),
+        thumbnailUrl = element.select("img").attr("abs:src"),
+        artist = artist,
+        author = artist,
+        description = MarkdownDescription.Builder().description(element.selectFirst("div.description")).build(),
+        genres = element.select("div.comicrating").eachText(),
+    )
 }
