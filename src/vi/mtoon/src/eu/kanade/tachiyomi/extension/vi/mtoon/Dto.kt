@@ -128,7 +128,10 @@ fun ComicDto.toSManga(cdnUrl: String): SManga = SManga(
         releaseYear?.let { SManga.ExtraInfo("Năm phát hành", it.toString()) },
     ),
     stats = SManga.Stats(views = viewCount, likes = likeCount, followers = followCount),
-    memo = buildJsonObject { put("comic_id", id) },
+    memo = buildJsonObject {
+        put("comic_id", id)
+        team?.let { put("team", it) }
+    },
 )
 
 fun ChapterDto.toSChapter(slug: String, scanlators: List<String> = emptyList()): SChapter {
@@ -139,10 +142,9 @@ fun ChapterDto.toSChapter(slug: String, scanlators: List<String> = emptyList()):
         url = "/truyen/$slug/chuong-$numberText",
         name = if (chapterTitle == null) chapterLabel else "$chapterLabel: $chapterTitle",
         number = number,
+        scanlators = scanlators,
         dateUpload = Instant.tryParse(publishedAt),
+        stats = SChapter.Stats(views = viewCount),
         memo = buildJsonObject { put("chapter_id", id) },
-    ).apply {
-        this.scanlators = scanlators
-        stats = SChapter.Stats(views = viewCount)
-    }
+    )
 }

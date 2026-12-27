@@ -220,22 +220,13 @@ abstract class MToon :
         manga = { if (fetchDetails) fetchComic(manga.url).toSManga(cdnUrl) else manga },
         chapters = {
             if (fetchChapters) {
-                val team = teamFromExtra(manga) ?: fetchComicOrNull(manga.url)?.team
-                val scanlators = listOfNotNull(team)
+                val scanlators = listOfNotNull(manga.memo["team"]?.stringOrNull)
                 fetchChapterList(manga, scanlators)
             } else {
                 chapters
             }
         },
     )
-
-    private fun teamFromExtra(manga: SManga): String? = manga.extraInfo
-        .firstOrNull { it.label == "Nhóm dịch" }
-        ?.value
-        ?.split(",")
-        ?.firstOrNull()
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
 
     private suspend fun fetchComic(slug: String): ComicDto = fetchComicOrNull(slug) ?: error("Comic not found: $slug")
 
