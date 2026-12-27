@@ -74,7 +74,7 @@ abstract class LxMangaOrg : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
 
         val mangaPath = when {
-            url.pathSegments.size == 1 && url.pathSegments[0].endsWith(".html") -> url.encodedPath
+            url.pathSegments.size == 1 && url.pathSegments[0].endsWith(".html") -> "/${url.pathSegments[0]}"
             url.pathSegments.size == 2 && url.pathSegments[1].endsWith(".html") -> "/${url.pathSegments[0]}.html"
             else -> return null
         }
@@ -99,13 +99,16 @@ abstract class LxMangaOrg : KeiSource() {
         val href = titleElement.absUrl("href")
 
         return SManga(
-            url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+            url = href.toStoredPath(),
             title = titleElement.text(),
             thumbnailUrl = thumbnail?.absUrl("data-src")
                 ?.ifEmpty { thumbnail.absUrl("src") }
                 ?.ifEmpty { null },
         )
     }
+
+    // Keep the decoded path as stored by the old setUrlWithoutDomain (Japanese slugs stay decoded)
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     // ============================== Details ===============================
 
@@ -114,24 +117,13 @@ abstract class LxMangaOrg : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = SMangaUpdate(
-        manga = {
-            if (fetchDetails) {
-                val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
-                parseMangaDetails(document, manga.url)
-            } else {
-                manga
-            }
-        },
-        chapters = {
-            if (fetchChapters) {
-                val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
-                fetchChapterList(document, manga.url)
-            } else {
-                chapters
-            }
-        },
-    )
+    ): SMangaUpdate {
+        val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
+        return SMangaUpdate(
+            manga = parseMangaDetails(document, manga.url),
+            chapters = fetchChapterList(document, manga.url),
+        )
+    }
 
     private fun parseMangaDetails(document: Document, url: String): SManga {
         val metadata = listOf("Danh mục", "Thể loại", "Quốc gia")
@@ -246,7 +238,7 @@ abstract class LxMangaOrg : KeiSource() {
             .map { chapter ->
                 val chapterName = chapter.title
                 SChapter(
-                    url = chapter.link.toHttpUrlOrNull()?.encodedPath ?: chapter.link,
+                    url = chapter.link.toStoredPath(),
                     name = chapterName,
                     number = chapterNumberRegex.find(chapterName)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN,
                 )
