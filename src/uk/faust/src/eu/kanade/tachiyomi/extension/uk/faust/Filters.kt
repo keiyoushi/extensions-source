@@ -72,6 +72,7 @@ internal class OrderBy :
         ),
         Selection(1, true),
     )
+internal class TranslatorsFilter(options: List<Pair<String, String>>) : SelectFilter("Команда перекладу", options)
 internal class CategoriesFilter :
     SelectFilter(
         name = "Тип",

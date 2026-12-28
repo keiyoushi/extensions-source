@@ -49,6 +49,7 @@ class SearchRequestBody(
     var yearTo: String? = null,
     var minChapters: String? = null,
     var maxChapters: String? = null,
+    var teamId: String? = null,
     var genreIds: JsonArray? = null,
     var excludeGenreIds: JsonArray? = null,
     var tagIds: JsonArray? = null,
@@ -236,4 +237,5 @@ class GenreDto(
 class FiltersDto(
     val genres: List<Pair<String, String>>? = emptyList(),
     val tags: List<Pair<String, String>>? = emptyList(),
+    val translators: List<Pair<String, String>>? = emptyList(),
 )

@@ -57,7 +57,7 @@ abstract class Faust :
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeSearchRequest(null, page, query, filters)
 
     // ============================== Search/Utility ===============================
-    private suspend fun makeSearchRequest(sort: String? = null, page: Int, query: String? = null, filters: FilterList? = null): MangasPage {
+    private suspend fun makeSearchRequest(sort: String? = null, page: Int, query: String? = "", filters: FilterList? = null): MangasPage {
         val url = "$apiUrl/titles/search/library"
         val checkYear = Calendar.getInstance().get(Calendar.YEAR) + 1
         val requestBodyData = SearchRequestBody(
@@ -76,6 +76,7 @@ abstract class Faust :
                 is TranslationStatusFilter -> filter.selected?.let { requestBodyData.translationStatus = it }
                 is PublicationStatusFilter -> filter.selected?.let { requestBodyData.publicationStatus = it }
                 is AgeStatusFilter -> filter.selected?.let { requestBodyData.ageBracket = it }
+                is TranslatorsFilter -> filter.selected?.let { requestBodyData.teamId = it }
                 is YearRangeFilter -> {
                     filter.minValue?.let { requestBodyData.yearFrom = checkMinRange(it, 1970, checkYear) }
                     filter.maxValue?.let { requestBodyData.yearTo = checkMaxRange(it, 1970, checkYear) }
@@ -187,32 +188,39 @@ abstract class Faust :
                 tags.parseAs<GenreListPageDto>().items.map { it.name to it.id }
             }
         }
+        val translators = async {
+            client.get("$apiUrl/translationteams/all", Fetch.XHR).use { teams ->
+                teams.parseAs<List<GenreDto>>().map { it.name to it.id }
+            }
+        }
 
         FiltersDto(
             genres = genres.await(),
             tags = tags.await(),
+            translators = translators.await(),
         ).toJsonElement()
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val filters = mutableListOf<Filter<*>>()
         filters.add(OrderBy())
+        filters.add(Filter.Separator())
         data?.parseAs<FiltersDto>()?.let {
             if (it.genres?.isNotEmpty() == true) {
                 val ignoredGenres = ignoreGenres()
                 GenresFilter.options = it.genres
-                filters.add(Filter.Separator())
                 filters.add(GenresFilter(ignoredGenres))
+                filters.add(Filter.Separator())
             }
             if (it.tags?.isNotEmpty() == true) {
                 TagsFilter.options = it.tags
-                filters.add(Filter.Separator())
                 filters.add(TagsFilter())
+                filters.add(Filter.Separator())
             }
+            if (it.translators?.isNotEmpty() == true) filters.add(TranslatorsFilter(listOf("Всі команди" to "") + it.translators))
         }
         filters.addAll(
             listOf(
-                Filter.Separator(),
                 CategoriesFilter(),
                 TranslationStatusFilter(),
                 PublicationStatusFilter(),
