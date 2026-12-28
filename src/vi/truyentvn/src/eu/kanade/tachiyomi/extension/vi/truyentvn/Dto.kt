@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 class SearchAjaxResponseDto(
     private val success: Boolean,
-    private val data: SearchAjaxDataDto? = null,
+    private val data: SearchAjaxDataDto?,
 ) {
     fun series(): List<SearchSeriesDto> {
         if (!success) return emptyList()
@@ -15,7 +15,7 @@ class SearchAjaxResponseDto(
 
 @Serializable
 class SearchAjaxDataDto(
-    private val series: List<SearchSeriesDto>? = null,
+    private val series: List<SearchSeriesDto>?,
 ) {
     fun series(): List<SearchSeriesDto>? = series
 }
@@ -24,7 +24,7 @@ class SearchAjaxDataDto(
 class SearchSeriesDto(
     private val title: String,
     private val url: String,
-    private val thumbnail: String? = null,
+    private val thumbnail: String?,
 ) {
     fun title(): String = title
 
@@ -36,7 +36,7 @@ class SearchSeriesDto(
 @Serializable
 class ChaptersAjaxResponseDto(
     private val success: Boolean,
-    private val data: ChaptersAjaxDataDto? = null,
+    private val data: ChaptersAjaxDataDto?,
 ) {
     fun data(): ChaptersAjaxDataDto? {
         if (!success) return null
@@ -46,8 +46,8 @@ class ChaptersAjaxResponseDto(
 
 @Serializable
 class ChaptersAjaxDataDto(
-    private val html: String? = null,
-    private val pagination: String? = null,
+    private val html: String?,
+    private val pagination: String?,
 ) {
     fun html(): String? = html
 
