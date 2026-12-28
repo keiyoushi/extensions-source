@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "YSK Comics"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
     listOf("ar", "en").forEach {
@@ -18,6 +18,7 @@ keiyoushi {
 
     deeplink {
         host("www.ysk-comics.com")
+        host("ysk-comics.com")
         path("/ar/comic/..*")
         path("/en/comic/..*")
     }
