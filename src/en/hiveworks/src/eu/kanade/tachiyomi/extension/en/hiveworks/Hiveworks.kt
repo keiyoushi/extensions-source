@@ -27,6 +27,7 @@ import org.jsoup.nodes.Element
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -62,7 +63,7 @@ abstract class Hiveworks : KeiSource() {
     // Latest
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val day = LocalDate.now().dayOfWeek.name.lowercase(Locale.US)
+        val day = LocalDate.now().dayOfWeek.name.lowercase()
         return comicBlocksParse(client.get("$baseUrl/home/update-day/$day", Fetch.DOCUMENT))
     }
 
@@ -220,7 +221,7 @@ abstract class Hiveworks : KeiSource() {
             chapter.url = elements[i].attr("href")
             // Date upload isn't available for witchy, unfortunately. As a
             // workaround to ensure notifications work, use system time.
-            chapter.dateUpload = System.currentTimeMillis()
+            chapter.dateUpload = Clock.System.now().toEpochMilliseconds()
             chapters.add(chapter)
         }
         chapters.retainAll { it.url.contains("page-") }
@@ -250,7 +251,7 @@ abstract class Hiveworks : KeiSource() {
                 val urlPath = elements[c].attr("href")
                 chapter.url = requestUrl.resolve("../../$urlPath").toString()
                 // use system time as the date of the chapters are per page and takes to long to pull each one.
-                chapter.dateUpload = System.currentTimeMillis()
+                chapter.dateUpload = Clock.System.now().toEpochMilliseconds()
                 chapters.add(chapter)
             }
         }

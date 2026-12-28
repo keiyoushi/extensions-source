@@ -207,7 +207,7 @@ abstract class Ryukomik : KeiSource() {
     }
 
     private fun parseDate(dateStr: String): Long {
-        val cleanDate = dateStr.trim().lowercase(Locale.ROOT)
+        val cleanDate = dateStr.trim().lowercase()
         return when {
             cleanDate.contains("detik") -> {
                 val num = cleanDate.substringBefore("detik").trim().toIntOrNull() ?: 1
@@ -244,7 +244,7 @@ abstract class Ryukomik : KeiSource() {
         }
     }
 
-    private fun parseStatus(statusStr: String?): SManga.Status = when (statusStr?.trim()?.lowercase(Locale.ROOT)) {
+    private fun parseStatus(statusStr: String?): SManga.Status = when (statusStr?.trim()?.lowercase()) {
         "ongoing", "berjalan" -> SManga.Status.ONGOING
         "completed", "tamat", "complete" -> SManga.Status.COMPLETED
         "hiatus" -> SManga.Status.ON_HIATUS

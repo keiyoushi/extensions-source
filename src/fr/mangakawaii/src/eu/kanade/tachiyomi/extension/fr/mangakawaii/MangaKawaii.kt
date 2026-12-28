@@ -17,7 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.select.Elements
 import java.util.Calendar
-import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class MangaKawaii : KeiSource() {
@@ -123,7 +123,7 @@ abstract class MangaKawaii : KeiSource() {
         genres = document.select("a[href*=genres]").eachText().distinct()
 
         val info = document.select("details p")
-        status = when (info.firstOrNull()?.text()?.substringAfterLast("·")?.trim()?.lowercase(Locale.ROOT)) {
+        status = when (info.firstOrNull()?.text()?.substringAfterLast("·")?.trim()?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
@@ -171,8 +171,8 @@ abstract class MangaKawaii : KeiSource() {
     }
 
     private fun parseRelativeDate(text: String): Long {
-        val clean = text.trim().lowercase(Locale.ROOT)
-        if ("instant" in clean) return System.currentTimeMillis()
+        val clean = text.trim().lowercase()
+        if ("instant" in clean) return Clock.System.now().toEpochMilliseconds()
         val match = RELATIVE_DATE_REGEX.find(clean) ?: return 0L
         val value = match.groupValues[1].toIntOrNull() ?: return 0L
         return Calendar.getInstance().apply {

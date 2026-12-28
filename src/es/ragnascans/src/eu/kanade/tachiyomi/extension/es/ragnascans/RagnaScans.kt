@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.ragnascans
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -29,6 +28,7 @@ import org.jsoup.nodes.Document
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class RagnaScans : KeiSource() {
@@ -185,8 +185,8 @@ abstract class RagnaScans : KeiSource() {
 
             if (dataVerify.isNotEmpty()) {
                 try {
-                    val decodedBytes = Base64.decode(dataVerify, Base64.DEFAULT)
-                    val reversedUrl = String(decodedBytes).reversed()
+                    val decodedBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataVerify)
+                    val reversedUrl = decodedBytes.decodeToString().reversed()
                     val imageUrl = when {
                         reversedUrl.startsWith("http") -> reversedUrl
                         reversedUrl.startsWith("//") -> "https:$reversedUrl"

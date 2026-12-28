@@ -15,10 +15,10 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayOutputStream
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -95,11 +95,10 @@ abstract class ManhuaBug : MadaraNoAjax() {
             canvas.drawBitmap(scrambledImg, srcRect, destRect, null)
         }
 
-        val output = ByteArrayOutputStream()
-        descrambledImg.compress(Bitmap.CompressFormat.JPEG, 90, output)
+        val output = Buffer()
+        descrambledImg.compress(Bitmap.CompressFormat.JPEG, 90, output.outputStream())
 
-        val image = output.toByteArray()
-        val body = image.toResponseBody("image/jpeg".toMediaType())
+        val body = output.asResponseBody("image/jpeg".toMediaType(), output.size)
 
         return response.newBuilder()
             .body(body)

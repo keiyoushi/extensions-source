@@ -132,7 +132,7 @@ abstract class LeerMangaEsp : KeiSource() {
     }
 
     private fun parseStatus(status: String?): SManga.Status {
-        val normalized = status?.lowercase(Locale.ROOT) ?: return SManga.Status.UNKNOWN
+        val normalized = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
             "en curso" in normalized -> SManga.Status.ONGOING
             "finalizado" in normalized || "completo" in normalized -> SManga.Status.COMPLETED

@@ -175,8 +175,8 @@ abstract class MangaShi : KeiSource() {
         genres = (listOfNotNull(typeText) + genreLinks + tagLinks)
             .filter(String::isNotEmpty)
             .distinct()
-            .map { it.removePrefix("#").lowercase(Locale.ROOT) }
-        originalLanguage = typeText?.lowercase(Locale.ROOT)?.let {
+            .map { it.removePrefix("#").lowercase() }
+        originalLanguage = typeText?.lowercase()?.let {
             when {
                 "манга" in it -> "ja"
                 "манхва" in it -> "ko"

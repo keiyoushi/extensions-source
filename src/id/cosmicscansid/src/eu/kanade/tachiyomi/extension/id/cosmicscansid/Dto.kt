@@ -7,7 +7,6 @@ import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -84,7 +83,7 @@ class MangaDetailDto(
     )
 }
 
-private fun String?.toStatus(): SManga.Status = when (this?.lowercase(Locale.ROOT)) {
+private fun String?.toStatus(): SManga.Status = when (this?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING
     "completed", "complete" -> SManga.Status.COMPLETED
     "hiatus", "on hiatus", "on-hold", "on hold" -> SManga.Status.ON_HIATUS

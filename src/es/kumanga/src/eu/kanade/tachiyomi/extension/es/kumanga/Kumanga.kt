@@ -29,7 +29,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -127,17 +126,22 @@ abstract class Kumanga : KeiSource() {
     private fun Document.infoValue(title: String) = selectFirst(".media-info-list__item:has(.media-info-list__title:contains($title)) .media-info-list__value")?.text()
 
     private fun parseChapters(document: Document, mangaId: Int): List<SChapter> {
-        val listed = document.select("a[href*=/capitulo/]:has(strong)").map { element ->
+        val listed = document.select("a.media-chapter__elink[href*=/capitulo/], a[href*=/capitulo/]:has(strong)").map { element ->
             val url = element.absUrl("href")
             SChapter(
                 url = url.toHttpUrl().encodedPath,
-                name = listOfNotNull(element.selectFirst("strong")!!.text(), element.selectFirst("strong + span")?.textOrNull())
+                name = listOfNotNull(
+                    element.selectFirst("strong, b")?.textOrNull() ?: element.selectFirst(".media-chapter__name")?.textOrNull() ?: element.text(),
+                    element.selectFirst("strong + span, b + span")?.textOrNull(),
+                )
                     .joinToString(": "),
                 number = url.toHttpUrl().pathSegments.last().toDoubleOrNull() ?: Double.NaN,
             )
         }
-        val others = document.selectFirst("script:containsData(\"NumCap\")")?.data()
-            ?.let { OTHER_CHAPTERS_REGEX.find(it)!!.value.parseAs<List<OtherChapterDto>>() }
+        val others = document.select("script").asSequence()
+            .mapNotNull { OTHER_CHAPTERS_REGEX.find(it.data())?.value }
+            .firstOrNull()
+            ?.let { it.parseAs<List<OtherChapterDto>>() }
             .orEmpty()
             .map { it.toSChapter(mangaId) }
         val chapters = listed + others
@@ -181,7 +185,7 @@ abstract class Kumanga : KeiSource() {
                     if (path.endsWith(".js") && (host == siteDomain || host.endsWith(".$siteDomain") || "alpinejs" in path)) {
                         proxyRequest(request, client)
                     } else {
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
                 poll {
@@ -218,6 +222,6 @@ abstract class Kumanga : KeiSource() {
 
     companion object {
         private val HEX_REGEX = Regex("(?:[0-9A-Fa-f]{2})+")
-        private val OTHER_CHAPTERS_REGEX = Regex("""\[\{[^}]*"NumCap":.*?\}\]""")
+        private val OTHER_CHAPTERS_REGEX = Regex("""\[\s*\{[^}]*"(?:NumCap|kxN)"\s*:[\s\S]*?\}\s*\]""")
     }
 }

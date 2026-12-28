@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.alphamanga
 
-import android.util.Base64
 import android.webkit.CookieManager
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -32,6 +31,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class AlphaManga :
@@ -151,13 +151,13 @@ abstract class AlphaManga :
 
         // "first", "last" and "" stand for the viewer's own pages, which have no key
         return pages.filter { it.startsWith("http") }.mapIndexed { index, url ->
-            val keyEncoded = Base64.encodeToString(keys[index], Base64.NO_WRAP)
+            val keyEncoded = Base64.encode(keys[index])
             Page(index, imageUrl = "$url#key=$keyEncoded")
         }
     }
 
     private fun String.extractKeys(): List<ByteArray> {
-        val raw = Base64.decode(substringAfter("base64,"), Base64.DEFAULT)
+        val raw = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(substringAfter("base64,"))
 
         val keys = mutableListOf<ByteArray>()
         var pos = 33 // right after the PNG signature + IHDR chunk

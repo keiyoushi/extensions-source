@@ -23,7 +23,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 
 /**
  * Sites running the `child-origines` WordPress theme, a Madara child theme whose listing,
@@ -184,7 +183,7 @@ abstract class Origines : KeiSource() {
 
     private fun SManga.parseDetails(document: Document) {
         val infos = document.select("div.ori-sr-infos dt").associate { dt ->
-            dt.text().lowercase(Locale.FRENCH) to dt.nextElementSibling()?.text().orEmpty()
+            dt.text().lowercase() to dt.nextElementSibling()?.text().orEmpty()
         }
 
         title = document.selectFirst("h1.ori-sr-title")!!.text()
@@ -196,7 +195,7 @@ abstract class Origines : KeiSource() {
         genres = document.select("div.ori-sr-genres a.ori-sr-genre").eachText()
             .plus(infos["type"].orEmpty())
             .filter(String::isNotBlank)
-        status = when (infos["statut"]?.lowercase(Locale.FRENCH)) {
+        status = when (infos["statut"]?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED
             "en pause" -> SManga.Status.ON_HIATUS
@@ -246,7 +245,7 @@ abstract class Origines : KeiSource() {
     }
 
     private fun monthNumber(month: String): Int? {
-        val name = month.lowercase(Locale.FRENCH)
+        val name = month.lowercase()
 
         return when {
             name.startsWith("jan") -> 1

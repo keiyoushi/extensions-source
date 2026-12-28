@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.extension.vi.sinhsieusao
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -14,7 +16,7 @@ import kotlin.time.Instant
 @Serializable
 class WorksResponse(
     val meta: WorksMeta,
-    val items: List<WorkDto>? = null,
+    val items: List<WorkDto>?,
 )
 
 @Serializable
@@ -24,7 +26,7 @@ class WorksMeta(
 
 @Serializable
 class TopWorksResponse(
-    val items: List<WorkDto>? = null,
+    val items: List<WorkDto>?,
 )
 
 @Serializable
@@ -38,27 +40,48 @@ class WorkDto(
     val id: Int,
     val kind: String,
     private val name: String,
-    @SerialName("author_name") private val authorName: String? = null,
-    private val description: String? = null,
-    @SerialName("cover_url") private val coverUrl: String? = null,
-    private val status: String? = null,
-    private val tags: List<WorkTagDto>? = null,
-    private val metadata: MetadataDto? = null,
-    @SerialName("workable_id") val workableId: Int? = null,
+    @SerialName("author_name") private val authorName: String?,
+    private val description: String?,
+    @SerialName("cover_url") private val coverUrl: String?,
+    @SerialName("horizontal_cover_url") private val horizontalCoverUrl: String?,
+    private val names: List<WorkNameDto>?,
+    private val status: String?,
+    private val tags: List<WorkTagDto>?,
+    private val metadata: MetadataDto?,
+    @SerialName("views_count") private val viewsCount: Long?,
+    @SerialName("workable_type") private val workableType: String?,
+    @SerialName("workable_id") val workableId: Int?,
 ) {
-    fun toSManga(): SManga = SManga.create().apply {
-        url = id.toString()
-        title = name
-        author = authorName
-        description = this@WorkDto.description
-        thumbnailUrl = this@WorkDto.coverUrl
-        genres = tags?.map { it.name }.orEmpty()
-        status = when {
-            this@WorkDto.status == "completed" -> SManga.Status.COMPLETED
+    fun toSManga(): SManga {
+        val genres = tags?.map { it.name }.orEmpty()
+        val status = when {
+            this.status == "completed" -> SManga.Status.COMPLETED
             metadata?.chaptersCount != null || metadata?.photosCount != null -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN
         }
-        memo = toMemo()
+        return SManga(
+            url = id.toString(),
+            title = name,
+            altTitles = names.orEmpty()
+                .map { it.name.trim() }
+                .filter { it.isNotEmpty() && !it.equals(name.trim(), ignoreCase = true) }
+                .distinct(),
+            thumbnailUrl = coverUrl,
+            banner = horizontalCoverUrl?.takeIf { it.isNotBlank() },
+            author = authorName,
+            status = status,
+            originalLanguage = comicTypeLanguage(workableType) ?: genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = SManga.ContentRating.Adults,
+            description = MarkdownDescription.Builder()
+                .description(description)
+                .build(),
+            genres = genres,
+            stats = SManga.Stats(views = viewsCount),
+            extraInfo = listOfNotNull(
+                metadata?.chaptersCount?.let { SManga.ExtraInfo("Số chương", it.toString()) },
+            ),
+            memo = toMemo(),
+        )
     }
 
     fun toMemo(): JsonObject = buildJsonObject {
@@ -70,8 +93,14 @@ class WorkDto(
 
 @Serializable
 class MetadataDto(
-    @SerialName("chapters_count") val chaptersCount: Int? = null,
-    @SerialName("photos_count") val photosCount: Int? = null,
+    @SerialName("chapters_count") val chaptersCount: Int?,
+    @SerialName("photos_count") val photosCount: Int?,
+)
+
+@Serializable
+class WorkNameDto(
+    val name: String,
+    val primary: Boolean?,
 )
 
 @Serializable
@@ -87,7 +116,7 @@ class TagDto(
 
 @Serializable
 class MangaDto(
-    private val chapters: List<ChapterDto>? = null,
+    private val chapters: List<ChapterDto>?,
 ) {
     fun toSChapters(workId: Int): List<SChapter> = chapters.orEmpty()
         .filter { it.processingStatus == null || it.processingStatus == "processed" }
@@ -98,29 +127,28 @@ class MangaDto(
 @Serializable
 class ChapterDto(
     val id: Int,
-    private val name: String? = null,
+    private val name: String?,
     val number: String,
     val order: Int,
-    @SerialName("created_at") private val createdAt: String? = null,
-    @SerialName("processing_status") val processingStatus: String? = null,
+    @SerialName("created_at") private val createdAt: String?,
+    @SerialName("processing_status") val processingStatus: String?,
+    @SerialName("views_count") private val viewsCount: Long?,
 ) {
     private val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Chapter $number"
 
-    fun toSChapter(workId: Int) = SChapter.create().apply {
-        url = "/works/$workId/chapters/$id"
-        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
-        this.name = displayName
-        dateUpload = Instant.tryParse(createdAt)
-        memo = buildJsonObject {
-            put("chapterId", id)
-        }
-    }
+    fun toSChapter(workId: Int) = SChapter(
+        url = "/works/$workId/chapters/$id",
+        name = displayName,
+        number = number.toDoubleOrNull() ?: Double.NaN,
+        dateUpload = Instant.tryParse(createdAt),
+        stats = SChapter.Stats(views = viewsCount),
+    )
 }
 
 @Serializable
 class ChapterDetailDto(
-    private val pages: List<PageDto>? = null,
+    private val pages: List<PageDto>?,
 ) {
     fun toPages(): List<Page> = pages.orEmpty()
         .sortedBy { it.order }
@@ -136,7 +164,7 @@ class PageDto(
 @Serializable
 class TagsResponse(
     val meta: TagsMeta,
-    val items: List<TagDto>? = null,
+    val items: List<TagDto>?,
 )
 
 @Serializable
@@ -146,7 +174,7 @@ class TagsMeta(
 
 @Serializable
 class AlbumMeta(
-    val photos: AlbumPhotosMeta? = null,
+    val photos: AlbumPhotosMeta?,
 )
 
 @Serializable
@@ -160,24 +188,24 @@ class AlbumPhotosMeta(
 @Serializable
 class AlbumResponse(
     private val id: Int,
-    @SerialName("created_at") private val createdAt: String? = null,
-    @SerialName("updated_at") private val updatedAt: String? = null,
-    private val meta: AlbumMeta? = null,
-    private val photos: List<PhotoDto>? = null,
+    @SerialName("created_at") private val createdAt: String?,
+    @SerialName("updated_at") private val updatedAt: String?,
+    private val meta: AlbumMeta?,
+    private val photos: List<PhotoDto>?,
 ) {
     val photosTotal: Int get() = meta?.photos?.total ?: photos?.size ?: 0
 
     val photosList: List<PhotoDto> get() = photos.orEmpty()
 
-    fun toSChapter(workId: Int) = SChapter.create().apply {
-        url = "/works/$workId"
-        name = "Oneshot"
-        chapterNumber = 1f
-        dateUpload = Instant.tryParse(updatedAt) ?: Instant.tryParse(createdAt)
+    fun toSChapter(workId: Int) = SChapter(
+        url = "/works/$workId",
+        name = "Oneshot",
+        number = 1.0,
+        dateUpload = Instant.tryParse(updatedAt).takeIf { it != 0L } ?: Instant.tryParse(createdAt),
         memo = buildJsonObject {
             put("albumId", id)
-        }
-    }
+        },
+    )
 }
 
 @Serializable

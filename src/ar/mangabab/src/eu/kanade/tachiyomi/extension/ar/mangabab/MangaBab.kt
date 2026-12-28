@@ -17,6 +17,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.time.Clock
 
 @Source
 abstract class MangaBab : KeiSource() {
@@ -163,6 +164,6 @@ abstract class MangaBab : KeiSource() {
             "mo" -> 30L * 24 * 3_600_000L
             else -> 365L * 24 * 3_600_000L
         }
-        return System.currentTimeMillis() - value * multiplier
+        return Clock.System.now().toEpochMilliseconds() - value * multiplier
     }
 }

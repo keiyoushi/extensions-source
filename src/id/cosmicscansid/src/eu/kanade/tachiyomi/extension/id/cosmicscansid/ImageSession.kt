@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.id.cosmicscansid
 
-import android.util.Base64
 import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
@@ -15,6 +14,7 @@ import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 internal class ImageSession(
@@ -120,6 +120,6 @@ internal class ImageSessionKeys {
 
 private fun BigInteger.toFixed(): ByteArray = toByteArray().takeLast(32).toByteArray().let { ByteArray(32 - it.size) + it }
 
-private fun ByteArray.base64Url(): String = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+private fun ByteArray.base64Url(): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(this)
 
-private fun String.decodeBase64Url(): ByteArray = Base64.decode(this, Base64.URL_SAFE)
+private fun String.decodeBase64Url(): ByteArray = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)

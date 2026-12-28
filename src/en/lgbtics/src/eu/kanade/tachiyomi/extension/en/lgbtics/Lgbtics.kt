@@ -17,7 +17,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
-import java.util.Locale
 
 private val countSuffixRegex = Regex("""\s*\(\d+\)$""")
 
@@ -55,7 +54,7 @@ abstract class Lgbtics : MadaraNoAjax() {
             val name = a.textOrNull()?.replace(countSuffixRegex, "") ?: return@mapNotNull null
             if (slug.isEmpty()) return@mapNotNull null
             TagDto(name, slug)
-        }.distinctBy(TagDto::slug).sortedBy { it.name.lowercase(Locale.US) }
+        }.distinctBy(TagDto::slug).sortedBy { it.name.lowercase() }
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {

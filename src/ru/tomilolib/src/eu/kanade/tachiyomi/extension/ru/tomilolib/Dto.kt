@@ -5,6 +5,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -100,7 +101,7 @@ private fun parseStatus(status: String?): SManga.Status = when (status) {
 
 private fun isLockedNow(freeAt: String?): Boolean {
     val ts = Instant.tryParse(freeAt)
-    return ts == 0L || ts > System.currentTimeMillis()
+    return ts == 0L || ts > Clock.System.now().toEpochMilliseconds()
 }
 
 // "/uploads/..." objects are not publicly accessible on the S3 CDN (403),

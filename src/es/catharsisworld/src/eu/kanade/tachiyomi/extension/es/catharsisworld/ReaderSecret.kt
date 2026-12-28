@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.catharsisworld
 
-import android.util.Base64
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.multisrc.catharsis.READER_CHANGED
 import eu.kanade.tachiyomi.multisrc.catharsis.ReaderSigner
@@ -14,13 +13,14 @@ import keiyoushi.utils.toJsonString
 import kotlinx.serialization.Serializable
 import org.jsoup.nodes.Document
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 // The chapter loader's field name, cut from the signer's secret
 internal val ReaderSigner.loaderField get() = "_" + secret.substring(0, 7)
 
 // base64url of a 12-byte IV and the AES-GCM ciphertext
 internal fun ReaderSigner.decryptLoader(blob: String): String {
-    val bytes = Base64.decode(blob, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    val bytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(blob)
     val key = "$secret:h".sha256()
     return bytes.copyOfRange(IV_SIZE, bytes.size).aesDecrypt(aesGcm(key, bytes.copyOf(IV_SIZE))).decodeToString()
 }

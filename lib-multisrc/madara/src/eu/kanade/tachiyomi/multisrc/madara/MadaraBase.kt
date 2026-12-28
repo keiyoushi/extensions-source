@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.madara
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.lib.i18n.Intl
@@ -43,7 +42,6 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -54,6 +52,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.io.encoding.Base64
 
 abstract class MadaraBase : KeiSource() {
 
@@ -447,7 +446,7 @@ abstract class MadaraBase : KeiSource() {
         val rendered = try {
             runWebView<String> {
                 interceptRequest { request ->
-                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                 }
                 var lastCount = 0
                 poll {
@@ -522,7 +521,9 @@ abstract class MadaraBase : KeiSource() {
             return pages
         }
         val script = protector.attr("src").takeIf { it.startsWith("data:text/javascript;base64,") }
-            ?.substringAfter(',')?.let { Base64.decode(it, Base64.DEFAULT).decodeToString() } ?: protector.html()
+            ?.substringAfter(',')
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
+            ?: protector.html()
         val password = script.substringAfter("wpmangaprotectornonce='").substringBefore("';")
         val encrypted = script.substringAfter("chapter_data='").substringBefore("';").replace("\\/", "/")
         val objectData = encrypted.parseAs<ChapterProtectorData>()
@@ -534,7 +535,7 @@ abstract class MadaraBase : KeiSource() {
 
     private fun decryptChapterData(data: ChapterProtectorData, password: String): String {
         val (key, iv) = evpBytesToKey(password.encodeToByteArray(), data.salt.decodeHex())
-        return Base64.decode(data.ciphertext, Base64.DEFAULT).aesDecrypt(aesCbc(key, iv)).decodeToString()
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.ciphertext).aesDecrypt(aesCbc(key, iv)).decodeToString()
     }
 
     override fun getImageRequest(page: Page) = super.getImageRequest(page).newBuilder().header("Referer", page.url).build()
@@ -690,7 +691,7 @@ abstract class MadaraBase : KeiSource() {
             }
         }
 
-        val normalized = value.lowercase(Locale.ROOT)
+        val normalized = value.lowercase()
         val today = LocalDate.now(ZoneOffset.UTC)
         if (arrayOf("today", "hoje", "hoy").any(normalized::startsWith)) {
             return today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()

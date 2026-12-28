@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.allanime
 
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesEncrypt
 import keiyoushi.utils.aesGcm
@@ -9,6 +8,7 @@ import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
@@ -40,11 +40,11 @@ fun signQuery(query: String): String {
 
     val encrypted = signature.encodeToByteArray().aesEncrypt(aesGcm(laneKey, iv, encrypt = true))
 
-    return Base64.encodeToString(byteArrayOf(VERSION) + iv + encrypted, Base64.NO_WRAP)
+    return Base64.encode(byteArrayOf(VERSION) + iv + encrypted)
 }
 
 fun decryptData(payload: String): String {
-    val bytes = Base64.decode(payload, Base64.DEFAULT)
+    val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload)
     val iv = bytes.copyOfRange(1, 1 + IV_SIZE)
 
     return bytes.copyOfRange(1 + IV_SIZE, bytes.size).aesDecrypt(aesGcm(laneKey, iv)).decodeToString()

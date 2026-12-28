@@ -31,6 +31,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 @Source
@@ -182,7 +183,7 @@ abstract class MangaNo :
         .build()
 
     private suspend fun getToken(): String = tokenMutex.withLock {
-        if (System.currentTimeMillis() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)!!
+        if (Clock.System.now().toEpochMilliseconds() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)!!
 
         val tokens = preferences.getString(REFRESH, null)?.let { refresh(it) }
             ?: login()
@@ -191,7 +192,7 @@ abstract class MangaNo :
         preferences.edit().apply {
             putString(TOKEN, tokens.idToken)
             putString(REFRESH, tokens.refreshToken)
-            putLong(EXPIRES, System.currentTimeMillis() + 1.hours.inWholeMilliseconds)
+            putLong(EXPIRES, Clock.System.now().toEpochMilliseconds() + 1.hours.inWholeMilliseconds)
             apply()
         }
         tokens.idToken

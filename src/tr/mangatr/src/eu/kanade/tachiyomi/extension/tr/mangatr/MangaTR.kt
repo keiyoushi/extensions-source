@@ -38,8 +38,8 @@ import org.jsoup.nodes.Element
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import java.util.UUID
 import kotlin.time.Clock
+import kotlin.uuid.Uuid
 
 @Source
 abstract class MangaTR : KeiSource() {
@@ -101,7 +101,7 @@ abstract class MangaTR : KeiSource() {
     private suspend fun getMangaList(page: Int, url: String) = getMangaList(page, url.toHttpUrl())
 
     private fun Document.mangaCards(card: String, badge: String, title: String, cover: String): List<SManga> = select(card)
-        .filterNot { it.selectFirst(badge)?.text()?.lowercase(Locale.ROOT)?.isExcludedType() == true }
+        .filterNot { it.selectFirst(badge)?.text()?.lowercase()?.isExcludedType() == true }
         .mapNotNull { element ->
             // Skips the nameless placeholder series ("manga-.html") the site keeps for misfiled uploads
             val link = element.selectFirst(title)?.takeIf { it.text().isNotBlank() } ?: return@mapNotNull null
@@ -156,7 +156,7 @@ abstract class MangaTR : KeiSource() {
     }
 
     private fun Document.mangaDetails(url: String): SManga {
-        val statusText = infoRow("Durum")?.lowercase(Locale.ROOT)
+        val statusText = infoRow("Durum")?.lowercase()
         val translationStatus = infoRow("Çeviri")
         val genres = select(".bento-hero-genres a").map { it.text() }
         val votes = selectFirst(".js-vote-count-text")?.text()?.parseCount()
@@ -279,7 +279,7 @@ abstract class MangaTR : KeiSource() {
 
     /** Runs [script] as the site's reader does: on a hidden element's shadow root. It measures a layout. */
     private suspend fun measure(script: String): String {
-        val bridge = "b" + UUID.randomUUID().toString().replace("-", "")
+        val bridge = "b" + Uuid.random().toHexString()
         return runWebView {
             userAgent = headers["User-Agent"]!!
             webMessageBridge(bridge, setOf(baseUrl)) { resolve(it) }

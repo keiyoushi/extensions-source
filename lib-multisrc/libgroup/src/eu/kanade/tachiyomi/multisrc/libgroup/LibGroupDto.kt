@@ -18,6 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 object SiteIdsSerializer : JsonTransformingSerializer<List<Int>>(ListSerializer(Int.serializer())) {
@@ -348,7 +349,7 @@ class AuthToken(
     fun isValid(): Boolean = auth != null && token != null
 
     fun isExpired(): Boolean {
-        val currentTime = System.currentTimeMillis()
+        val currentTime = Clock.System.now().toEpochMilliseconds()
         val expiresIn = token!!.timestamp + (token.expiresIn * 1000)
         return expiresIn < currentTime
     }

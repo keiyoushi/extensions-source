@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "XoManga"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -16,5 +16,8 @@ keiyoushi {
 
     deeplink {
         path("/details")
+        path("/details.html")
+        path("/reader")
+        path("/reader.html")
     }
 }

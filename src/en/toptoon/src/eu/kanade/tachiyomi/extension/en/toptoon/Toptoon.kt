@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.toptoon
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
@@ -36,6 +35,7 @@ import okhttp3.Response
 import java.io.IOException
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 @Source
@@ -208,10 +208,10 @@ abstract class Toptoon :
 
     // As the site's reader
     private fun viewerApiKey(timestamp: Long, deviceId: String, episodeId: String): String {
-        val salt = deviceId.replace("-", timestamp.toString()).sha256().toHexString().toByteArray()
+        val salt = deviceId.replace("-", timestamp.toString()).sha256().toHexString().encodeToByteArray()
         val spec = PBEKeySpec("$deviceId|$timestamp|$episodeId".toCharArray(), salt, API_KEY_ITERATIONS, salt.size * 8)
         val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512").generateSecret(spec).encoded
-        return Base64.encodeToString(key, Base64.NO_WRAP)
+        return Base64.encode(key)
     }
 }
 

@@ -114,7 +114,7 @@ abstract class SpoilerPlus : KeiSource() {
         .select("loc")
         .map { loc ->
             val segment = loc.text().toHttpUrl().encodedPathSegments[1]
-            URLDecoder.decode(segment, "UTF-8") to segment
+            URLDecoder.decode(segment, Charsets.UTF_8.name()) to segment
         }
 
     override fun getFilterList(data: JsonElement?): FilterList {

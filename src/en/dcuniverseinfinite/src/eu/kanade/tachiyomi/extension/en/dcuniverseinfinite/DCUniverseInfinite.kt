@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.dcuniverseinfinite
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -41,6 +40,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.Year
 import java.time.format.DateTimeFormatter
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class DCUniverseInfinite : KeiSource() {
@@ -425,7 +425,7 @@ abstract class DCUniverseInfinite : KeiSource() {
 
     private fun JsonObject.slug(): String = this[MEMO_SLUG]?.stringOrNull ?: "comic"
 
-    private fun decodeJwtPayload(jwt: String): String = String(Base64.decode(jwt.split(".")[1], Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+    private fun decodeJwtPayload(jwt: String): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(jwt.split(".")[1]).decodeToString()
 
     companion object {
         private const val CONSUMER_KEY = "DA59dtVXYLxajktV"

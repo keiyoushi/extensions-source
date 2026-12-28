@@ -31,6 +31,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.text.Normalizer
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 abstract class Oyst : KeiSource() {
@@ -161,7 +162,12 @@ abstract class Oyst : KeiSource() {
         val chapterUrl = page.url.substringBefore('#')
         val (chapterId, ttl) = page.url.substringAfter('#').split(',')
         val code = codesLock.withLock {
-            val batch = pageCodes?.takeIf { it.chapterId == chapterId && it.expiresAt > System.currentTimeMillis() && page.index in it.codes }
+            val batch = pageCodes
+                ?.takeIf {
+                    it.chapterId == chapterId &&
+                        it.expiresAt > Clock.System.now().toEpochMilliseconds() &&
+                        page.index in it.codes
+                }
                 ?: fetchPageCodes(chapterUrl, chapterId, page.index, ttl.toInt()).also { pageCodes = it }
             batch.codes.remove(page.index)
         } ?: throw Exception("Page introuvable")
@@ -169,7 +175,7 @@ abstract class Oyst : KeiSource() {
     }
 
     private suspend fun fetchPageCodes(chapterUrl: String, chapterId: String, firstPage: Int, ttl: Int, token: String? = null): PageCodes {
-        val fetchedAt = System.currentTimeMillis()
+        val fetchedAt = Clock.System.now().toEpochMilliseconds()
         val url = readerUrl("c" to chapterId, "f" to firstPage.toString(), "t" to token)
         val response = client.get(url, readerHeaders, Fetch.XHR.from(chapterUrl), ensureSuccess = false)
         if (response.code == 429) {
@@ -208,7 +214,7 @@ abstract class Oyst : KeiSource() {
      */
     private fun passAnubis(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val requestedAt = System.currentTimeMillis()
+        val requestedAt = Clock.System.now().toEpochMilliseconds()
         val response = chain.proceed(request)
         val checkUrl = response.request.url
         if (!checkUrl.isAnubis()) return response
@@ -224,7 +230,7 @@ abstract class Oyst : KeiSource() {
                     onPageStarted { url -> if (url.toHttpUrlOrNull()?.isAnubis() == false) resolve(Unit) }
                     loadUrl(checkUrl.toString())
                 }
-                anubisPassedAt = System.currentTimeMillis()
+                anubisPassedAt = Clock.System.now().toEpochMilliseconds()
             }
         }
         return chain.proceed(request)

@@ -23,6 +23,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readLongBigEndian
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -35,7 +36,6 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
-import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.minutes
@@ -287,10 +287,10 @@ abstract class DoroToons :
 
     private fun solve(challenge: String, bits: Int): Int {
         val digest = MessageDigest.getInstance("SHA-256")
-        val prefix = "$challenge:".toByteArray()
+        val prefix = "$challenge:".encodeToByteArray()
         return (0..Int.MAX_VALUE).first { nonce ->
             digest.update(prefix)
-            ByteBuffer.wrap(digest.digest(nonce.toString().toByteArray())).long.countLeadingZeroBits() >= bits
+            digest.digest(nonce.toString().encodeToByteArray()).readLongBigEndian(0).countLeadingZeroBits() >= bits
         }
     }
 

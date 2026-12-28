@@ -14,6 +14,7 @@ import keiyoushi.utils.md5
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.Response
+import kotlin.time.Clock
 
 @Source
 abstract class Iqiyi : KeiSource() {
@@ -81,7 +82,7 @@ abstract class Iqiyi : KeiSource() {
             .encodedPath(path)
             .apply { params.forEach { (key, value) -> addQueryParameter(key, value) } }
             .addQueryParameter("qiyiId", qiyiId)
-            .addQueryParameter("timeStamp", System.currentTimeMillis().toString())
+            .addQueryParameter("timeStamp", Clock.System.now().toEpochMilliseconds().toString())
             .addQueryParameter("srcPlatform", "15")
             .addQueryParameter("appVer", "3.0.0")
             .addQueryParameter("agentVersion", "h5")

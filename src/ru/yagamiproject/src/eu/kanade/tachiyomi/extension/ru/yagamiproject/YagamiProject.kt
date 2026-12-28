@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
+import kotlin.time.Clock
 
 @Source
 abstract class YagamiProject : KeiSource() {
@@ -143,8 +144,8 @@ abstract class YagamiProject : KeiSource() {
     }
 
     private fun parseDate(date: String): Long = when (date) {
-        "Сегодня" -> System.currentTimeMillis()
-        "Вчера" -> System.currentTimeMillis() - 24 * 60 * 60 * 1000
+        "Сегодня" -> Clock.System.now().toEpochMilliseconds()
+        "Вчера" -> Clock.System.now().toEpochMilliseconds() - 24 * 60 * 60 * 1000
         else -> dateFormat.tryParseDate(date)
     }
 

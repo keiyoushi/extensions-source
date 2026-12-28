@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.tencentcomics
 
-import android.util.Base64
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -24,6 +23,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class TencentComics : KeiSource() {
@@ -106,7 +106,7 @@ abstract class TencentComics : KeiSource() {
         val raw = html.substringAfterLast("var DATA =").substringBefore("PRELOAD_NUM").trim().replace(dataRegex, "")
         val decodePrefix = "$browserStubs var raw = \"$raw\"; var nonce = $nonce"
         val full = QuickJs.create().use { it.evaluate(decodePrefix + jsDecodeFunction).toString() }
-        val chapterData = String(Base64.decode(full, Base64.DEFAULT)).parseAs<ChapterData>()
+        val chapterData = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(full).decodeToString().parseAs<ChapterData>()
 
         return chapterData.toPageList()
     }

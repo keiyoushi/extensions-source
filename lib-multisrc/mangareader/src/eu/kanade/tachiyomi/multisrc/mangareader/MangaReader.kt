@@ -22,7 +22,6 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
-import java.net.URLEncoder
 
 @Serializable
 class AjaxResponse(
@@ -228,11 +227,10 @@ abstract class MangaReader : KeiSource() {
 
         val ajaxHeaders = headersBuilder()
             .add("Accept", "application/json, text/javascript, */*; q=0.01")
-            .set("Referer", URLEncoder.encode(baseUrl + chapter.url.substringBeforeLast("#"), "utf-8"))
             .add("X-Requested-With", "XMLHttpRequest")
             .build()
 
-        val response = client.get(getAjaxUrl(chapterId), ajaxHeaders, Fetch.XHR)
+        val response = client.get(getAjaxUrl(chapterId), ajaxHeaders, Fetch.XHR.from(getChapterUrl(chapter)))
         val document = response.parseHtmlProperty()
 
         return document.select(pageListParseSelector()).mapIndexed { index, element ->

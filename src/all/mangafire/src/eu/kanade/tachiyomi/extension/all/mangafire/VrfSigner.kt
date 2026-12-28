@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.mangafire
 
 import android.os.SystemClock
-import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -19,6 +18,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.minutes
 
 class VrfSigner(private val client: () -> OkHttpClient) {
@@ -63,7 +63,7 @@ class VrfSigner(private val client: () -> OkHttpClient) {
         val period = ((SystemClock.elapsedRealtime() + serverTimeOffset) / 10.minutes.inWholeMilliseconds).toString(36)
         val target = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
         val mac = "$period\n$target".hmacSha256(keys.sign.decodeHex())
-        val vrf = "${keys.prefix}.$period." + Base64.encodeToString(mac, Base64.URL_SAFE or Base64.NO_WRAP).take(16)
+        val vrf = "${keys.prefix}.$period." + Base64.UrlSafe.encode(mac).take(16)
         return request.newBuilder()
             .url(url.newBuilder().addQueryParameter("vrf", vrf).build())
             .build()

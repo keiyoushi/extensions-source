@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.th.readtoon
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -28,6 +27,7 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.security.SecureRandom
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 @Source
@@ -122,7 +122,7 @@ abstract class ReadToon : KeiSource() {
         val salt = ByteArray(8).also { SecureRandom().nextBytes(it) }
         val (key, iv) = evpBytesToKey(passphrase.encodeToByteArray(), salt)
         val encrypted = encodeToByteArray().aesEncrypt(aesCbc(key, iv, encrypt = true))
-        return Base64.encodeToString(SALTED + salt + encrypted, Base64.NO_WRAP)
+        return Base64.encode(SALTED + salt + encrypted)
     }
 
     companion object {

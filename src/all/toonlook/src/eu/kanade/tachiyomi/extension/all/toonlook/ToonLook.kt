@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.toonlook
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -29,6 +28,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class ToonLook : KeiSource() {
@@ -195,7 +195,7 @@ abstract class ToonLook : KeiSource() {
         val json = chapterDataRegex.find(script)?.groupValues?.get(1)
             ?: throw Exception("Could not parse chapter data")
         val data = json.parseAs<ChapterData>()
-        val pages = String(Base64.decode(data.data, Base64.DEFAULT)).parseAs<List<PageItem>>()
+        val pages = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.data).decodeToString().parseAs<List<PageItem>>()
         val scramble = data.imageScramble?.takeIf { it.enabled }
 
         return pages.mapIndexed { index, item ->

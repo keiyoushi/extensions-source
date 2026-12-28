@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.reimanga
 
-import android.util.Base64
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.HttpException
@@ -43,6 +42,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okio.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -304,9 +304,9 @@ abstract class Reimanga :
         val now = Clock.System.now()
         val ts = now.epochSeconds + clockOffset
         val mac = "v1\n$method\n${url.encodedPath}\n$ts\n-"
-            .hmacSha256(Base64.decode(key, Base64.URL_SAFE))
+            .hmacSha256(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(key))
             .copyOf(16)
-            .let { Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP) }
+            .let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
 
         return headersBuilder()
             .set("X-Reader-Sig", "v1.$kid.$ts.-.$mac")

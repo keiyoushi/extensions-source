@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.mangatv
 
-import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -22,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MangaTV : MangaThemesia() {
@@ -81,14 +81,14 @@ abstract class MangaTV : MangaThemesia() {
 
         val imageList = JSON_IMAGE_LIST_REGEX.find(unpackedScript)!!.groupValues[1].replace(TRAILING_COMMA_REGEX, "]").parseAs<List<String>>()
         return imageList.mapIndexed { i, url ->
-            val decodedLink = String(Base64.decode(url, Base64.DEFAULT))
+            val decodedLink = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(url).decodeToString()
             Page(i, imageUrl = "https:$decodedLink")
         }
     }
 
     private fun decryptReaderBlob(blob: ReaderBlob): List<String> {
-        val cipher = aesGcm(Base64.decode(blob.k, Base64.DEFAULT), Base64.decode(blob.iv, Base64.DEFAULT))
-        val plaintext = Base64.decode(blob.c, Base64.DEFAULT).aesDecrypt(cipher).decodeToString()
+        val cipher = aesGcm(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(blob.k), Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(blob.iv))
+        val plaintext = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(blob.c).aesDecrypt(cipher).decodeToString()
         val images = plaintext.parseAs<ReaderImages>()
         return images.p.filterIndexed { i, _ -> i !in images.s.orEmpty() }
     }

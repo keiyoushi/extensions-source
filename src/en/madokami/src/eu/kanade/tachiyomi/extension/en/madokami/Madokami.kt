@@ -47,7 +47,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Semaphore
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 
 @Source
 abstract class Madokami :
@@ -96,7 +96,7 @@ abstract class Madokami :
             requestPermits.release()
             throw e
         }
-        val released = AtomicBoolean()
+        val released = AtomicBoolean(false)
         fun releasePermit() {
             if (released.compareAndSet(false, true)) requestPermits.release()
         }
@@ -564,7 +564,7 @@ abstract class Madokami :
     }
 
     private fun isImage(name: String): Boolean {
-        val lower = name.lowercase(Locale.ROOT)
+        val lower = name.lowercase()
         return lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".gif") || lower.endsWith(".webp") || lower.endsWith(".avif")
     }
 
@@ -604,14 +604,14 @@ abstract class Madokami :
         val httpUrl = try {
             url.toHttpUrl()
         } catch (_: Exception) {
-            val lower = url.lowercase(Locale.ROOT)
+            val lower = url.lowercase()
             return ARCHIVE_EXTENSIONS.any { lower.endsWith(it) } || UNSUPPORTED_EXTENSIONS.any { lower.endsWith(it) }
         }
         return isArchiveUrl(httpUrl)
     }
 
     private fun isArchiveUrl(url: HttpUrl): Boolean {
-        val path = url.encodedPath.lowercase(Locale.ROOT)
+        val path = url.encodedPath.lowercase()
         return ARCHIVE_EXTENSIONS.any { path.endsWith(it) } || UNSUPPORTED_EXTENSIONS.any { path.endsWith(it) }
     }
 

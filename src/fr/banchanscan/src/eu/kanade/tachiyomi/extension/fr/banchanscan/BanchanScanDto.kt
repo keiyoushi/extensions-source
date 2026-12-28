@@ -134,7 +134,7 @@ class ChapterDto(
 
         val humanText = cleaned.substring(0, markerIndex)
         val payload = runCatching {
-            URLDecoder.decode(cleaned.substring(markerIndex + METADATA_MARKER.length), "UTF-8")
+            URLDecoder.decode(cleaned.substring(markerIndex + METADATA_MARKER.length), Charsets.UTF_8.name())
                 .parseAs<ChapterMetadataDto>()
         }.getOrNull()
 

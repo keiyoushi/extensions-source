@@ -39,6 +39,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 abstract class MangaTaro : KeiSource() {
 
@@ -204,7 +205,7 @@ abstract class MangaTaro : KeiSource() {
 
         val serverTime = response.headers.getDate("Date")
         response.close()
-        serverTimeOffset = (serverTime ?: throw HttpException(403)).time - Instant.now().toEpochMilli()
+        serverTimeOffset = (serverTime ?: throw HttpException(403)).time - Clock.System.now().toEpochMilliseconds()
         return client.get(chapterListUrl(mangaId, offset), Fetch.XHR).parseAs()
     }
 

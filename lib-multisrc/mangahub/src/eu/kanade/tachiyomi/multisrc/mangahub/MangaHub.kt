@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.mangahub
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
@@ -43,6 +42,7 @@ import java.security.GeneralSecurityException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -295,7 +295,7 @@ abstract class MangaHub : KeiSource() {
         val recentlyCookie = Cookie.Builder()
             .domain(baseHttpUrl.host)
             .name("recently")
-            .value(URLEncoder.encode(recently, "utf-8"))
+            .value(URLEncoder.encode(recently, Charsets.UTF_8.name()))
             .expiresAt((now + 60.days).toEpochMilliseconds())
             .build()
 
@@ -340,10 +340,10 @@ abstract class MangaHub : KeiSource() {
         val keyData = cryptoParams.keys?.get(keyId)
             ?: cryptoParams.key?.takeIf { cryptoParams.keyId == null || cryptoParams.keyId == keyId }
             ?: throw GeneralSecurityException("Key not found for keyId: $keyId")
-        val keyBytes = Base64.decode(keyData, Base64.URL_SAFE)
-        val ivBytes = Base64.decode(iv, Base64.URL_SAFE)
-        val authTagBytes = Base64.decode(authTag, Base64.URL_SAFE)
-        val cipherBytes = Base64.decode(ciphertext, Base64.URL_SAFE)
+        val keyBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(keyData)
+        val ivBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(iv)
+        val authTagBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(authTag)
+        val cipherBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(ciphertext)
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, ivBytes))

@@ -15,7 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -78,7 +78,7 @@ internal class SitePages(
             webViewPatches.await()
             userAgent = this@SitePages.userAgent()
             interceptRequest { request ->
-                if (request.url.host == host && request.url.path.orEmpty().startsWith("/dist/")) opened.set(true)
+                if (request.url.host == host && request.url.path.orEmpty().startsWith("/dist/")) opened.store(true)
                 null
             }
             onPageStarted {
@@ -90,7 +90,7 @@ internal class SitePages(
                 if (request.isForMainFrame) reject(IOException(error.description.toString()))
             }
             poll(POLL_INTERVAL) {
-                if (opened.get()) {
+                if (opened.load()) {
                     if (shown) hideFromUser()
                     shown = false
                     return@poll
@@ -100,7 +100,7 @@ internal class SitePages(
                 shown = showToUser(TURNSTILE_AREA)
                 if (!shown && waited > CHECK_WAIT) reject(IOException(SOLVE_MANUALLY))
             }
-            block(opened::get)
+            block { opened.load() }
             loadUrl(url)
         }
     }

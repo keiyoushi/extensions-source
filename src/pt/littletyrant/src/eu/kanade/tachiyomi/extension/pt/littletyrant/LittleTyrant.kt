@@ -25,10 +25,10 @@ import okhttp3.Request
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -141,9 +141,9 @@ abstract class LittleTyrant : Madara() {
         return pages
             .parseAs<List<String>>()
             .mapIndexed { index, pathSegment ->
-                val decodePath = URLDecoder.decode(pathSegment, StandardCharsets.UTF_8.name())
+                val decodePath = URLDecoder.decode(pathSegment, Charsets.UTF_8.name())
                 val imageUrl = "$baseUrl$decodePath".toHttpUrl().newBuilder()
-                    .addQueryParameter("t_force", System.currentTimeMillis().toString())
+                    .addQueryParameter("t_force", Clock.System.now().toEpochMilliseconds().toString())
                     .fragment(token)
                     .build().toString()
                 Page(index, imageUrl = imageUrl)
@@ -156,7 +156,7 @@ abstract class LittleTyrant : Madara() {
             .build()
         val url = pageBaseUrl.newBuilder()
             .addPathSegment("gatekeeper.php")
-            .addQueryParameter("t", System.currentTimeMillis().toString())
+            .addQueryParameter("t", Clock.System.now().toEpochMilliseconds().toString())
             .addQueryParameter("browser_nonce", nonce)
             .build()
         client.cookieJar.saveFromResponse(url, listOf(Cookie.parse(url, "lt_browser_nonce=$nonce; path=/")!!))

@@ -3,7 +3,6 @@ package keiyoushi.lib.imagedecoder
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Rect
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import ca.mpreg.imagedecoder.ImageDecoder as MihonImageDecoder
 import tachiyomi.decoder.ImageDecoder as TachiyomiImageDecoder
@@ -30,7 +29,7 @@ object ImageDecoder {
     }
 
     // Used by Mihon v0.21.0+ / r8055+
-    private fun decodeMihon(data: ByteArray): Bitmap = MihonImageDecoder.open(ByteArrayInputStream(data)).use { decoder ->
+    private fun decodeMihon(data: ByteArray): Bitmap = MihonImageDecoder.open(data.inputStream()).use { decoder ->
         decoder.decodeNext().use { frame ->
             val config = if (decoder.isHdr) Bitmap.Config.RGBA_F16 else Bitmap.Config.ARGB_8888
             Bitmap.createBitmap(frame.width, frame.height, config).apply {
@@ -41,7 +40,7 @@ object ImageDecoder {
 
     // Used by Tachiyomi v0.11.1+
     private fun decodeTachiyomi(data: ByteArray): Bitmap {
-        val decoder = TachiyomiImageDecoder.newInstance(ByteArrayInputStream(data))
+        val decoder = TachiyomiImageDecoder.newInstance(data.inputStream())
             ?: throw IOException("newInstance returned no decoder")
         return try {
             decoder.decode(Rect(0, 0, decoder.width, decoder.height)) ?: throw IOException("decode returned no bitmap")

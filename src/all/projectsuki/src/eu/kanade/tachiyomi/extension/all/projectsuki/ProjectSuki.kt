@@ -25,7 +25,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.net.URI
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Suppress("unused")
@@ -278,7 +277,7 @@ abstract class ProjectSuki :
 
             author = data.details[DataExtractor.BookDetail.Author]?.detailData
             artist = data.details[DataExtractor.BookDetail.Artist]?.detailData
-            status = when (data.details[DataExtractor.BookDetail.Status]?.detailData?.lowercase(Locale.US)) {
+            status = when (data.details[DataExtractor.BookDetail.Status]?.detailData?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS

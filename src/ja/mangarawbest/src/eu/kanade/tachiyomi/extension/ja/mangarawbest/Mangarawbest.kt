@@ -22,7 +22,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
@@ -122,7 +121,7 @@ abstract class Mangarawbest : KeiSource() {
         val pages = runWebView<String> {
             userAgent = headers["User-Agent"]!!
             blockImages = true
-            val blocked = { WebResourceResponse("text/plain", null, 403, "Blocked", null, ByteArrayInputStream(ByteArray(0))) }
+            val blocked = { WebResourceResponse("text/plain", null, 403, "Blocked", null, ByteArray(0).inputStream()) }
             interceptRequest { request ->
                 // The page, its scripts and the decoder's request go through the source's client, without X-Requested-With
                 if (request.url.host == host) proxyRequest(request, client) ?: blocked() else blocked()

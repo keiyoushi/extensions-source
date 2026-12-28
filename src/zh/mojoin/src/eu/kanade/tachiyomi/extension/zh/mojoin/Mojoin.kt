@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.mojoin
 
-import android.util.Base64
-import android.util.Base64InputStream
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -29,10 +27,10 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.buffer
 import okio.cipherSource
-import okio.source
+import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 
 @Source
@@ -49,14 +47,14 @@ abstract class Mojoin : KeiSource() {
         val imageKey = chain.request().url.fragment
         if (imageKey == null || !response.isSuccessful) return response
 
-        val (key, iv) = Base64.decode(imageKey, Base64.DEFAULT)
+        val (key, iv) = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(imageKey)
             .aesDecrypt(aesCbc(KEY.copyOf(32), KEY.copyOfRange(15, 31)))
             .decodeToString()
             .split(":")
         val dataUri = response.body.source().cipherSource(aesCbc(key.decodeHex(), iv.decodeHex())).buffer()
         dataUri.skip(dataUri.indexOf(','.code.toByte()) + 1)
-        val image = Base64InputStream(dataUri.inputStream(), Base64.DEFAULT).source().buffer()
-        return response.newBuilder().body(image.asResponseBody("image/jpeg".toMediaType())).build()
+        val image = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataUri.readByteArray())
+        return response.newBuilder().body(image.toResponseBody("image/jpeg".toMediaType())).build()
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$API_URL/rank", Fetch.XHR).parseAs<DataDto<RankingDto>>().data.toMangasPage()

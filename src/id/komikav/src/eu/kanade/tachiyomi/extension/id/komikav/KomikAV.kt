@@ -26,6 +26,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -134,7 +135,7 @@ abstract class KomikAV : KeiSource() {
             "thn" -> (value * 336).days
             else -> return 0L
         }
-        return System.currentTimeMillis() - ago.inWholeMilliseconds
+        return Clock.System.now().toEpochMilliseconds() - ago.inWholeMilliseconds
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(baseUrl + chapter.url, Fetch.DOCUMENT).asJsoup()

@@ -37,7 +37,7 @@ import org.jsoup.nodes.Element
 import java.io.IOException
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.minutes
 
 @Source
@@ -212,7 +212,11 @@ abstract class Holotoon : KeiSource() {
             ),
             genres = details.select("a[href^=/browse?genre]").filter { it.isShown(hiddenClasses) }.map { it.text() },
             description = MarkdownDescription.Builder()
-                .description(synopsis?.attrOrNull("data-sr")?.let { String(Base64.getDecoder().decode(it)) })
+                .description(
+                    synopsis?.attrOrNull("data-sr")?.let {
+                        Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString()
+                    },
+                )
                 .description(synopsis?.takeUnless { it.hasAttr("data-sr") }, keepNewlines = true)
                 .build(),
             stats = SManga.Stats(views = details.selectFirst("span:containsOwn(Views:) > span")?.text()?.parseCount()),

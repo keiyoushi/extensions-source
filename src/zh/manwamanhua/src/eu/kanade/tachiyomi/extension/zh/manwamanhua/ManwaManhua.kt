@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.manwamanhua
 
-import android.util.Base64
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -36,6 +35,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -66,7 +66,7 @@ abstract class ManwaManhua :
     // Domains from the site's address page, which opens one that answers its /check
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
         val urls = ENCODED_URL_REGEX.findAll(client.get(ADDRESS_PAGE, Fetch.DOCUMENT).body.string())
-            .map { String(Base64.decode(it.groupValues[1], Base64.DEFAULT)) }
+            .map { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it.groupValues[1]).decodeToString() }
             .distinct()
         val live = urls.firstNotNullOfOrNull { url ->
             withTimeoutOrNull(3.seconds) {
@@ -223,7 +223,7 @@ abstract class ManwaManhua :
             "manwaxu.cc", "manwayy.cc", "manwazz.cc", "mwmwbu.cc", "mwmwff.cc",
         )
 
-        private val IMAGE_KEY = "0B6666A0-BB59-1381-B746-a0E4C9AC".toByteArray()
+        private val IMAGE_KEY = "0B6666A0-BB59-1381-B746-a0E4C9AC".encodeToByteArray()
 
         private const val SEARCH_PAGE_SIZE = 20
         private const val CATE_PAGE_SIZE = 36

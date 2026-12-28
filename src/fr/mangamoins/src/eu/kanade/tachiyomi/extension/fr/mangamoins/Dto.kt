@@ -4,9 +4,8 @@ import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.parser.Parser
-import java.util.Locale
 
-internal fun String.toMangaSlug(): String = this.lowercase(Locale.ROOT)
+internal fun String.toMangaSlug(): String = this.lowercase()
     .replace(Regex("[^a-z0-9]+"), "_")
     .trim('_')
 

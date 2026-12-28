@@ -6,7 +6,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 object ImageDecryptor {
 
@@ -35,7 +35,7 @@ object ImageDecryptor {
         val decoded = runCatching {
             val normalized = encoded.replace('-', '+').replace('_', '/')
             val padded = normalized.padEnd((normalized.length + 3) / 4 * 4, '=')
-            String(Base64.getDecoder().decode(padded))
+            Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded).decodeToString()
         }.getOrNull() ?: return null
         return decoded.substringAfter('|', "").takeIf { it.isNotBlank() }
     }

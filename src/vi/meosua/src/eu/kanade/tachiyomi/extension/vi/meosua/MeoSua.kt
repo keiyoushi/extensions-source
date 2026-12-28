@@ -284,7 +284,7 @@ abstract class MeoSua : KeiSource() {
     }
 
     private fun parseDate(dateStr: String?): Long {
-        val text = dateStr?.lowercase(Locale.ROOT) ?: return 0L
+        val text = dateStr?.lowercase() ?: return 0L
 
         relativeDateRegex.find(text)?.let { match ->
             val amount = match.groupValues[1].toLongOrNull() ?: return@let

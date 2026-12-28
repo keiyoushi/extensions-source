@@ -111,7 +111,7 @@ class Manga(
                         if (groupTags) {
                             val group = tag.type.replaceFirstChar {
                                 if (it.isLowerCase()) {
-                                    it.titlecase(Locale.ROOT)
+                                    it.titlecase()
                                 } else {
                                     it.toString()
                                 }

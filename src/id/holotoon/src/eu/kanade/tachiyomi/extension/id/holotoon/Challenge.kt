@@ -1,13 +1,13 @@
 package eu.kanade.tachiyomi.extension.id.holotoon
 
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readLongBigEndian
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonString
-import java.nio.ByteBuffer
 
 internal fun proofOfWork(seed: String, difficulty: Int): String = generateSequence(0L) { it + 1 }
-    .first { nonce -> ByteBuffer.wrap("$seed$nonce".sha256()).long.countLeadingZeroBits() >= difficulty }
+    .first { nonce -> "$seed$nonce".sha256().readLongBigEndian(0).countLeadingZeroBits() >= difficulty }
     .toString()
 
 internal suspend fun readPuzzle(puzzle: Puzzle, baseUrl: String): String = runWebView {

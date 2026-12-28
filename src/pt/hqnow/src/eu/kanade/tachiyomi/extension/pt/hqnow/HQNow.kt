@@ -18,7 +18,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import java.text.Normalizer
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -217,7 +216,7 @@ abstract class HQNow : KeiSource() {
         .replace("[^\\p{ASCII}]".toRegex(), "")
         .replace("[^a-zA-Z0-9\\s]+".toRegex(), "").trim()
         .replace("\\s+".toRegex(), "-")
-        .lowercase(Locale("pt", "BR"))
+        .lowercase()
 
     private fun String.toStatus(): SManga.Status = when (this) {
         "Concluído" -> SManga.Status.COMPLETED

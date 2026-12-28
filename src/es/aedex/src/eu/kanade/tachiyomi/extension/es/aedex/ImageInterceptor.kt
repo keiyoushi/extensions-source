@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readUShortBigEndian
 import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.xor
@@ -149,7 +150,7 @@ private class PageTrailer(val key: String, val xorKey: Int, val gutter: Int)
 // sha256("t:m0:handle") + sha256("t:m1:handle"), then its length in 2 bytes
 private fun ByteArray.pageTrailer(token: String, handle: String): PageTrailer? {
     if (size < 2) return null
-    val length = ((this[size - 2].toInt() and 0xFF) shl 8) or (last().toInt() and 0xFF)
+    val length = readUShortBigEndian(size - 2)
     val mask = "$token:m0:$handle".sha256() + "$token:m1:$handle".sha256()
     if (length !in TRAILER_MAGIC.size + 3..minOf(mask.size, size - 2)) return null
     val data = copyOfRange(size - 2 - length, size - 2).xorInPlace(mask)

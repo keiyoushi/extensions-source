@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.mangaship
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -30,6 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -54,7 +54,7 @@ abstract class MangaBahcesi : KeiSource() {
         if (!response.isSuccessful) return response
 
         return response.aesDecryptWithPrependedIv(37) { header ->
-            aesGcm(Base64.decode(key, Base64.DEFAULT), header.copyOfRange(25, 37)).apply { updateAAD(header) }
+            aesGcm(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(key), header.copyOfRange(25, 37)).apply { updateAAD(header) }
         }
     }
 

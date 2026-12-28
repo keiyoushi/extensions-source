@@ -42,8 +42,8 @@ import org.jsoup.nodes.Document
 import java.io.File
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Base64
 import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -462,7 +462,7 @@ abstract class DamCoNuong : KeiSource() {
     private fun spoolPage(dataUri: String, sessionTag: String, index: Int): String? {
         val comma = dataUri.indexOf(',')
         if (comma <= 0) return null
-        val bytes = Base64.getDecoder().decode(dataUri.substring(comma + 1))
+        val bytes = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataUri.substring(comma + 1))
         val file = File(pageCacheDir, "$sessionTag-$index.bin")
         file.writeBytes(bytes)
         return "https://$CACHE_HOST/${file.name}"

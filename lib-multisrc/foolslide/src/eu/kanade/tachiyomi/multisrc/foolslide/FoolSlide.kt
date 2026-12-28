@@ -122,7 +122,7 @@ abstract class FoolSlide :
     open suspend fun mangaDetailsParse(document: Document) = SManga.create().apply {
         document.selectFirst(mangaDetailsInfoSelector)?.let { infoElement ->
             infoElement.select("b").forEach { b ->
-                val text = b.text().lowercase(Locale.ROOT)
+                val text = b.text().lowercase()
                 val next = b.nextSibling()
                 val value = if (next is org.jsoup.nodes.TextNode) {
                     next.text().trim().removePrefix(":").trim()
@@ -185,7 +185,7 @@ abstract class FoolSlide :
     }
 
     protected open fun parseChapterDate(date: String): Long? {
-        val lcDate = date.lowercase(Locale.ROOT)
+        val lcDate = date.lowercase()
         if (lcDate.endsWith(" ago")) {
             parseRelativeDate(lcDate)?.let { return it }
         }

@@ -66,10 +66,10 @@ abstract class JJCOS : KeiSource() {
         val filteredPosts = if (trimmedQuery.isEmpty()) {
             posts
         } else {
-            val normalizedQuery = trimmedQuery.lowercase(Locale.ROOT)
+            val normalizedQuery = trimmedQuery.lowercase()
             posts.filter { post ->
-                post.title.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-                    post.content?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true
+                post.title.lowercase().contains(normalizedQuery) ||
+                    post.content?.lowercase()?.contains(normalizedQuery) == true
             }
         }
 

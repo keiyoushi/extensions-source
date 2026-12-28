@@ -14,15 +14,18 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -30,8 +33,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import org.jsoup.Jsoup
-import java.util.Locale
+import org.jsoup.parser.Parser
 import kotlin.math.abs
 import kotlin.time.Instant
 
@@ -41,8 +43,6 @@ abstract class Seikowo : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3)
     }
-
-    // ============================== Popular ===============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page > 1) return MangasPage(emptyList(), false)
@@ -91,8 +91,6 @@ abstract class Seikowo : KeiSource() {
         }
     }
 
-    // ============================== Latest ================================
-
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val startIndex = ((page - 1) * 30) + 1
         val url = feedUrlBuilder()
@@ -118,76 +116,6 @@ abstract class Seikowo : KeiSource() {
         .addQueryParameter("alt", "json")
         .addQueryParameter("orderby", "updated")
 
-    // ============================== Search ================================
-
-    override suspend fun getSearchMangaList(
-        page: Int,
-        query: String,
-        filters: FilterList,
-    ): MangasPage {
-        val status = filters.firstInstanceOrNull<StatusFilter>()?.selectedValue
-        val sort = filters.firstInstanceOrNull<SortByFilter>()?.selectedValue ?: "updated"
-        val genre = filters.firstInstanceOrNull<GenreFilter>()?.selectedValue
-
-        val filtered = fetchCatalogueEntries()
-            .asSequence()
-            .filter { entry ->
-                query.isEmpty() || entry.title.contains(query, ignoreCase = true)
-            }
-            .filter { entry ->
-                status == null || entry.statusTerm?.equals(status, ignoreCase = true) == true
-            }
-            .filter { entry ->
-                genre == null || entry.genres.any { it.equals(genre, ignoreCase = true) }
-            }
-            .let { entries ->
-                when (sort) {
-                    "published" -> entries.sortedByDescending { it.publishedAt }
-                    "title" -> entries.sortedBy { it.title.lowercase(Locale.ROOT) }
-                    "popular" -> entries.sortedWith(
-                        compareByDescending<CatalogueEntry> { it.commentsCount }
-                            .thenByDescending { it.updatedAt },
-                    )
-
-                    else -> entries.sortedByDescending { it.updatedAt }
-                }
-            }
-            .toList()
-
-        val fromIndex = (page - 1) * 30
-        if (fromIndex >= filtered.size) {
-            return MangasPage(emptyList(), false)
-        }
-
-        val toIndex = minOf(filtered.size, fromIndex + 30)
-        val mangas = filtered.subList(fromIndex, toIndex).map { it.toSManga() }
-
-        return MangasPage(mangas, toIndex < filtered.size)
-    }
-
-    private suspend fun fetchCatalogueEntries(): List<CatalogueEntry> = coroutineScope {
-        val feedBatchSize = 150
-        val firstFeed = fetchCatalogueFeed(1, feedBatchSize)
-        val totalResults = firstFeed.totalResults?.value?.toIntOrNull() ?: firstFeed.entry.orEmpty().size
-        val remainingFeeds = generateSequence(feedBatchSize + 1) { it + feedBatchSize }
-            .takeWhile { it <= totalResults }
-            .map { startIndex ->
-                async { fetchCatalogueFeed(startIndex, feedBatchSize) }
-            }
-            .toList()
-            .awaitAll()
-
-        (listOf(firstFeed) + remainingFeeds)
-            .flatMap { it.entry.orEmpty() }
-            .mapNotNull(::toCatalogueEntry)
-    }
-
-    private suspend fun fetchCatalogueFeed(startIndex: Int, maxResults: Int) = feedUrlBuilder()
-        .addQueryParameter("max-results", maxResults.toString())
-        .addQueryParameter("start-index", startIndex.toString())
-        .build()
-        .let { client.get(it, Fetch.XHR).parseAs<FeedResponseDto>().feed }
-
     private fun toCatalogueEntry(entry: FeedEntryDto): CatalogueEntry? {
         val metadata = parseMetadata(entry.content?.value) ?: return null
         val postId = entry.id?.value
@@ -209,8 +137,8 @@ abstract class Seikowo : KeiSource() {
             title = decodeHtmlEntities(title),
             url = relativeUrl,
             thumbnailUrl = metadata.coverImage ?: entry.thumbnail?.url,
-            updatedAt = parseDate(entry.updated?.value),
-            publishedAt = parseDate(entry.published?.value),
+            updatedAt = Instant.tryParse(entry.updated?.value),
+            publishedAt = Instant.tryParse(entry.published?.value),
             commentsCount = entry.commentsCount?.value?.toIntOrNull() ?: 0,
             statusTerm = statusTerm(entry, metadata),
             genres = genreTerms(entry, metadata),
@@ -218,7 +146,7 @@ abstract class Seikowo : KeiSource() {
     }
 
     private fun statusTerm(entry: FeedEntryDto, metadata: SeriesMetadataDto): String? {
-        val normalizedStatus = metadata.status?.lowercase(Locale.ROOT)
+        val normalizedStatus = metadata.status?.lowercase()
         if (normalizedStatus != null) {
             if (normalizedStatus.contains("complete")) return "Status_Completed"
             if (normalizedStatus.contains("ongoing")) return "Status_Ongoing"
@@ -248,13 +176,76 @@ abstract class Seikowo : KeiSource() {
         label.startsWith("Parent_", ignoreCase = true) ||
         label.equals("Data_Node", ignoreCase = true)
 
-    // ============================== Details ===============================
+    override suspend fun getSearchMangaList(
+        page: Int,
+        query: String,
+        filters: FilterList,
+    ): MangasPage {
+        val status = filters.firstInstanceOrNull<StatusFilter>()?.selectedValue
+        val sort = filters.firstInstanceOrNull<SortByFilter>()?.selectedValue ?: "updated"
+        val genre = filters.firstInstanceOrNull<GenreFilter>()?.selectedValue
+
+        val filtered = fetchCatalogueEntries()
+            .asSequence()
+            .filter { entry ->
+                query.isEmpty() || entry.title.contains(query, ignoreCase = true)
+            }
+            .filter { entry ->
+                status == null || entry.statusTerm?.equals(status, ignoreCase = true) == true
+            }
+            .filter { entry ->
+                genre == null || entry.genres.any { it.equals(genre, ignoreCase = true) }
+            }
+            .let { entries ->
+                when (sort) {
+                    "published" -> entries.sortedByDescending { it.publishedAt }
+                    "title" -> entries.sortedBy { it.title.lowercase() }
+                    "popular" -> entries.sortedWith(
+                        compareByDescending<CatalogueEntry> { it.commentsCount }
+                            .thenByDescending { it.updatedAt },
+                    )
+
+                    else -> entries.sortedByDescending { it.updatedAt }
+                }
+            }
+            .map { it.toSManga() }
+            .toList()
+
+        return MangasPage(filtered, false)
+    }
+
+    private suspend fun fetchCatalogueEntries(): List<CatalogueEntry> = coroutineScope {
+        val feedBatchSize = 150
+        val firstFeed = fetchCatalogueFeed(1, feedBatchSize)
+        val totalResults = firstFeed.totalResults?.value?.toIntOrNull() ?: firstFeed.entry.orEmpty().size
+        val remainingFeeds = generateSequence(feedBatchSize + 1) { it + feedBatchSize }
+            .takeWhile { it <= totalResults }
+            .map { startIndex ->
+                async { fetchCatalogueFeed(startIndex, feedBatchSize) }
+            }
+            .toList()
+            .awaitAll()
+
+        (listOf(firstFeed) + remainingFeeds)
+            .flatMap { it.entry.orEmpty() }
+            .mapNotNull(::toCatalogueEntry)
+    }
+
+    private suspend fun fetchCatalogueFeed(startIndex: Int, maxResults: Int) = feedUrlBuilder()
+        .addQueryParameter("max-results", maxResults.toString())
+        .addQueryParameter("start-index", startIndex.toString())
+        .build()
+        .let { client.get(it, Fetch.XHR).parseAs<FeedResponseDto>().feed }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || !url.encodedPath.endsWith(".html")) return null
 
-        val manga = SManga(url = url.encodedPath, title = "")
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val sourcePath = url.encodedPath
+        val postId = fetchPostId(sourcePath)
+        val entry = fetchFeedEntry(postId)
+        val metadata = parseMetadata(entry.content?.value)
+            ?: throw Exception("Cannot find metadata")
+        return buildManga(sourcePath, postId, metadata).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -269,24 +260,6 @@ abstract class Seikowo : KeiSource() {
         val metadata = parseMetadata(entry.content?.value)
             ?: throw Exception("Cannot find metadata")
 
-        val updatedManga = SManga(
-            url = manga.url,
-            title = decodeHtmlEntities(metadata.title),
-            author = metadata.author?.let(::decodeHtmlEntities),
-            artist = metadata.artist?.let(::decodeHtmlEntities),
-            altTitles = metadata.alternativeTitles.orEmpty().map(::decodeHtmlEntities),
-            description = MarkdownDescription.Builder()
-                .description(metadata.description?.let(::decodeHtmlEntities))
-                .build(),
-            thumbnailUrl = metadata.coverImage,
-            status = parseStatus(metadata.status),
-            genres = metadata.tags
-                ?.filterNot(::isInternalLabel)
-                ?.map(::decodeHtmlEntities)
-                .orEmpty(),
-            memo = buildJsonObject { put("postId", JsonPrimitive(postId)) },
-        )
-
         // Older metadata lacks series_id; series id matches the blog post id,
         // also present as the ID_<id> label.
         val seriesId = metadata.seriesId
@@ -297,26 +270,27 @@ abstract class Seikowo : KeiSource() {
                 }
             ?: postId
 
-        val sourcePath = manga.url.toHttpUrlOrNull()?.encodedPath ?: manga.url.substringBefore('?')
+        val sourcePath = "$baseUrl${manga.url}".toHttpUrl().encodedPath
 
-        val updatedChapters = metadata.chapters
+        val chapterList = metadata.chapters
             .orEmpty()
             .mapNotNull { chapter ->
                 val chapterNumber = chapter.number ?: chapter.chapterNum
                 chapterNumber?.let {
                     ChapterItem(
                         number = it,
+                        volume = chapter.volume,
                         title = chapter.title ?: chapter.chapterTitle,
                         updatedAt = chapter.updatedAt ?: chapter.createdAt,
                     )
                 }
             }
-            .groupBy { formatChapterNumber(it.number) }
+            .groupBy { "${it.volume}:${formatChapterNumber(it.number)}" }
             .values
             .mapNotNull { duplicates ->
-                duplicates.maxByOrNull { parseDate(it.updatedAt) }
+                duplicates.maxByOrNull { Instant.tryParse(it.updatedAt) }
             }
-            .sortedByDescending { it.number }
+            .reversed()
             .map { item ->
                 val chapterNumberText = formatChapterNumber(item.number)
                 val chapterTitle = item.title
@@ -331,12 +305,38 @@ abstract class Seikowo : KeiSource() {
                 SChapter(
                     url = chapterReaderUrl(sourcePath, seriesId, chapterNumberText),
                     name = chapterName,
+                    volume = item.volume,
                     number = item.number,
-                    dateUpload = parseDate(item.updatedAt),
+                    dateUpload = Instant.tryParse(item.updatedAt),
                 )
             }
 
-        return SMangaUpdate(updatedManga, updatedChapters)
+        return SMangaUpdate(buildManga(manga.url, postId, metadata), chapterList)
+    }
+
+    private val adultGenres = setOf("18+", "Adult", "Smut", "Hentai", "NSFW")
+
+    private fun buildManga(url: String, postId: String, metadata: SeriesMetadataDto): SManga {
+        val genres = metadata.tags
+            ?.filterNot(::isInternalLabel)
+            ?.map(::decodeHtmlEntities)
+            .orEmpty()
+        return SManga(
+            url = url,
+            title = decodeHtmlEntities(metadata.title),
+            author = metadata.author?.let(::decodeHtmlEntities),
+            artist = metadata.artist?.let(::decodeHtmlEntities),
+            altTitles = metadata.alternativeTitles.orEmpty().map(::decodeHtmlEntities),
+            description = MarkdownDescription.Builder()
+                .description(metadata.description?.let(::decodeHtmlEntities))
+                .build(),
+            thumbnailUrl = metadata.coverImage,
+            status = parseStatus(metadata.status),
+            genres = genres,
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = if (genres.any { it in adultGenres }) SManga.ContentRating.Adults else null,
+            memo = buildJsonObject { put("postId", JsonPrimitive(postId)) },
+        )
     }
 
     private suspend fun fetchPostId(mangaUrl: String): String {
@@ -354,7 +354,11 @@ abstract class Seikowo : KeiSource() {
             ?.getOrNull(1)
             ?: return null
 
-        return runCatching { jsonString.parseAs<SeriesMetadataDto>() }.getOrNull()
+        return try {
+            jsonString.parseAs<SeriesMetadataDto>()
+        } catch (_: SerializationException) {
+            null
+        }
     }
 
     private fun chapterReaderUrl(sourcePath: String, seriesId: String, chapterNumber: String): String {
@@ -366,13 +370,13 @@ abstract class Seikowo : KeiSource() {
         return url.toString().removePrefix(baseUrl)
     }
 
-    private fun parseDate(date: String?): Long = date?.let(Instant::parseOrNull)?.toEpochMilliseconds() ?: 0L
-
-    private fun parseStatus(status: String?): SManga.Status = when {
-        status == null -> SManga.Status.UNKNOWN
-        "complete" in status.lowercase(Locale.ROOT) -> SManga.Status.COMPLETED
-        "ongoing" in status.lowercase(Locale.ROOT) -> SManga.Status.ONGOING
-        else -> SManga.Status.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val normalized = status?.lowercase() ?: return SManga.Status.UNKNOWN
+        return when {
+            "complete" in normalized -> SManga.Status.COMPLETED
+            "ongoing" in normalized -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
+        }
     }
 
     private suspend fun fetchFeedEntry(postId: String): FeedEntryDto {
@@ -382,8 +386,6 @@ abstract class Seikowo : KeiSource() {
 
         return client.get(url, Fetch.XHR).parseAs<FeedEntryResponseDto>().entry
     }
-
-    // ============================== Pages =================================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val requestUrl = "$baseUrl${chapter.url}".toHttpUrl()
@@ -424,14 +426,17 @@ abstract class Seikowo : KeiSource() {
             ?.replace(whitespaceRegex, "")
             ?: return emptyList()
 
-        val decrypted = runCatching { ImageDecryptor.decryptPayload(rawPayload) }
-            .getOrNull()
-            ?: return emptyList()
+        val decrypted = ImageDecryptor.decryptPayload(rawPayload)
 
-        return runCatching { decrypted.parseAs<List<NodeChapterDto>>() }
-            .getOrNull()
-            ?: runCatching { decrypted.parseAs<NodeChapterContainerDto>().chapters.orEmpty() }.getOrDefault(emptyList())
+        return try {
+            decrypted.parseAs<List<NodeChapterDto>>()
+        } catch (_: SerializationException) {
+            decrypted.parseAs<NodeChapterContainerDto>().chapters.orEmpty()
+        }
     }
+
+    private val workerApiUrl = "https://seikowo.shimakazevn.workers.dev/api/v1/posts"
+    private val workerBlogId = "5099059547407963215"
 
     private suspend fun fetchWorkerPosts(seriesId: String): List<WorkerPostDto> {
         val listPayload = WorkerListRequestDto(
@@ -472,9 +477,11 @@ abstract class Seikowo : KeiSource() {
             blogId = workerBlogId,
         )
 
-        return runCatching {
+        return try {
             client.post(workerApiUrl, Fetch.XHR, getPayload.toJsonRequestBody()).parseAs<WorkerPostDto>()
-        }.getOrNull()
+        } catch (_: SerializationException) {
+            null
+        }
     }
 
     private fun isChapterNumberMatch(number: Double, rawChapterNumber: String): Boolean {
@@ -501,14 +508,12 @@ abstract class Seikowo : KeiSource() {
         return "${url.removeSuffix("/")}/s3200-rw/"
     }
 
-    // ============================== Filters ===============================
-
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement = fetchCatalogueEntries()
         .flatMap { it.genres }
-        .distinctBy { it.lowercase(Locale.ROOT) }
-        .sortedBy { it.lowercase(Locale.ROOT) }
+        .distinctBy { it.lowercase() }
+        .sortedBy { it.lowercase() }
         .toJsonElement()
 
     override fun getFilterList(data: JsonElement?): FilterList {
@@ -518,12 +523,7 @@ abstract class Seikowo : KeiSource() {
         return FilterList(filters)
     }
 
-    // ============================== Helpers ===============================
-
-    private fun decodeHtmlEntities(value: String): String = Jsoup.parse(value).text()
-
-    private val workerApiUrl = "https://seikowo.shimakazevn.workers.dev/api/v1/posts"
-    private val workerBlogId = "5099059547407963215"
+    private fun decodeHtmlEntities(value: String): String = Parser.unescapeEntities(value, false)
 
     private val popularDataRegex = Regex(
         """window\.__POPULAR_POST__\s*=\s*JSON\.stringify\(\{[\s\S]*?data\s*:\s*\[(.*?)\]\s*\}\)""",
