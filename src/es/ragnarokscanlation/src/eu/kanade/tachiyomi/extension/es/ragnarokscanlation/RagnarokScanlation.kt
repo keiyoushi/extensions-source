@@ -5,7 +5,7 @@ import keiyoushi.annotation.Source
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
-import kotlinx.serialization.json.JsonPrimitive
+import keiyoushi.utils.toJsonString
 import org.jsoup.nodes.Document
 import java.io.IOException
 import kotlin.time.Duration.Companion.minutes
@@ -19,11 +19,13 @@ abstract class RagnarokScanlation : Madara() {
         val document = super.fetchChapterDocument(chapterUrl)
         if (document.selectFirst(".velnio-gate") == null) return document
 
-        val expectedUrl = JsonPrimitive(chapterUrl).toString()
-        val pageSelector = JsonPrimitive(pageListParseSelector).toString()
+        val expectedUrl = chapterUrl.toJsonString()
+        val pageSelector = pageListParseSelector.toJsonString()
         val html = runWebView<String>(timeout = 2.minutes) {
             var shown = false
             poll {
+                // A rotation hides the WebView until the next call.
+                if (shown) showToUser()
                 evaluateJs(
                     """
                     (() => {
