@@ -15,6 +15,6 @@ keiyoushi {
     }
 
     deeplink {
-        path("/..*")
+        path("/..*-..*\\.html")
     }
 }

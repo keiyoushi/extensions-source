@@ -6,20 +6,18 @@ import kotlinx.serialization.Serializable
 @Serializable
 class XFilters(
     @SerialName("filter_items") val filterItems: XFilterItems,
-) {
-    val publishers get() = filterItems.publisher.values
-    val genres get() = filterItems.genre.values
-}
+)
 
 @Serializable
 class XFilterItems(
     @SerialName("p") val publisher: XFilterItem,
     @SerialName("g") val genre: XFilterItem,
+    @SerialName("adult") val ageRating: XFilterItem,
 )
 
 @Serializable
 class XFilterItem(
-    val values: List<FilterValue> = emptyList(),
+    val values: List<FilterValue>,
 )
 
 @Serializable
@@ -31,14 +29,14 @@ class FilterValue(
 @Serializable
 class Chapters(
     @SerialName("news_id") val comicId: Int,
-    val chapters: List<Chapter> = emptyList(),
+    val chapters: List<Chapter>,
     val xhash: String = "",
 )
 
 @Serializable
 class Chapter(
     val id: Int,
-    @SerialName("posi") val number: Float,
+    @SerialName("posi") val number: Double,
     val title: String,
     val date: String,
 )
