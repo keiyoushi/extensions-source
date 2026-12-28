@@ -16,5 +16,8 @@ keiyoushi {
 
     deeplink {
         path("/details")
+        path("/details.html")
+        path("/reader")
+        path("/reader.html")
     }
 }
