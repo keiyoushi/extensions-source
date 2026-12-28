@@ -1,0 +1,1708 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Cultural Comics - The home of Malawian comics</title>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <meta content="Cultural Comics, digital publishing, local comic creators, visual storytellers, Malawi, Chichewa, English" name="keywords">
+    <meta content="Cultural Comics is Malawi’s first digital publishing platform dedicated to elevating local comic creators and visual storytellers.<br>
+        We provide an accessible space for artists to publish, share, and monetize their work.<br> We celebrate the richness of Malawian culture through
+        bold, multilingual narratives in Chichewa and English." name="description">
+
+    <!-- google fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+
+    <!-- css styles -->
+    <link rel="stylesheet" href="/static/css/bootstrap.min.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/all.min.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/elegant-icons.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/plyr.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/nice-select.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/owl.carousel.min.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/slicknav.min.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/style.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/cultural-batcave.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/cultural-selected-pages.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/cultural-info-pages.css" type="text/css">
+    <link rel="stylesheet" href="/static/css/cultural-auth-pages.css">
+    <link rel="stylesheet" href="/static/css/custom.css">
+
+    <style>
+        .dropdown .dropdown-menu a:hover {
+            background: #45595b;
+            color: var(--bs-primary);
+        }
+
+        .themeModal .modal-content{
+            background: #2b2b2b;
+            color: #fff;
+            border: 1px solid #444;
+        }
+
+         /* Header & Footer */
+        .themeModal .modal-header,
+        .themeModal .modal-footer{
+            border-color: #444;
+        }
+
+        /* Labels */
+        .themeModal label{
+            color: #ddd;
+            font-weight: 500;
+        }
+
+        /* =========================================================
+        ANALYTICS DASHBOARD
+        ========================================================= */
+
+        .analytics-dashboard {
+
+            --card: #191c1f;
+            --card-hover: #1e2226;
+            --border: #2a2e33;
+            --text: #f4f5f6;
+            --muted: #92979d;
+            --orange: #ff7423;
+            --teal: #03aab2;
+            --green: #35c78a;
+
+            background: var(--bg);
+            min-height: 100vh;
+            color: var(--text);
+        }
+
+
+
+        .analytics-page-header {
+            position: relative;
+            min-height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+
+            background:
+                linear-gradient(
+                    rgba(0, 0, 0, .55),
+                    rgba(0, 0, 0, .75)
+                ),
+                url('/static/img/sample/Cultural_Comics-2.png')
+                center/cover no-repeat;
+        }
+
+        .analytics-page-header::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+        }
+
+        .analytics-page-header-content {
+            position: relative;
+            z-index: 2;
+            padding: 70px 20px;
+        }
+
+        .analytics-page-header .eyebrow {
+            display: inline-block;
+            color: var(--orange);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .analytics-page-header h1 {
+            margin: 0;
+            font-size: 42px;
+            font-weight: 800;
+        }
+
+        .analytics-page-header p {
+            margin: 10px 0 0;
+            color: rgba(255,255,255,.65);
+            font-size: 15px;
+        }
+
+        .analytics-content {
+            padding: 45px 0 70px;
+        }
+
+        .analytics-section-title {
+            margin-bottom: 22px;
+        }
+
+        .analytics-section-title .label {
+            color: var(--orange);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+        }
+
+        .analytics-section-title h2 {
+            color: var(--text);
+            font-size: 24px;
+            font-weight: 800;
+            margin: 4px 0 0;
+        }
+
+        .analytics-section-title p {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 5px 0 0;
+        }
+
+
+        /* =========================================================
+        STAT CARDS
+        ========================================================= */
+
+        .stat-card {
+            position: relative;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 24px;
+            height: 100%;
+            overflow: hidden;
+            transition: all .25s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-3px);
+            background: var(--card-hover);
+            border-color: #383d42;
+            box-shadow: 0 15px 35px rgba(0,0,0,.25);
+        }
+
+        .stat-card::after {
+            content: "";
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            right: -35px;
+            top: -35px;
+            background: rgba(255,116,35,.05);
+        }
+
+        .stat-card.teal::after {
+            background: rgba(3,170,178,.06);
+        }
+
+        .stat-card.green::after {
+            background: rgba(53,199,138,.06);
+        }
+
+
+        .stat-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .7px;
+        }
+
+        .stat-icon {
+            width: 45px;
+            height: 45px;
+            border-radius: 12px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            color: var(--orange);
+            background: rgba(255,116,35,.10);
+
+            font-size: 20px;
+        }
+
+        .stat-card.teal .stat-icon {
+            color: var(--teal);
+            background: rgba(3,170,178,.10);
+        }
+
+        .stat-card.green .stat-icon {
+            color: var(--green);
+            background: rgba(53,199,138,.10);
+        }
+
+        .stat-value {
+            color: var(--text);
+            font-size: 30px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        .stat-description {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 9px;
+        }
+
+
+        /* =========================================================
+        REVENUE CARDS
+        ========================================================= */
+
+        .revenue-card {
+            position: relative;
+            border-radius: 18px;
+            padding: 24px;
+            height: 100%;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: var(--card);
+        }
+
+        .revenue-card.subscription {
+            border-left: 4px solid var(--orange);
+        }
+
+        .revenue-card.ads {
+            border-left: 4px solid var(--teal);
+        }
+
+        .revenue-card.tips {
+            border-left: 4px solid #8b7cf6;
+        }
+
+        .revenue-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .revenue-card-title {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .7px;
+        }
+
+        .revenue-card-icon {
+            font-size: 20px;
+        }
+
+        .subscription .revenue-card-icon {
+            color: var(--orange);
+        }
+
+        .ads .revenue-card-icon {
+            color: var(--teal);
+        }
+
+        .tips .revenue-card-icon {
+            color: #8b7cf6;
+        }
+
+        .revenue-card-value {
+            color: var(--text);
+            font-size: 25px;
+            font-weight: 800;
+        }
+
+
+        /* =========================================================
+        CHART CARDS
+        ========================================================= */
+
+        .chart-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 25px;
+            height: 100%;
+        }
+
+        .chart-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .chart-card-header h3 {
+            color: var(--text);
+            font-size: 18px;
+            font-weight: 800;
+            margin: 0;
+        }
+
+        .chart-card-header p {
+            color: var(--muted);
+            font-size: 12px;
+            margin: 5px 0 0;
+        }
+
+        .chart-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--orange);
+            background: rgba(255,116,35,.10);
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 300px;
+        }
+
+        @media (max-width: 576px) {
+
+            .chart-container {
+                height: 240px;
+            }
+
+        }
+
+
+        /* =========================================================
+        EARNINGS TABLE
+        ========================================================= */
+
+        .earnings-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .earnings-card-header {
+            padding: 24px 28px;
+            border-bottom: 1px solid var(--border);
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .earnings-card-header h3 {
+            margin: 0;
+            color: var(--text);
+            font-size: 19px;
+            font-weight: 800;
+        }
+
+        .earnings-card-header span {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .earnings-table-wrapper {
+            overflow-x: auto;
+        }
+
+        .earnings-table {
+            width: 100%;
+            min-width: 750px;
+            border-collapse: collapse;
+        }
+
+        .earnings-table thead th {
+            background: #151719;
+            color: #7e848a;
+
+            font-size: 11px;
+            font-weight: 800;
+
+            letter-spacing: .7px;
+            text-transform: uppercase;
+
+            padding: 16px 22px;
+
+            border-bottom: 1px solid var(--border);
+
+            white-space: nowrap;
+        }
+
+        .earnings-table tbody td {
+            padding: 17px 22px;
+
+            border-bottom: 1px solid #25292d;
+
+            color: #b8bdc2;
+
+            font-size: 14px;
+
+            vertical-align: middle;
+        }
+
+        .earnings-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .earnings-table tbody tr {
+            transition: background .2s ease;
+        }
+
+        .earnings-table tbody tr:hover {
+            background: #202428;
+        }
+
+        .earning-number {
+            width: 38px;
+            height: 38px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            border-radius: 10px;
+
+            background: rgba(255,116,35,.10);
+            color: var(--orange);
+
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .earning-date {
+            color: #999fa5 !important;
+            white-space: nowrap;
+        }
+
+        .earning-amount {
+            color: var(--green) !important;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .series-name {
+            color: #e2e4e7 !important;
+            font-weight: 700;
+        }
+
+        .earning-source {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+
+            padding: 6px 10px;
+
+            border-radius: 20px;
+
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .earning-source.subscription {
+            color: #ff9a65;
+            background: rgba(255,116,35,.10);
+        }
+
+        .earning-source.ad {
+            color: #55d0d5;
+            background: rgba(3,170,178,.10);
+        }
+
+
+        /* =========================================================
+        EMPTY STATE
+        ========================================================= */
+
+        .analytics-empty {
+            text-align: center;
+            padding: 70px 20px;
+        }
+
+        .analytics-empty-icon {
+            width: 65px;
+            height: 65px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            margin: 0 auto 18px;
+
+            border-radius: 17px;
+
+            color: var(--orange);
+            background: rgba(255,116,35,.10);
+
+            font-size: 26px;
+        }
+
+        .analytics-empty h4 {
+            color: var(--text);
+            font-size: 18px;
+            font-weight: 800;
+            margin-bottom: 7px;
+        }
+
+        .analytics-empty p {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+
+        /* =========================================================
+        MOBILE
+        ========================================================= */
+
+        @media (max-width: 991px) {
+
+            .analytics-page-header-content {
+                padding: 55px 20px;
+            }
+
+            .analytics-page-header h1 {
+                font-size: 34px;
+            }
+
+        }
+
+        @media (max-width: 575px) {
+
+            .analytics-content {
+                padding-top: 30px;
+            }
+
+            .analytics-page-header h1 {
+                font-size: 29px;
+            }
+
+            .stat-card {
+                padding: 20px;
+            }
+
+            .stat-value {
+                font-size: 25px;
+            }
+
+            .chart-card {
+                padding: 20px;
+            }
+
+            .earnings-card-header {
+                padding: 20px;
+            }
+
+        }
+    </style>
+</head>
+<body>
+<!-- <amp-auto-ads type="adsense" data-ad-client="ca-pub-9488299075199099"></amp-auto-ads> -->
+<!-- Page Preloder -->
+<div id="preloder">
+    <div class="loader"></div>
+</div>
+
+
+
+
+
+<header class="cc-header">
+    <div class="container-fluid px-0">
+        <div class="cc-header-row">
+            <a class="cc-brand" href="/" aria-label="Cultural Comics home">
+
+                <img src="/static/img/logo/CULTURAL%20COMICS%20LOGO%20STACK%20WHITE.png" alt="Cultural Comics" style="width: 150px; height: 50px; object-fit: contain;">
+            </a>
+
+            <nav class="cc-menu" aria-label="Main navigation">
+                <a href="/"><i class="fa fa-home"></i> Home</a>
+                <a href="/app/comic/library"><i class="fa fa-book"></i> Library</a>
+                <a href="/app/comic/mylibrary"><i class="fa fa-bookmark"></i> My Library</a>
+
+                <a href="/app/competitions/"><i class="fa fa-trophy"></i> Competitions</a>
+            </nav>
+
+            <div class="cc-header-tools">
+                <a href="#" class="cc-header-action cc-icon-btn" data-cc-search-toggle aria-label="Search">
+                    <i class="fa fa-search"></i>
+                </a>
+
+
+
+                <a href="
+            /accounts/login/?next=/app/publish-series/
+          "
+                   class="cc-header-action cc-publish-btn d-none d-md-inline-flex">
+                    <i class="fa fa-plus"></i> Publish
+                </a>
+
+                <!-- Mobile Publish button -->
+                <a href="/accounts/login/?next=/app/publish-series/"
+                   class="cc-header-action cc-publish-btn cc-mobile-publish-btn" aria-label="Publish">
+                    <i class="fa fa-plus"></i><span>Publish</span>
+                </a>
+
+
+                <a href="#" class="cc-header-action cc-login-btn" data-cc-login-open>
+                    <i class="fa fa-user"></i><span>Login</span>
+                </a>
+
+
+                <!-- Mobile menu toggle -->
+                <button type="button" class="cc-mobile-toggle" data-cc-menu-toggle aria-label="Open menu" aria-expanded="false">
+                    <i class="fa fa-bars"></i>
+                </button>
+
+            </div>
+        </div>
+
+        <div class="cc-search-panel" data-cc-search-panel>
+            <div class="inner">
+                <form method="get" action="/search/">
+                    <input type="search" name="q" placeholder="Search comics, creators, genres..." autocomplete="off">
+                    <button type="submit" aria-label="Submit search"><i class="fa fa-search"></i></button>
+                </form>
+            </div>
+        </div>
+        <nav class="cc-mobile-menu" data-cc-mobile-menu aria-label="Mobile navigation">
+            <a href="/"><i class="fa fa-home"></i> Home</a>
+            <a href="/app/comic/library"><i class="fa fa-book"></i> Library</a>
+            <a href="/app/comic/mylibrary"><i class="fa fa-bookmark"></i> My Library</a>
+
+            <a href="/app/competitions/"><i class="fa fa-trophy"></i> Competitions</a>
+
+            <a href="#" data-cc-login-open><i class="fa fa-user"></i> Login</a>
+
+        </nav>
+    </div>
+</header>
+
+
+<div class="cc-modal-backdrop" id="ccLoginModal" aria-hidden="true">
+    <div class="cc-login-modal" role="dialog" aria-modal="true" aria-labelledby="ccLoginTitle">
+        <button type="button" class="close" data-cc-login-close aria-label="Close">&times;</button>
+        <div class="cc-login-inner">
+            <div class="cc-login-tabs">
+                <button type="button" class="active" id="ccLoginTitle">Log In</button>
+                <a href="/accounts/sign-up">Register</a>
+            </div>
+
+            <div class="cc-social">
+
+                <a href="/auth/login/google-oauth2/" class="cc-google"><i class="fab fa-google"></i> Continue with Google</a>
+            </div>
+
+            <div class="cc-or"><span>or</span></div>
+
+            <form method="post" action="/accounts/login/">
+                <input type="hidden" name="csrfmiddlewaretoken" value="Acxw05OBtoNdI3yJPJkINNjRG3EPC2OGbvye7oN3bmFRV4LT3T5KXkcyP6B3A15C">
+
+
+                <label class="cc-login-label">Username:</label>
+                <div class="cc-login-field">
+                    <i class="fa fa-user"></i>
+                    <input type="text" name="identifier" placeholder="Your username" required autocomplete="username">
+                </div>
+
+                <label class="cc-login-label">Password: <a href="/password_reset/" class="cc-forgot">Forgot Password?</a></label>
+                <div class="cc-login-field">
+                    <i class="fa fa-lock"></i>
+                    <input type="password" name="password" placeholder="Your password" required autocomplete="current-password">
+                </div>
+
+                <label class="cc-remember"><span class="cc-switch"></span> Don't remember me on this device</label>
+                <button type="submit" class="cc-login-submit">Log In to the Site</button>
+            </form>
+        </div>
+        <div class="cc-other-signin">••• &nbsp; Other ways to sign in</div>
+    </div>
+</div>
+
+
+
+
+
+<div class="cc-page-head">
+    <div class="container">
+        <div class="cc-breadcrumb">
+            <a href="/"><i class="fa fa-home"></i> Home</a><span>/</span><strong>Popular</strong>
+        </div>
+        <div class="cc-page-head-row">
+            <div>
+                <span class="cc-page-kicker">Reader Favourites</span>
+                <h1>Popular Now</h1>
+            </div>
+            <div class="cc-page-head-icon"><i class="fa fa-book"></i></div>
+        </div>
+    </div>
+</div>
+
+<section class="cc-catalog-page">
+    <div class="container">
+        <div class="row g-4 align-items-start">
+            <div class="col-lg-8">
+                <div class="cc-catalog-panel">
+                    <div class="cc-catalog-toolbar">
+                        <div class="cc-filter-group">
+                            <span>Sort</span>
+                            <a href="?order=asc" class="">Oldest</a>
+                            <a href="?order=desc" class="active">Newest</a>
+                        </div>
+                        <div class="cc-filter-group">
+                            <span>Language</span>
+
+                            <a href="?order=desc&lang=EN" class="active">English</a>
+
+                            <a href="?order=desc&lang=CH" class="">Chichewa</a>
+
+                        </div>
+                    </div>
+                    <div class="cc-catalog-grid">
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/37/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/Cul-CoArt_Mafumu_Athu_Cover__1.jpg" alt="Mafumu Athu" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        10.0
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        1660
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Action</div>
+                                <h3><a href="/app/comic/37/">Mafumu Athu</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/9/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/Arc2Cover.png" alt="Eyes" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        9.2
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        4851
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Crime &amp; Mystery</div>
+                                <h3><a href="/app/comic/9/">Eyes</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/20/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/IMG_2776.jpeg" alt="The Insignificants" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        9.6
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        1794
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Science Fiction</div>
+                                <h3><a href="/app/comic/20/">The Insignificants</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/19/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/Hannah.png" alt="Ophanim" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        7.6
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        1659
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Fantasy</div>
+                                <h3><a href="/app/comic/19/">Ophanim</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/51/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/Screenshot_20261209_154158.jpg" alt="Servants Divine" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        5.5
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        139
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Action</div>
+                                <h3><a href="/app/comic/51/">Servants Divine</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/26/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/COVER_3tU8Q7a.jpg" alt="Ascension: Blood Coin" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        8.9
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        1493
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Action</div>
+                                <h3><a href="/app/comic/26/">Ascension: Blood Coin</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/42/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/cover_kwJYRww.png" alt="The Adventures of M&#x27;jomba" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        9.0
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        350
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Comedy</div>
+                                <h3><a href="/app/comic/42/">The Adventures of M&#x27;jomba</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/46/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/Blood_Hound_000_1-1-14_page-0001.jpg" alt="BLOODHOUND" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        8.0
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        184
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Action</div>
+                                <h3><a href="/app/comic/46/">BLOODHOUND</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/22/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/Untitled_rGsFmXX.jpg" alt="Shadows" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        9.5
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        1479
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Fantasy</div>
+                                <h3><a href="/app/comic/22/">Shadows</a></h3>
+                            </div>
+                        </article>
+
+                        <article class="cc-catalog-card">
+                            <a href="/app/comic/45/" class="cc-card-cover-link">
+                                <div class="cc-card-cover">
+
+                                    <img src="/media/series/e555ecd56fa3d6d551a8d0c00a21b017.jpeg" alt="Cipher 26-Five" loading="lazy">
+
+                                    <span class="cc-card-rating">
+                        <i class="fa fa-star"></i>
+                        9.0
+
+                    </span>
+                                    <span class="cc-card-views">
+                        <i class="fa fa-eye"></i>
+                        366
+                    </span>
+                                </div>
+                            </a>
+                            <div class="cc-card-body">
+                                <div class="cc-card-genre">Action</div>
+                                <h3><a href="/app/comic/45/">Cipher 26-Five</a></h3>
+                            </div>
+                        </article>
+
+                    </div>
+
+                    <div class="cc-pagination">
+
+              <span class="disabled">
+                <i class="fa fa-angle-left"></i>
+              </span>
+
+
+
+                        <a class="active" href="?page=1">1</a>
+
+
+
+                        <span class="disabled">
+                <i class="fa fa-angle-right"></i>
+              </span>
+
+                    </div>
+                </div>
+            </div>
+
+
+
+            <aside class="col-lg-4 col-md-12 cc-sidebar-column">
+                <div class="cc-sidebar-card cc-top10-card">
+                    <div class="cc-sidebar-title">
+                        <div>
+                            <span class="cc-sidebar-kicker">Community</span>
+                            <h5>
+
+                                Top 10 Comics
+
+                            </h5>
+                        </div>
+                        <i class="fa fa-fire"></i>
+                    </div>
+                    <div class="cc-top10-content">
+
+
+
+
+                        <div class="countdown-wrapper d-flex flex-column flex-sm-row align-items-start align-items-sm-center mb-3">
+                            <div class="d-flex align-items-center mb-1 mb-sm-0">
+                                <i class="bi bi-clock-history me-2 text-warning"></i>
+                                <h6 class="text-light mb-0 countdown-label small small-sm-normal">🏆 Competition Ends In:</h6>
+                            </div>
+                            <div class="countdown fw-bold text-warning ms-sm-2 mt-1 mt-sm-0 small small-sm-normal"></div>
+                        </div>
+
+
+
+
+                        <a href="/app/chapter/158/viewer" class="cc-top10-feature">
+                            <div class="cc-top10-feature-media">
+
+                                <img src="/media/series/Arc2Cover.png" alt="Eyes">
+
+                                <div class="cc-top10-feature-overlay">
+                                    <div class="cc-top10-feature-copy">
+                                        <span class="cc-top10-feature-rank">#1</span>
+                                        <span class="cc-top10-feature-title">Eyes · Chapter 12</span>
+                                        <div class="cc-top10-feature-meta">
+                                            <span><i class="fas fa-user"></i>mckenzie masaiti</span>
+                                            <span><i class="fas fa-eye"></i>742</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+
+
+
+
+
+
+
+
+
+                        <div class="cc-top10-rank-list">
+
+
+
+
+                            <a href="/app/chapter/156/viewer" class="cc-top10-rank-item">
+                                <span class="cc-top10-rank-number">#2</span>
+                                <span class="cc-top10-rank-thumb">
+
+                            <img src="/media/series/Hannah.png" alt="Ophanim">
+
+                    </span>
+                                <span class="cc-top10-rank-copy">
+                        <h5>Ophanim · Chapter 2</h5>
+                        <span class="cc-rank-user">Wamaka Mwakanema </span>
+                        <span class="cc-rank-views"><i class="fas fa-eye"></i>722</span>
+                    </span>
+                            </a>
+
+
+
+                            <a href="/app/chapter/157/viewer" class="cc-top10-rank-item">
+                                <span class="cc-top10-rank-number">#3</span>
+                                <span class="cc-top10-rank-thumb">
+
+                            <img src="/media/series/IMG_2776.jpeg" alt="The Insignificants">
+
+                    </span>
+                                <span class="cc-top10-rank-copy">
+                        <h5>The Insignificants · Chapter 4</h5>
+                        <span class="cc-rank-user">DestynBanda</span>
+                        <span class="cc-rank-views"><i class="fas fa-eye"></i>538</span>
+                    </span>
+                            </a>
+
+
+
+                            <a href="/app/chapter/154/viewer" class="cc-top10-rank-item">
+                                <span class="cc-top10-rank-number">#4</span>
+                                <span class="cc-top10-rank-thumb">
+
+                            <img src="/media/series/Screenshot_20261209_154158.jpg" alt="Servants Divine">
+
+                    </span>
+                                <span class="cc-top10-rank-copy">
+                        <h5>Servants Divine · Chapter 1</h5>
+                        <span class="cc-rank-user">Lohan </span>
+                        <span class="cc-rank-views"><i class="fas fa-eye"></i>86</span>
+                    </span>
+                            </a>
+
+
+                        </div>
+
+
+
+                    </div>
+                </div>
+
+
+                <div class="cc-sidebar-card cc-top10-card">
+                    <div class="cc-sidebar-title">
+                        <div>
+                            <span class="cc-sidebar-kicker">Fresh from the shelf</span>
+                            <h5>Just Added Comics</h5>
+                        </div>
+                        <a href="/app/recently-series/" aria-label="View all recently added"><i class="fa fa-angle-right"></i></a>
+                    </div>
+                    <div class="cc-top10-content">
+
+
+
+
+                        <a href="/app/comic/51/" class="cc-top10-feature">
+                            <div class="cc-top10-feature-media">
+
+                                <img src="/media/series/Screenshot_20261209_154158.jpg" alt="Servants Divine">
+
+                                <div class="cc-top10-feature-overlay">
+                                    <div class="cc-top10-feature-copy">
+                                        <span class="cc-top10-feature-title">Servants Divine</span>
+                                        <div class="cc-top10-feature-meta">
+                        <span><i class="fa fa-star"></i>
+                            5.5
+                        </span>
+
+                                            <span><i class="fas fa-eye"></i>139</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+
+                        <a href="/app/comic/46/" class="cc-top10-feature">
+                            <div class="cc-top10-feature-media">
+
+                                <img src="/media/series/Blood_Hound_000_1-1-14_page-0001.jpg" alt="BLOODHOUND">
+
+                                <div class="cc-top10-feature-overlay">
+                                    <div class="cc-top10-feature-copy">
+                                        <span class="cc-top10-feature-title">BLOODHOUND</span>
+                                        <div class="cc-top10-feature-meta">
+                        <span><i class="fa fa-star"></i>
+                            8.0
+                        </span>
+
+                                            <span><i class="fas fa-eye"></i>184</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+
+                        <a href="/app/comic/45/" class="cc-top10-feature">
+                            <div class="cc-top10-feature-media">
+
+                                <img src="/media/series/e555ecd56fa3d6d551a8d0c00a21b017.jpeg" alt="Cipher 26-Five">
+
+                                <div class="cc-top10-feature-overlay">
+                                    <div class="cc-top10-feature-copy">
+                                        <span class="cc-top10-feature-title">Cipher 26-Five</span>
+                                        <div class="cc-top10-feature-meta">
+                        <span><i class="fa fa-star"></i>
+                            9.0
+                        </span>
+
+                                            <span><i class="fas fa-eye"></i>366</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+
+                        <a href="/app/comic/44/" class="cc-top10-feature">
+                            <div class="cc-top10-feature-media">
+
+                                <img src="/media/series/WMM_Pt2_INlv2NS.png" alt="WMM">
+
+                                <div class="cc-top10-feature-overlay">
+                                    <div class="cc-top10-feature-copy">
+                                        <span class="cc-top10-feature-title">WMM</span>
+                                        <div class="cc-top10-feature-meta">
+                        <span><i class="fa fa-star"></i>
+                            7.0
+                        </span>
+
+                                            <span><i class="fas fa-eye"></i>298</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+
+
+
+
+                    </div>
+
+                </div>
+            </aside>
+
+        </div>
+    </div>
+</section>
+
+
+<div class="modal fadexx custom-modal themeModal" id="" tabindex="-1" aria-labelledby="themeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content w-100">
+            <div class="modal-header" style="background: rgb(3, 170, 178) !important;">
+                <h5 class="modal-title text-light" id="themeModalLabel">Competition Theme</h5>
+                <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close" onclick="closeThemeModal()"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-white">
+                    <p></p>
+                </div>
+            </div>
+            <div class="modal-footer">
+
+                <button type="button" class="site-btn" data-bs-dismiss="modal" onclick="closeThemeModal()">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search model Begin -->
+<div class="search-model">
+    <div class="h-100 d-flex align-items-center justify-content-center">
+        <div class="search-close-switch"><i class="icon_close"></i></div>
+        <form class="search-model-form">
+            <input type="text" id="search-input" placeholder="Search here.....">
+        </form>
+    </div>
+</div>
+
+
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9488299075199099" crossorigin="anonymous"></script>
+<center>
+    <!-- Body Content -->
+    <ins class="adsbygoogle"
+         style="display:block"
+         data-ad-client="ca-pub-9488299075199099"
+         data-ad-slot="6640368490"
+         data-ad-format="auto"
+         data-full-width-responsive="true"></ins>
+    <script>
+        (adsbygoogle = window.adsbygoogle || []).push({});
+    </script>
+</center>
+
+
+
+<!-- Footer -->
+
+
+
+<style>
+    .svg-inline--fa {
+
+        width: var(--fa-width, 0.9em);
+    }
+
+    /* Footer layout */
+    .cc-footer-row {
+        align-items: center;
+    }
+
+    .cc-footer-brand img {
+        width: 150px;
+        height: 50px;
+        object-fit: contain;
+    }
+
+    .cc-footer-navigation {
+        text-align: center;
+    }
+
+    .cc-footer .footer__nav ul {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+    }
+
+    .cc-footer .footer__nav ul li {
+        margin: 0;
+    }
+
+    .cc-footer-social {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 25px;
+    }
+
+    .cc-footer-social a {
+        margin: 0 !important;
+        flex-shrink: 0;
+    }
+
+    .cc-footer-subscribe {
+        text-align: right;
+    }
+
+    /* Tablet and mobile */
+    @media (max-width: 991px) {
+        .cc-footer-row {
+            display: inline-grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .cc-footer-brand {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            text-align: center;
+        }
+
+        .cc-footer-brand p {
+            max-width: 280px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .cc-footer-navigation {
+            display: contents;
+        }
+
+        .cc-footer-navigation .footer__nav {
+            grid-column: 1 / -1;
+            text-align: center;
+        }
+
+        .cc-footer .footer__nav ul {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px 22px;
+            padding: 0;
+            margin: 0;
+        }
+
+        .cc-footer-social {
+            grid-column: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 10px;
+            margin-top: 0;
+        }
+
+        .cc-footer-subscribe {
+            grid-column: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: auto;
+            text-align: center;
+            margin-top: 0;
+        }
+
+
+        /*.cc-footer-subscribe {
+            margin-top: 5px;
+        }*/
+    }
+
+    /* Small mobile screens */
+    @media (max-width: 480px) {
+        .cc-footer {
+            padding-top: 35px;
+            padding-bottom: 30px;
+        }
+
+        .cc-footer-row {
+            column-gap: 8px;
+            row-gap: 22px;
+        }
+
+        .cc-footer-brand img {
+            width: 140px;
+            height: 50px;
+        }
+
+        .cc-footer-brand p {
+            font-size: 13px;
+        }
+
+        .cc-footer .footer__nav ul {
+            column-gap: 16px;
+            row-gap: 12px;
+        }
+
+        .cc-footer .footer__nav ul li a {
+            font-size: 13px;
+        }
+
+        .cc-footer-social {
+            gap: 8px;
+        }
+
+        .cc-footer-social a {
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cc-footer-subscribe .site-btn {
+            padding: 12px 15px !important;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+    }
+
+    /* Very narrow screens */
+    @media (max-width: 350px) {
+        .cc-footer-row {
+            grid-template-columns: 1fr;
+        }
+
+        .cc-footer-social,
+        .cc-footer-subscribe {
+            grid-column: 1;
+            justify-content: center;
+        }
+    }
+
+</style>
+
+<footer class="footer cc-footer">
+    <div class="page-up">
+        <a href="#" id="scrollToTopButton" aria-label="Back to top">
+            <span class="arrow_carrot-up"></span>
+        </a>
+    </div>
+    <div class="container">
+        <div class="row align-items-center gy-4 cc-footer-row">
+            <div class="col-lg-3 col-md-12 cc-footer-brand">
+                <div class="footer__logo">
+                    <a href="/">
+                        <img src="/static/img/logo/CULTURAL%20COMICS%20LOGO%20STACK%20WHITE.png" alt="Cultural Comics">
+                    </a>
+                </div>
+                <p class="mt-3 mb-0 text-muted small">Stories, art and creators from Malawi.</p>
+            </div>
+            <div class="col-lg-6 col-md-12 cc-footer-navigation justify-content-center">
+                <div class="footer__nav">
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/app/comic/library">Library</a></li>
+                        <li><a href="/app/about">About</a></li>
+                        <li><a href="/app/help/">Help / FAQs</a></li>
+
+                    </ul>
+                </div>
+                <div class="cc-footer-social">
+                    <a class="btn btn-outline-secondary text-white btn-md-square rounded-circle"
+                       href="https://www.tiktok.com/@cultural_animations" aria-label="TikTok">
+                        <i class="fab fa-tiktok"></i>
+                    </a>
+                    <a class="btn btn-outline-secondary text-white btn-md-square rounded-circle"
+                       href="https://x.com/culturalcomics" aria-label="X">
+                        <i class="fab fa-twitter"></i>
+                    </a>
+                    <a class="btn btn-outline-secondary text-white btn-md-square rounded-circle"
+                       href="https://www.instagram.com/cultural.comicsmw" aria-label="Instagram">
+                        <i class="fab fa-instagram"></i>
+                    </a>
+                    <a class="btn btn-outline-secondary text-white btn-md-square rounded-circle"
+                       href="https://youtube.com/@culturalanimations4808" aria-label="YouTube">
+                        <i class="fab fa-youtube"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-12 cc-footer-subscribe">
+
+                <a href="/accounts/login/?next=/app/comic/subscribe" class="site-btn cc-header-action d-inline-flex px-4 py-3">
+                    Subscribe
+                </a>
+
+            </div>
+        </div>
+    </div>
+</footer>
+
+
+
+<!-- Copyright Start -->
+<div class="container-fluid copyright bg-darkxx py-4">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-6 text-center text-md-start mb-3 mb-md-0">
+                        <span class="text-white">Cultural Comics &copy; is owned by Cultural Publishing Limited <br>
+
+
+            </div>
+            <div class="col-md-6 my-auto text-center text-md-end text-white">
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Back to Top -->
+<!-- <a href="#" class="btn btn-primary border-3 border-primary rounded-circle back-to-top"><i class="fa fa-arrow-up"></i></a>    -->
+
+<!-- JavaScript Libraries -->
+<script src="/static/js/jquery-3.3.1.min.js"></script>
+<script src="/static/js/bootstrap.min.js"></script>
+<script src="/static/js/player.js"></script>
+<script src="/static/js/jquery.nice-select.min.js"></script>
+<script src="/static/js/mixitup.min.js"></script>
+<script src="/static/js/jquery.slicknav.js"></script>
+<script src="/static/js/owl.carousel.min.js"></script>
+<script src="/static/js/main.js"></script>
+<script src="/static/js/Sortable.min.js"></script>
+
+<!-- Font Awesome SVG javascript features -->
+<script src="/static/js/all.min.js"></script>
+<script src="/static/js/cultural-batcave.js"></script>
+
+<!--chart-->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- DataTables core -->
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+
+<!-- DataTables Buttons -->
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+
+<!-- JSZip (required for Excel export) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<!-- Excel button -->
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    //views chart
+    const viewsData = ;
+    new Chart(document.getElementById('viewsChart'), {
+    type: 'doughnut',
+    data: {
+        labels: viewsData.labels,
+        datasets: [{
+        data: viewsData.data,
+        backgroundColor: ['#198754','#03aab2','#6c757d' ]
+        }]
+    }
+    });
+
+    //revenue chart
+    const revenueData = ;
+    new Chart(document.getElementById('revenueChart'), {
+    type: 'bar',
+    data: {
+        labels: revenueData.labels,
+        datasets: [{
+        label: 'MWK',
+        data: revenueData.data,
+        backgroundColor: ['#03aab2', '#b34300', '#004446']
+        }]
+    },
+    options: {
+        scales: {
+        y: {
+            beginAtZero: true
+        }
+        }
+    }
+    });
+
+    //datatable
+    $(document).ready(function () {
+        $('#earningsTable').DataTable({
+            dom: 'Bfrtip',
+            buttons: [
+                {
+                    extend: 'excelHtml5',
+                    text: 'Export to Excel',
+                    title: 'Earnings Report'
+                }
+            ],
+            order: [[1, 'desc']],
+            pageLength: 10
+        });
+    });
+
+    //collaborators
+    $(document).ready(function () {
+        $('.select2-collaborators').select2({
+            placeholder: 'Search and select collaborators',
+            allowClear: true,
+            width: '100%'
+        });
+    });
+
+    /*
+    $(document).ready(function() {
+        $('#id_collaborators').select2({
+            placeholder: "Select collaborators...",
+            allowClear: true,
+
+        });
+    });
+    */
+
+    // Rotate ads
+    function rotateAds(containerId) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        const ads = container.getElementsByClassName('ad-slide');
+        let index = 0;
+
+        setInterval(() => {
+          ads[index].style.display = 'none';
+          index = (index + 1) % ads.length;
+          ads[index].style.display = 'block';
+        }, 10000); // Change every 10 seconds
+    }
+
+    // Initialize rotation for each ad position
+    rotateAds('home-top-ad');
+    rotateAds('sidebar-ad');
+    rotateAds('footer-ad');
+
+    //Collaborator
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof jQuery === 'undefined' || !jQuery.fn.select2) {
+            console.error('Select2 or jQuery has not loaded.');
+            return;
+        }
+
+        var $collaborators = jQuery('#id_collaborators');
+
+        if ($collaborators.length && !$collaborators.hasClass('select2-hidden-accessible')) {
+            $collaborators.select2({
+                width: '100%',
+                placeholder: 'Search and select collaborators',
+                allowClear: true,
+                closeOnSelect: false
+            });
+        }
+    });
+
+
+</script>
+
+
+</body>
+</html>
