@@ -95,7 +95,7 @@ abstract class HentaiKisu : KeiSource() {
         val base64Data = LA_REGEX.find(scriptContent)?.groupValues?.get(1)
             ?: throw Exception("Could not extract base64 data")
 
-        val decodedString = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64Data))
+        val decodedString = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64Data).decodeToString()
 
         return decodedString.split(",").mapIndexed { index, url ->
             Page(index, imageUrl = url)

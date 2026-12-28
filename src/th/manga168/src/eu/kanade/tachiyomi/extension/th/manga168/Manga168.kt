@@ -167,7 +167,7 @@ abstract class Manga168 : KeiSource() {
     }
 
     private fun String.decodeImages(key: String): List<String> {
-        val keyBytes = key.toByteArray()
+        val keyBytes = key.encodeToByteArray()
         val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
         for (i in bytes.indices) {
             bytes[i] = (bytes[i].toInt() xor keyBytes[i % keyBytes.size].toInt()).toByte()

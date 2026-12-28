@@ -20,7 +20,7 @@ class PublusPageAttributes(
 
 class Decoder(private val data: String, private val filename: String = "configuration_pack.json") {
     fun decode(): DecodedResult {
-        val filenameBytes = filename.toByteArray()
+        val filenameBytes = filename.encodeToByteArray()
         val filenameKey = IntArray(filenameBytes.size) { filenameBytes[it].toInt() and 0xFF }
 
         val state = mod9Base64Decode(data)
@@ -448,7 +448,7 @@ object PublusImage {
             pval(vMef, idx, value)
         }
 
-        val hash = String(vMef.map { it.toChar() }.toCharArray())
+        val hash = vMef.map { it.toChar() }.toCharArray().concatToString()
         return "$parentFolder$jdf$hash.jpeg"
     }
 

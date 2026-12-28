@@ -176,7 +176,7 @@ private class XorKeystreamSource(
     private val mac = ImageInterceptor.initMac(chapterKey)
     private var blockIndex = 0
     private var blockOffset = 0
-    private var currentHash: ByteArray = mac.doFinal("page:$pageIndex:$blockIndex".toByteArray(Charsets.UTF_8))
+    private var currentHash: ByteArray = mac.doFinal("page:$pageIndex:$blockIndex".encodeToByteArray())
 
     override fun read(sink: Buffer, byteCount: Long): Long {
         val temp = Buffer()
@@ -187,7 +187,7 @@ private class XorKeystreamSource(
         for (i in bytes.indices) {
             if (blockOffset == 32) {
                 blockIndex++
-                currentHash = mac.doFinal("page:$pageIndex:$blockIndex".toByteArray(Charsets.UTF_8))
+                currentHash = mac.doFinal("page:$pageIndex:$blockIndex".encodeToByteArray())
                 blockOffset = 0
             }
             bytes[i] = bytes[i] xor currentHash[blockOffset]

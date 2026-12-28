@@ -196,8 +196,8 @@ class ReaderInterceptor : Interceptor {
     companion object {
         private val BASE64_URL = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
         private val BASE64_URL_ENCODER = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
-        private val WRAP_INFO = "duck-reader-wrap-v1".toByteArray()
-        private val PAYLOAD_MAGIC = "DRP1".toByteArray()
+        private val WRAP_INFO = "duck-reader-wrap-v1".encodeToByteArray()
+        private val PAYLOAD_MAGIC = "DRP1".encodeToByteArray()
         private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
         private const val FRESH_MILLIS = 4 * 60 * 1000L
     }

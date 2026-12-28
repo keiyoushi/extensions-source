@@ -43,7 +43,7 @@ class DataImageInterceptor : Interceptor {
             val byteArray = if (dataString.contains("base64")) {
                 Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataString.substringAfter("base64,"))
             } else {
-                dataString.substringAfter(",").toByteArray()
+                dataString.substringAfter(",").encodeToByteArray()
             }
             val mediaType = mediaTypePattern.find(dataString)!!.value.toMediaTypeOrNull()
             Response.Builder().body(byteArray.toResponseBody(mediaType))

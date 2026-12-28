@@ -227,7 +227,7 @@ fun parseCentralDirectory(cd: ByteArray, charset: Charset = Charsets.UTF_8): Lis
 
         entries += Entry(
             name = if (flags and FLAG_UTF8 != 0) {
-                String(storedName, Charsets.UTF_8)
+                storedName.decodeToString()
             } else {
                 extra.extraField(UNICODE_PATH_EXTRA_ID)?.let { unicodePath(it, storedName) } ?: String(storedName, charset)
             },
@@ -262,7 +262,7 @@ private fun unicodePath(field: ByteArray, storedName: ByteArray): String? {
     if (field.size < UNICODE_PATH_NAME_OFFSET || field[UNICODE_PATH_VERSION_OFFSET].toInt() != UNICODE_PATH_VERSION) return null
     val storedNameCrc = CRC32().apply { update(storedName) }.value
     if (field.readUIntLittleEndian(UNICODE_PATH_NAME_CRC_OFFSET) != storedNameCrc) return null
-    return String(field, UNICODE_PATH_NAME_OFFSET, field.size - UNICODE_PATH_NAME_OFFSET, Charsets.UTF_8)
+    return field.decodeToString(UNICODE_PATH_NAME_OFFSET)
 }
 
 /**

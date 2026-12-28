@@ -162,7 +162,7 @@ abstract class JComic : KeiSource() {
         return response.asJsoup().select(".comic-thumb").mapIndexed { i, img ->
             val locked = img.attr("data-locked")
             val url = if (locked.isNotEmpty()) {
-                String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(locked.removePrefix("JCOMIC_TRAP_").reversed()))
+                Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(locked.removePrefix("JCOMIC_TRAP_").reversed()).decodeToString()
             } else {
                 img.attr("data-src").ifEmpty { img.attr("src") }
             }

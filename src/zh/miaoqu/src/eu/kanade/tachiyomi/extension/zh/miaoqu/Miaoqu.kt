@@ -94,7 +94,7 @@ abstract class Miaoqu : MCCMSWeb() {
         for (i in bytes.indices) {
             bytes[i] = bytes[i] xor key[i and 7]
         }
-        val decrypted = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(bytes))
+        val decrypted = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(bytes).decodeToString()
         return decrypted.parseAs<List<Image>>().mapIndexed { i, image -> Page(i, imageUrl = image.url) }
     }
 

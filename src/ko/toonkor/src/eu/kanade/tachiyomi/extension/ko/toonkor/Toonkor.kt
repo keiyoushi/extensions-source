@@ -132,7 +132,7 @@ abstract class Toonkor : KeiSource() {
             .firstNotNullOfOrNull { toonImgRegex.find(it.data())?.groupValues?.get(1) }
             ?: return emptyList()
 
-        val decoded = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded))
+        val decoded = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).decodeToString()
 
         return pageListRegex.findAll(decoded).mapIndexed { i, matchResult ->
             val imageUrl = matchResult.destructured.component1().let { if (it.startsWith("http")) it else baseUrl + it }

@@ -54,7 +54,7 @@ object Cipher {
         if (genres.isEmpty()) return "0"
         val bits = CharArray(maxOf(GENRE_BITS, genres.max() + 1)) { '0' }
         genres.forEach { bits[it] = '1' }
-        return String(bits)
+        return bits.concatToString()
     }
 
     private fun normalize(query: String): String {

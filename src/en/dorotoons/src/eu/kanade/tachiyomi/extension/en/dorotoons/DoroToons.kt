@@ -287,7 +287,7 @@ abstract class DoroToons :
 
     private fun solve(challenge: String, bits: Int): Int {
         val digest = MessageDigest.getInstance("SHA-256")
-        val prefix = "$challenge:".toByteArray()
+        val prefix = "$challenge:".encodeToByteArray()
         return (0..Int.MAX_VALUE).first { nonce ->
             digest.update(prefix)
             ByteBuffer.wrap(digest.digest(nonce.toString().toByteArray())).long.countLeadingZeroBits() >= bits

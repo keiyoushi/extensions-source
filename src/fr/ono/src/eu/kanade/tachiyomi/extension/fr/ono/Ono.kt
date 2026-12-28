@@ -76,7 +76,7 @@ abstract class Ono :
 
     private fun isJwtExpired(jwt: String): Boolean = try {
         val payload = jwt.split('.')[1]
-        val json = String(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload))
+        val json = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload).decodeToString()
         val exp = Regex("\"exp\":(\\d+)").find(json)!!.groupValues[1].toLong()
         // Treat as expired slightly early to avoid mid-request expiry.
         Clock.System.now().epochSeconds >= exp - 30

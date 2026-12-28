@@ -93,8 +93,8 @@ abstract class ArazNovel : KeiSource() {
         }
         // data-src is base64 of an expiring proxy URL; its `u` param is the base64 of the plain image URL
         return document.select(".ao-reader-images__img[data-src]").mapIndexed { i, element ->
-            val proxyUrl = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(element.attr("data-src"))).toHttpUrl()
-            val imageUrl = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(proxyUrl.queryParameter("u")!!))
+            val proxyUrl = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(element.attr("data-src")).decodeToString().toHttpUrl()
+            val imageUrl = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(proxyUrl.queryParameter("u")!!).decodeToString()
             Page(i, imageUrl = imageUrl)
         }
     }

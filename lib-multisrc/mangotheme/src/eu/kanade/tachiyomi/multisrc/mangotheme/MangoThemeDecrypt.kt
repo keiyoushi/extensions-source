@@ -31,7 +31,7 @@ object MangoThemeDecrypt {
             IvParameterSpec(parts[0].hexToBytes()),
         )
 
-        return String(cipher.doFinal(parts[1].hexToBytes()), Charsets.UTF_8)
+        return cipher.doFinal(parts[1].hexToBytes()).decodeToString()
     }
 
     private fun String.hexToBytes(): ByteArray {

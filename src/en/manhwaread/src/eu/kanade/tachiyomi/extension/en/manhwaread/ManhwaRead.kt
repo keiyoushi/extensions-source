@@ -176,7 +176,7 @@ abstract class ManhwaRead : KeiSource() {
             ?: throw Exception("Chapter data not found")
 
         val chapterData = chapterDataString.parseAs<ChapterData>()
-        val chapterDataData = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(chapterData.data))
+        val chapterDataData = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(chapterData.data).decodeToString()
         val pages = chapterDataData.parseAs<List<ChapterDataData>>()
 
         return pages.mapIndexed { index, page ->

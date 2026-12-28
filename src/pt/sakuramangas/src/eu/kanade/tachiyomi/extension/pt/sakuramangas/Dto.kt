@@ -21,7 +21,7 @@ class PayloadDto(private val payload: String) {
             val key = PAYLOAD_KEY[i % PAYLOAD_KEY.length].code
             bytes[i] = ((bytes[i].toInt() xor key) - key - i).toByte()
         }
-        return String(bytes)
+        return bytes.decodeToString()
     }
 }
 

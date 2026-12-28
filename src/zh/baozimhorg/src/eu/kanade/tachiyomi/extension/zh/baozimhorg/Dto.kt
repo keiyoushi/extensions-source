@@ -101,7 +101,7 @@ object ChapterImageDecoder {
 
         val reordered = part3 + part1 + part2
         val standard = mapAlphabet(unzigzag(reordered))
-        return String(base64UrlDecode(standard), Charsets.UTF_8)
+        return base64UrlDecode(standard).decodeToString()
     }
 
     private fun unzigzag(s: String): String {

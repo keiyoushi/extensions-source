@@ -214,7 +214,7 @@ abstract class Holotoon : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(
                     synopsis?.attrOrNull("data-sr")?.let {
-                        String(Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it))
+                        Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString()
                     },
                 )
                 .description(synopsis?.takeUnless { it.hasAttr("data-sr") }, keepNewlines = true)

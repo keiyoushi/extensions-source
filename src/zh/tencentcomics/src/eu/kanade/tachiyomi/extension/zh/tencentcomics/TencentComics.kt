@@ -106,7 +106,7 @@ abstract class TencentComics : KeiSource() {
         val raw = html.substringAfterLast("var DATA =").substringBefore("PRELOAD_NUM").trim().replace(dataRegex, "")
         val decodePrefix = "$browserStubs var raw = \"$raw\"; var nonce = $nonce"
         val full = QuickJs.create().use { it.evaluate(decodePrefix + jsDecodeFunction).toString() }
-        val chapterData = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(full)).parseAs<ChapterData>()
+        val chapterData = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(full).decodeToString().parseAs<ChapterData>()
 
         return chapterData.toPageList()
     }

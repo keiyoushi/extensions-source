@@ -26,5 +26,5 @@ private fun String.aesDecrypt(secretKey: ByteArray, ivString: String): String {
     c.init(Cipher.DECRYPT_MODE, sk, iv)
 
     val byteStr = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
-    return String(c.doFinal(byteStr))
+    return c.doFinal(byteStr).decodeToString()
 }
