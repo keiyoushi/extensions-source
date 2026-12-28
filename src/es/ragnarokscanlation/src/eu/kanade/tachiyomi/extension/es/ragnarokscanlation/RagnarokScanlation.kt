@@ -34,7 +34,7 @@ abstract class RagnarokScanlation : Madara() {
                 }
                 return document.documentElement.outerHTML;
             })()
-            """.trimIndent()
+        """.trimIndent()
         val html = runWebView<String>(timeout = 2.minutes) {
             var shown = false
             poll {
