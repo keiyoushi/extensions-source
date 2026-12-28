@@ -19,7 +19,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class Nichtlustig : KeiSource() {
 
-    private val jsonHeaders: Headers get() = headers.newBuilder().add("Accept", "application/json").build()
+    private val jsonHeaders: Headers get() = headersBuilder().set("Accept", "application/json").build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(buildManga(fetchCartoonList())), false)
 
