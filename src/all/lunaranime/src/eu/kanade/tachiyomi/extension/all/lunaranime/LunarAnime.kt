@@ -321,7 +321,7 @@ abstract class LunarAnime :
             val key = if (i < 4) 0 else bytes[(i - 4) % 4].toInt() and 0xFF
             ((bytes[i].toInt() and 0xFF) xor key).toChar()
         }
-        return GRANT_REGEX.find(String(decoded))?.value
+        return GRANT_REGEX.find(decoded.concatToString())?.value
     }
 
     override val supportsFilterFetching = true

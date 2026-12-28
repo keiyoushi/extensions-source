@@ -65,7 +65,7 @@ abstract class Creativecomic : KeiSource() {
 
     private suspend fun getPageKeyIv(): Pair<ByteArray, ByteArray> {
         pageIv?.also { return Pair(pageKey!!, pageIv!!) }
-        val token = (getToken() ?: "freeforccc2020reading").toByteArray()
+        val token = (getToken() ?: "freeforccc2020reading").encodeToByteArray()
         val digest = token.sha512()
         pageKey = digest.sliceArray(0..31)
         pageIv = pageKey!!.sliceArray(15..30)

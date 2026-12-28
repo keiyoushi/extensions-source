@@ -181,7 +181,7 @@ private fun HttpUrl.accessExpiry(): Instant? = queryParameter("access")?.let(::t
 
 private fun tokenExpiry(token: String): Instant? = runCatching {
     val payload = token.substringBefore('.').takeIf { it != token } ?: return null
-    val decoded = String(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload))
+    val decoded = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload).decodeToString()
     val expirySeconds = decoded.parseAs<AccessPayload>().exp
     Instant.fromEpochSeconds(expirySeconds)
 }.getOrNull()

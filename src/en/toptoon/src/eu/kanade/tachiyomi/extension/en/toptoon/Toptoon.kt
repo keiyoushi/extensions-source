@@ -208,7 +208,7 @@ abstract class Toptoon :
 
     // As the site's reader
     private fun viewerApiKey(timestamp: Long, deviceId: String, episodeId: String): String {
-        val salt = deviceId.replace("-", timestamp.toString()).sha256().toHexString().toByteArray()
+        val salt = deviceId.replace("-", timestamp.toString()).sha256().toHexString().encodeToByteArray()
         val spec = PBEKeySpec("$deviceId|$timestamp|$episodeId".toCharArray(), salt, API_KEY_ITERATIONS, salt.size * 8)
         val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512").generateSecret(spec).encoded
         return Base64.encode(key)

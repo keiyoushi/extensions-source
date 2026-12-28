@@ -118,13 +118,13 @@ internal class KuroMangasDecryptor(
         val salt = encrypted.copyOfRange(8, 16)
         val ciphertext = encrypted.copyOfRange(16, encrypted.size)
 
-        val (key, iv) = evpBytesToKey(password.toByteArray(), salt, keyLen = 16, ivLen = 8)
+        val (key, iv) = evpBytesToKey(password.encodeToByteArray(), salt, keyLen = 16, ivLen = 8)
         val rabbit = Rabbit()
         rabbit.setup(key, iv)
         val plaintext = ciphertext.copyOf()
         rabbit.crypt(plaintext)
 
-        val jsonStr = String(plaintext, Charsets.UTF_8)
+        val jsonStr = plaintext.decodeToString()
 
         val wrapper = try {
             jsonStr.parseAs<JsonElement>()

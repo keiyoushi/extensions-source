@@ -66,7 +66,7 @@ abstract class TruyenTuoiTho : Madara() {
         forEachIndexed { index, ch ->
             output[index] = (ch.code xor key[index % key.length].code).toChar()
         }
-        return String(output)
+        return output.concatToString()
     }
 
     // Drive's preview of a PDF serves each page as an image through a viewer session; the fragment holds the file id

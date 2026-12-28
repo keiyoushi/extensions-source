@@ -227,7 +227,7 @@ abstract class ScanReader : KeiSource() {
         return imageItemRegex
             .findAll(arrayMatch.groupValues[1])
             .mapIndexed { index, match ->
-                val decoded = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(match.groupValues[1])).reversed()
+                val decoded = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(match.groupValues[1]).decodeToString().reversed()
                 Page(index, imageUrl = decoded)
             }
             .toList()

@@ -23,5 +23,5 @@ fun decrypt(data: String, index: Int): String {
     for (i in bytes.indices) {
         bytes[i] = bytes[i] xor key[i % keyLength]
     }
-    return String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(bytes))
+    return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(bytes).decodeToString()
 }

@@ -497,7 +497,7 @@ abstract class YuriNeko : KeiSource() {
         val decoded = runCatching {
             val normalized = encoded.replace('-', '+').replace('_', '/')
             val padded = normalized.padEnd((normalized.length + 3) / 4 * 4, '=')
-            String(Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded))
+            Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded).decodeToString()
         }.getOrNull() ?: return null
 
         return decoded.substringBefore('|')

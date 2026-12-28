@@ -209,7 +209,7 @@ class Firestore(
         .addQueryParameter("VER", "8")
         .addEncodedQueryParameter("database", database.replace("/", "%2F"))
 
-    private fun zx() = String(CharArray(12) { ZX_CHARS.random() })
+    private fun zx() = CharArray(12) { ZX_CHARS.random() }.concatToString()
 }
 
 /** The REST path of [path] under the database: its `documents` root when empty. */

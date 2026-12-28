@@ -52,7 +52,7 @@ abstract class KomikRealm : KeiSource() {
     private suspend fun loadMore(url: HttpUrl, function: String, page: Int): List<Series> {
         val headers = headersBuilder().set("X-QRL", function).build()
         // Qwik checks the exact content type, which a String body would extend with a charset
-        val body = """{"_entry":"2","_objs":["\u0002_#s_$function",$page,["0","1"]]}""".toByteArray().toRequestBody(QWIK_JSON)
+        val body = """{"_entry":"2","_objs":["\u0002_#s_$function",$page,["0","1"]]}""".encodeToByteArray().toRequestBody(QWIK_JSON)
         return client.post(url.newBuilder().addQueryParameter("qfunc", function).build(), headers, Fetch.XHR.from(url), body)
             .parseAs<QwikData>().decode().parseAs<List<Series>>()
     }

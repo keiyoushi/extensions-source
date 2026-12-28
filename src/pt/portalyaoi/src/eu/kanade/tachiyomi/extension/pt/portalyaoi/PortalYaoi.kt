@@ -23,5 +23,5 @@ abstract class PortalYaoi : MadaraNoAjax() {
         else -> super.imageFromElement(element)
     }
 
-    private fun decodePageUrl(value: String): String = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(value.reversed()))
+    private fun decodePageUrl(value: String): String = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(value.reversed()).decodeToString()
 }

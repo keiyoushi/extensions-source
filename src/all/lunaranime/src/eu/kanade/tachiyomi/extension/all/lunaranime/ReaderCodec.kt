@@ -81,7 +81,7 @@ class PageListCodec(
             val mask = key[(i + start) % key.size] xor (start + i * tokenStep)
             ((bytes[i + 1].toInt() xor mask) and 0xFF).toChar()
         }
-        return String(text).split("|")[fields.indexOf(NONCE_FIELD)]
+        return text.concatToString().split("|")[fields.indexOf(NONCE_FIELD)]
     }
 
     fun decrypt(sealed: String, nonce: String): String {
@@ -175,5 +175,5 @@ private fun keystream(prefix: String, size: Int): ByteArray {
 
 private fun ByteArray.mask(prefix: String): String {
     val stream = keystream(prefix, size)
-    return String(CharArray(size) { ((this[it].toInt() xor stream[it].toInt()) and 0xFF).toChar() })
+    return CharArray(size) { ((this[it].toInt() xor stream[it].toInt()) and 0xFF).toChar() }.concatToString()
 }

@@ -191,7 +191,7 @@ abstract class SankakuComplex : KeiSource() {
 
     private fun String.isExpired(): Boolean {
         val payload = split('.').getOrNull(1) ?: return true
-        val jwt = String(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload)).parseAs<JwtDto>()
+        val jwt = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload).decodeToString().parseAs<JwtDto>()
         return jwt.exp <= Clock.System.now().epochSeconds
     }
 }

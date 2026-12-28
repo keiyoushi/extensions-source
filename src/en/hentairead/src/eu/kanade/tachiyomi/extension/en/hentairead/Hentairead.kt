@@ -246,7 +246,7 @@ abstract class Hentairead :
 
         val pages = document.selectFirst("[id=single-chapter-js-before]")?.data()
             ?.let { pagesDataRegex.find(it)?.groups }?.get(1)?.value
-            ?.let { String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it)).parseAs<PagesDto>() }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString().parseAs<PagesDto>() }
             ?: throw Exception("Failed to find page list. Non-English entries are not supported.")
 
         return pages.data.chapter.images.mapIndexed { idx, page ->

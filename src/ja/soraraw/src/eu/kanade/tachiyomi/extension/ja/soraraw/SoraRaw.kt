@@ -142,7 +142,7 @@ abstract class SoraRaw :
             .build()
         val manifest = client.get(manifestUrl, Fetch.XHR).parseAs<ManifestDto>().d
             .decodeBase64()
-            .xorInPlace(MANIFEST_KEY.toByteArray())
+            .xorInPlace(MANIFEST_KEY.encodeToByteArray())
             .decodeToString()
             .trimEnd('\u0000')
             .parseAs<List<ManifestEntryDto>>()
@@ -155,7 +155,7 @@ abstract class SoraRaw :
         val key = data.uuid.decodeHex()
         val imageHost = data.imageHost.toHttpUrl()
         return manifest.sortedBy { it.order }.mapIndexed { i, entry ->
-            val path = entry.b.decodeBase64().xorInPlace(IMAGE_KEY.toByteArray()).let {
+            val path = entry.b.decodeBase64().xorInPlace(IMAGE_KEY.encodeToByteArray()).let {
                 it.copyOfRange(16, it.size).aesDecrypt(aesCtr(key, it.copyOfRange(0, 16))).decodeToString()
             }
             val imageUrl = imageHost.newBuilder().addPathSegments(path).fragment(fragment).build()

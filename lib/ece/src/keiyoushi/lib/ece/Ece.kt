@@ -17,8 +17,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 private const val CURVE_NAME = "secp256r1"
-private val ECE_KEY_INFO = "Content-Encoding: aes128gcm\u0000".toByteArray()
-private val ECE_NONCE_INFO = "Content-Encoding: nonce\u0000".toByteArray()
+private val ECE_KEY_INFO = "Content-Encoding: aes128gcm\u0000".encodeToByteArray()
+private val ECE_NONCE_INFO = "Content-Encoding: nonce\u0000".encodeToByteArray()
 
 object Ece {
 

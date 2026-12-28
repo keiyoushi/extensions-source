@@ -43,7 +43,7 @@ internal fun Buffer.pageKeys(): PageKeys? {
     if (start < 0) return null
     val masked = IntArray(length) { this[start + it].toInt() and 0xFF }
     val fields = (0..255).firstNotNullOfOrNull { mask ->
-        String(CharArray(length) { (masked[it] xor mask).toChar() }).takeIf(TRAILER_FIELDS::matches)
+        CharArray(length) { (masked[it] xor mask).toChar() }.concatToString().takeIf(TRAILER_FIELDS::matches)
     }?.split('|') ?: return null
     return PageKeys(fields[0], fields[1].toInt().toByte(), fields[2].toInt(), start)
 }

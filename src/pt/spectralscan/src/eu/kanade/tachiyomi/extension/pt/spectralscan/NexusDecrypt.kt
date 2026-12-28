@@ -105,7 +105,7 @@ object NexusDecrypt {
             output[i] = byte.toByte()
         }
 
-        return String(output, Charsets.UTF_8)
+        return output.decodeToString()
     }
 
     fun isEncryptedResponse(body: String): Boolean = try {

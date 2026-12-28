@@ -186,7 +186,7 @@ abstract class RagnaScans : KeiSource() {
             if (dataVerify.isNotEmpty()) {
                 try {
                     val decodedBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataVerify)
-                    val reversedUrl = String(decodedBytes).reversed()
+                    val reversedUrl = decodedBytes.decodeToString().reversed()
                     val imageUrl = when {
                         reversedUrl.startsWith("http") -> reversedUrl
                         reversedUrl.startsWith("//") -> "https:$reversedUrl"

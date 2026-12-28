@@ -236,7 +236,7 @@ abstract class UNext :
             nonce = Random.nextBytes(16).toBase64(),
             kek = keyPair.public.encoded.toBase64(),
             profile = "ubook",
-        ).toJsonString().toByteArray().toBase64()
+        ).toJsonString().encodeToByteArray().toBase64()
 
         val signature = challenge.hmacSha256(SIGNING_KEY).toHexString()
 

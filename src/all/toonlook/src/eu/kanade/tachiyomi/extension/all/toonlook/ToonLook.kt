@@ -195,7 +195,7 @@ abstract class ToonLook : KeiSource() {
         val json = chapterDataRegex.find(script)?.groupValues?.get(1)
             ?: throw Exception("Could not parse chapter data")
         val data = json.parseAs<ChapterData>()
-        val pages = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.data)).parseAs<List<PageItem>>()
+        val pages = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.data).decodeToString().parseAs<List<PageItem>>()
         val scramble = data.imageScramble?.takeIf { it.enabled }
 
         return pages.mapIndexed { index, item ->

@@ -30,7 +30,7 @@ abstract class NihonKuni : FMReader() {
     override fun parseMangaTitle(document: Document): String? = document.selectFirst(".breadcrumb-item.active")?.text()
         ?: document.selectFirst("h1.manga-main-title")
             ?.attr("data-enc")
-            ?.let { String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it)) }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("smartlink_shown" to "1")
 

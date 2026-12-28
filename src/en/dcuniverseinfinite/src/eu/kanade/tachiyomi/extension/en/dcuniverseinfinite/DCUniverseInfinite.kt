@@ -425,7 +425,7 @@ abstract class DCUniverseInfinite : KeiSource() {
 
     private fun JsonObject.slug(): String = this[MEMO_SLUG]?.stringOrNull ?: "comic"
 
-    private fun decodeJwtPayload(jwt: String): String = String(Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(jwt.split(".")[1]))
+    private fun decodeJwtPayload(jwt: String): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(jwt.split(".")[1]).decodeToString()
 
     companion object {
         private const val CONSUMER_KEY = "DA59dtVXYLxajktV"

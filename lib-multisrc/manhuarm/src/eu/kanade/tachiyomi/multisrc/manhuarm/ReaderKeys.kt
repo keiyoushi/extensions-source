@@ -34,7 +34,7 @@ class ReaderKeys private constructor(
         val key = "v9|${params.seed}|$answer|$splitKey|${params.nonce}|${params.timestamp}".sha256()
         val cipher = aesGcm(key, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed.iv))
         val data = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed.data) + Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed.tag)
-        return String(data.aesDecrypt(cipher)).parseAs()
+        return data.aesDecrypt(cipher).decodeToString().parseAs()
     }
 
     fun imageHeaders(base: Headers, page: ManifestEntryDto): Headers = headers(base, proof("$answer|${page.imageKey}|${page.imageSeed}|${params.nonce}|v9-img"))

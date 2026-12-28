@@ -81,7 +81,7 @@ abstract class MangaTV : MangaThemesia() {
 
         val imageList = JSON_IMAGE_LIST_REGEX.find(unpackedScript)!!.groupValues[1].replace(TRAILING_COMMA_REGEX, "]").parseAs<List<String>>()
         return imageList.mapIndexed { i, url ->
-            val decodedLink = String(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(url))
+            val decodedLink = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(url).decodeToString()
             Page(i, imageUrl = "https:$decodedLink")
         }
     }
