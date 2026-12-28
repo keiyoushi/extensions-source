@@ -86,6 +86,7 @@ class SeriesChapterDto(
     val id: String?,
     val number: Double?,
     val chapterNum: Double?,
+    val volume: Int?,
     val title: String?,
     val chapterTitle: String?,
     val createdAt: String?,
@@ -141,6 +142,7 @@ class NodeChapterContainerDto(
 
 class ChapterItem(
     val number: Double,
+    val volume: Int?,
     val title: String?,
     val updatedAt: String?,
 )

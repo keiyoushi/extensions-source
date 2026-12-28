@@ -280,12 +280,13 @@ abstract class Seikowo : KeiSource() {
                 chapterNumber?.let {
                     ChapterItem(
                         number = it,
+                        volume = chapter.volume,
                         title = chapter.title ?: chapter.chapterTitle,
                         updatedAt = chapter.updatedAt ?: chapter.createdAt,
                     )
                 }
             }
-            .groupBy { formatChapterNumber(it.number) }
+            .groupBy { "${it.volume}:${formatChapterNumber(it.number)}" }
             .values
             .mapNotNull { duplicates ->
                 duplicates.maxByOrNull { Instant.tryParse(it.updatedAt) }
@@ -305,6 +306,7 @@ abstract class Seikowo : KeiSource() {
                 SChapter(
                     url = chapterReaderUrl(sourcePath, seriesId, chapterNumberText),
                     name = chapterName,
+                    volume = item.volume,
                     number = item.number,
                     dateUpload = Instant.tryParse(item.updatedAt),
                 )
