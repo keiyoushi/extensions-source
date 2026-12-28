@@ -35,23 +35,30 @@ abstract class RagnarokScanlation : Madara() {
                 return document.documentElement.outerHTML;
             })()
         """.trimIndent()
-        val html = runWebView<String>(timeout = 2.minutes) {
-            var shown = false
-            poll {
-                // A rotation hides the WebView until the next call.
-                if (shown) showToUser()
-                evaluateJs(script) { value ->
-                    when (val result = value.parseAs<String?>()) {
-                        "gate" -> if (!shown) {
-                            shown = showToUser()
-                            if (!shown) reject(IOException("Abre el capítulo en WebView para completar los anuncios."))
+        val html = try {
+            runWebView<String>(timeout = 2.minutes) {
+                var shown = false
+                poll {
+                    // A rotation hides the WebView until the next call.
+                    if (shown) showToUser()
+                    evaluateJs(script) { value ->
+                        when (val result = value.parseAs<String?>()) {
+                            "gate" -> if (!shown) {
+                                shown = showToUser()
+                                if (!shown) {
+                                    reject(IOException("No se pudo mostrar la ventana de anuncios. Si la has cerrado recientemente, espera 5 minutos."))
+                                }
+                            }
+                            null -> Unit
+                            else -> resolve(result)
                         }
-                        null -> Unit
-                        else -> resolve(result)
                     }
                 }
+                loadUrl(chapterUrl)
             }
-            loadUrl(chapterUrl)
+        } catch (e: IOException) {
+            if (e.message != "Captcha cancelled") throw e
+            throw IOException("Has cancelado la visualización de los anuncios.", e)
         }
         return html.asJsoup(chapterUrl)
     }
