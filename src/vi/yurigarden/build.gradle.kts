@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "YuriGarden"
-    versionCode = 16
+    versionCode = 17
     contentWarning = ContentWarning.MIXED
 
     source {
