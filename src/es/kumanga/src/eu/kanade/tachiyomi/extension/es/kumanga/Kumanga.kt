@@ -126,15 +126,22 @@ abstract class Kumanga : KeiSource() {
     private fun Document.infoValue(title: String) = selectFirst(".media-info-list__item:has(.media-info-list__title:contains($title)) .media-info-list__value")?.text()
 
     private fun parseChapters(document: Document, mangaId: Int): List<SChapter> {
-        val listed = document.select("a.media-chapter__elink[href*=/capitulo/], a[href*=/capitulo/]:has(strong)").map { element ->
+        val listed = document.select(".media-chs-list a[href*=/capitulo/], .media-chapter a[href*=/capitulo/]").map { element ->
             val url = element.absUrl("href")
+            val parts = element.selectFirst("font")?.children()?.mapNotNull { it.textOrNull() }.orEmpty()
+            val name = if (parts.isNotEmpty()) {
+                parts.joinToString(": ")
+            } else {
+                listOfNotNull(
+                    element.selectFirst(".kx-chap-name, strong, b")?.textOrNull()
+                        ?: element.selectFirst(".media-chapter__name")?.textOrNull()
+                        ?: element.text(),
+                    element.selectFirst(".kx-chap-name + span, strong + span, b + span")?.textOrNull(),
+                ).joinToString(": ")
+            }
             SChapter(
                 url = url.toHttpUrl().encodedPath,
-                name = listOfNotNull(
-                    element.selectFirst("strong, b")?.textOrNull() ?: element.selectFirst(".media-chapter__name")?.textOrNull() ?: element.text(),
-                    element.selectFirst("strong + span, b + span")?.textOrNull(),
-                )
-                    .joinToString(": "),
+                name = name,
                 number = url.toHttpUrl().pathSegments.last().toDoubleOrNull() ?: Double.NaN,
             )
         }
