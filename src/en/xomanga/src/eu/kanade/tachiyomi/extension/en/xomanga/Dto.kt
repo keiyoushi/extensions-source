@@ -27,7 +27,7 @@ class Manga(
         thumbnailUrl = image
     }
 
-    fun matchesQuery(query: String): Boolean = query.isEmpty() || title.lowercase().contains(query)
+    fun matchesQuery(query: String): Boolean = query.isEmpty() || title.contains(query, ignoreCase = true)
 
     fun isExclusive(exclusiveTitles: Set<String>): Boolean {
         val normalised = title.lowercase().trim().replace(Regex("\\s+"), " ")
@@ -48,7 +48,7 @@ class DetailsResponse(
         title = this@DetailsResponse.title
         description = this@DetailsResponse.description
         genres = tags.orEmpty()
-        status = when (this@DetailsResponse.status) {
+        status = when (this@DetailsResponse.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
@@ -63,7 +63,7 @@ class DetailsResponse(
 class Chapters(
     private val chapter: Float,
     private val link: String,
-    private val date: String,
+    private val date: String?,
     @SerialName("is_vip") private val vip: Boolean? = false,
 ) {
     fun toSChapter(baseUrl: String, hideVip: Boolean): SChapter? {
@@ -76,7 +76,7 @@ class Chapters(
             val chapterStr = if (chapter % 1f == 0f) chapter.toInt().toString() else chapter.toString()
             url = "$slug#$chapterNum"
             name = "${prefix}Chapter $chapterStr"
-            dateUpload = if (date.endsWith("Z")) {
+            dateUpload = if (date != null && 'T' in date) {
                 Instant.tryParse(date)
             } else {
                 dateFormat.tryParseDate(date)
@@ -90,5 +90,19 @@ private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
 @Serializable
 class ImageResponse(
-    val images: List<String>,
+    val images: List<String>?,
+    val protected: Boolean = false,
+    @SerialName("is_vip") val vip: Boolean?,
+)
+
+@Serializable
+class ProtectedChapterRequest(
+    private val series: String,
+    private val chapter: String,
+    private val turnstile: String,
+)
+
+@Serializable
+class ProtectedChapterResponse(
+    val pages: List<String>,
 )
