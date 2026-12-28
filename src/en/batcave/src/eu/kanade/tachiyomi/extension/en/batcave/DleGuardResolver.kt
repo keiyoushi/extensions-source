@@ -69,7 +69,7 @@ object DleGuardResolver {
             }
             solved
         } catch (e: Exception) {
-            failedOnce = true
+            failedOnce = !call.isCanceled()
             false
         }
     }
