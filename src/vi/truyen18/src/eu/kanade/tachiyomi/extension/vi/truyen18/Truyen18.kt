@@ -81,8 +81,7 @@ abstract class Truyen18 : KeiSource() {
         )
     }
 
-    private fun String.toStoredPath(): String =
-        toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     private fun Element.extractImageUrl(): String? {
         val rawUrl = absUrl("src")
