@@ -553,8 +553,8 @@ abstract class Softkomik : KeiSource() {
     // The site's own pages; any other first path segment is a series slug.
     private val sitePages = setOf("akun", "img", "komik", "u")
 
-    // NEXT_PUBLIC_ENCRYPTION_KEY from the site's JS bundle.
-    private val pagePropsKey = "nYTInq9MwR4pWa8yeXtu/2iO3t9nGP65WHpWEvqpEdU="
+    // Inlined in the site's series and chapter page chunks as the `AES.decrypt` passphrase.
+    private val pagePropsKey = "8671ddc37c4897a30978d9ecca3fb99719ce36614e479616ce087c9e0be3b877"
 
     // Inlined in the site's chapter chunk as `String("...").trim()` and appended to every image URL.
     private val imageIdParam = "T4Kmwztku"
