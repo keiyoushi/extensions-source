@@ -18,9 +18,8 @@ class SearchMetadataDto(
 
 @Serializable
 class StorySummaryDto(
-    val id: Long = 0,
-    val title: String = "",
-    val slug: String = "",
+    val title: String,
+    val slug: String,
     val language: String?,
     val level: String?,
     val description: String?,
@@ -40,9 +39,8 @@ class StoryDetailResponseDto(
 
 @Serializable
 class StoryDetailDto(
-    val id: Long = 0,
-    val name: String = "",
-    val slug: String = "",
+    val name: String,
+    val slug: String,
     val language: String?,
     val level: String?,
     val description: String?,
@@ -73,7 +71,7 @@ class TranslationsAndVideosDto(
 
 @Serializable
 class NamedQueryDto(
-    val name: String = "",
+    val name: String,
 )
 
 @Serializable
@@ -93,9 +91,8 @@ class ReadDataDto(
 
 @Serializable
 class ReadPageDto(
-    val pageId: Long = 0,
     @SerialName("pagePostion")
-    val pagePosition: Int = 0,
+    val pagePosition: Int,
     val pageType: String?,
     val coverImage: CoverImageDto?,
     val html: String?,
@@ -110,23 +107,23 @@ class CoverImageDto(
 
 @Serializable
 class ImageSizeDto(
-    val width: Double = 0.0,
-    val url: String = "",
+    val width: Double,
+    val url: String,
 )
 
 @Serializable
 class PersonDto(
-    val name: String = "",
+    val name: String,
 )
 
 @Serializable
 class PublisherDto(
-    val name: String = "",
+    val name: String,
 )
 
 @Serializable
 class AwardDto(
-    val description: String = "",
+    val description: String,
 )
 
 @Serializable
@@ -149,6 +146,6 @@ class FilterGroupDto(
 
 @Serializable
 class FilterValueDto(
-    val name: String = "",
-    val queryValue: String = "",
+    val name: String,
+    val queryValue: String,
 )

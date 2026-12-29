@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.storyweaver
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -24,12 +23,11 @@ object StoryPageRenderer {
     private const val LINE_SPACING_MULT = 1.25f
 
     fun render(
-        imageBytes: ByteArray?,
+        illustration: Bitmap?,
         text: String,
         isCover: Boolean,
         isRtl: Boolean,
-    ): ByteArray {
-        val illustration = imageBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    ): Buffer {
         val scaledHeight = if (illustration != null && illustration.width > 0) {
             (illustration.height.toLong() * PAGE_WIDTH / illustration.width).toInt().coerceAtLeast(1)
         } else {
@@ -80,10 +78,9 @@ object StoryPageRenderer {
             canvas.restore()
         }
 
-        return Buffer().use { buf ->
+        return Buffer().also { buf ->
             bitmap.compress(Bitmap.CompressFormat.JPEG, 88, buf.outputStream())
             bitmap.recycle()
-            buf.readByteArray()
         }
     }
 }

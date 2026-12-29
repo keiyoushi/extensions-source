@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.storyweaver
 
+import android.graphics.BitmapFactory
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -26,7 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
 import org.jsoup.Jsoup
 import java.time.format.DateTimeFormatter
 
@@ -36,6 +37,9 @@ abstract class StoryWeaver : KeiSource() {
     override val supportsFilterFetching = true
 
     private val sessionLock = Any()
+
+    @Volatile
+    private var sessionGeneration = 0
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
         .addInterceptor(::pageRenderIntercept)
@@ -47,15 +51,17 @@ abstract class StoryWeaver : KeiSource() {
             return chain.proceed(request)
         }
 
+        val generation = sessionGeneration
         val hasSession = client.cookieJar.loadForRequest(SESSION_URL).any { it.name == SESSION_COOKIE }
         if (!hasSession) {
-            refreshSession(chain)
+            refreshSession(chain, generation)
         }
 
+        val usedGeneration = sessionGeneration
         val response = chain.proceed(request)
         if (response.code == 401 || response.code == 403 || isExpiredTokenResponse(response)) {
             response.close()
-            refreshSession(chain)
+            refreshSession(chain, usedGeneration)
             return chain.proceed(request)
         }
         return response
@@ -68,13 +74,18 @@ abstract class StoryWeaver : KeiSource() {
         return preview.contains("Expired or invalid token", ignoreCase = true)
     }
 
-    private fun refreshSession(chain: Interceptor.Chain) {
+    private fun refreshSession(chain: Interceptor.Chain, staleGeneration: Int) {
         synchronized(sessionLock) {
+            // Another thread already refreshed it.
+            if (sessionGeneration != staleGeneration) return
+
             val req = Request.Builder()
                 .url(SESSION_URL)
                 .headers(headers)
                 .build()
-            chain.proceed(req).close()
+            chain.proceed(req).use {
+                if (it.isSuccessful) sessionGeneration++
+            }
         }
     }
 
@@ -89,18 +100,18 @@ abstract class StoryWeaver : KeiSource() {
         val isCover = request.url.queryParameter("cover") == "true"
         val isRtl = request.url.queryParameter("rtl") == "true"
 
-        val imageBytes = imageUrl?.let { url ->
+        val illustration = imageUrl?.let { url ->
             val imgReq = Request.Builder()
                 .url(url)
                 .headers(headers)
                 .build()
             chain.proceed(imgReq).use { resp ->
-                if (resp.isSuccessful) resp.body.bytes() else null
+                if (resp.isSuccessful) BitmapFactory.decodeStream(resp.body.byteStream()) else null
             }
         }
 
         val jpeg = StoryPageRenderer.render(
-            imageBytes = imageBytes,
+            illustration = illustration,
             text = text,
             isCover = isCover,
             isRtl = isRtl,
@@ -112,7 +123,7 @@ abstract class StoryWeaver : KeiSource() {
             .code(200)
             .message("OK")
             .header("Content-Type", "image/jpeg")
-            .body(jpeg.toResponseBody("image/jpeg".toMediaType()))
+            .body(jpeg.asResponseBody("image/jpeg".toMediaType(), jpeg.size))
             .build()
     }
 
@@ -170,8 +181,7 @@ abstract class StoryWeaver : KeiSource() {
         }.build()
 
         val response = client.get(url, headers, Fetch.XHR).parseAs<SearchResponseDto>()
-        val mangas = response.data.mapNotNull { dto ->
-            if (dto.slug.isBlank() || dto.title.isBlank()) return@mapNotNull null
+        val mangas = response.data.map { dto ->
             SManga(
                 url = dto.slug,
                 title = dto.title,
@@ -192,7 +202,7 @@ abstract class StoryWeaver : KeiSource() {
         val detail = client.get("$NODE_API/stories/$slug", headers, Fetch.XHR)
             .parseAs<StoryDetailResponseDto>().data ?: return null
         return SManga(
-            url = detail.slug.ifBlank { slug },
+            url = detail.slug,
             title = detail.name,
             thumbnailUrl = detail.coverImage?.bestUrl(),
         )
@@ -205,73 +215,61 @@ abstract class StoryWeaver : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url
-        val detail = if (fetchDetails || fetchChapters) {
-            client.get("$NODE_API/stories/$slug", headers, Fetch.XHR)
-                .parseAs<StoryDetailResponseDto>().data
-        } else {
-            null
-        }
+        val detail = client.get("$NODE_API/stories/$slug", headers, Fetch.XHR)
+            .parseAs<StoryDetailResponseDto>().data ?: throw Exception("Story not found")
 
         return SMangaUpdate(
             manga = {
-                if (!fetchDetails || detail == null) {
-                    manga
-                } else {
-                    val extra = client.get("$NODE_API/stories/$slug/translations_and_videos", headers, Fetch.XHR)
-                        .parseAs<TranslationsAndVideosResponseDto>().data
+                val extra = client.get("$NODE_API/stories/$slug/translations_and_videos", headers, Fetch.XHR)
+                    .parseAs<TranslationsAndVideosResponseDto>().data
 
-                    val metadataLines = buildList {
-                        detail.language?.takeIf(String::isNotBlank)?.let { add("Language: $it") }
-                        detail.level?.takeIf(String::isNotBlank)?.let { add("Level: ${levelLabel(it)}") }
-                        detail.publisher?.name?.takeIf(String::isNotBlank)?.let { add("Publisher: $it") }
-                        if (detail.readsCount > 0) add("Reads: ${detail.readsCount}")
-                        if (detail.likesCount > 0) add("Likes: ${detail.likesCount}")
-                        detail.awardsDetails?.takeIf { it.isNotEmpty() }?.let { awards ->
-                            add("Awards: ${awards.joinToString { it.description }}")
-                        }
-                        detail.copyrightNotice?.takeIf(String::isNotBlank)?.let { add(it) }
+                val metadataLines = buildList {
+                    detail.language?.takeIf(String::isNotBlank)?.let { add("Language: $it") }
+                    detail.level?.takeIf(String::isNotBlank)?.let { add("Level: ${levelLabel(it)}") }
+                    detail.publisher?.name?.takeIf(String::isNotBlank)?.let { add("Publisher: $it") }
+                    if (detail.readsCount > 0) add("Reads: ${detail.readsCount}")
+                    if (detail.likesCount > 0) add("Likes: ${detail.likesCount}")
+                    detail.awardsDetails?.takeIf { it.isNotEmpty() }?.let { awards ->
+                        add("Awards: ${awards.joinToString { it.description }}")
                     }
-
-                    val description = buildList {
-                        detail.description?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
-                        if (metadataLines.isNotEmpty()) add(metadataLines.joinToString("\n"))
-                    }.joinToString("\n\n").ifBlank { null }
-
-                    val genres = buildList {
-                        extra?.categories?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.let(::addAll)
-                        detail.level?.takeIf(String::isNotBlank)?.let { add(levelLabel(it)) }
-                        if (detail.isAudio) add("Readalong")
-                        if (detail.isGif) add("GIF")
-                    }.distinct()
-
-                    SManga(
-                        url = slug,
-                        title = detail.name.ifBlank { manga.title },
-                        author = detail.authors.joinToString { it.name }.ifBlank { null },
-                        artist = detail.illustrators.joinToString { it.name }.ifBlank { null },
-                        description = description,
-                        genres = genres,
-                        status = SManga.Status.COMPLETED,
-                        thumbnailUrl = detail.coverImage?.bestUrl() ?: manga.thumbnailUrl,
-                    )
+                    detail.copyrightNotice?.takeIf(String::isNotBlank)?.let { add(it) }
                 }
+
+                val description = buildList {
+                    detail.description?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+                    if (metadataLines.isNotEmpty()) add(metadataLines.joinToString("\n"))
+                }.joinToString("\n\n").ifBlank { null }
+
+                val genres = buildList {
+                    extra?.categories?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.let(::addAll)
+                    detail.level?.takeIf(String::isNotBlank)?.let { add(levelLabel(it)) }
+                    if (detail.isAudio) add("Readalong")
+                    if (detail.isGif) add("GIF")
+                }.distinct()
+
+                SManga(
+                    url = slug,
+                    title = detail.name,
+                    author = detail.authors.joinToString { it.name }.ifBlank { null },
+                    artist = detail.illustrators.joinToString { it.name }.ifBlank { null },
+                    description = description,
+                    genres = genres,
+                    status = SManga.Status.COMPLETED,
+                    thumbnailUrl = detail.coverImage?.bestUrl() ?: manga.thumbnailUrl,
+                )
             },
             chapters = {
-                if (!fetchChapters || detail == null) {
-                    chapters
-                } else {
-                    listOf(
-                        SChapter(
-                            url = slug,
-                            name = "Read Story",
-                            number = 1.0,
-                            scanlators = listOfNotNull(detail.publisher?.name?.takeIf(String::isNotBlank)),
-                            dateUpload = parseDate(detail.publishedDate),
-                            language = detail.language?.takeIf(String::isNotBlank),
-                            thumbnail = detail.coverImage?.bestUrl()?.let { SChapter.Thumbnail(it) },
-                        ),
-                    )
-                }
+                listOf(
+                    SChapter(
+                        url = slug,
+                        name = "Read Story",
+                        number = 1.0,
+                        scanlators = listOfNotNull(detail.publisher?.name?.takeIf(String::isNotBlank)),
+                        dateUpload = parseDate(detail.publishedDate),
+                        language = detail.language?.takeIf(String::isNotBlank),
+                        thumbnail = detail.coverImage?.bestUrl()?.let { SChapter.Thumbnail(it) },
+                    ),
+                )
             },
         )
     }
@@ -282,11 +280,7 @@ abstract class StoryWeaver : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val slug = chapter.url
-        val readHeaders = headers.newBuilder()
-            .set("Origin", baseUrl)
-            .build()
-
-        val readData = client.get("$baseUrl/api/v1/stories/$slug/read?ignore_count=false", readHeaders, Fetch.XHR.from("$baseUrl/en/stories/$slug"))
+        val readData = client.get("$baseUrl/api/v1/stories/$slug/read?ignore_count=false", headers, Fetch.XHR.from("$baseUrl/en/stories/$slug"))
             .parseAs<ReadResponseDto>().data ?: return emptyList()
 
         val isRtl = readData.isLanguageRtl
