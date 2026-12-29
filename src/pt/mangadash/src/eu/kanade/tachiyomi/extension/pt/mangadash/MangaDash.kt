@@ -2,11 +2,6 @@
 
 package eu.kanade.tachiyomi.extension.pt.mangadash
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
@@ -16,6 +11,7 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.pdf.PdfReader
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -23,7 +19,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
-import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -39,22 +34,14 @@ import okhttp3.CacheControl
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okio.Buffer
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.File
 import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @Suppress("unused")
@@ -64,10 +51,6 @@ abstract class MangaDash :
     ConfigurableSource {
 
     private val preferences by getPreferencesLazy()
-
-    private val cacheDir: File by lazy {
-        File(applicationContext.cacheDir, "mangadash_pdf_cache").apply { mkdirs() }
-    }
 
     private val pdfClient by lazy {
         client.newBuilder()
@@ -80,42 +63,9 @@ abstract class MangaDash :
     private var verifications = 0
     private var logins = 0
 
-    private val pdfInterceptor = Interceptor { chain ->
-        val request = chain.request()
-        val url = request.url
-        if (url.pathSegments.firstOrNull() != "pdf-page") return@Interceptor chain.proceed(request)
+    private val pdfReader = PdfReader(this, download = ::downloadPdf)
 
-        val file = File(cacheDir, url.pathSegments[1])
-        if (!file.exists()) throw IOException("PDF do capítulo não encontrado, recarregue o capítulo")
-        // Kept while the chapter is being read
-        file.setLastModified(Clock.System.now().toEpochMilliseconds())
-
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-            PdfRenderer(pfd).use { renderer ->
-                renderer.openPage(url.pathSegments[2].toInt()).use { page ->
-                    // PDF units are 72 DPI
-                    val scale = minOf(2.5f, 1500f / page.width)
-                    val bitmap = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
-                    Canvas(bitmap).drawColor(Color.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-
-                    val buffer = Buffer()
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, buffer.outputStream())
-                    bitmap.recycle()
-
-                    Response.Builder()
-                        .code(200)
-                        .protocol(Protocol.HTTP_1_1)
-                        .request(request)
-                        .message("OK")
-                        .body(buffer.asResponseBody("image/jpeg".toMediaType()))
-                        .build()
-                }
-            }
-        }
-    }
-
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(pdfInterceptor)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(1)))
 
@@ -190,8 +140,11 @@ abstract class MangaDash :
         )
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterUrl = getChapterUrl(chapter)
+    // By the chapter's address: its page gives the file's address and the fallback one
+    override suspend fun getPageList(chapter: SChapter): List<Page> = pdfReader.getPageList(getChapterUrl(chapter).toHttpUrl())
+
+    private suspend fun downloadPdf(url: HttpUrl): Response {
+        val chapterUrl = url.toString()
         val document = chapterPage(chapterUrl)
         val blocked = document.selectFirst(".adult-content-blocked") != null
         var viewer = document.viewerData()
@@ -199,16 +152,31 @@ abstract class MangaDash :
             viewer = chapterPage(chapterUrl).viewerData()
         }
 
-        val pdfUrl = viewer.pdfUrl ?: when {
-            !blocked -> return emptyList()
-            viewer.isUserLoggedIn -> throw Exception("Capítulo +18: ative \"Conteúdo Adulto (+18)\" em Perfil > Configurações > Preferências pelo WebView")
-            else -> throw Exception("Capítulo +18: faça login pelo WebView ou nas configurações da extensão")
+        val pdfUrl = viewer.pdfUrl ?: throw Exception(
+            when {
+                !blocked -> "Capítulo sem PDF"
+                viewer.isUserLoggedIn -> "Capítulo +18: ative \"Conteúdo Adulto (+18)\" em Perfil > Configurações > Preferências pelo WebView"
+                else -> "Capítulo +18: faça login pelo WebView ou nas configurações da extensão"
+            },
+        )
+
+        // Like the site's reader: the fallback host once, on any failure
+        return try {
+            requestPdf(pdfUrl, chapterUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            requestPdf(viewer.pdfUrlFallback?.takeIf { it != pdfUrl } ?: throw e, chapterUrl)
         }
+    }
 
-        val file = File(cacheDir, "chapter_${viewer.capituloId}.pdf")
-        if (!file.exists()) downloadPdf(pdfUrl, viewer.pdfUrlFallback, chapterUrl, file)
-
-        return (0 until file.pageCount()).map { Page(it, imageUrl = "$baseUrl/pdf-page/${file.name}/$it") }
+    private suspend fun requestPdf(url: String, chapterUrl: String): Response {
+        val response = pdfClient.get(url, Fetch.XHR.from(chapterUrl), NO_STORE)
+        if ("%PDF-" !in response.peekBody(1024).string()) {
+            response.close()
+            throw IOException("O arquivo do capítulo não é um PDF")
+        }
+        return response
     }
 
     // The chapter page, after the site's Turnstile check once per session
@@ -256,42 +224,6 @@ abstract class MangaDash :
             logins++
             true
         }
-    }
-
-    private suspend fun downloadPdf(pdfUrl: String, pdfUrlFallback: String?, chapterUrl: String, file: File) {
-        val now = Clock.System.now().toEpochMilliseconds()
-        cacheDir.listFiles()?.forEach {
-            if (now - it.lastModified() > 1.hours.inWholeMilliseconds) it.delete()
-        }
-
-        // Like the site's reader: the fallback host once, on any failure
-        try {
-            downloadPdf(pdfUrl, chapterUrl, file)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            downloadPdf(pdfUrlFallback?.takeIf { it != pdfUrl } ?: throw e, chapterUrl, file)
-        }
-    }
-
-    private suspend fun downloadPdf(url: String, chapterUrl: String, file: File) {
-        val partial = File(cacheDir, "${file.name}.part")
-        pdfClient.get(url, Fetch.XHR.from(chapterUrl), NO_STORE).use { pdf ->
-            pdf.body.byteStream().use { input ->
-                partial.outputStream().use { input.copyTo(it) }
-            }
-        }
-        try {
-            partial.pageCount()
-        } catch (e: Exception) {
-            partial.delete()
-            throw e
-        }
-        partial.renameTo(file)
-    }
-
-    private fun File.pageCount() = ParcelFileDescriptor.open(this, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-        PdfRenderer(pfd).use { it.pageCount }
     }
 
     private fun Document.viewerData() = selectFirst("script#chapterViewerData")?.data()?.parseAs<ChapterDataDto>()

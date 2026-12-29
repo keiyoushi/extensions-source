@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Ücra Çizgi Roman"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
 
     source {
