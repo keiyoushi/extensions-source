@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.fr.rimuscans
+package eu.kanade.tachiyomi.extension.fr.devilscan
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -59,7 +59,7 @@ class MinChaptersFilter :
 class GenreCheckBox(name: String) : Filter.CheckBox(name)
 class GenreFilter(genres: List<String>) : Filter.Group<Filter.CheckBox>("Genres", genres.map { GenreCheckBox(it) })
 
-fun getRimuFilterList(genres: List<String>?): FilterList {
+fun getDevilScanFilterList(genres: List<String>?): FilterList {
     val filters = mutableListOf<Filter<*>>(
         Filter.Header("Les filtres sont ignorés par la recherche texte"),
         SortFilter(),

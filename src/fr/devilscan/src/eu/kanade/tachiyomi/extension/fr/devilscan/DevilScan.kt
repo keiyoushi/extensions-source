@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.fr.rimuscans
+package eu.kanade.tachiyomi.extension.fr.devilscan
 
 import android.content.SharedPreferences
 import androidx.preference.CheckBoxPreference
@@ -8,6 +8,8 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -15,39 +17,37 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 
 @Source
-abstract class RimuScans :
+abstract class DevilScan :
     KeiSource(),
     ConfigurableSource {
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 
-    // =============================== Popular ==============================
+    // The site answers 429 after about 60 pages in 15 seconds, images aren't counted.
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
+        .rateLimit(3) { !it.encodedPath.startsWith("/uploads/") }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = seriesParse("$baseUrl/api/series?sort=popular&page=$page".toHttpUrl())
 
-    // =============================== Latest ===============================
-
-    // The API's "updated" sort is bumped by page views, but the home page embeds every series with its newest
+    // The API's "updated" sort is bumped by page views, but the home page data has every series with its newest
     // chapters. Sorted here because the site puts promoted series first.
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val entries = client.get(baseUrl, Fetch.DOCUMENT).extractNextJs<List<LatestEntryDto>>()
-            ?: throw Exception("Dernières sorties introuvables")
+        val entries = client.get("$baseUrl/api/accueil", Fetch.XHR).parseAs<HomeDto>().sorties
         return MangasPage(entries.sortedByDescending { it.lastRelease }.map { it.toSManga(baseUrl) }, false)
     }
-
-    // =============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/api/series".toHttpUrl().newBuilder().apply {
@@ -89,7 +89,7 @@ abstract class RimuScans :
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/api/admin/genres", Fetch.XHR).parseAs<GenresDto>().toJsonElement()
 
-    override fun getFilterList(data: JsonElement?): FilterList = getRimuFilterList(data?.parseAs<GenresDto>()?.genres)
+    override fun getFilterList(data: JsonElement?): FilterList = getDevilScanFilterList(data?.parseAs<GenresDto>()?.genres)
 
     private suspend fun seriesParse(url: HttpUrl): MangasPage {
         val dto = client.get(url, Fetch.XHR).parseAs<SeriesListDto>()
@@ -97,9 +97,11 @@ abstract class RimuScans :
         return MangasPage(mangas, dto.hasMore)
     }
 
-    // =========================== Manga Details ============================
-    // The site dropped its JSON detail API; details, chapters and pages are now
-    // read from the Next.js (App Router) server payload embedded in the pages.
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "manga") return null
+        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        return mangaDetailsParse(client.get("$baseUrl/manga/$slug", Fetch.DOCUMENT).asJsoup()).apply { initialized = true }
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -115,83 +117,74 @@ abstract class RimuScans :
     }
 
     private fun mangaDetailsParse(document: Document): SManga {
-        val ld = document.select("script[type=application/ld+json]")
-            .map { it.data() }
-            .firstOrNull { "\"ComicSeries\"" in it }
-            ?.parseAs<ComicSeriesLd>()
-            ?: throw Exception("Détails introuvables")
+        val details = document.extractNextJs<DetailsDto> { element ->
+            // Other components get a smaller "serie" object
+            element is JsonObject && (element["serie"] as? JsonObject)?.contains("alternativeTitles") == true
+        } ?: throw Exception("Détails introuvables")
 
-        // First two badges before the title are the type and the status.
-        val badges = document.selectFirst("h1")
-            ?.previousElementSibling()
-            ?.select("span")
-            ?.map { it.text().trim() }
-            .orEmpty()
-
-        return ld.toSManga(baseUrl, badges.getOrNull(0), badges.getOrNull(1))
+        return details.toSManga(baseUrl, document.extractNextJs<RatingDto>())
     }
-
-    // ============================== Chapters ==============================
 
     private fun chapterListParse(document: Document, slug: String): List<SChapter> {
         val showPremium = preferences.getBoolean(SHOW_PREMIUM_KEY, SHOW_PREMIUM_DEFAULT)
 
         return collectChapters(document)
-            .distinctBy { it.number }
-            .filter { showPremium || !it.type.equals("PREMIUM", ignoreCase = true) }
-            .sortedByDescending { it.number }
-            .map { it.toSChapter(slug) }
+            .distinctBy { it.numero }
+            .filter { showPremium || !it.isPremium }
+            .sortedByDescending { it.numero }
+            .map { it.toSChapter(baseUrl, slug) }
     }
 
-    // =============================== Pages ================================
+    override val supportsRelatedMangas get() = true
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        .select(".fi-suites a")
+        .map {
+            SManga(
+                url = it.attr("href"),
+                title = it.selectFirst("strong")!!.text(),
+                // The original cover, as in the listings, instead of the resized one
+                thumbnailUrl = baseUrl + it.selectFirst("img")!!.absUrl("src").toHttpUrl().queryParameter("url"),
+            )
+        }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val response = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
-        val chapterNumber = response.request.url.pathSegments.last().toDoubleOrNull()
-            ?: throw Exception("Numéro de chapitre absent de la requête")
+        // Locked chapters have no reader
+        val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).extractNextJs<ReaderDto>() ?: return emptyList()
+        if (reader.humain != null) throw Exception("Le site demande une vérification. Lisez ce chapitre dans la WebView.")
 
-        // Locked premium pages carry no chapter data at all, so the lock is only known from the chapter list.
-        val images = collectChapters(response.asJsoup())
-            .firstOrNull { it.number == chapterNumber && it.images.isNotEmpty() }
-            ?.images
-            ?: throw Exception(
-                if (chapter.memo["locked"]?.booleanOrNull == true) {
-                    "Ce chapitre est premium. Lisez-le sur le site."
-                } else {
-                    "Aucune image trouvée pour ce chapitre"
-                },
-            )
-
-        return images.sortedBy { it.order }.mapIndexed { i, img ->
-            Page(i, imageUrl = img.url.toAbsoluteUrl(baseUrl))
+        val images = mutableListOf<String>()
+        var ticket = reader.depart.billet
+        var batch = reader.depart.lot
+        while (true) {
+            val (urls, nextTicket) = decryptBatch(batch, ticket)
+            images += urls
+            ticket = nextTicket ?: break
+            batch = client.post("$baseUrl/api/lecture", Fetch.XHR, BatchRequestDto(ticket, w = false, n = false).toJsonRequestBody())
+                .parseAs<BatchDto>().l
         }
+
+        return images.mapIndexed { i, url -> Page(i, imageUrl = baseUrl + url) }
     }
 
     /**
      * Collects every chapter object found in the page's Next.js flight data. Walks the whole
      * payload tree (the predicate always returns `false`) collecting each matching object.
      *
-     * The flight payload deduplicates chapters across components: the full list array holds some
-     * chapters only as string references (e.g. `$25:props:children:1:props:chapters:0`) that point
-     * back into a smaller "recent" array. Collecting at the object level instead of requiring whole
-     * arrays of objects recovers every chapter regardless of which array materialises it.
+     * Early access chapters are in a list of their own, and "avance" is only set there or on references to it.
      */
     private fun collectChapters(document: Document): List<NextChapterDto> {
         val chapters = mutableListOf<NextChapterDto>()
         document.extractNextJs<JsonElement>(
             predicate = { element ->
-                if (element is JsonObject && "number" in element && "type" in element) {
-                    runCatching { element.parseAs<NextChapterDto>() }
-                        .getOrNull()
-                        ?.let(chapters::add)
+                if (element is JsonObject && "numero" in element && "date" in element) {
+                    chapters.add(element.parseAs<NextChapterDto>())
                 }
                 false
             },
         )
         return chapters
     }
-
-    // ============================ Preferences =============================
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         CheckBoxPreference(screen.context).apply {
