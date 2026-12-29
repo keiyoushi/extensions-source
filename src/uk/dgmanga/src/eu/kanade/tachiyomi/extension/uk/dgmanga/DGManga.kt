@@ -85,9 +85,7 @@ abstract class DGManga :
     // =========================== Deeplink ============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host == baseUrl.toHttpUrl().host && url.pathSegments[0] == "title") {
-            val tmpManga = SManga.create().apply {
-                this.url = url.pathSegments[1]
-            }
+            val tmpManga = SManga(url = url.pathSegments[1], title = "Title")
             return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
