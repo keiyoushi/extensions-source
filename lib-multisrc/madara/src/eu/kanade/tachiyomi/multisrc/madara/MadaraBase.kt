@@ -4,7 +4,6 @@ import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
-import keiyoushi.network.answerWebShield
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
@@ -552,9 +551,6 @@ abstract class MadaraBase : KeiSource() {
     }
 
     protected open fun processThumbnail(url: String?, fromSearch: Boolean = false): String? = url
-
-    // Imunify360 WebShield, which some hosts show to some IPs instead of the site
-    protected fun OkHttpClient.Builder.answerWebShield(): OkHttpClient.Builder = answerWebShield(intl["webshield_error"]) { client }
 
     // The reader's own checks in front of series and chapter pages
     protected fun OkHttpClient.Builder.answerReaderChecks(): OkHttpClient.Builder = addInterceptor(ReaderCheckInterceptor(intl["webshield_error"]))
