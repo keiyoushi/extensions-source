@@ -36,3 +36,10 @@ enum class NdliResourceType(val label: String) {
     INSTITUTIONAL_REPOSITORY("Institutional Repository"),
     UNKNOWN("External Resource"),
 }
+
+@Serializable
+class CapChallenge(
+    @SerialName("c") val count: Int,
+    @SerialName("s") val saltSize: Int,
+    @SerialName("d") val difficulty: Int,
+)
