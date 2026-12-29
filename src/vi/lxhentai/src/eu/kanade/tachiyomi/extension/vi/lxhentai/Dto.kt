@@ -75,6 +75,17 @@ internal class LivewireDispatchData(
 )
 
 @Serializable
+internal class WebViewerDto(
+    val m: String?,
+    val t: String?,
+    val u: String?,
+    val a: Int?,
+    val b: Int?,
+    val c: Int?,
+    val d: Int?,
+)
+
+@Serializable
 internal class ImageManifest(
     val u: List<String> = emptyList(),
     val f: List<Int>?,
