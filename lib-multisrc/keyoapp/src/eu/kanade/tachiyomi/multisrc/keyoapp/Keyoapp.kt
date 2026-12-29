@@ -11,6 +11,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -20,7 +21,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.Locale
 
 abstract class Keyoapp : KeyoappBase() {
 
@@ -140,17 +140,19 @@ abstract class Keyoapp : KeyoappBase() {
         status = document.selectFirst(statusSelector).parseStatus()
         author = document.selectFirst(authorSelector)?.text()
         artist = document.selectFirst(artistSelector)?.text()
+        val type = document.selectFirst(typeSelector)?.text()
         genres = buildList {
-            document.selectFirst(typeSelector)?.text()?.replaceFirstChar {
-                it.titlecase(Locale.ENGLISH)
+            type?.replaceFirstChar {
+                it.titlecase()
             }?.let(::add)
             document.select(genreSelector).forEach { add(it.text().trim(',', ' ')) }
         }.filter(String::isNotBlank)
+        originalLanguage = comicTypeLanguage(type)
 
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(descriptionSelector))
-            .altTitles(document.select(altNameSelector).eachText().filter { it != "No alternative titles." })
             .build()
+        altTitles = document.select(altNameSelector).eachText().filter { it != "No alternative titles." }
     }
 
     protected open val paidChapterSelector: String = "img[alt~=Coin]"

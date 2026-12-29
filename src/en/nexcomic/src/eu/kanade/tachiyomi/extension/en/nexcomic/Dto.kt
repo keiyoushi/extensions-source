@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.nexcomic
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -46,19 +47,17 @@ class SeriesDto(
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
         genres = (listOfNotNull(type) + this@SeriesDto.genres + tags).distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@SeriesDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            this@SeriesDto.description?.let { append(it) }
-            alternativeTitles.filter { it != title }.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Titles:\n", it.joinToString("\n"))
-            }
-        }.trim()
+        description = this@SeriesDto.description?.trim()
+        altTitles = alternativeTitles
     }
 }
 
@@ -71,7 +70,7 @@ class AssetDto(
 class ChapterDto(
     private val id: String,
     val seriesSlug: String,
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val title: String? = null,
     val locked: Boolean = false,
     private val publishedAt: Long? = null,
@@ -82,7 +81,7 @@ class ChapterDto(
             append("Chapter ", this@ChapterDto.chapterNumber.toString().removeSuffix(".0"))
             title?.takeIf { it.isNotBlank() }?.let { append(" - ", it) }
         }
-        chapterNumber = this@ChapterDto.chapterNumber
+        number = this@ChapterDto.chapterNumber
         dateUpload = publishedAt ?: 0L
     }
 }

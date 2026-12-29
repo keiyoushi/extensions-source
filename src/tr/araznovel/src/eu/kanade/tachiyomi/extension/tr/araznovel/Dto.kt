@@ -54,13 +54,8 @@ class SerieDetailsDto(
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SerieDetailsDto.genres.map { it.name })
-        description = buildString {
-            this@SerieDetailsDto.description?.let { append(Parser.unescapeEntities(it, false).trim()) }
-            alternative?.takeIf(String::isNotBlank)?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternatif isimler: ", it)
-            }
-        }
+        description = this@SerieDetailsDto.description?.let { Parser.unescapeEntities(it, false).trim() }
+        altTitles = listOfNotNull(alternative)
         status = when (this@SerieDetailsDto.status) {
             "on-going" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

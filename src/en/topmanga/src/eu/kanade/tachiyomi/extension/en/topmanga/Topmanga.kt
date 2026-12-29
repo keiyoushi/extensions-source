@@ -22,10 +22,9 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.util.UUID
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 @Source
 abstract class Topmanga : KeiSource() {
@@ -36,7 +35,7 @@ abstract class Topmanga : KeiSource() {
 
     // The site limits chapter reads per install id (12 a minute); without one it only returns the first pages.
     private val installId: String by lazy {
-        preferences.getString(INSTALL_ID_PREF, null) ?: UUID.randomUUID().toString().also {
+        preferences.getString(INSTALL_ID_PREF, null) ?: Uuid.random().toString().also {
             preferences.edit().putString(INSTALL_ID_PREF, it).apply()
         }
     }
@@ -51,7 +50,7 @@ abstract class Topmanga : KeiSource() {
 
     // Domains get blocked in some countries: the first one that answers from the reader's network goes first.
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
-        val lookup = client.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
+        val lookup = client.newBuilder().callTimeout(3.seconds).build()
         val known = (fetchableBaseUrl as MirrorPreferences).mirrors.map { it.second }
         for (url in (listOf(baseUrl) + known).distinct()) {
             val listed = try {

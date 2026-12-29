@@ -4,6 +4,7 @@ import keiyoushi.lib.i18n.Intl
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -79,12 +80,7 @@ class SeriesDto(
         banner = bannerUrl,
         author = manga.authors?.joinToString { it.name },
         status = parseStatus(),
-        originalLanguage = when (manga.bookType?.code) {
-            "manga" -> "ja"
-            "manhwa" -> "ko"
-            "manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(manga.bookType?.code),
         contentRating = if (isNSFW) SManga.ContentRating.Adults else null,
         rating = SManga.Rating.of(reviewStats?.average, 5, reviewStats?.count),
         description = MarkdownDescription.Builder().description(

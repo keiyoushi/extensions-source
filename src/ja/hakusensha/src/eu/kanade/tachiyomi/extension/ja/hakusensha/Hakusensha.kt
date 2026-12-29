@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.time.Clock
 
 @Source
 abstract class Hakusensha :
@@ -46,7 +47,7 @@ abstract class Hakusensha :
         val url = "$apiUrl/ranking/week".toHttpUrl().newBuilder()
             .addQueryParameter("platform", "web")
             .addQueryParameter("type", "comic")
-            .addQueryParameter("ts", System.currentTimeMillis().toString())
+            .addQueryParameter("ts", Clock.System.now().toEpochMilliseconds().toString())
             .build()
         val result = client.get(url, apiHeaders, Fetch.XHR).parseAs<RankingResponse>()
         val mangas = result.ranking.map { it.product.toSManga() }.distinctBy { it.url }
@@ -96,7 +97,7 @@ abstract class Hakusensha :
                     response.parseAs<PurchasedResponse>().purchasedList
                 }
                 val purchasedSet = purchased.toSet()
-                val now = System.currentTimeMillis()
+                val now = Clock.System.now().toEpochMilliseconds()
                 result.products
                     .filter { (it.releaseAt ?: 0L) <= now && (!hideLocked || !it.isLocked(purchasedSet)) }
                     .map { it.toSChapter(purchasedSet) }
@@ -144,11 +145,11 @@ abstract class Hakusensha :
 
     private suspend fun getAuth(): UserAuth? = authMutex.withLock {
         val stored = preferences.getString(AUTH_PREF_KEY, null)?.parseAs<UserAuth>()
-        if (stored != null && stored.expire > System.currentTimeMillis()) return@withLock stored
+        if (stored != null && stored.expire > Clock.System.now().toEpochMilliseconds()) return@withLock stored
 
         val userId = getLocalStorage(baseUrl, "UserId") ?: return@withLock null
         val token = getLocalStorage(baseUrl, "AuthToken")?.parseAs<AuthToken>()
-            ?.takeIf { it.expire > System.currentTimeMillis() && it.token != stored?.token } ?: return@withLock null
+            ?.takeIf { it.expire > Clock.System.now().toEpochMilliseconds() && it.token != stored?.token } ?: return@withLock null
 
         UserAuth(userId, token.token, token.expire).also {
             preferences.edit().putString(AUTH_PREF_KEY, it.toJsonString()).apply()

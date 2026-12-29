@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.ja.kisslove
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -47,7 +48,8 @@ class Manga(
         title = this@Manga.name
         artist = this@Manga.artists
         author = this@Manga.authors
-        description = "${Jsoup.parse(this@Manga.description).text()}\n\n$otherName"
+        description = Jsoup.parse(this@Manga.description).toMarkdown()
+        altTitles = listOf(otherName)
         thumbnailUrl = this@Manga.cover
         genres = this@Manga.genres?.split(",")?.map { it.trim() }.orEmpty()
         status = if (mStatus == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
@@ -82,7 +84,8 @@ class MangaEntry(
         title = this@MangaEntry.name
         artist = this@MangaEntry.artists
         author = this@MangaEntry.authors
-        description = "${Jsoup.parse(this@MangaEntry.description).text()}\n\n$otherName"
+        description = Jsoup.parse(this@MangaEntry.description).toMarkdown()
+        altTitles = listOf(otherName)
         thumbnailUrl = this@MangaEntry.cover
         genres = this@MangaEntry.genres?.map { it.trim() }.orEmpty()
         status = if (mStatus == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
@@ -105,6 +108,7 @@ class Chapter(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$id/$slug-chapter-$chapter"
         name = this@Chapter.name?.takeIf { it.isNotBlank() } ?: "Chapter $chapter"
+        number = chapter
         dateUpload = Instant.tryParse(lastUpdate)
     }
 }

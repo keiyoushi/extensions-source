@@ -12,6 +12,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -31,6 +32,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 abstract class CrunchyScanSt : KeiSource() {
@@ -105,12 +107,14 @@ abstract class CrunchyScanSt : KeiSource() {
         artist = info["Artiste"]
         description = series?.description
         // The type comes with a flag emoji, e.g. "🇰🇷 Manhwa".
-        genres = (listOfNotNull(info["Type"]?.substringAfter(' ')) + series?.genres.orEmpty())
+        val type = info["Type"]?.substringAfter(' ')
+        genres = (listOfNotNull(type) + series?.genres.orEmpty())
+        originalLanguage = comicTypeLanguage(type)
         status = when (info["Statut"]) {
             "En Cours" -> SManga.Status.ONGOING
             "Terminé" -> SManga.Status.COMPLETED
             "En Pause" -> SManga.Status.ON_HIATUS
-            "Abandonné" -> SManga.Status.CANCELLED
+            "Abandonné" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -124,7 +128,7 @@ abstract class CrunchyScanSt : KeiSource() {
         val meta = label.parent()?.nextElementSibling()?.text()
         dateUpload = DATE_FORMAT.tryParseDate(meta?.substringBefore('·')?.trim(), ZONE)
         if (name.startsWith("Chapitre")) {
-            chapterNumber = attr("data-chapter-slug").toFloatOrNull() ?: -1f
+            number = attr("data-chapter-slug").toDoubleOrNull() ?: Double.NaN
         }
     }
 
@@ -148,7 +152,7 @@ abstract class CrunchyScanSt : KeiSource() {
      * of the image: the user is then asked to pass it, the same check the site's reader shows.
      */
     private suspend fun fetchReaderPage(pageUrl: String): Document {
-        val requestedAt = System.currentTimeMillis()
+        val requestedAt = Clock.System.now().toEpochMilliseconds()
         val document = getReaderDocument(pageUrl)
         val siteKey = document.turnstileSiteKey() ?: return document
 
@@ -170,7 +174,7 @@ abstract class CrunchyScanSt : KeiSource() {
         val verified = client.post("$baseUrl/api/verify-turnstile", headers, Fetch.XHR.from(pageUrl), VerifyRequestDto(token).toJsonRequestBody())
             .parseAs<VerifyResponseDto>().ok
         if (!verified) throw Exception(VERIFICATION_REFUSED)
-        verifiedAt = System.currentTimeMillis()
+        verifiedAt = Clock.System.now().toEpochMilliseconds()
     }
 
     private fun Document.pageImageUrl() = selectFirst("img[data-page-img]")?.absUrl("src")
@@ -185,7 +189,7 @@ abstract class CrunchyScanSt : KeiSource() {
         val request = chain.request()
         val pagePath = request.url.fragment
         val expiry = request.url.queryParameter("e")?.toLongOrNull()
-        if (pagePath == null || expiry == null || expiry > System.currentTimeMillis() / 1000 + EXPIRY_MARGIN_SECONDS) {
+        if (pagePath == null || expiry == null || expiry > Clock.System.now().epochSeconds + EXPIRY_MARGIN_SECONDS) {
             return chain.proceed(request)
         }
         val freshUrl = runBlocking { fetchReaderPage(baseUrl + pagePath) }.pageImageUrl()

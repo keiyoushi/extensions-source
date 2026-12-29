@@ -1,17 +1,18 @@
 package eu.kanade.tachiyomi.extension.ar.kawiimanga
 
-import android.util.Base64
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Serializable
@@ -43,12 +44,13 @@ class Manga(
         thumbnailUrl = coverUrl
         author = this@Manga.author.takeIfValid()
         artist = this@Manga.artist.takeIfValid()
+        rating = SManga.Rating.of(this@Manga.rating?.takeIf { it > 0 }, max = 5)
+        altTitles = (listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
-            .rating(this@Manga.rating?.takeIf { it > 0 }, max = 5)
             .description(this@Manga.description)
-            .altTitles((listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) })
             .build()
         genres = getGenres()
+        originalLanguage = comicTypeLanguage(type)
         status = getStatus()
         initialized = true
     }
@@ -56,9 +58,11 @@ class Manga(
     private fun String?.takeIfValid(): String? = this?.takeUnless { it.isBlank() || it.equals("unknown", true) }
 
     private fun getStatus() = when (status) {
-        "ongoing", "coming_soon" -> SManga.Status.ONGOING
+        "ongoing" -> SManga.Status.ONGOING
+        "coming_soon" -> SManga.Status.UPCOMING
         "completed" -> SManga.Status.COMPLETED
-        "cancelled", "dropped" -> SManga.Status.CANCELLED
+        "cancelled" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -77,7 +81,7 @@ class Manga(
 class Chapter(
     private val id: String,
     private val title: String,
-    private val number: Float,
+    private val number: Double,
     private val createdAt: String,
 ) {
 
@@ -86,7 +90,7 @@ class Chapter(
         url = "$slug/$numberText"
         val baseName = "الفصل $numberText"
         name = if (title == baseName) baseName else "$baseName - $title"
-        chapterNumber = this@Chapter.number
+        number = this@Chapter.number
         dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject { put("id", id) }
     }
@@ -104,8 +108,8 @@ class Box(
 ) {
     fun decrypt(token: String): List<String> {
         val key = "$BOX_KEY|${token.takeLast(24)}".sha256()
-        val iv = Base64.decode(i, Base64.DEFAULT)
-        val plaintext = Base64.decode(d, Base64.DEFAULT).aesDecrypt(aesGcm(key, iv))
+        val iv = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(i)
+        val plaintext = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(d).aesDecrypt(aesGcm(key, iv))
         return plaintext.decodeToString().parseAs<Pages>().pages
     }
 }

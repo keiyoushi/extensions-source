@@ -11,17 +11,21 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
+import keiyoushi.utils.tryParseDateTime
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -33,24 +37,9 @@ abstract class ZetTruyen : KeiSource() {
         rateLimit(3)
     }
 
-    private val apiDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
-
-    private fun DateTimeFormatter.tryParse(date: String?): Long = runCatching {
-        LocalDateTime.parse(date, this)
-            .atZone(ZoneId.of("Asia/Ho_Chi_Minh"))
-            .toInstant()
-            .toEpochMilli()
-    }.getOrDefault(0L)
-
-    // ============================== Popular ===============================
-
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
-    // ============================== Latest ================================
-
     override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 0 }))
-
-    // ============================== Search ================================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/tim-kiem-nang-cao".toHttpUrl().newBuilder().apply {
@@ -79,20 +68,16 @@ abstract class ZetTruyen : KeiSource() {
 
     private fun parseMangaPage(document: Document): MangasPage {
         val mangas = document.select("div.grid a[href*=/truyen-tranh/]").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                title = element.selectFirst("span.line-clamp-2")!!.text()
-                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
-            }
+            SManga(
+                url = element.absUrl("href").toStoredPath(),
+                title = element.selectFirst("span.line-clamp-2")!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
+            )
         }
         return MangasPage(mangas, mangas.isNotEmpty())
     }
 
-    // ============================== Filters ===============================
-
-    override fun getFilterList(data: JsonElement?) = getFilters()
-
-    // =========================== Manga Details ============================
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen-tranh") return null
@@ -103,9 +88,8 @@ abstract class ZetTruyen : KeiSource() {
         if (!isDetailUrl && !isChapterUrl) return null
 
         val mangaPath = "/truyen-tranh/$slug"
-        return parseMangaDetails(client.get("$baseUrl$mangaPath", Fetch.DOCUMENT).asJsoup()).apply {
-            setUrlWithoutDomain(mangaPath)
-        }
+        val document = client.get("$baseUrl$mangaPath", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, mangaPath).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -115,59 +99,104 @@ abstract class ZetTruyen : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.substringAfterLast("/")
+        val details = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+            .let { parseMangaDetails(it, manga.url) }
+        val team = details.extraInfo.firstOrNull { it.label == "Nhóm dịch" }?.value
+            ?: manga.extraInfo.firstOrNull { it.label == "Nhóm dịch" }?.value
 
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails) {
-                    client.get(getMangaUrl(manga), Fetch.DOCUMENT).use { response ->
-                        parseMangaDetails(response.asJsoup())
-                    }
-                } else {
-                    manga
-                }
-            },
-            chapters = {
-                if (fetchChapters) {
-                    coroutineScope {
-                        val firstPageResponse = fetchChapterPage(slug, 1)
-                        val firstPageData = firstPageResponse.data ?: return@coroutineScope emptyList()
-
-                        if (firstPageData.lastPage <= 1) {
-                            return@coroutineScope parseChapterList(firstPageData, slug)
-                        }
-
-                        val allChapters = parseChapterList(firstPageData, slug).toMutableList()
-
-                        val remainingChapters = (2..firstPageData.lastPage).map { page ->
-                            async {
-                                val response = fetchChapterPage(slug, page)
-                                response.data?.let { parseChapterList(it, slug) } ?: emptyList()
-                            }
-                        }.awaitAll().flatten()
-
-                        allChapters.addAll(remainingChapters)
-                        allChapters
-                    }
-                } else {
-                    chapters
-                }
-            },
+            manga = details,
+            chapters = { if (fetchChapters) fetchAllChapters(slug, team) else chapters },
         )
     }
 
-    private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
-        title = document.selectFirst("h1")!!.text()
-        thumbnailUrl = document.selectFirst("img[src*=/thumb/]")?.absUrl("src")
-        author = document.getInfoValue("Tác giả")
-        status = parseStatus(document.getInfoValue("Trạng thái"))
-        genres = document.getGenres()
-        description = document.selectFirst("p.comic-content")?.wholeText()?.trim()
+    private suspend fun fetchAllChapters(slug: String, team: String?): List<SChapter> = coroutineScope {
+        val firstPageResponse = fetchChapterPage(slug, 1)
+        val firstPageData = firstPageResponse.data ?: return@coroutineScope emptyList()
+
+        if (firstPageData.lastPage <= 1) {
+            return@coroutineScope parseChapterList(firstPageData, slug, team)
+        }
+
+        val allChapters = parseChapterList(firstPageData, slug, team).toMutableList()
+
+        val remainingChapters = (2..firstPageData.lastPage).map { page ->
+            async {
+                val response = fetchChapterPage(slug, page)
+                response.data?.let { parseChapterList(it, slug, team) } ?: emptyList()
+            }
+        }.awaitAll().flatten()
+
+        allChapters.addAll(remainingChapters)
+        allChapters
+    }
+
+    private fun parseMangaDetails(document: Document, mangaUrl: String): SManga {
+        val title = document.selectFirst("h1")!!.text()
+        val genres = document.getGenres()
+
+        return SManga(
+            url = mangaUrl,
+            title = title,
+            altTitles = document.getInfoValue("Tên khác")
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() && !it.equals("Đang cập nhật", ignoreCase = true) && it != title }
+                ?.distinct()
+                .orEmpty(),
+            thumbnailUrl = document.selectFirst("img[src*=/thumb/]")?.absUrl("src"),
+            author = document.getInfoValue("Tác giả")?.takeUnless { it.equals("Đang cập nhật", ignoreCase = true) },
+            status = parseStatus(document.getInfoValue("Trạng thái")),
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) }
+                ?: comicTypeLanguage(document.getInfoValue("Loại")),
+            contentRating = parseContentRating(document.getInfoValue("Độ tuổi")),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("p.comic-content")?.wholeText())
+                .build(),
+            genres = genres,
+            rating = document.parseRating(),
+            stats = SManga.Stats(
+                views = document.getInfoValue("Lượt xem")?.parseCount(),
+                followers = document.parseFollowers(),
+            ),
+            extraInfo = listOfNotNull(
+                document.getInfoValue("Loại")?.let { SManga.ExtraInfo("Loại", it) },
+                document.getInfoValue("Nhóm dịch")?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+                document.getInfoValue("Tổng số chap")?.let { SManga.ExtraInfo("Tổng số chap", it) },
+                document.getInfoValue("Ngày tạo")?.let { SManga.ExtraInfo("Ngày tạo", it) },
+                document.getInfoValue("Cập nhật")?.let { SManga.ExtraInfo("Cập nhật", it) },
+                document.getInfoValue("Độ tuổi")?.let { SManga.ExtraInfo("Độ tuổi", it) },
+            ),
+        )
     }
 
     private fun Document.getInfoValue(label: String): String? {
         val element = select("div, span, p").firstOrNull { it.ownText() == label }
             ?: return null
         return element.nextElementSibling()?.text()
+    }
+
+    private fun Document.parseRating(): SManga.Rating? {
+        val value = selectFirst("p.text-rating")?.text()?.substringBefore('/')?.trim()?.toDoubleOrNull()
+        val votes = select("script[type='application/ld+json']")
+            .map { it.data() }
+            .firstNotNullOfOrNull { RATING_COUNT_REGEX.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+        return SManga.Rating.of(value, 5, votes)
+    }
+
+    private fun Document.parseFollowers(): Long? = select("p")
+        .firstOrNull { it.text().startsWith("Đã theo dõi bởi") }
+        ?.text()
+        ?.parseCount()
+
+    private fun parseContentRating(age: String?): SManga.ContentRating? {
+        val number = AGE_REGEX.find(age.orEmpty())?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return when {
+            number >= 18 -> SManga.ContentRating.Adults
+            number >= 16 -> SManga.ContentRating.Mature
+            number >= 13 -> SManga.ContentRating.Teen
+            else -> SManga.ContentRating.Everyone
+        }
     }
 
     private fun Document.getGenres(): List<String> {
@@ -180,14 +209,14 @@ abstract class ZetTruyen : KeiSource() {
             .orEmpty()
     }
 
-    private fun parseStatus(status: String?): SManga.Status = when {
-        status == null -> SManga.Status.UNKNOWN
-        status.contains("Đang tiến hành", ignoreCase = true) -> SManga.Status.ONGOING
-        status.contains("Hoàn Thành", ignoreCase = true) -> SManga.Status.COMPLETED
-        else -> SManga.Status.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val normalized = status?.lowercase() ?: return SManga.Status.UNKNOWN
+        return when {
+            "đang tiến hành" in normalized -> SManga.Status.ONGOING
+            "hoàn thành" in normalized -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
+        }
     }
-
-    // ============================== Chapters ==============================
 
     private suspend fun fetchChapterPage(slug: String, page: Int): ChapterListResponse {
         val apiUrl = "$baseUrl/api/comics/$slug/chapters".toHttpUrl().newBuilder()
@@ -195,27 +224,28 @@ abstract class ZetTruyen : KeiSource() {
             .addQueryParameter("per_page", "100")
             .addQueryParameter("order", "desc")
             .build()
-        val apiHeaders = headers.newBuilder()
-            .add("Accept", "application/json")
+        val apiHeaders = headersBuilder()
+            .set("Accept", "application/json")
             .build()
 
         return client.get(apiUrl, apiHeaders, Fetch.XHR).parseAs<ChapterListResponse>()
     }
 
-    private fun parseChapterList(data: ChapterData, slug: String): List<SChapter> = data.chapters.map { chapter ->
+    private fun parseChapterList(data: ChapterData, slug: String, team: String?): List<SChapter> = data.chapters.map { chapter ->
         val chapterSlug = chapter.chapterSlug.replace("chapter-", "chuong-")
-        SChapter.create().apply {
-            url = "/truyen-tranh/$slug/$chapterSlug"
-            name = chapter.chapterName
-            dateUpload = chapter.updatedAt?.substringBefore(".")
-                ?.let { apiDateFormat.tryParse(it) }
-                ?: 0L
-        }
+        SChapter(
+            url = "/truyen-tranh/$slug/$chapterSlug",
+            name = chapter.chapterName,
+            number = chapter.chapterNum ?: Double.NaN,
+            scanlators = listOfNotNull(team),
+            dateUpload = chapter.updatedAt?.substringBefore('.')
+                ?.let { dateFormat.tryParseDateTime(it, dateZone) }
+                ?: 0L,
+            stats = SChapter.Stats(views = chapter.view),
+        )
     }
 
-    // ============================== Pages =================================
-
-    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get("$baseUrl${chapter.url}", Fetch.DOCUMENT).use { response ->
+    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).use { response ->
         val document = response.asJsoup()
         document.select("div.center img").mapIndexed { index, element ->
             Page(index, imageUrl = element.absUrl("src"))
@@ -224,5 +254,15 @@ abstract class ZetTruyen : KeiSource() {
                 Page(index, imageUrl = element.absUrl("src"))
             }
         }
+    }
+
+    override fun getFilterList(data: JsonElement?) = getFilters()
+
+    private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
+    private val dateZone = ZoneId.of("Asia/Ho_Chi_Minh")
+
+    companion object {
+        private val AGE_REGEX = Regex("""(\d+)\+""")
+        private val RATING_COUNT_REGEX = Regex(""""ratingCount"\s*:\s*(\d+)""")
     }
 }

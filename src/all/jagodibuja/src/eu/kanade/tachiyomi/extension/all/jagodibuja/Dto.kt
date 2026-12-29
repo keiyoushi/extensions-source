@@ -17,13 +17,13 @@ class Post(
     val modified: String,
     private val link: String,
     private val title: Rendered,
-    val content: Rendered? = null,
+    val content: Rendered?,
 ) {
-    fun toSChapter(name: String = Parser.unescapeEntities(title.rendered, false)) = SChapter.create().apply {
-        url = link.toHttpUrl().encodedPath
-        this.name = name
-        dateUpload = dateFormat.tryParseDateTime(dateGmt, ZoneOffset.UTC)
-    }
+    fun toSChapter(name: String = Parser.unescapeEntities(title.rendered, false)) = SChapter(
+        url = link.toHttpUrl().encodedPath,
+        name = name,
+        dateUpload = dateFormat.tryParseDateTime(dateGmt, ZoneOffset.UTC),
+    )
 }
 
 @Serializable

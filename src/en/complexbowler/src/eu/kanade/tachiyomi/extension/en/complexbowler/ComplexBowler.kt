@@ -83,8 +83,8 @@ abstract class ComplexBowler : KeiSource() {
                     title = project.title
                     description = MarkdownDescription.Builder()
                         .apply { section.select("> p").forEach { description(it) } }
-                        .altTitles(listOf(section.selectFirst("h2")!!.text()).filter { it != project.title })
                         .build()
+                    altTitles = listOf(section.selectFirst("h2")!!.text()).filter { it != project.title }
                     thumbnailUrl = project.thumbnailUrl
                     status = project.status
                     updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE

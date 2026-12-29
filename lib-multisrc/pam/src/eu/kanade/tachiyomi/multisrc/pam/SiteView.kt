@@ -13,7 +13,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.security.SecureRandom
 import kotlin.time.Duration
@@ -158,11 +157,11 @@ internal class SiteView(
         return result
     }
 
-    private fun randomName() = "k" + ByteArray(8).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+    private fun randomName() = "k" + ByteArray(8).also(SecureRandom()::nextBytes).toHexString()
 
     fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()
 
-    private fun blockedResponse() = WebResourceResponse("text/plain", null, 403, "Blocked", null, ByteArrayInputStream(ByteArray(0)))
+    private fun blockedResponse() = WebResourceResponse("text/plain", null, 403, "Blocked", null, ByteArray(0).inputStream())
 }
 
 private const val TURNSTILE_HOST = "challenges.cloudflare.com"

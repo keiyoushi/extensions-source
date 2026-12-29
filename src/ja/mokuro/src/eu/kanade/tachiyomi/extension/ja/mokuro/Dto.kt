@@ -62,41 +62,23 @@ class CatalogSeriesDto(
             synonyms.any { it.contains(q, ignoreCase = true) }
     }
 
-    fun toSManga(pref: String = "native", coverUrl: String? = null): SManga = SManga.create().apply {
-        title = displayTitle(pref)
-        url = seriesTitle
-        thumbnailUrl = coverUrl
-    }
+    fun toSManga(pref: String = "native", coverUrl: String? = null): SManga = SManga(
+        url = seriesTitle,
+        title = displayTitle(pref),
+        thumbnailUrl = coverUrl,
+    )
 
     fun fillDetails(manga: SManga, pref: String = "native", coverUrl: String? = null) {
         manga.title = displayTitle(pref)
         manga.genres = listOfNotNull(tag)
         coverUrl?.let { manga.thumbnailUrl = it }
-        manga.description = buildString {
-            titles?.english?.takeIf { it.isNotBlank() && it != manga.title }?.let {
-                append("English: ").appendLine(it)
-            }
-            titles?.romaji?.takeIf { it.isNotBlank() && it != manga.title }?.let {
-                append("Romaji: ").appendLine(it)
-            }
-            titles?.native?.takeIf { it.isNotBlank() && it != manga.title }?.let {
-                append("Native: ").appendLine(it)
-            }
-            if (synonyms.isNotEmpty()) {
-                append("Synonyms: ").appendLine(synonyms.joinToString())
-            }
-            val anilistId = externalIds?.anilist
-            val malId = externalIds?.mal
-            if (anilistId != null || malId != null) {
-                appendLine()
-                anilistId?.let {
-                    appendLine("[AniList](https://anilist.co/manga/$it)")
-                }
-                malId?.let {
-                    appendLine("[MyAnimeList](https://myanimelist.net/manga/$it)")
-                }
-            }
-        }.trim().ifEmpty { null }
+        manga.description = null
+        manga.altTitles = (listOfNotNull(titles?.english, titles?.romaji, titles?.native) + synonyms).distinct().filter { it != manga.title }
+        manga.externalLinks = listOf(
+            SManga.ExternalLink("AniList", externalIds?.anilist?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", externalIds?.mal?.let { "https://myanimelist.net/manga/$it" }),
+        )
+        manga.trackers = SManga.Trackers(aniList = externalIds?.anilist?.toString(), myAnimeList = externalIds?.mal?.toString())
     }
 }
 
@@ -127,14 +109,12 @@ class VolumeDto(
     @SerialName("volume_title") val volumeTitle: String,
     @SerialName("mokuro_modified") private val mokuroModified: Long? = null,
 ) {
-    fun toSChapter(seriesTitle: String) = SChapter.create().apply {
-        name = this@VolumeDto.volumeTitle
-        chapterNumber = parseChapterNumber(this@VolumeDto.volumeTitle)
-        dateUpload = mokuroModified?.times(1000L) ?: 0L
-        url = "$seriesTitle|${this@VolumeDto.volumeTitle}"
-    }
-
-    private fun parseChapterNumber(name: String): Float = chapterNumberRegex.findAll(name).lastOrNull()?.value?.toFloatOrNull() ?: -1f
+    fun toSChapter(seriesTitle: String) = SChapter(
+        url = "$seriesTitle|$volumeTitle",
+        name = volumeTitle,
+        number = chapterNumberRegex.findAll(volumeTitle).lastOrNull()?.value?.toDoubleOrNull() ?: Double.NaN,
+        dateUpload = mokuroModified?.times(1000L) ?: 0L,
+    )
 }
 
 @Serializable

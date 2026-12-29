@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Kodoku Studio"
-    versionCode = 59
+    versionCode = 60
     contentWarning = ContentWarning.MIXED
 
     source {

@@ -22,7 +22,7 @@ object UltraSign {
 
         val tsHex = ts.toString(16).padStart(TS_POSITIONS.size, '0')
         TS_POSITIONS.forEachIndexed { i, position -> sign[position] = tsHex[i] }
-        return String(sign)
+        return sign.concatToString()
     }
 
     // The wasm's fixed layout: constants, single bytes of ts and single characters of the three hashes.

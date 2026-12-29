@@ -97,9 +97,9 @@ abstract class Xiaoaitoon : KeiSource() {
             "Tamamlandı" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = document.selectFirst(".series-alt")?.text()?.split(",")?.map { it.trim() }.orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series-summary .summary-text"))
-            .altTitles(document.selectFirst(".series-alt")?.text()?.split(",")?.map { it.trim() }.orEmpty())
             .build()
     }
 
@@ -110,7 +110,8 @@ abstract class Xiaoaitoon : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 val title = link.selectFirst(".ch-name")!!.text()
-                name = if (!loggedIn && link.selectFirst(".ch-lock") != null) "🔒 $title" else title
+                name = title
+                contentAccess = if (!loggedIn && link.selectFirst(".ch-lock") != null) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 dateUpload = Instant.tryParse(link.selectFirst("time.ch-date")?.attr("datetime"))
             }
         }

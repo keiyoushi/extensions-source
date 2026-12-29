@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.mangatoshokanz
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -24,6 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MangaToshokanZ : KeiSource() {
@@ -223,7 +223,7 @@ abstract class MangaToshokanZ : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val encodedDoc = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup().selectFirst("#doc")!!.text()
-        val doc = Base64.decode(encodedDoc, Base64.DEFAULT).toString(Charsets.UTF_8).parseAs<ViewerDoc>()
+        val doc = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encodedDoc).decodeToString().parseAs<ViewerDoc>()
         val dir = doc.location.base + doc.location.scrambleDir
 
         return doc.orders.sortedBy { it.no }.mapIndexed { i, order ->

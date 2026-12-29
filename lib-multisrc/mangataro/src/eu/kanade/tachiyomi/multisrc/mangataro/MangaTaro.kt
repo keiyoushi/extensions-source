@@ -17,6 +17,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.md5
@@ -38,6 +39,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 abstract class MangaTaro : KeiSource() {
 
@@ -130,12 +132,7 @@ abstract class MangaTaro : KeiSource() {
             thumbnailUrl = document.selectFirst("img[alt^=Cover for]")?.absUrl("src"),
             author = document.selectFirst("div:has(+ div:containsOwn(Author & Artist))")?.textOrNull(),
             status = info.selectFirst("span.capitalize")?.text().toStatus(),
-            originalLanguage = when (type) {
-                "Manga" -> "ja"
-                "Manhwa" -> "ko"
-                "Manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             rating = SManga.Rating.of(rating.first()?.text()?.toDoubleOrNull(), 10, rating.last()?.text()?.parseCount()),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#description-content-tab"))
@@ -208,7 +205,7 @@ abstract class MangaTaro : KeiSource() {
 
         val serverTime = response.headers.getDate("Date")
         response.close()
-        serverTimeOffset = (serverTime ?: throw HttpException(403)).time - Instant.now().toEpochMilli()
+        serverTimeOffset = (serverTime ?: throw HttpException(403)).time - Clock.System.now().toEpochMilliseconds()
         return client.get(chapterListUrl(mangaId, offset), Fetch.XHR).parseAs()
     }
 

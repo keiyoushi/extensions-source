@@ -155,9 +155,9 @@ abstract class Mangahere : KeiSource() {
             },
             genres = info.select(".detail-info-right-tag-list > a").map { it.text() },
             description = MarkdownDescription.Builder()
-                .rating(score, max = 5)
                 .description(info.selectFirst(".fullcontent")?.textOrNull())
                 .build(),
+            rating = SManga.Rating.of(score, max = 5),
         )
     }
 

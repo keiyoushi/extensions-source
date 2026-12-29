@@ -17,6 +17,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -143,7 +144,6 @@ abstract class Rutoki :
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_LOCKED
             title = "Показывать главы по подписке"
-            summary = "Отмечены 🔒"
             setDefaultValue(false)
         }.also(screen::addPreference)
     }
@@ -204,11 +204,12 @@ abstract class Rutoki :
                 listOfNotNull(info.selectFirst(".c-c-mm-manga-type-badge span")?.text()) +
                     info.select(".c-c-m-lu-m-i-genres > div").map { it.text() }
                 ),
+            originalLanguage = comicTypeLanguage(info.selectFirst(".c-c-mm-manga-type-badge span")?.text()),
+            altTitles = (names.drop(1) + scriptNames()).distinct(),
+            rating = SManga.Rating.of(info.selectFirst("#c-c-mm-i-r-r-score")?.text()?.toDoubleOrNull(), max = 10, votes = votes?.toIntOrNull()),
             description = MarkdownDescription.Builder()
-                .rating(info.selectFirst("#c-c-mm-i-r-r-score")?.text()?.toDoubleOrNull(), votes = votes?.toIntOrNull())
                 .info(info.infoRow("Выпуск:"))
                 .description(selectFirst("#c-c-mm-d-desc"))
-                .altTitles((names.drop(1) + scriptNames()).distinct(), "Другие названия")
                 .build(),
         )
     }
@@ -235,7 +236,8 @@ abstract class Rutoki :
                 SChapter(
                     url = line.selectFirst("a[href]")?.absUrl("href")?.toHttpUrl()?.pathSegments?.last()
                         ?: "$slug$marker${number.replace('.', '-')}",
-                    name = if (locked) "🔒 Глава $number" else "Глава $number",
+                    name = "Глава $number",
+                    contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
                     dateUpload = line.selectFirst("span[title=Загружена]")?.text().toDate(),
                     scanlators = listOfNotNull(tabs[tab]),
                 ) to number.toFloatOrNull()

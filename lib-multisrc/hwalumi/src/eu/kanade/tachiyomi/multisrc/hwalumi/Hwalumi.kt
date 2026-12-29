@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.hwalumi
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -21,6 +20,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -123,8 +123,8 @@ abstract class Hwalumi : KeiSource() {
                 document.selectFirst("div[data-sr]")?.attrOrNull("data-sr")?.let(::decodeBase64)
                     ?: document.selectFirst("p.text-sm")?.text(),
             )
-            .field("Tahun", sidebarField(document, "Tahun"))
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Tahun", sidebarField(document, "Tahun"))),
         genres = document.select("a[href*=\"genre=\"]")
             .mapNotNull { it.textOrNull() }
             .distinct(),
@@ -151,7 +151,10 @@ abstract class Hwalumi : KeiSource() {
         .mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
 
     private fun decodeBase64(encoded: String): String? = try {
-        Base64.decode(encoded, Base64.DEFAULT).decodeToString().trim().takeIf { it.isNotBlank() }
+        Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded)
+            .decodeToString()
+            .trim()
+            .takeIf { it.isNotBlank() }
     } catch (_: IllegalArgumentException) {
         null
     }

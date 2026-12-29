@@ -28,8 +28,6 @@ import okhttp3.OkHttpClient
 abstract class SinhSieuSao : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
-    // ============================== Popular ===============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page > 1) return MangasPage(emptyList(), false)
 
@@ -37,15 +35,13 @@ abstract class SinhSieuSao : KeiSource() {
             .addQueryParameter("period", "monthly")
             .build()
         val result = client.get(url, Fetch.XHR).parseAs<TopWorksResponse>()
-        val mangas = result.items.orEmpty().map { it.toSManga() }
+        val mangas = result.items.orEmpty().excludingVideos().map { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
-    // ============================== Latest ===============================
+    private fun List<WorkDto>.excludingVideos() = filter { it.kind != "video" }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = fetchWorks(page, "$baseUrl/api/v1/works".toHttpUrl().newBuilder())
-
-    // ============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val builder = "$baseUrl/api/v1/works".toHttpUrl().newBuilder()
@@ -81,7 +77,7 @@ abstract class SinhSieuSao : KeiSource() {
             .addQueryParameter("page", page.toString())
             .build()
         val result = client.get(url, Fetch.XHR).parseAs<WorksResponse>()
-        val mangas = result.items.orEmpty().map { it.toSManga() }
+        val mangas = result.items.orEmpty().excludingVideos().map { it.toSManga() }
         val pagy = result.meta.pagy
         return MangasPage(mangas, pagy.page < pagy.pages)
     }
@@ -94,8 +90,6 @@ abstract class SinhSieuSao : KeiSource() {
         return fetchWork(workId).toSManga().apply { initialized = true }
     }
 
-    // ============================== Details ==============================
-
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
@@ -106,18 +100,19 @@ abstract class SinhSieuSao : KeiSource() {
             ?: return SMangaUpdate(manga = manga, chapters = chapters)
 
         val work = fetchWork(workId)
-        val updatedChapters = if (fetchChapters) {
-            when (work.kind) {
-                "album" -> fetchAlbumChapter(work)
-                else -> fetchMangaChapters(work.workableId ?: work.id, work.id)
-            }
-        } else {
-            chapters
-        }
 
         return SMangaUpdate(
-            manga = if (fetchDetails) work.toSManga() else manga.apply { memo = work.toMemo() },
-            chapters = updatedChapters,
+            manga = work.toSManga(),
+            chapters = {
+                if (fetchChapters) {
+                    when (work.kind) {
+                        "album" -> fetchAlbumChapter(work)
+                        else -> fetchMangaChapters(work.workableId ?: work.id, work.id)
+                    }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
@@ -132,7 +127,14 @@ abstract class SinhSieuSao : KeiSource() {
         return listOf(fetchAlbum(albumId, limit = 1).toSChapter(work.id))
     }
 
-    // ============================== Pages ===============================
+    private suspend fun fetchAlbum(albumId: Int, limit: Int = 100, offset: Int = 0): AlbumResponse {
+        val url = "$baseUrl/api/v1/albums/$albumId".toHttpUrl().newBuilder()
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("offset", offset.toString())
+            .addQueryParameter("photos_sort", "oldest")
+            .build()
+        return client.get(url, Fetch.XHR).parseAs()
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val albumId = chapter.memo["albumId"]?.stringOrNull?.toIntOrNull()
@@ -142,19 +144,10 @@ abstract class SinhSieuSao : KeiSource() {
             }
         }
 
-        val chapterId = chapter.memo["chapterId"]?.stringOrNull ?: chapter.url.substringAfterLast('/')
+        val chapterId = chapter.url.substringAfterLast('/')
         return client.get("$baseUrl/api/v1/chapters/$chapterId", Fetch.XHR)
             .parseAs<ChapterDetailDto>()
             .toPages()
-    }
-
-    private suspend fun fetchAlbum(albumId: Int, limit: Int = 100, offset: Int = 0): AlbumResponse {
-        val url = "$baseUrl/api/v1/albums/$albumId".toHttpUrl().newBuilder()
-            .addQueryParameter("limit", limit.toString())
-            .addQueryParameter("offset", offset.toString())
-            .addQueryParameter("photos_sort", "oldest")
-            .build()
-        return client.get(url, Fetch.XHR).parseAs()
     }
 
     private suspend fun fetchAllAlbumPhotos(albumId: Int): List<PhotoDto> = coroutineScope {
@@ -171,10 +164,6 @@ abstract class SinhSieuSao : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/works/${manga.url}"
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}"
-
-    // ============================== Filters =============================
-
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement = coroutineScope {
@@ -184,6 +173,7 @@ abstract class SinhSieuSao : KeiSource() {
             .awaitAll()
         val tags = (listOf(firstPage) + remainingPages)
             .flatMap { result -> result.items.orEmpty().map { GenreItem(it.name, it.slug) } }
+            .filterNot { it.slug == "video" }
 
         tags.toJsonElement()
     }

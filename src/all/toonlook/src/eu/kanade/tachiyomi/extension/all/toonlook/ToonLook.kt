@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.toonlook
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -17,6 +16,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -28,6 +28,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class ToonLook : KeiSource() {
@@ -132,18 +133,8 @@ abstract class ToonLook : KeiSource() {
         title = document.selectFirst(".manga-titles h1")!!.text()
         thumbnailUrl = document.selectFirst("img[src*='/img/cover/']")?.absUrl("src")
 
-        description = buildString {
-            document.selectFirst(".manga-desc__content")?.text()?.let { append(it) }
-
-            document.selectFirst(".manga-titles h2")?.textOrNull()?.let {
-                if (isNotEmpty()) {
-                    appendLine()
-                    appendLine()
-                }
-                appendLine("Alternative Titles:")
-                it.split(", ").forEach { title -> appendLine("- $title") }
-            }
-        }
+        description = document.selectFirst(".manga-desc__content")?.text()
+        altTitles = document.selectFirst(".manga-titles h2")?.textOrNull()?.split(", ").orEmpty()
 
         genres = document.select(".manga-genres a").map { it.text() }
         author = document.select("div.items-start a[rel=tag][href*='/manga-author/'] > span:first-child").joinToString { it.text() }.ifEmpty { null }
@@ -153,8 +144,12 @@ abstract class ToonLook : KeiSource() {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
+        }
+
+        if (lang == "all") {
+            language = document.select("a.chapter-item").flatMap { it.attr("data-langs").split(" ") }.filter { it.isNotEmpty() }.toMangaLanguage()
         }
 
         val relatedMangas = document.select("#relatedMangaSection .manga-item")
@@ -200,7 +195,7 @@ abstract class ToonLook : KeiSource() {
         val json = chapterDataRegex.find(script)?.groupValues?.get(1)
             ?: throw Exception("Could not parse chapter data")
         val data = json.parseAs<ChapterData>()
-        val pages = String(Base64.decode(data.data, Base64.DEFAULT)).parseAs<List<PageItem>>()
+        val pages = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.data).decodeToString().parseAs<List<PageItem>>()
         val scramble = data.imageScramble?.takeIf { it.enabled }
 
         return pages.mapIndexed { index, item ->

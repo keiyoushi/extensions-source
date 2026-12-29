@@ -18,6 +18,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
@@ -132,12 +133,11 @@ abstract class MangaBlackCat : KeiSource() {
                 "จบแล้ว" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            description = MarkdownDescription.Builder().apply {
-                rating(rating?.average, max = 5, votes = rating?.count)
-                description(document.selectFirst("article [x-data*=expanded] > [class*=leading-relaxed]"))
-                separator()
-                field("ยอดวิว", document.asideValue("ยอดวิว"))
-            }.build()
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("article [x-data*=expanded] > [class*=leading-relaxed]"))
+                .build()
+            this.rating = SManga.Rating.of(rating?.average, max = 5, votes = rating?.count)
+            stats = SManga.Stats(views = document.asideValue("ยอดวิว")?.parseCount())
             // The site lists the type (manga, manhwa, manhua) last
             genres = document.select("aside a[href*=/genre/]")
                 .sortedByDescending { it.absUrl("href").toHttpUrl().pathSegments.last() in TYPE_GENRES }
@@ -181,7 +181,7 @@ abstract class MangaBlackCat : KeiSource() {
         SChapter(
             url = getUrlWithoutDomain(card.absUrl("href")),
             name = card.selectFirst("h4")!!.text(),
-            chapterNumber = card.attr("data-chapter-number").toFloatOrNull() ?: -1f,
+            number = card.attr("data-chapter-number").toDoubleOrNull() ?: Double.NaN,
             dateUpload = card.selectFirst("p")?.text().parseRelativeDate(),
         )
     }

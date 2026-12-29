@@ -13,12 +13,16 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.tryParse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -36,7 +40,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Source
@@ -58,7 +62,6 @@ abstract class YuriNeko : KeiSource() {
         rateLimit(3)
     }
 
-    // ================================ Auth =================================
     // The site stores its JWT in the WebView's localStorage after login
     // (mirrored to a plain `accessToken` cookie). Chapter reader pages are
     // gated server-side by that cookie; the REST API is public.
@@ -96,10 +99,15 @@ abstract class YuriNeko : KeiSource() {
         // Re-read whenever the cache is empty so users can log in via WebView
         // and retry without restarting the app.
         if (cachedAuthToken != null) return@withLock
-        cachedAuthToken = runCatching { getLocalStorage(baseUrl, "accessToken") }.getOrNull()
+        cachedAuthToken = try {
+            getLocalStorage(baseUrl, "accessToken")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    // ============================== Popular ===============================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("limit", popularLimit.toString())
@@ -112,7 +120,6 @@ abstract class YuriNeko : KeiSource() {
         )
     }
 
-    // ============================== Latest ================================
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
@@ -126,7 +133,6 @@ abstract class YuriNeko : KeiSource() {
         )
     }
 
-    // ============================== Search ================================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val tag = filters.firstInstanceOrNull<TagFilter>()?.selected
         val groupId = filters.firstInstanceOrNull<GroupFilter>()?.selected
@@ -158,102 +164,6 @@ abstract class YuriNeko : KeiSource() {
         )
     }
 
-    // ============================== Filters ===============================
-    override val supportsFilterFetching get() = true
-
-    override suspend fun fetchFilterData(): JsonElement = coroutineScope {
-        val doujins = async { fetchDoujinOptions() }
-        val authors = async { fetchCategoryOptions("authors") }
-        val artists = async { fetchCategoryOptions("artists") }
-        val tags = async { fetchCategoryOptions("tags") }
-        val groups = async { fetchGroupOptions() }
-        val couples = async { fetchCategoryOptions("couples") }
-
-        FilterData(
-            doujins = doujins.await(),
-            authors = authors.await(),
-            artists = artists.await(),
-            tags = tags.await(),
-            groups = groups.await(),
-            couples = couples.await(),
-        ).toJsonElement()
-    }
-
-    override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<FilterData>())
-
-    private suspend fun fetchCategoryOptions(endpoint: String): List<FilterOption> = coroutineScope {
-        val items = linkedMapOf<String, FilterOption>()
-        val firstPage = fetchCategoryPage(endpoint, 1)
-        val pages = listOf(firstPage) + (2..firstPage.pageCount.coerceAtLeast(1)).map { page ->
-            async { fetchCategoryPage(endpoint, page) }
-        }.awaitAll()
-
-        pages.forEach { payload ->
-            payload.data.forEach { item ->
-                items.putIfAbsent(item.id, FilterOption(item.name, item.slug))
-            }
-        }
-
-        items.values.sortedBy { it.name.lowercase() }
-    }
-
-    private suspend fun fetchCategoryPage(endpoint: String, page: Int): SlugCategoryListDto {
-        val url = "$apiUrl/$endpoint".toHttpUrl().newBuilder()
-            .addQueryParameter("page", page.toString())
-            .addQueryParameter("limit", filterLimit.toString())
-            .build()
-        return client.get(url, Fetch.XHR).parseAs()
-    }
-
-    private suspend fun fetchDoujinOptions(): List<FilterOption> = coroutineScope {
-        val doujins = linkedMapOf<String, FilterOption>()
-        val firstPage = fetchDoujinPage(1)
-        val pages = listOf(firstPage) + (2..firstPage.pageCount.coerceAtLeast(1)).map { page ->
-            async { fetchDoujinPage(page) }
-        }.awaitAll()
-
-        pages.forEach { payload ->
-            payload.data.forEach { doujin ->
-                doujins.putIfAbsent(doujin.id, FilterOption(doujin.displayName, doujin.id))
-            }
-        }
-
-        doujins.values.sortedBy { it.name.lowercase() }
-    }
-
-    private suspend fun fetchDoujinPage(page: Int): DoujinListDto {
-        val url = "$apiUrl/doujins".toHttpUrl().newBuilder()
-            .addQueryParameter("page", page.toString())
-            .addQueryParameter("limit", filterLimit.toString())
-            .build()
-        return client.get(url, Fetch.XHR).parseAs()
-    }
-
-    private suspend fun fetchGroupOptions(): List<FilterOption> = coroutineScope {
-        val groups = linkedMapOf<String, FilterOption>()
-        val firstPage = fetchGroupPage(1)
-        val pages = listOf(firstPage) + (2..firstPage.meta.totalPages.coerceAtLeast(1)).map { page ->
-            async { fetchGroupPage(page) }
-        }.awaitAll()
-
-        pages.forEach { payload ->
-            payload.items.forEach { group ->
-                groups.putIfAbsent(group.id, FilterOption(group.name, group.id))
-            }
-        }
-
-        groups.values.sortedBy { it.name.lowercase() }
-    }
-
-    private suspend fun fetchGroupPage(page: Int): GroupListDto {
-        val url = "$apiUrl/groups".toHttpUrl().newBuilder()
-            .addQueryParameter("page", page.toString())
-            .addQueryParameter("limit", filterLimit.toString())
-            .build()
-        return client.get(url, Fetch.XHR).parseAs()
-    }
-
-    // ============================== Details ===============================
     private suspend fun fetchMangaDetails(
         mangaId: String,
         mangaUrl: String,
@@ -264,25 +174,47 @@ abstract class YuriNeko : KeiSource() {
         val authors = details.linkedAuthors.map(LinkedPersonDto::name).joinToString()
         val artists = details.linkedArtists.map(LinkedPersonDto::name).joinToString()
         val genres = details.tags.map(TagDto::name)
+        val title = details.title
 
-        return SManga.create().apply {
-            setUrlWithoutDomain(mangaUrl)
-            title = details.title
-            author = authors.takeIf(String::isNotEmpty)
-            artist = artists.takeIf(String::isNotEmpty)
-            this.genres = genres
-            status = parseStatus(details.status)
-            description = details.description?.let(::htmlToText)
-            thumbnailUrl = cdnImageUrl(details.thumbnailUrl)
-            memo = existingMemo.withMangaId(mangaId)
-        }
+        return SManga(
+            url = mangaUrl,
+            title = title,
+            altTitles = details.alternativeTitles
+                .orEmpty()
+                .flatMap { it.split(';') }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && it != title }
+                .distinct(),
+            thumbnailUrl = cdnImageUrl(details.thumbnailUrl),
+            banner = cdnImageUrl(details.bgImage),
+            author = authors.takeIf(String::isNotEmpty),
+            artist = artists.takeIf(String::isNotEmpty),
+            status = parseStatus(details.status),
+            originalLanguage = comicTypeLanguage(details.type),
+            contentRating = if (details.isR18 == true) SManga.ContentRating.Adults else null,
+            description = details.description?.let { html ->
+                MarkdownDescription.Builder()
+                    .description(Jsoup.parseBodyFragment(html, baseUrl).body())
+                    .build()
+            },
+            genres = genres,
+            rating = SManga.Rating.of(details.averageRating, 10, details.ratingCount),
+            stats = SManga.Stats(
+                views = details.views,
+                followers = details.favoritesCount,
+            ),
+            extraInfo = listOfNotNull(
+                details.group?.name?.takeIf { it.isNotBlank() }?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+            ),
+            memo = existingMemo.withMangaId(mangaId),
+        )
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "manga") return null
 
         val mangaId = url.mangaIdOrNull() ?: extractMangaIdFromDocument(client.get(url, Fetch.DOCUMENT).asJsoup()) ?: return null
-        return fetchMangaDetails(mangaId, "/manga/$mangaId")
+        return fetchMangaDetails(mangaId, "/manga/$mangaId").apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -293,8 +225,8 @@ abstract class YuriNeko : KeiSource() {
     ): SMangaUpdate {
         val cachedMangaId = manga.memo["mangaId"]?.stringOrNull
         val mangaId = cachedMangaId
-            ?: "$baseUrl${manga.url}".toHttpUrl().mangaIdOrNull()
-            ?: extractMangaIdFromDocument(client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup())
+            ?: getMangaUrl(manga).toHttpUrl().mangaIdOrNull()
+            ?: extractMangaIdFromDocument(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
             ?: throw IllegalArgumentException("Không tìm thấy manga id từ URL: ${manga.url}")
         return SMangaUpdate(
             manga = {
@@ -312,29 +244,39 @@ abstract class YuriNeko : KeiSource() {
 
     private fun List<MangaDto>.excludingNovels() = filter { it.type != "NOVEL" }
 
-    private fun mangaFromDto(manga: MangaDto): SManga = SManga.create().apply {
-        setUrlWithoutDomain("/manga/${manga.id}")
-        title = manga.title
-        thumbnailUrl = cdnImageUrl(manga.thumbnailUrl)
-        memo = memo.withMangaId(manga.id)
-    }
+    private fun mangaFromDto(manga: MangaDto): SManga = SManga(
+        url = "/manga/${manga.id}",
+        title = manga.title,
+        thumbnailUrl = cdnImageUrl(manga.thumbnailUrl),
+        memo = JsonObject(emptyMap()).withMangaId(manga.id),
+    )
 
     private fun parseStatus(status: String?): SManga.Status = when (status) {
         "ONGOING" -> SManga.Status.ONGOING
         "COMPLETED" -> SManga.Status.COMPLETED
+        "ON_HIATUS", "HIATUS" -> SManga.Status.ON_HIATUS
+        "CANCELLED", "CANCELED" -> SManga.Status.CANCELLED
+        "DROPPED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
-    private fun htmlToText(html: String): String = Jsoup.parseBodyFragment(html, baseUrl).text()
-
-    // ============================== Chapters ==============================
     private suspend fun fetchAllChapters(mangaId: String): List<SChapter> = fetchChaptersFromChapterApi(mangaId).map { chapter ->
-        SChapter.create().apply {
-            setUrlWithoutDomain("/manga/$mangaId/${chapter.id}")
-            name = chapterName(chapter)
-            dateUpload = parseChapterDate(chapter.publishedAt ?: chapter.createdAt)
-            chapter.chapterNumber?.toDoubleOrNull()?.let { chapterNumber = it.toFloat() }
+        SChapter(
+            url = "/manga/$mangaId/${chapter.id}",
+            name = chapterName(chapter),
+            number = chapter.chapterNumber?.toDoubleOrNull() ?: chapter.order ?: Double.NaN,
+            scanlators = chapter.scanlators(),
+            dateUpload = Instant.tryParse(chapter.publishedAt ?: chapter.createdAt),
+            stats = SChapter.Stats(views = chapter.views),
+        )
+    }
+
+    private fun ChapterDto.scanlators(): List<String> {
+        val names = buildList {
+            addAll(collabGroups.orEmpty().map { it.name })
+            group?.name?.let { add(it) }
         }
+        return names.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }
 
     private suspend fun fetchChaptersFromChapterApi(mangaId: String): List<ChapterDto> = coroutineScope {
@@ -346,7 +288,7 @@ abstract class YuriNeko : KeiSource() {
 
         pages.forEach { payload ->
             payload.data.forEach { chapter ->
-                chapters.putIfAbsent(chapter.id, chapter)
+                chapters.getOrPut(chapter.id) { chapter }
             }
         }
 
@@ -382,23 +324,29 @@ abstract class YuriNeko : KeiSource() {
         return chapterTitle?.let { "$baseName: $it" } ?: baseName
     }
 
-    private fun parseChapterDate(dateText: String?): Long = dateText
-        ?.let(Instant::parseOrNull)
-        ?.toEpochMilliseconds()
-        ?: 0L
-
-    // ============================== Pages =================================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         loadAuthToken()
         if (cachedAuthToken == null) throw IOException(loginRequiredMessage)
 
-        val document = client.get("$baseUrl${chapter.url}", Fetch.DOCUMENT).asJsoup()
+        val document = loadChapterDocument(getChapterUrl(chapter))
         val imageUrls = parsePageUrls(document)
         if (imageUrls.isEmpty()) throw IOException(loginRequiredMessage)
 
         return imageUrls.mapIndexed { index, imageUrl ->
             Page(index, imageUrl = imageUrl)
         }
+    }
+
+    // The stored chapter url is "/manga/<mangaId>/<chapterId>"; the site now answers it with a Next.js soft redirect
+    // (meta refresh) to the slug page "/manga/<mangaSlug>/<chapterSlug>", which holds the reader images
+    private suspend fun loadChapterDocument(url: String): Document {
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
+        val redirectPath = document.selectFirst("meta#__next-page-redirect")
+            ?.attr("content")
+            ?.substringAfter("url=", "")
+            ?.takeIf { it.isNotBlank() }
+            ?: return document
+        return client.get("$baseUrl$redirectPath", Fetch.DOCUMENT).asJsoup()
     }
 
     private fun parsePageUrls(document: Document): List<String> = parsePageUrlsFromChapterData(document)
@@ -447,11 +395,10 @@ abstract class YuriNeko : KeiSource() {
         val xIk = ImageDecryptor.extractKey(imageUrl)
 
         val imageHeaders = headersBuilder().apply {
-            xIk?.let { add("x-ik", it) }
+            xIk?.let { set("x-ik", it) }
         }.build()
 
-        return Request.Builder()
-            .url(imageUrl)
+        return super.getImageRequest(page).newBuilder()
             .headers(imageHeaders)
             .cacheControl(DEFAULT_CACHE_CONTROL)
             .build()
@@ -494,11 +441,11 @@ abstract class YuriNeko : KeiSource() {
             ?: "$baseUrl${value.takeIf { it.startsWith("/") } ?: "/$value"}".toHttpUrlOrNull()
             ?: return null
         val encoded = url.queryParameter("d")?.takeIf(String::isNotBlank) ?: return null
-        val decoded = runCatching {
-            val normalized = encoded.replace('-', '+').replace('_', '/')
-            val padded = normalized.padEnd((normalized.length + 3) / 4 * 4, '=')
-            String(Base64.getDecoder().decode(padded))
-        }.getOrNull() ?: return null
+        val decoded = try {
+            base64.decode(encoded.replace('-', '+').replace('_', '/')).decodeToString()
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
 
         return decoded.substringBefore('|')
             .takeIf { it.startsWith("http") || it.startsWith("/chapters/") || it.startsWith("chapters/") }
@@ -520,8 +467,6 @@ abstract class YuriNeko : KeiSource() {
 
     private fun JsonObject.withMangaId(mangaId: String): JsonObject = JsonObject(this + ("mangaId" to mangaId.toJsonElement()))
 
-    // =============================== Related ================================
-
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
@@ -531,6 +476,102 @@ abstract class YuriNeko : KeiSource() {
         val related = client.get("$apiUrl/mangas/$mangaId/related", Fetch.XHR).parseAs<List<MangaDto>>()
         return related.excludingNovels().map(::mangaFromDto)
     }
+
+    override val supportsFilterFetching get() = true
+
+    override suspend fun fetchFilterData(): JsonElement = coroutineScope {
+        val doujins = async { fetchDoujinOptions() }
+        val authors = async { fetchCategoryOptions("authors") }
+        val artists = async { fetchCategoryOptions("artists") }
+        val tags = async { fetchCategoryOptions("tags") }
+        val groups = async { fetchGroupOptions() }
+        val couples = async { fetchCategoryOptions("couples") }
+
+        FilterData(
+            doujins = doujins.await(),
+            authors = authors.await(),
+            artists = artists.await(),
+            tags = tags.await(),
+            groups = groups.await(),
+            couples = couples.await(),
+        ).toJsonElement()
+    }
+
+    override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<FilterData>())
+
+    private suspend fun fetchCategoryOptions(endpoint: String): List<FilterOption> = coroutineScope {
+        val items = linkedMapOf<String, FilterOption>()
+        val firstPage = fetchCategoryPage(endpoint, 1)
+        val pages = listOf(firstPage) + (2..firstPage.pageCount.coerceAtLeast(1)).map { page ->
+            async { fetchCategoryPage(endpoint, page) }
+        }.awaitAll()
+
+        pages.forEach { payload ->
+            payload.data.forEach { item ->
+                items.getOrPut(item.id) { FilterOption(item.name, item.slug) }
+            }
+        }
+
+        items.values.sortedBy { it.name.lowercase() }
+    }
+
+    private suspend fun fetchCategoryPage(endpoint: String, page: Int): SlugCategoryListDto {
+        val url = "$apiUrl/$endpoint".toHttpUrl().newBuilder()
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("limit", filterLimit.toString())
+            .build()
+        return client.get(url, Fetch.XHR).parseAs()
+    }
+
+    private suspend fun fetchDoujinOptions(): List<FilterOption> = coroutineScope {
+        val doujins = linkedMapOf<String, FilterOption>()
+        val firstPage = fetchDoujinPage(1)
+        val pages = listOf(firstPage) + (2..firstPage.pageCount.coerceAtLeast(1)).map { page ->
+            async { fetchDoujinPage(page) }
+        }.awaitAll()
+
+        pages.forEach { payload ->
+            payload.data.forEach { doujin ->
+                doujins.getOrPut(doujin.id) { FilterOption(doujin.displayName, doujin.id) }
+            }
+        }
+
+        doujins.values.sortedBy { it.name.lowercase() }
+    }
+
+    private suspend fun fetchDoujinPage(page: Int): DoujinListDto {
+        val url = "$apiUrl/doujins".toHttpUrl().newBuilder()
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("limit", filterLimit.toString())
+            .build()
+        return client.get(url, Fetch.XHR).parseAs()
+    }
+
+    private suspend fun fetchGroupOptions(): List<FilterOption> = coroutineScope {
+        val groups = linkedMapOf<String, FilterOption>()
+        val firstPage = fetchGroupPage(1)
+        val pages = listOf(firstPage) + (2..firstPage.meta.totalPages.coerceAtLeast(1)).map { page ->
+            async { fetchGroupPage(page) }
+        }.awaitAll()
+
+        pages.forEach { payload ->
+            payload.items.forEach { group ->
+                groups.getOrPut(group.id) { FilterOption(group.name, group.id) }
+            }
+        }
+
+        groups.values.sortedBy { it.name.lowercase() }
+    }
+
+    private suspend fun fetchGroupPage(page: Int): GroupListDto {
+        val url = "$apiUrl/groups".toHttpUrl().newBuilder()
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("limit", filterLimit.toString())
+            .build()
+        return client.get(url, Fetch.XHR).parseAs()
+    }
+
+    private val base64 = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
 
     private val loginRequiredMessage = "Truyện này cần đăng nhập bằng webview bằng tài khoản phù hợp để xem"
 

@@ -111,16 +111,8 @@ abstract class LeerCapitulo : KeiSource() {
         title = selectFirst("h1")!!.text()
         thumbnailUrl = selectFirst(".lc-cover-lg img")?.absUrl("src")
 
-        val altNames = selectFirst("h1 + p.lc-muted")?.text()
-            ?.split(" · ")?.filter { it.isNotBlank() && it != title }?.joinToString(" · ")
-        description = buildString {
-            selectFirst("#sinopsis p:not(.lc-muted)")?.wholeText()?.trim()?.takeIf { it.isNotEmpty() }?.let(::append)
-            if (!altNames.isNullOrEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alt name(s): ")
-                append(altNames)
-            }
-        }
+        altTitles = selectFirst("h1 + p.lc-muted")?.text()?.split(" · ").orEmpty()
+        description = selectFirst("#sinopsis p:not(.lc-muted)")?.wholeText()?.trim()
 
         genres = select("a.badge[href^='/manga/?genre='], a.badge[href^='/manga/?theme=']")
             .map { it.text() }

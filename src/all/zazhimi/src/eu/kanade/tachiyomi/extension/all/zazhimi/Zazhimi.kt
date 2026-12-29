@@ -23,7 +23,6 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.nio.charset.Charset
 
 @Source
 abstract class Zazhimi : KeiSource() {
@@ -80,7 +79,7 @@ abstract class Zazhimi : KeiSource() {
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )
         // a chapter named after the issue shows blank in Mihon
-        val chapter = SChapter(url = manga.url, name = "全本", chapterNumber = 1F)
+        val chapter = SChapter(url = manga.url, name = "全本", number = 1.0)
         return SMangaUpdate(details, listOf(chapter))
     }
 
@@ -115,7 +114,7 @@ abstract class Zazhimi : KeiSource() {
     private fun String.encodeGbk() = toByteArray(GBK).toHexString(PERCENT_HEX)
 
     companion object {
-        private val GBK = Charset.forName("GBK")
+        private val GBK = charset("GBK")
         private val PERCENT_HEX = HexFormat {
             upperCase = true
             bytes.bytePrefix = "%"

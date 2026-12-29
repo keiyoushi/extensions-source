@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Multporn"
-    versionCode = 1
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
 
     source {

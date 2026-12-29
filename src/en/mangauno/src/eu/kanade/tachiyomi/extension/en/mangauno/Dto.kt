@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.extension.en.mangauno.Mangauno.Companion.IMG_API_URL
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -26,14 +27,18 @@ class MangaDto(
     private val title: String,
     private val cover: String?,
 ) {
-    fun toSManga(useEnglish: Boolean) = SManga.create().apply {
-        url = slug
-        this.title = if (useEnglish) {
-            this@MangaDto.englishTitle?.ifEmpty { null } ?: this@MangaDto.title
+    fun toSManga(useEnglish: Boolean): SManga {
+        val shownTitle = if (useEnglish) {
+            englishTitle?.ifEmpty { null } ?: title
         } else {
-            this@MangaDto.japaneseTitle?.ifEmpty { null } ?: this@MangaDto.title
+            japaneseTitle?.ifEmpty { null } ?: title
         }
-        thumbnailUrl = cover?.let { "$IMG_API_URL$it" }
+
+        return SManga(
+            url = slug,
+            title = shownTitle,
+            thumbnailUrl = cover?.let { "$IMG_API_URL$it" },
+        )
     }
 }
 
@@ -64,40 +69,44 @@ class MangaDetailsDto(
     @SerialName("mal_id") private val malId: Long?,
     @SerialName("mangadex_id") private val mangadexId: String?,
 ) {
-    fun toSManga(useEnglish: Boolean) = SManga.create().apply {
-        url = slug
-        this.title = if (useEnglish) {
-            this@MangaDetailsDto.englishTitle?.ifEmpty { null } ?: this@MangaDetailsDto.title
+    fun toSManga(useEnglish: Boolean): SManga {
+        val shownTitle = if (useEnglish) {
+            englishTitle?.ifEmpty { null } ?: title
         } else {
-            this@MangaDetailsDto.japaneseTitle?.ifEmpty { null } ?: this@MangaDetailsDto.title
+            japaneseTitle?.ifEmpty { null } ?: title
         }
-        thumbnailUrl = cover?.let { "$IMG_API_URL$it" }
-        description = MarkdownDescription.Builder()
-            .description(synopsis)
-            .altTitles(listOfNotNull(this@MangaDetailsDto.title, englishTitle, japaneseTitle).filter { it != this.title })
-            .links(
-                listOf(
-                    "AniList" to anilistId?.let { "https://anilist.co/manga/$it" },
-                    "MyAnimeList" to malId?.let { "https://myanimelist.net/manga/$it" },
-                    "MangaDex" to mangadexId?.let { "https://mangadex.org/title/$it" },
-                ),
-            )
-            .build()
-        author = this@MangaDetailsDto.author?.replace(" & ", ", ")
-        artist = this@MangaDetailsDto.artist?.replace(" & ", ", ")
-
-        val parsedGenres = this@MangaDetailsDto.genres?.parseAs<List<String>>() ?: emptyList()
+        val parsedGenres = genres?.parseAs<List<String>>() ?: emptyList()
         val parsedTags = tags?.parseAs<List<String>>() ?: emptyList()
         val typeName = type?.replaceFirstChar { it.uppercase() }
-        genres = (listOfNotNull(typeName) + parsedGenres + parsedTags).filter { it.isNotEmpty() }
-
-        this.status = when (this@MangaDetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.Status.ONGOING
-            "completed" -> SManga.Status.COMPLETED
-            "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled" -> SManga.Status.CANCELLED
-            else -> SManga.Status.UNKNOWN
-        }
+        return SManga(
+            url = slug,
+            title = shownTitle,
+            altTitles = listOfNotNull(title, englishTitle, japaneseTitle).filter { it != shownTitle },
+            thumbnailUrl = cover?.let { "$IMG_API_URL$it" },
+            artist = artist?.replace(" & ", ", "),
+            author = author?.replace(" & ", ", "),
+            status = when (status?.lowercase()) {
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = comicTypeLanguage(type),
+            description = MarkdownDescription.Builder()
+                .description(synopsis)
+                .build(),
+            genres = (listOfNotNull(typeName) + parsedGenres + parsedTags).filter { it.isNotEmpty() },
+            externalLinks = listOf(
+                SManga.ExternalLink("AniList", anilistId?.let { "https://anilist.co/manga/$it" }),
+                SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+                SManga.ExternalLink("MangaDex", mangadexId?.let { "https://mangadex.org/title/$it" }),
+            ),
+            trackers = SManga.Trackers(
+                aniList = anilistId?.toString(),
+                myAnimeList = malId?.toString(),
+            ),
+        )
     }
 }
 
@@ -111,19 +120,20 @@ class ChapterDto(
     @SerialName("source_group_name") private val sourceGroupName: String?,
     @SerialName("published_at") private val publishedAt: String?,
 ) {
-    fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        url = "$mangaSlug/$id"
-
-        val chStr = this@ChapterDto.chapterNumber?.toFloatOrNull()?.toString()?.removeSuffix(".0")?.let { "Ch. $it" }
-        val volStr = this@ChapterDto.volume?.let { "Vol. $it" }
+    fun toSChapter(mangaSlug: String): SChapter {
+        val chStr = chapterNumber?.toFloatOrNull()?.toString()?.removeSuffix(".0")?.let { "Ch. $it" }
+        val volStr = volume?.let { "Vol. $it" }
         val unescapedTitle = title?.let { Parser.unescapeEntities(it, true).trim() }
-
         val parts = listOfNotNull(chStr, volStr, unescapedTitle).filter { it.isNotEmpty() }
-        name = parts.joinToString(" — ")
-        if (name.isEmpty()) name = "Chapter"
 
-        scanlators = listOfNotNull(sourceGroupName ?: source)
-        dateUpload = Instant.tryParse(publishedAt)
+        return SChapter(
+            url = "$mangaSlug/$id",
+            name = parts.joinToString(" — ").ifEmpty { "Chapter" },
+            volume = volume,
+            number = chapterNumber?.toDoubleOrNull() ?: Double.NaN,
+            scanlators = listOfNotNull(sourceGroupName ?: source),
+            dateUpload = Instant.tryParse(publishedAt),
+        )
     }
 }
 

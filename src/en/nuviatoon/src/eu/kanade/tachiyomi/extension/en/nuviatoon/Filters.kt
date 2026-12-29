@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.nuviatoon
 
 import eu.kanade.tachiyomi.source.model.Filter
-import java.util.Locale
 
 class StatusFilter :
     Filter.Select<String>(
@@ -37,7 +36,7 @@ class TypeFilter :
     fun toUriPart(): String? = if (state == 0) {
         null
     } else {
-        values[state].uppercase(Locale.ROOT)
+        values[state].uppercase()
     }
 }
 

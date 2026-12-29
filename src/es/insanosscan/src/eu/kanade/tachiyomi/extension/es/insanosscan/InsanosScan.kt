@@ -16,7 +16,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
-import java.lang.UnsupportedOperationException
 
 @Source
 abstract class InsanosScan :

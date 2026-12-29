@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.hikarinagi
 
-import android.util.Base64
 import keiyoushi.utils.aesGcm
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -12,6 +11,7 @@ import okio.cipherSource
 import java.io.IOException
 import java.security.SecureRandom
 import javax.crypto.Cipher
+import kotlin.io.encoding.Base64
 
 /**
  * Serves a manga page. The site no longer hands out image URLs: it wants a POST whose body carries
@@ -28,7 +28,7 @@ class ImageInterceptor : Interceptor {
         // Only the reader's pages carry a fragment, and it is `<type>|<token>`.
         val fragment = request.url.fragment ?: return chain.proceed(request)
         val mime = fragment.substringBefore('|')
-        val token = Base64.decode(fragment.substringAfter('|'), TOKEN_ENCODING)
+        val token = TOKEN_ENCODING.decode(fragment.substringAfter('|'))
         // .../api/v3/reader/mangas/<mid>/chapters/<cid>/pages/<pid>/content
         val (mid, _, cid, _, pid) = request.url.pathSegments.drop(4)
 
@@ -58,7 +58,7 @@ class ImageInterceptor : Interceptor {
 
     companion object {
         /** The token travels as unpadded base64url. */
-        private const val TOKEN_ENCODING = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+        private val TOKEN_ENCODING = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
 
         private const val TOKEN_SIZE = 64
         private const val IV_SIZE = 12
@@ -67,6 +67,6 @@ class ImageInterceptor : Interceptor {
         private val random = SecureRandom()
 
         /** The token a page request carries: the site encrypts its answer with it, the fragment hands it back. */
-        fun newToken(): String = Base64.encodeToString(ByteArray(TOKEN_SIZE).also(random::nextBytes), TOKEN_ENCODING)
+        fun newToken(): String = TOKEN_ENCODING.encode(ByteArray(TOKEN_SIZE).also(random::nextBytes))
     }
 }

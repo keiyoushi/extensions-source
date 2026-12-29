@@ -1,5 +1,4 @@
 package eu.kanade.tachiyomi.extension.pt.spectralscan
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -22,7 +21,9 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -266,7 +267,7 @@ abstract class NexusToons :
     }
 
     private fun encodeChapterUrl(chapterId: String, mangaSlug: String = ""): String {
-        val timestamp = System.currentTimeMillis().toString(36)
+        val timestamp = Clock.System.now().toEpochMilliseconds().toString(36)
         val padding = randomString(20 + Random.nextInt(11))
         val data = "$chapterId|$mangaSlug|$timestamp|$padding"
 
@@ -287,7 +288,7 @@ abstract class NexusToons :
 
     private fun base64UrlEncode(input: String): String {
         val bytes = input.map { it.code.toByte() }.toByteArray()
-        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+        return Base64.encode(bytes)
             .replace('+', '-')
             .replace('/', '_')
             .trimEnd('=')

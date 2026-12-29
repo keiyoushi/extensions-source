@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "ZonaTMO.org (unoriginal)"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.MIXED
 
     source {

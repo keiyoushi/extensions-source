@@ -187,63 +187,30 @@ class MangaDetailsDto(
 ) {
     val mangaUrl get() = "$type/$slug"
 
-    fun toSManga(baseUrl: String): SManga {
-        val fullDescription = buildDescription()
-
-        return SManga.create().apply {
-            url = mangaUrl
-            title = this@MangaDetailsDto.title
-            thumbnailUrl = coverUrl.toAbsoluteUrl(baseUrl)
-            author = authors.toCreditString()
-            artist = artists.toCreditString()
-            genres = this@MangaDetailsDto.genres
-            status = when (statusTitle?.lowercase()) {
-                "ongoing" -> SManga.Status.ONGOING
-                "completed" -> SManga.Status.COMPLETED
-                "paused", "on hiatus", "hiatus" -> SManga.Status.ON_HIATUS
-                "discontinued", "cancelled", "abandoned" -> SManga.Status.CANCELLED
-                else -> SManga.Status.UNKNOWN
-            }
-            description = fullDescription
-        }
-    }
-
-    /**
-     * The site stores the slug among [alternateTitles], so drop it along with
-     * anything already shown as the main title. Entries are filled in by hand,
-     * so they may also carry stray whitespace or be left blank.
-     */
-    private fun cleanAlternateTitles(): List<String> {
-        val excluded = setOf(slug, title.trim())
-
-        return (alternateTitles + listOfNotNull(titleEnglish))
-            .map { it.trim() }
-            .filter { it.isNotBlank() && it !in excluded }
-            .distinct()
-    }
-
-    private fun buildDescription() = buildString {
-        if (description != null && description.isNotBlank()) {
-            append(description.trim())
-        }
-
-        val stats = listOfNotNull(
-            views?.let { "Просмотров: ${formatCount(it)}" },
-            likes?.let { "Лайков: ${formatCount(it)}" },
-            year?.let { "Год выпуска: $it" },
-            pegiRating?.takeIf { it.isNotBlank() }?.let { "Возрастное ограничение: $it" },
-        )
-        if (stats.isNotEmpty()) {
-            append("\n\n")
-            append(stats.joinToString("\n"))
-        }
-
-        val altTitles = cleanAlternateTitles()
-        if (altTitles.isNotEmpty()) {
-            append("\n\nАльтернативные названия:")
-            altTitles.forEach { append("\n• $it") }
-        }
-    }.trim()
+    fun toSManga(baseUrl: String): SManga = SManga(
+        url = mangaUrl,
+        title = this@MangaDetailsDto.title,
+        thumbnailUrl = coverUrl.toAbsoluteUrl(baseUrl),
+        author = authors.toCreditString(),
+        artist = artists.toCreditString(),
+        genres = this@MangaDetailsDto.genres,
+        status = when (statusTitle?.lowercase()) {
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "paused", "on hiatus", "hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued", "cancelled" -> SManga.Status.CANCELLED
+            "abandoned" -> SManga.Status.DROPPED
+            else -> SManga.Status.UNKNOWN
+        },
+        description = this@MangaDetailsDto.description,
+        // The site stores the slug among the alternative titles
+        altTitles = (alternateTitles + listOfNotNull(titleEnglish)).filter { it.trim() != slug },
+        stats = SManga.Stats(views = views?.toLong(), likes = likes?.toLong()),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Год выпуска", year?.toString()),
+            SManga.ExtraInfo("Возрастное ограничение", pegiRating),
+        ),
+    )
 }
 
 @Serializable
@@ -267,7 +234,7 @@ class ChapterDto(
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         url = "$mangaUrl/${position.content}"
         name = "Глава ${position.content}"
-        chapterNumber = position.content.toFloatOrNull() ?: -1f
+        number = position.content.toDoubleOrNull() ?: Double.NaN
         dateUpload = Instant.tryParse(createdAt)
     }
 }
@@ -314,20 +281,6 @@ private fun List<String>?.toCreditString(): String? = this
     ?.filter { it != NOT_AVAILABLE }
     ?.joinToString()
     ?.takeIf { it.isNotBlank() }
-
-private fun formatCount(count: Int): String = when {
-    count >= 1_000_000 -> {
-        val m = count / 1_000_000
-        val d = (count % 1_000_000) / 100_000
-        if (d == 0) "${m}M" else "$m.${d}M"
-    }
-    count >= 1_000 -> {
-        val k = count / 1_000
-        val d = (count % 1_000) / 100
-        if (d == 0) "${k}K" else "$k.${d}K"
-    }
-    else -> count.toString()
-}
 
 /** Caches the related list on the manga so opening it doesn't refetch the same details response. */
 internal fun List<SManga>.toMemo(): JsonObject = buildJsonObject {

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.gigaviewer
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -32,6 +31,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 
 // GigaViewer Sources: https://hatena.co.jp/solutions/gigaviewer
 abstract class GigaViewer :
@@ -107,7 +107,7 @@ abstract class GigaViewer :
     protected open suspend fun fetchSeriesList(ids: List<String>): List<SeriesListItem> {
         val variables = ids.withIndex().associate { (i, id) ->
             val nodeId = if (':' in id) id else "SerialGroup:$id"
-            "id$i" to Base64.encodeToString(nodeId.encodeToByteArray(), Base64.NO_WRAP)
+            "id$i" to Base64.encode(nodeId.encodeToByteArray())
         }
 
         return client.post(apiUrl, Fetch.XHR, body = graphQLBody(seriesListQuery(variables.keys), variables = variables))

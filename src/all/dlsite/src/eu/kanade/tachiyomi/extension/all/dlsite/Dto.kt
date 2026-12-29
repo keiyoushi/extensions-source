@@ -91,32 +91,34 @@ class ProductDto(
             if (options.orEmpty().split('#').any { it in DLsite.AI_OPTIONS }) add("AI Generated")
         }
         description = description(null, workUrl)
+        val counts = (rateCountDetail as? JsonObject)?.parseAs<Map<Int, Int>>().orEmpty()
+        val votes = counts.values.sum()
+        val rating = if (votes > 0) counts.entries.sumOf { it.key * it.value } / votes.toDouble() else null
+        this.rating = SManga.Rating.of(rating, max = 5, votes = votes)
+        val event = (workOptions as? JsonObject)?.parseAs<Map<String, WorkOptionDto>>()?.values
+            ?.firstOrNull { it.category == "event" }
+            ?.let { it.nameEn?.ifEmpty { null } ?: it.name }
+        extraInfo = listOf(
+            // Doujin works (RJ) have a circle, books (BJ) a publisher
+            SManga.ExtraInfo(if (workno.startsWith("BJ")) "Publisher" else "Circle", makerName),
+            SManga.ExtraInfo("Label", labelName),
+            SManga.ExtraInfo("Series", seriesName),
+            SManga.ExtraInfo("Event", event),
+            SManga.ExtraInfo("Pages", pageNumber),
+        )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         memo = buildJsonObject { put("site", siteId) }
     }
 
     fun description(page: Element?, workUrl: (String) -> String): String? {
-        val counts = (rateCountDetail as? JsonObject)?.parseAs<Map<Int, Int>>().orEmpty()
-        val votes = counts.values.sum()
-        val rating = if (votes > 0) counts.entries.sumOf { it.key * it.value } / votes.toDouble() else null
-        val event = (workOptions as? JsonObject)?.parseAs<Map<String, WorkOptionDto>>()?.values
-            ?.firstOrNull { it.category == "event" }
-            ?.let { it.nameEn?.ifEmpty { null } ?: it.name }
         val editions = when (languageEditions) {
             is JsonArray -> languageEditions.parseAs<List<EditionDto>>()
             is JsonObject -> languageEditions.parseAs<Map<String, EditionDto>>().values
             else -> emptyList()
         }.filter { it.workno != workno }.map { it.label to workUrl(it.workno) }
         return MarkdownDescription.Builder()
-            .rating(rating, max = 5, votes = votes)
             .apply { if (page != null) description(page) else description(intro) }
-            // Doujin works (RJ) have a circle, books (BJ) a publisher
-            .field(if (workno.startsWith("BJ")) "Publisher" else "Circle", makerName)
-            .field("Label", labelName)
-            .field("Series", seriesName)
-            .field("Event", event)
-            .field("Pages", pageNumber)
             .links(editions, label = "Editions")
             .build()
     }

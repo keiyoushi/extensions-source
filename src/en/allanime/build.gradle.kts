@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "AllManga"
-    versionCode = 33
+    versionCode = 35
     contentWarning = ContentWarning.MIXED
 
     source {

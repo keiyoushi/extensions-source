@@ -116,10 +116,8 @@ class DetailTitle(
     fun toSManga() = SManga.create().apply {
         title = name
         author = titleAuthor?.name
-        description = buildString {
-            summary?.let { append(it) }
-            publisher?.let { append("\n\nPublisher: ", it.name) }
-        }
+        description = summary
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher?.name))
         genres = editorTags?.map { it.name }.orEmpty()
         status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = lastPublication?.goods?.imageFileName?.toThumbnail()
@@ -148,10 +146,8 @@ class SerialStoryDetail(
     fun toSManga() = SManga.create().apply {
         title = this@SerialStoryDetail.title.name
         author = this@SerialStoryDetail.author?.name
-        description = buildString {
-            summary?.let { append(it) }
-            publisher?.let { append("\n\nPublisher: ", it.name) }
-        }
+        description = summary
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher?.name))
         genres = editorTags?.map { it.name }.orEmpty()
         status = if (storiesSummary.isCompleteSerialStory) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = cover
@@ -203,9 +199,10 @@ class Story(
     fun toSChapter() = SChapter.create().apply {
         val goods = sellGoods ?: freeTypeGoods!!
         url = goods.bookCd
-        name = (if (isLocked) "🔒 " else "") + this@Story.name
+        name = this@Story.name
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = dateFormat.tryParseDateTime(goods.saleStartDatetime)
-        chapterNumber = volumeSortNo?.toFloat() ?: -1f
+        number = volumeSortNo?.toDouble() ?: Double.NaN
         memo = buildJsonObject {
             put(MEMO_TYPE, if (isPurchased == true) TYPE_PURCHASED else TYPE_STORY)
             put(MEMO_SSID, serialStory.serialStoryId)
@@ -238,13 +235,10 @@ class Publication(
     fun toSChapter() = SChapter.create().apply {
         val trial = trialGoods.takeIf { isLocked }
         url = (trial ?: goods).bookCd
-        name = when {
-            !isLocked -> ""
-            trial != null -> "🔒 (Preview) "
-            else -> "🔒 "
-        } + this@Publication.name
+        name = (if (trial != null) "(Preview) " else "") + this@Publication.name
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = dateFormat.tryParseDateTime(saleDate)
-        chapterNumber = volumeSortNo?.toFloat() ?: -1f
+        number = volumeSortNo?.toDouble() ?: Double.NaN
         memo = buildJsonObject {
             put(
                 MEMO_TYPE,

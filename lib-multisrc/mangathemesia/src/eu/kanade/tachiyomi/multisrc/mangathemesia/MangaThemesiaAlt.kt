@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.jsoup.nodes.Document
 import java.lang.ref.SoftReference
+import kotlin.time.Clock
 
 abstract class MangaThemesiaAlt(
     private val randomUrlPrefKey: String = "pref_auto_random_url",
@@ -52,7 +53,7 @@ abstract class MangaThemesiaAlt(
     private var fetchTime = 0L
 
     private suspend fun getUrlMapInternal(): Map<String, String> {
-        if (fetchTime + 3600000 < System.currentTimeMillis()) {
+        if (fetchTime + 3600000 < Clock.System.now().toEpochMilliseconds()) {
             // reset cache
             cachedValue = null
         }
@@ -68,7 +69,7 @@ abstract class MangaThemesiaAlt(
 
             fetchUrlMap().also {
                 cachedValue = SoftReference(it)
-                fetchTime = System.currentTimeMillis()
+                fetchTime = Clock.System.now().toEpochMilliseconds()
                 preferences.urlMapCache = it
             }
         }

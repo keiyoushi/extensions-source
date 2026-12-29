@@ -60,7 +60,7 @@ class SeriesDetails(
 
 @Serializable
 class ChapterData(
-    val number: Float,
+    val number: Double,
     val title: String?,
     @SerialName("created_at") val createdAt: String?,
 )

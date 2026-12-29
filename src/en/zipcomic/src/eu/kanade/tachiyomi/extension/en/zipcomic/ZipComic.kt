@@ -115,8 +115,8 @@ abstract class ZipComic : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("> div.push-10-t:not(:has(strong))"))
-            .altTitles(listOfNotNull(info.field("Other names:")?.textOrNull()))
             .build()
+        altTitles = listOfNotNull(info.field("Other names:")?.textOrNull())
     }
 
     // The value next to a label such as "Status:"

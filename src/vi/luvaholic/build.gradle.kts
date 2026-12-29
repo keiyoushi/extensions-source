@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Luvaholic"
-    versionCode = 3
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
     source {

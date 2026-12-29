@@ -22,7 +22,6 @@ import keiyoushi.network.rateLimit
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getIntOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
@@ -31,6 +30,7 @@ import keiyoushi.utils.longOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.toJsonString
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -75,6 +75,7 @@ abstract class CatharsisWorld :
     override val apiHeaders get() = headersBuilder()
         .set("Accept", "application/json, text/plain, */*")
         .set("System", "catharsis")
+        .set("X-Catharsis-Web", "1")
         .set("X-FK-Sistema", "3")
         .build()
 
@@ -177,7 +178,7 @@ abstract class CatharsisWorld :
         while (true) {
             val liveToken = liveToken(chain, request, session) ?: return null
             val signer = session.signer
-            val (proofName, proof) = signer.proof("p", token, Clock.System.now().toEpochMilliseconds())
+            val (proofName, proof) = session.proof("p", token)
             val pageRequest = request.newBuilder()
                 .url(url)
                 .fetch(session.fetch)
@@ -238,7 +239,7 @@ abstract class CatharsisWorld :
             .addPathSegment("lector")
             .addPathSegment(signer.livePath)
             .build()
-        val (proofName, proof) = signer.proof("v", session.heartbeat, now.toEpochMilliseconds())
+        val (proofName, proof) = session.proof("v", session.heartbeat)
         val heartbeat = request.newBuilder()
             .url(url)
             .post(LiveRequest(session.heartbeat).toJsonRequestBody())
@@ -286,6 +287,7 @@ abstract class CatharsisWorld :
         val heartbeat: String,
         val fetch: Fetch,
         val presence: PresenceRequest,
+        private val clockOffset: Long,
     ) {
         @Volatile var liveToken: LiveToken? = null
 
@@ -295,6 +297,8 @@ abstract class CatharsisWorld :
 
         // Why the reopened session failed; the chapter's other pages fail with it without asking again
         @Volatile var failure: Exception? = null
+
+        fun proof(scope: String, subject: String) = signer.proof(scope, subject, Clock.System.now().toEpochMilliseconds() + clockOffset)
     }
 
     private class FailedOpen(val chapterUrl: String, val failedAt: Instant, val error: Exception)
@@ -343,6 +347,8 @@ abstract class CatharsisWorld :
         } catch (e: SerializationException) {
             throw IOException(READER_CHANGED, e)
         }
+        // Proofs carry the site's time: it refuses those of a device whose clock is minutes off
+        val clockOffset = data.siteTime?.let { it - Clock.System.now().toEpochMilliseconds() } ?: 0
         val (mangaId, number) = chapterUrl.split("/", limit = 2)
         val presence = PresenceRequest(
             path = chapterPage.encodedPath,
@@ -353,7 +359,7 @@ abstract class CatharsisWorld :
             mangaTitle = load.seriesName ?: mangaId,
             chapterNum = JsonPrimitive(number.toBigDecimal()),
         )
-        val session = ChapterSession(signer, data.pageTokens, data.heartbeat, fetch, presence)
+        val session = ChapterSession(signer, data.pageTokens, data.heartbeat, fetch, presence, clockOffset)
         client.post("$apiUrl/mangas/chapters/${load.chapterId}/sync-session", syncHeaders, fetch, SyncSessionRequest(load.chapterId, Clock.System.now().toEpochMilliseconds(), 2).toJsonRequestBody()).close()
         client.post("$apiUrl/presence/heartbeat", fetch, presence.toJsonRequestBody()).close()
         chapterSessions.put(chapterUrl, session)
@@ -385,20 +391,18 @@ abstract class CatharsisWorld :
         return ChapterLoad(blob, chapterId, stream.turboStreamValue("nombre")?.stringOrNull)
     }
 
-    // Signer of the reader build the chapter page loads, its bundle hash kept per bundle and seed; caller holds sessionMutex
+    // Signer of the reader build the chapter page loads, kept while the page gives it the same values; caller holds sessionMutex
     private suspend fun readerSigner(document: Document, chapterPage: HttpUrl): ReaderSigner {
         val bundleUrl = document.selectFirst("link[rel=modulepreload][href*=/chapter-viewer-]")?.absUrl("href")
-        val seed = document.getElementById("cw-reader-vault")?.attrOrNull("data-cw-seed")
-        if (bundleUrl == null || seed == null) throw IOException(READER_CHANGED)
-        val key = "$bundleUrl#$seed"
-        val bundleHash = preferences.getString(READER_HASH_PREF, null)
-            ?.takeIf { it.substringBeforeLast(' ') == key }
-            ?.substringAfterLast(' ')
+            ?: throw IOException(READER_CHANGED)
+        val build = preferences.getString(READER_BUILD_PREF, null)?.parseAs<ReaderBuild>()
+            ?.takeIf { it.fits(bundleUrl, document) }
             ?: run {
                 val bundle = client.get(bundleUrl, Fetch.SCRIPT.from(chapterPage)).body.string()
-                ReaderSecret.bundleHash(bundle, seed).also { preferences.edit().putString(READER_HASH_PREF, "$key $it").apply() }
+                ReaderSecret.read(bundleUrl, bundle, document)
+                    .also { preferences.edit().putString(READER_BUILD_PREF, it.toJsonString()).apply() }
             }
-        return ReaderSigner("cw", bundleHash, seed)
+        return ReaderSigner("cw", build.secret)
     }
 
     // "<manga id>/<number>" as the site's chapter page
@@ -456,6 +460,6 @@ abstract class CatharsisWorld :
         private const val QUALITY_DEFAULT = "hd"
         private const val OLD_HD_PREF = "hd_quality"
         private const val OLD_WEBVIEW_PREF = "webview_browser"
-        private const val READER_HASH_PREF = "reader_hash"
+        private const val READER_BUILD_PREF = "reader_build"
     }
 }

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -34,6 +33,7 @@ import org.jsoup.nodes.TextNode
 import java.io.IOException
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class RawBaka : KeiSource() {
@@ -134,7 +134,7 @@ abstract class RawBaka : KeiSource() {
 
     // Base64 of a version byte, a 32-byte XOR key and the reversed payload: count, then id, url and 3x3 tile order per page
     private fun decodeReaderState(state: String): Map<String, String> {
-        val bytes = Base64.decode(state, Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(state)
         val payload = bytes.copyOfRange(33, bytes.size).xorInPlace(bytes.copyOfRange(1, 33)).reversedArray()
         var offset = 4
         return List(payload.readIntLittleEndian(0)) {

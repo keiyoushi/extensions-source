@@ -21,10 +21,10 @@ class CategoryDto(
         // A heroine's category sits in her series' one, a theme's in "Porno Hentai"
         genres = listOf(embedded.up.first().name.removeSuffix(" Hentai"))
         description = MarkdownDescription.Builder()
-            .field("Images", count.toString())
             // The site's descriptions end with the shortcode of its ad block
             .description(Jsoup.parseBodyFragment(this@CategoryDto.description.replace(SHORTCODE, "")).body())
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Images", count.toString()))
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

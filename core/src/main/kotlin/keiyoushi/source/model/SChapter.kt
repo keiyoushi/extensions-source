@@ -25,29 +25,6 @@ class SChapter(
     var memo: JsonObject = JsonObject(emptyMap()),
 ) {
 
-    @Deprecated("Use chapterNumber = ... as number = ...; -1 is number = NaN (read off the name), -2 is null")
-    constructor(
-        url: String,
-        name: String,
-        chapterNumber: Float,
-        scanlators: List<String> = emptyList(),
-        dateUpload: Long = 0,
-        thumbnail: Thumbnail? = null,
-        contentAccess: ContentAccess = ContentAccess.Open,
-        hasMusic: Boolean = false,
-        memo: JsonObject = JsonObject(emptyMap()),
-    ) : this(
-        url = url,
-        name = name,
-        number = chapterNumber.toCoreNumber(),
-        scanlators = scanlators,
-        dateUpload = dateUpload,
-        thumbnail = thumbnail,
-        contentAccess = contentAccess,
-        hasMusic = hasMusic,
-        memo = memo,
-    )
-
     /** [number] as the lib's pre-1.7 `chapter_number`, where `-1` is a number only the name has and `-2` is none. */
     @Deprecated("Use number: NaN (the default) has the app read it off the name, null is an unnumbered chapter")
     var chapterNumber: Float

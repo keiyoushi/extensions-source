@@ -32,10 +32,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import java.io.ByteArrayOutputStream
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -192,12 +192,12 @@ abstract class FalcoScan : KeiSource() {
             fragment.recycle()
         }
 
-        val output = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+        val output = Buffer()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output.outputStream())
         bitmap.recycle()
 
         return response.newBuilder()
-            .body(output.toByteArray().toResponseBody("image/jpeg".toMediaType()))
+            .body(output.asResponseBody("image/jpeg".toMediaType(), output.size))
             .build()
     }
 

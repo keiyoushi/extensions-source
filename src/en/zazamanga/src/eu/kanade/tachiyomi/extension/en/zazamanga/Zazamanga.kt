@@ -12,7 +12,6 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.ratingStars
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -26,7 +25,7 @@ import org.jsoup.nodes.TextNode
 abstract class Zazamanga : MadaraNoAjax() {
     override val mangaDetailsSelectorStatus = "div.summary-heading:contains(Status) + div"
     override val mangaDetailsSelectorGenre = "div.post-content div.tags a"
-    override val cancelledStatus = super.cancelledStatus + "drop"
+    override val droppedStatus = super.droppedStatus + "drop"
 
     override val statusFilterOptions = listOf(
         intl["status_filter_ongoing"] to "ongoing",
@@ -68,16 +67,10 @@ abstract class Zazamanga : MadaraNoAjax() {
             paragraph.toMarkdown().lines().joinToString("\n", transform = String::trim).trim()
         }
         val ratingCount = document.selectFirst("#countrate")?.text()?.toIntOrNull()?.takeIf { it > 0 }
-        val ratingLine = document.selectFirst("#averagerate")?.text()?.toDoubleOrNull()?.takeIf { ratingCount != null }?.let { rating ->
-            "${ratingStars(rating, max = 5)} $rating ($ratingCount ratings)"
-        }
-        val altNames = document.selectFirst(altNameSelector)?.ownText()?.takeIf { it.isNotEmpty() && !isUpdating(it) }
-        description = listOfNotNull(
-            ratingLine,
-            document.selectFirst("div.summary-content-release a")?.text()?.let { "**Year:** $it" },
-            synopsis.ifEmpty { null },
-            altNames?.let { "**${intl["alt_names_heading"]}** $it" },
-        ).joinToString("\n\n").ifEmpty { null }
+        rating = ratingCount?.let { SManga.Rating.of(document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(), max = 5, votes = it) }
+        extraInfo = listOf(SManga.ExtraInfo("Year", document.selectFirst("div.summary-content-release a")?.text()))
+        altTitles = listOfNotNull(document.selectFirst(altNameSelector)?.ownText()?.takeUnless { isUpdating(it) })
+        description = synopsis.ifEmpty { null }
     }
 
     override fun chapterListSelector() = "div.wp-manga-chapter"

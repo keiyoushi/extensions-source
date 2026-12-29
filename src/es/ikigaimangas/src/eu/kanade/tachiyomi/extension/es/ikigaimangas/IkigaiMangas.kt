@@ -67,7 +67,8 @@ abstract class IkigaiMangas : KeiSource() {
             .build()
         val document = client.get(latestUrl, Fetch.DOCUMENT).asJsoup()
 
-        val mangaList = document.select("section[aria-labelledby=new-chapters-heading] > ul.grid:last-of-type a.card").map { it.toSManga() }
+        // The pinned series are in the normal list too
+        val mangaList = document.select("section[aria-labelledby=new-chapters-heading] > ul > li > a:not(:has(.ph--push-pin-fill))").map { it.toSManga() }
         return MangasPage(mangaList, document.hasNextPage())
     }
 
@@ -107,11 +108,11 @@ abstract class IkigaiMangas : KeiSource() {
 
         val document = client.get(searchUrl.build(), Fetch.DOCUMENT).asJsoup()
 
-        val mangaList = document.select("section[aria-labelledby=archive-heading] > ul.grid a.card").map { it.toSManga() }
+        val mangaList = document.select("section[aria-labelledby=archive-heading] > ul > li > a").map { it.toSManga() }
         return MangasPage(mangaList, document.hasNextPage())
     }
 
-    private fun Document.hasNextPage() = selectFirst("nav[aria-label=pagination] > a:last-child:not([class*=btn-disabled])") != null
+    private fun Document.hasNextPage() = selectFirst("nav[aria-label=Paginación] > a:last-child:not([class*=btn-disabled])") != null
 
     private fun Element.toSManga(link: Element = this) = SManga(
         url = link.absUrl("href").toHttpUrl().pathSegments[1],
@@ -128,7 +129,7 @@ abstract class IkigaiMangas : KeiSource() {
 
     private suspend fun fetchQuerySeriesList(): SeriesCatalogue {
         val home = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
-        val coverBaseUrl = home.selectFirst("a.card img")!!.absUrl("src").toHttpUrl()
+        val coverBaseUrl = home.selectFirst("a[href^=/series/] img")!!.absUrl("src").toHttpUrl()
         // The WebView skips the client's base url lookup
         val url = getQfuncUrlFromWebView(home.location())
         val qfunc = url.queryParameter("qfunc")!!
@@ -181,17 +182,17 @@ abstract class IkigaiMangas : KeiSource() {
         return SMangaUpdate(
             manga = SManga(
                 url = manga.url,
-                title = mainContent.selectFirst("h1.card-title")!!.text(),
-                thumbnailUrl = mainContent.selectFirst("article.card figure > img")?.absUrl("src"),
+                title = mainContent.selectFirst("article h1")!!.text(),
+                thumbnailUrl = mainContent.selectFirst("article img[alt^=Portada]")?.absUrl("src"),
                 description = MarkdownDescription.Builder()
-                    .description(mainContent.selectFirst(".card-body > p"))
+                    .description(mainContent.selectFirst("article h1 ~ p"))
                     .build(),
-                status = parseStatus(mainContent.selectFirst("figure > ul a[href*=?estados]")?.text()),
-                genres = mainContent.select(".card-body > ul > li > a[href*=?generos]").map { it.text() },
-                rating = parseRating(mainContent.selectFirst("button:contains(Calificar) small")?.text()),
-                stats = SManga.Stats(followers = mainContent.selectFirst("button:contains(Guardar) small")?.text()?.parseSpanishCount()),
+                status = parseStatus(mainContent.selectFirst("article a[href*=?estados]")?.text()),
+                genres = mainContent.select("article a[href*=?generos]").map { it.text() },
+                rating = parseRating(mainContent.selectFirst("button[aria-label=Calificar]")),
+                stats = SManga.Stats(followers = mainContent.selectFirst("button[aria-pressed]:contains(Guardar) > span:last-child")?.text()?.parseSpanishCount()),
                 extraInfo = listOf(
-                    SManga.ExtraInfo("Traducciones por", mainContent.selectFirst("a[href^=/grupos/] b")?.text()),
+                    SManga.ExtraInfo("Traducciones por", mainContent.selectFirst("article a[href^=/grupos/] .truncate")?.text()),
                 ),
             ),
             chapters = {
@@ -199,10 +200,10 @@ abstract class IkigaiMangas : KeiSource() {
                     chapters
                 } else {
                     val firstPageChapters = document
-                        .select("section.card > ul.grid a.card")
+                        .select("section > ul > li > a[href^=/capitulo/]")
                         .map(::chapterFromElement)
 
-                    val lastPage = document.select("nav[aria-label=pagination] > a[href*=pagina=]")
+                    val lastPage = document.select("nav[aria-label=Paginación] > a[href*=pagina=]")
                         .maxOfOrNull { it.absUrl("href").toHttpUrl().queryParameter("pagina")!!.toInt() } ?: 1
 
                     val remainingChapters = coroutineScope {
@@ -215,7 +216,7 @@ abstract class IkigaiMangas : KeiSource() {
                                     .build()
 
                                 client.get(url, Fetch.DOCUMENT).asJsoup()
-                                    .select("section.card > ul.grid a.card")
+                                    .select("section > ul > li > a[href^=/capitulo/]")
                                     .map(::chapterFromElement)
                             }
                         }.awaitAll()
@@ -236,20 +237,22 @@ abstract class IkigaiMangas : KeiSource() {
         else -> SManga.Status.UNKNOWN
     }
 
-    private fun parseRating(rating: String?): SManga.Rating? {
-        val (value, votes) = RATING_REGEX.find(rating.orEmpty())?.destructured ?: return null
-        return SManga.Rating.of(value.replace(',', '.').toDouble(), 5, votes.parseSpanishCount())
-    }
+    // Reads "Calificar" on an unrated series
+    private fun parseRating(button: Element?) = SManga.Rating.of(
+        button?.firstElementChild()?.text()?.replace(',', '.')?.toDoubleOrNull(),
+        5,
+        button?.lastElementChild()?.text()?.parseSpanishCount(),
+    )
 
     private fun String.parseSpanishCount() = replace(" mil", "K").parseCount()
 
     private fun chapterFromElement(element: Element) = SChapter(
         url = getUrlWithoutDomain(element.absUrl("href")),
-        name = element.selectFirst(".card-title")!!.text(),
+        name = element.selectFirst("h3")!!.text(),
         dateUpload = dateFormat.tryParseZonedDateTime(element.selectFirst("time")?.attr("datetime")?.substringBefore(" (")),
         stats = SChapter.Stats(
-            views = element.selectFirst("li:has(.ph--eye-duotone)")?.text()?.parseSpanishCount(),
-            likes = element.selectFirst("li:has(.ph--heart-duotone)")?.text()?.parseSpanishCount(),
+            views = element.selectFirst("span:has(> .ph--eye-duotone)")?.text()?.parseSpanishCount(),
+            likes = element.selectFirst("span:has(> .ph--heart-duotone)")?.text()?.parseSpanishCount(),
         ),
     )
 
@@ -404,7 +407,6 @@ abstract class IkigaiMangas : KeiSource() {
         private val CHALLENGE_GRACE = 5.seconds
         private const val AD_HOST = "securepubads.g.doubleclick.net"
         private const val LOCKED_PAGES_ERROR = "Abre la serie en WebView, entra al capítulo y pulsa Continuar"
-        private val RATING_REGEX = Regex("""([\d,]+)/5 \((.+)\)""")
         private val DIACRITICS_REGEX = Regex("""\p{Mn}+""")
     }
 }

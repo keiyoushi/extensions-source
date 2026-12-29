@@ -14,6 +14,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.string
 import kotlinx.serialization.json.JsonElement
@@ -25,6 +26,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -99,6 +101,7 @@ abstract class KomikAV : KeiSource() {
         author = document.select("p:containsOwn(Author) ~ p").joinToString { it.text() }
         val type = document.selectFirst("div.rounded-l-full")?.text()
         genres = (listOfNotNull(type) + document.select("a[href^=\"/tax/genre/\"]").map { it.text() })
+        originalLanguage = comicTypeLanguage(type)
         status = when (document.selectFirst("div.rounded-r-full")?.text()?.lowercase()) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED
@@ -132,7 +135,7 @@ abstract class KomikAV : KeiSource() {
             "thn" -> (value * 336).days
             else -> return 0L
         }
-        return System.currentTimeMillis() - ago.inWholeMilliseconds
+        return Clock.System.now().toEpochMilliseconds() - ago.inWholeMilliseconds
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(baseUrl + chapter.url, Fetch.DOCUMENT).asJsoup()

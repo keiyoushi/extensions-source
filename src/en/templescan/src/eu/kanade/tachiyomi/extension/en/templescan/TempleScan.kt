@@ -22,6 +22,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
@@ -137,7 +138,7 @@ abstract class TempleScan :
     private fun parseDetails(document: Document, url: String): SManga {
         val series = document.jsonLd<ComicSeriesLd> { it.isSeries }
         val (adult, genres) = series?.genre.orEmpty().partition { it == "+18" }
-        val stats = document.select("ul[aria-label=\"Series stats\"] li")
+        val statItems = document.select("ul[aria-label=\"Series stats\"] li")
 
         return SManga(
             url = url,
@@ -145,19 +146,19 @@ abstract class TempleScan :
             thumbnailUrl = series?.image,
             author = (document.info("Author") ?: series?.author?.name)
                 ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null },
-            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN,
+            status = statItems.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN,
             genres = buildList {
                 if (adult.isNotEmpty()) add("Adult")
                 addAll(genres)
             },
-            description = MarkdownDescription.Builder().apply {
-                description(document.selectFirst("#series-synopsis-text"))
-                field("Views", stats.selectFirst("span[title$= views]")?.attrOrNull("title")?.removeSuffix(" views"))
-                field("Studio", document.info("Studio"))
-                field("Released", document.info("Released"))
-                // Commas also appear inside names; only `|` always separates them, in author names too
-                altTitles((series?.alternateName ?: document.info("Also known as"))?.split('|').orEmpty())
-            }.build(),
+            description = MarkdownDescription.Builder().description(document.selectFirst("#series-synopsis-text")).build(),
+            stats = SManga.Stats(views = statItems.selectFirst("span[title$= views]")?.attrOrNull("title")?.parseCount()),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Studio", document.info("Studio")),
+                SManga.ExtraInfo("Released", document.info("Released")),
+            ),
+            // Commas also appear inside names; only `|` always separates them, in author names too
+            altTitles = (series?.alternateName ?: document.info("Also known as"))?.split('|').orEmpty(),
         )
     }
 
@@ -172,11 +173,11 @@ abstract class TempleScan :
             SChapter(
                 url = row.absUrl("href").toHttpUrl().encodedPath,
                 name = buildString {
-                    if (premium) append(LOCK)
                     append(spans.first()!!.textOrNull()!!)
                     spans.getOrNull(1)?.textOrNull()?.let { append(": ", it) }
                 },
                 dateUpload = Instant.tryParse(row.selectFirst("time")?.attr("datetime")),
+                contentAccess = if (premium) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
             )
         }
     }
@@ -190,7 +191,7 @@ abstract class TempleScan :
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_HIDE_LOCKED_CHAPTERS
             title = "Hide locked chapters"
-            summary = "Hide early access chapters that require a subscription. If disabled, they are shown with a \uD83D\uDD12 prefix but stay unreadable without a subscription."
+            summary = "Hide early access chapters that require a subscription. If disabled, they are shown as locked but stay unreadable without a subscription."
             setDefaultValue(true)
         }.also(screen::addPreference)
     }
@@ -204,6 +205,5 @@ abstract class TempleScan :
 
     companion object {
         private const val PREF_HIDE_LOCKED_CHAPTERS = "pref_hide_locked_chapters"
-        private const val LOCK = "\uD83D\uDD12 "
     }
 }

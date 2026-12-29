@@ -9,20 +9,16 @@ interface ListFilter {
 
 class TriFilter(name: String, val id: Int) : Filter.TriState(name)
 
-abstract class TriFilterGroup(
-    name: String,
-    values: Map<Int, String>,
-) : Filter.Group<TriFilter>(name, values.map { TriFilter(it.value, it.key) }),
+class TagFilter :
+    Filter.Group<TriFilter>("장르", tagsMap.map { TriFilter(it.value, it.key) }),
     ListFilter {
-    private val included get() = state.filter { it.isIncluded() }.map { it.id }
-    private val excluded get() = state.filter { it.isExcluded() }.map { it.id }
-
-    abstract fun SeriesItem.getAttribute(): List<Int>
-    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = list.filter { series ->
-        included.all {
-            it in series.getAttribute()
-        } and excluded.all {
-            it !in series.getAttribute()
+    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> {
+        val included = state.filter { it.isIncluded() }.map { it.id }
+        val excluded = state.filter { it.isExcluded() }.map { it.id }
+        if (included.isEmpty() && excluded.isEmpty()) return list
+        return list.filter { series ->
+            val tags = series.tag
+            tags.containsAll(included) && excluded.none { it in tags }
         }
     }
 }
@@ -30,77 +26,42 @@ abstract class TriFilterGroup(
 abstract class SelectFilter(
     name: String,
     private val options: List<Pair<Int, String>>,
+    state: Int = 0,
 ) : Filter.Select<String>(
     name,
     options.map { it.second }.toTypedArray(),
-) {
+    state,
+),
+    ListFilter {
 
     val selected get() = options[state].first
 }
 
-class TagFilter : TriFilterGroup("Tag", tagsMap) {
-    override fun SeriesItem.getAttribute(): List<Int> = tag
+class PlatformFilter : SelectFilter("플랫폼", listOf(ALL) + platformsMap.toList()) {
+    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = list.filter { selected == ALL.first || it.platform == selected }
 }
 
-class PlatformFilter :
-    SelectFilter(
-        "Platform",
-        buildList {
-            add(-1 to "")
-            platformsMap.forEach {
-                add(it.key to it.value)
-            }
-        },
-    ),
-    ListFilter {
-    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = list.filter { selected == -1 || it.platform == selected }
+class PublishDayFilter : SelectFilter("연재일", listOf(ALL) + publishDayMap.toList()) {
+    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = list.filter { selected == ALL.first || it.publishDay == selected }
 }
 
-class PublishDayFilter :
-    SelectFilter(
-        "Publishing Day",
-        buildList {
-            add(-1 to "")
-            publishDayMap.forEach {
-                add(it.key to it.value)
-            }
-        },
-    ),
-    ListFilter {
-    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = list.filter { selected == -1 || it.publishDay == state }
+class Status : SelectFilter("연재 상태", listOf(ALL, 1 to "연재", 0 to "완결")) {
+    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = list.filter { selected == ALL.first || it.isCompleted == (selected == 0) }
 }
 
-class Status :
-    SelectFilter(
-        "Status",
-        listOf(
-            -1 to "All",
-            1 to "연재",
-            0 to "완결",
-        ),
-    ),
-    ListFilter {
+class Order(state: Int = LATEST) : SelectFilter("정렬", listOf(LATEST to "최신순", POPULAR to "인기순"), state) {
     override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = when (selected) {
-        1, 0 -> list.filter { it.listIndex == selected }
-        else -> list
+        LATEST -> list.sortedByDescending { it.updatedAt }
+        else -> list.sortedByDescending { it.views }
+    }
+
+    companion object {
+        const val LATEST = 0
+        const val POPULAR = 1
     }
 }
 
-class Order :
-    SelectFilter(
-        "Order by",
-        listOf(
-            0 to "최신순",
-            1 to "인기순",
-        ),
-    ),
-    ListFilter {
-    override fun applyFilter(list: List<SeriesItem>): List<SeriesItem> = when (selected) {
-        0 -> list.sortedByDescending { it.updatedAt }
-        1 -> list.sortedByDescending { it.hot }
-        else -> list
-    }
-}
+private val ALL = -1 to "전체"
 
 fun getFilters() = FilterList(
     Order(),

@@ -72,18 +72,19 @@ class Manga(
         author = authors?.joinToString { it.title },
         artist = artists?.joinToString { it.title },
         description = MarkdownDescription.Builder().apply {
-            rating(ratedAvg.takeIf { it > 0 })
             markdown(synopsis)
-            altTitles(this@Manga.altTitles)
-            field("Year", year?.takeIf { it > 0 }?.toString())
-            field("Language", this@Manga.originalLanguage?.uppercase())
-            field("Publisher", publishers?.joinToString { it.title }?.ifEmpty { null })
-            field("Content rating", this@Manga.contentRating.replaceFirstChar(Char::uppercase))
-            field("Rank", rank.takeIf { it > 0 }?.let { "#$it" })
-            field("Rated by", ratedCount.takeIf { it > 0 }?.toString())
-            field("Followed by", followsTotal.takeIf { it > 0 }?.toString())
-            links(getTrackerLinks(), label = "Trackers")
         }.build(),
+        altTitles = this@Manga.altTitles,
+        rating = SManga.Rating.of(ratedAvg.takeIf { it > 0 }, max = 10, votes = ratedCount.takeIf { it > 0 }),
+        stats = SManga.Stats(followers = followsTotal.takeIf { it > 0 }),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.takeIf { it > 0 }?.toString()),
+            SManga.ExtraInfo("Publisher", publishers?.map { it.title }.orEmpty()),
+            SManga.ExtraInfo("Content rating", this@Manga.contentRating.replaceFirstChar(Char::uppercase)),
+            SManga.ExtraInfo("Rank", rank.takeIf { it > 0 }?.let { "#$it" }),
+        ),
+        externalLinks = getTrackerLinks().map { (label, url) -> SManga.ExternalLink(label, url) },
+        originalLanguage = this@Manga.originalLanguage?.ifEmpty { null },
         initialized = true,
         status = parseStatus(),
         thumbnailUrl = poster?.from(baseUrl),
@@ -206,7 +207,8 @@ class Chapter(
             append(number.toString().removeSuffix(".0"))
             name?.takeUnless { it.isEmpty() }?.let { append(": $it") }
         },
-        chapterNumber = number.toFloat(),
+        volume = volume.takeIf { it > 0 },
+        number = number,
         scanlators = listOf(group?.name ?: creator?.name ?: if (isOfficial) "Official" else "Unknown"),
         dateUpload = parseRelativeDate(createdAtFormatted),
         memo = buildJsonObject {

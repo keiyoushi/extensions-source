@@ -79,9 +79,11 @@ class ComicDto(
         status = if (tag.data.any { it.name == "完結" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("出版社", publisher?.name)
-            .field("著作権", copyright)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("出版社", publisher?.name),
+            SManga.ExtraInfo("著作権", copyright),
+        )
     }
 }
 
@@ -113,7 +115,8 @@ class EpisodeDto(
 
     fun toSChapter(titleId: String) = SChapter.create().apply {
         url = "$titleId/chapter/$hashId"
-        name = if (isLocked) "🔒 ${this@EpisodeDto.name}" else this@EpisodeDto.name
+        name = this@EpisodeDto.name
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
     }
 }
 
@@ -134,7 +137,8 @@ class VolumeDto(
         url = "$titleId/volume/$hashId"
         // The app hides a chapter name equal to the title
         val volumeName = this@VolumeDto.name.takeIf { it != titleName } ?: "1巻"
-        name = if (isLocked && !isTrial) "🔒 $volumeName" else volumeName
+        name = volumeName
+        contentAccess = if (isLocked && !isTrial) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         scanlators = listOfNotNull(if (isTrial) "試し読み" else null)
     }
 }

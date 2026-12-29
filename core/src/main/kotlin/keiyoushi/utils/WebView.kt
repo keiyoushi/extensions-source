@@ -41,13 +41,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 import kotlin.time.Duration
@@ -56,6 +54,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlin.uuid.Uuid
 
 /** Thrown when the WebView's render process crashes or is killed mid-run. */
 class RenderProcessGoneException internal constructor(
@@ -153,8 +152,8 @@ class WebViewScope<T> internal constructor(
     internal fun setUpMeasuring() {
         if (!WebViewGlueBridge.isFeatureSupported("JS_INJECTION_IN_FRAME_AND_WORLD")) return
         // A letter first, as both are JavaScript names
-        val world = "m" + UUID.randomUUID().toString().replace("-", "")
-        val bridge = "m" + UUID.randomUUID().toString().replace("-", "")
+        val world = "m" + Uuid.random().toHexString()
+        val bridge = "m" + Uuid.random().toHexString()
         webMessageBridge(bridge, worldName = world) { _, frame ->
             if (frame.isMainFrame == true) measuringFrame = frame
         }
@@ -324,7 +323,7 @@ class WebViewScope<T> internal constructor(
             val url = target.toString().replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
             val html = "<meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"refresh\" content=\"0;url=$url\">"
             refreshPages += request.url.toString()
-            return WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray()))
+            return WebResourceResponse("text/html", "utf-8", html.byteInputStream())
         }
         return response.toWebResourceResponse() ?: run {
             response.close()

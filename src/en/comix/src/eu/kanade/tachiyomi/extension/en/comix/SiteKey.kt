@@ -1,20 +1,21 @@
 package eu.kanade.tachiyomi.extension.en.comix
 
-import android.util.Base64
 import keiyoushi.utils.inflate
 import keiyoushi.utils.readIntBigEndian
+import keiyoushi.utils.readUShortBigEndian
 import okhttp3.HttpUrl
+import kotlin.io.encoding.Base64
 
 class SiteKey private constructor(private val id: String, private val inner: IntArray, private val outer: IntArray, private val mask: ByteArray) {
 
     fun sign(url: HttpUrl): String {
         val digest = compress(outer, compress(inner, (SIGNED_PREFIX + canonical(url)).encodeToByteArray()))
-        return id + "~" + Base64.encodeToString(digest.copyOf(12), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        return id + "~" + Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(digest.copyOf(12))
     }
 
     fun decrypt(data: ByteArray): String {
         require(data.size >= 2) { "Encrypted response is too short" }
-        val start = (data[0].toInt() and 0xff shl 8) or (data[1].toInt() and 0xff)
+        val start = data.readUShortBigEndian(0)
         val rotation = start % MASK_SIZE
         val deflated = ByteArray(data.size - 2) { i ->
             (data[i + 2].toInt() xor mask[(rotation + i) % MASK_SIZE].toInt()).toByte()
@@ -41,7 +42,7 @@ class SiteKey private constructor(private val id: String, private val inner: Int
                     val value = url.queryParameterValue(i).orEmpty()
                     val base = name.substringBefore('[')
                     if (name.endsWith("[]")) {
-                        val index = indexes.getOrDefault(base, 0)
+                        val index = indexes[base] ?: 0
                         indexes[base] = index + 1
                         Param(base, "", index, "$base[$index]=$value")
                     } else {

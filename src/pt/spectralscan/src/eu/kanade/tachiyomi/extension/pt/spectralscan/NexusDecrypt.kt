@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.pt.spectralscan
 
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.io.encoding.Base64
 
 object NexusDecrypt {
 
@@ -63,11 +63,6 @@ object NexusDecrypt {
         }
     }
 
-    private fun rotateRight(byte: Int, shift: Int): Int {
-        val s = shift % 8
-        return ((byte ushr s) or (byte shl (8 - s))) and 0xFF
-    }
-
     private fun decrypt(keyIndex: Int, base64Data: String): String {
         initialize()
 
@@ -81,7 +76,7 @@ object NexusDecrypt {
         val key = keyData.key
         val rsbox = keyData.rsbox
 
-        val input = Base64.decode(base64Data, Base64.DEFAULT)
+        val input = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64Data)
         val output = ByteArray(input.size)
         val keyLen = key.size
 
@@ -98,14 +93,14 @@ object NexusDecrypt {
 
             val rotAmount = ((key[(i + 3) % keyLen].toInt() and 0xFF) + (i and 0xFF) and 0xFF) % 7 + 1
 
-            byte = rotateRight(byte, rotAmount)
+            byte = byte.toByte().rotateRight(rotAmount).toInt() and 0xFF
 
             byte = byte xor (key[i % keyLen].toInt() and 0xFF)
 
             output[i] = byte.toByte()
         }
 
-        return String(output, Charsets.UTF_8)
+        return output.decodeToString()
     }
 
     fun isEncryptedResponse(body: String): Boolean = try {

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.pt.sakuramangas
 
-import android.util.Base64
 import keiyoushi.utils.InjectionEvent
 import keiyoushi.utils.WebMessageReplyProxy
 import keiyoushi.utils.WebViewScope
@@ -16,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import okhttp3.Call
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -78,7 +78,7 @@ internal class ReaderSession(scope: CoroutineScope, private val sitePages: SiteP
         val page = CompletableDeferred<String>()
         wanted = index to page
         reader.proxy.postMessage(index.toString())
-        Base64.decode(page.await(call), Base64.DEFAULT)
+        Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(page.await(call))
     }
 
     private suspend fun <T> Deferred<T>.await(call: Call?): T {

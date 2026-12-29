@@ -117,11 +117,11 @@ abstract class PeachBL : KeiSource() {
             "stopped" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        // The site joins the alternative names with spaces, so they can't be split into a list
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".wt-synopsis-body"))
-            .field("أسماء أخرى", document.selectFirst(".wt-alt[data-full]")?.attr("data-full"))
             .build()
+        // The site joins the alternative names with spaces, so they can't be split into a list
+        altTitles = listOfNotNull(document.selectFirst(".wt-alt[data-full]")?.attr("data-full"))
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -162,7 +162,7 @@ abstract class PeachBL : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/webtoon/", Fetch.DOCUMENT).asJsoup()
         .select("button.rf-chip[data-slug]")
-        .associate { it.ownText() to URLDecoder.decode(it.attr("data-slug"), "UTF-8") }
+        .associate { it.ownText() to URLDecoder.decode(it.attr("data-slug"), Charsets.UTF_8.name()) }
         .toJsonElement()
 
     override fun getFilterList(data: JsonElement?) = FilterList(

@@ -98,10 +98,10 @@ abstract class LuminareTranslations : KeiSource() {
                 else -> SManga.Status.UNKNOWN
             },
             description = MarkdownDescription.Builder()
-                .rating(info.selectFirst("#rate-avg")?.text()?.toDoubleOrNull(), max = 5, votes = info.selectFirst("#rate-count")?.text()?.trim('(', ')')?.toIntOrNull())
                 .description(info.selectFirst("#synopsis .text"))
-                .altTitles(info.select(".aka div span").map { it.text() })
                 .build(),
+            altTitles = info.select(".aka div span").map { it.text() },
+            rating = SManga.Rating.of(info.selectFirst("#rate-avg")?.text()?.toDoubleOrNull(), max = 5, votes = info.selectFirst("#rate-count")?.text()?.trim('(', ')')?.toIntOrNull()),
         )
     }
 
@@ -144,11 +144,11 @@ abstract class LuminareTranslations : KeiSource() {
                 url = id,
                 name = listOfNotNull(volume, row.selectFirst(".ttl")!!.text()).joinToString(" - "),
                 // The row's search text ends with the chapter number: "ch. 3.1 chapter 3.1 3.1"
-                chapterNumber = row.attr("data-text").substringAfterLast(' ').toFloatOrNull() ?: -1f,
+                number = row.attr("data-text").substringAfterLast(' ').toDoubleOrNull() ?: Double.NaN,
                 dateUpload = dates[id] ?: 0L,
                 memo = buildJsonObject { put("seriesSlug", manga.url) },
             )
-        }.sortedByDescending { it.chapterNumber }
+        }.sortedByDescending { it.number?.takeUnless { n -> n.isNaN() } ?: Double.NEGATIVE_INFINITY }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}/"

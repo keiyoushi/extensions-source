@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.xipimanhua
 
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import java.math.BigInteger
+import kotlin.io.encoding.Base64
 
 // The site reader's page list decoding (/assets/runtime/chapter-decoder.js on the reader host):
 // "qM9" head "Vx" mid "pL0" tail "Z7", with tail = n / 3 and head = (n - tail) / 2 of the n payload chars
@@ -28,9 +28,9 @@ internal fun decoyIndex(size: Int, orderId: Long, sid: Long): Int? {
     return orderId.toBigInteger().xor(key).takeIf { it in BigInteger.ZERO..<size.toBigInteger() }?.toInt()
 }
 
-internal fun decode(base64: String): String = Base64.decode(base64, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP).decodeToString()
+internal fun decode(base64: String): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64).decodeToString()
 
-internal fun encode(text: String): String = Base64.encodeToString(text.encodeToByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+internal fun encode(text: String): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(text.encodeToByteArray())
 
 private const val ENCODED_ALPHABET = "_-9876543210abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 private const val DECODED_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"

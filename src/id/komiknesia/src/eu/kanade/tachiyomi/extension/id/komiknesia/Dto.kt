@@ -46,18 +46,8 @@ class MangaDto(
         title = this@MangaDto.title
         thumbnailUrl = cover
         author = this@MangaDto.author
-        description = buildString {
-            sinopsis?.let {
-                append(it.replace(PARAGRAPH_REGEX, "").trim())
-            }
-            if (!alternativeName.isNullOrBlank()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative Names:")
-                alternativeName.split(",").map { it.trim() }.filter { it.isNotBlank() }.forEach {
-                    append("\n$it")
-                }
-            }
-        }
+        description = sinopsis?.replace(PARAGRAPH_REGEX, "")
+        altTitles = alternativeName?.split(",").orEmpty()
         genres = this@MangaDto.genres?.map { it.name }.orEmpty()
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
@@ -86,7 +76,7 @@ class ChapterDto(
         // val isLocked = releaseTime > 0L && (System.currentTimeMillis() - releaseTime < 2 * 60 * 60 * 1000L)
         // name = if (isLocked) "🔒 $title" else title
         name = title
-        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
+        number = this@ChapterDto.number.toDoubleOrNull() ?: Double.NaN
         dateUpload = releaseTime
     }
 }

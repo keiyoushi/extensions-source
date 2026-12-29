@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.ja.drecomics
 
-import android.util.Base64
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import okhttp3.Interceptor
 import okhttp3.Response
 import okio.IOException
+import kotlin.io.encoding.Base64
 
 class ImageInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -20,8 +20,8 @@ class ImageInterceptor : Interceptor {
         if (fragment.isNullOrEmpty() || !fragment.contains(":")) return response
 
         val (key, iv) = fragment.split(":")
-        val keyBytes = Base64.decode(key, Base64.DEFAULT)
-        val ivBytes = Base64.decode(iv, Base64.DEFAULT)
+        val keyBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(key)
+        val ivBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(iv)
         return response.aesDecrypt(aesCbc(keyBytes, ivBytes))
     }
 }

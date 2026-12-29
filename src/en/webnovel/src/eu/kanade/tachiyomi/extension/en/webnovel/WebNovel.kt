@@ -23,7 +23,7 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.util.Calendar
-import java.util.Date
+import kotlin.time.Clock
 
 @Source
 abstract class WebNovel : KeiSource() {
@@ -145,7 +145,7 @@ abstract class WebNovel : KeiSource() {
     }
 
     private fun String.toDate(): Long {
-        if (contains("now", ignoreCase = true)) return Date().time
+        if (contains("now", ignoreCase = true)) return Clock.System.now().toEpochMilliseconds()
 
         val number = DIGIT_REGEX.find(this)?.value?.toIntOrNull() ?: return 0
         val field = when {
@@ -262,7 +262,7 @@ abstract class WebNovel : KeiSource() {
             ?: throw IOException("Couldn't get image generation time from page url")
 
         // Urls are valid for 10 minutes after generation. We check for 9min and 30s just to be safe
-        return Date().time - urlGenerationTime <= 570000
+        return Clock.System.now().toEpochMilliseconds() - urlGenerationTime <= 570000
     }
 
     private inline fun <reified T> Response.parseAsForWebNovel(): T {

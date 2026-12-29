@@ -26,6 +26,7 @@ import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.util.Calendar
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -134,7 +135,7 @@ abstract class JeazScans : KeiSource() {
                     // Number format of the chapter links the site rendered before; the site redirects it
                     url = "/leer/$slug/capitulo-${chapter.number.toBigDecimal().setScale(2)}",
                     name = chapter.title.ifEmpty { "Capítulo ${chapter.number}" },
-                    chapterNumber = chapter.number.toFloat(),
+                    number = chapter.number.toDouble(),
                     dateUpload = parseChapterDate(chapter.publishedAt),
                 )
             }
@@ -147,7 +148,7 @@ abstract class JeazScans : KeiSource() {
 
     private fun parseChapterDate(date: String?): Long {
         val lowercaseDate = date?.lowercase() ?: return 0L
-        if (lowercaseDate == "hoy") return Calendar.getInstance().timeInMillis
+        if (lowercaseDate == "hoy") return Clock.System.now().toEpochMilliseconds()
         if (lowercaseDate == "ayer") return Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -1) }.timeInMillis
         if (!lowercaseDate.contains("hace")) return 0L
         val number = NUMBER_REGEX.find(lowercaseDate)?.value?.toIntOrNull() ?: 1
@@ -209,7 +210,7 @@ abstract class JeazScans : KeiSource() {
     private fun ByteArray.leadingZeroBits(): Int {
         val firstNonZero = indexOfFirst { it.toInt() != 0 }
         if (firstNonZero == -1) return size * 8
-        return firstNonZero * 8 + Integer.numberOfLeadingZeros(this[firstNonZero].toInt() and 0xff) - 24
+        return firstNonZero * 8 + (this[firstNonZero].toInt() and 0xff).countLeadingZeroBits() - 24
     }
 
     private fun mangaPath(id: String) = "/manga.php?id=$id"

@@ -48,7 +48,7 @@ abstract class CinBlue : KeiSource() {
         val book = getBook(id.toString())
         val language = LANGUAGES[lang]
         if (language != null && !book.isIn(language)) return null
-        return book.toSManga()
+        return book.toSManga(lang)
     }
 
     override suspend fun getMangaUpdate(
@@ -58,7 +58,7 @@ abstract class CinBlue : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val book = getBook(manga.url)
-        return SMangaUpdate(book.toSManga(), listOf(book.toSChapter()))
+        return SMangaUpdate(book.toSManga(lang), listOf(book.toSChapter()))
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/v/${manga.url}"

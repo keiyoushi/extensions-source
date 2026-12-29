@@ -26,7 +26,6 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.buffer
-import java.lang.String.CASE_INSENSITIVE_ORDER
 
 @Source
 abstract class PandaChaika : KeiSource() {
@@ -115,7 +114,7 @@ abstract class PandaChaika : KeiSource() {
     }
 
     private suspend fun searchFirstArchive(url: String): MangasPage {
-        val archive = client.get(url, Fetch.XHR).parseAs<ArchiveResponse>().archives.getOrNull(0)?.toSManga() ?: throw Exception("Not Found")
+        val archive = client.get(url, Fetch.XHR).parseAs<ArchiveResponse>().archives.getOrNull(0)?.toSManga(lang) ?: throw Exception("Not Found")
         return MangasPage(listOf(archive), false)
     }
 
@@ -130,7 +129,7 @@ abstract class PandaChaika : KeiSource() {
             .find {
                 it.id == id
             }
-            ?.toSManga()
+            ?.toSManga(lang)
             ?: throw Exception("Invalid ID")
 
         return MangasPage(listOf(archive), false)
@@ -139,7 +138,7 @@ abstract class PandaChaika : KeiSource() {
     private fun parseSearch(response: Response): MangasPage {
         val library = response.parseAs<ArchiveResponse>()
 
-        val mangas = library.archives.map(LongArchive::toSManga)
+        val mangas = library.archives.map { it.toSManga(lang) }
 
         val hasNextPage = library.hasNext
 
@@ -243,7 +242,7 @@ abstract class PandaChaika : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val url = "$baseUrl${chapter.url}/download/"
         val dir = client.zipDirectory(url, headers)
-        return dir.entries.sortedWith(compareBy(CASE_INSENSITIVE_ORDER) { it.name }).mapIndexed { index, entry ->
+        return dir.entries.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).mapIndexed { index, entry ->
             val data = ImageRequest(
                 url,
                 entry.name,

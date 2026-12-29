@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.ru.rutoki
 
-import android.util.Base64
 import app.cash.quickjs.QuickJs
 import keiyoushi.utils.xor
 import okhttp3.FormBody
+import kotlin.io.encoding.Base64
 
 /** The site client's request and response encoding for its `/re/` endpoints */
 object Cipher {
@@ -33,18 +33,18 @@ object Cipher {
     private fun unwrap(blob: String, key: String): String {
         // The blob is a reversed JS string expression
         val encoded = QuickJs.create().use { it.evaluate("String(${"\"$blob\"".reversed()})") as String }
-        return Base64.decode(encoded, Base64.DEFAULT).xor(key.toByteArray(LATIN1)).toString(LATIN1)
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).xor(key.toByteArray(LATIN1)).toString(LATIN1)
     }
 
     private fun body(plain: String, key: String): FormBody {
-        val encoded = Base64.encodeToString(plain.toByteArray(LATIN1).xor(key.toByteArray(LATIN1)), Base64.NO_WRAP)
+        val encoded = Base64.encode(plain.toByteArray(LATIN1).xor(key.toByteArray(LATIN1)))
         return FormBody.Builder().add("e", encoded).build()
     }
 
     private fun decode(response: String, fixedKey: String, prefix: String, token: String, suffix: String): String {
         val sessionKey = prefix + token.substringBefore('.') + suffix
-        return Base64.decode(response, Base64.DEFAULT)
-            .xor(Base64.decode(fixedKey, Base64.DEFAULT))
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(response)
+            .xor(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(fixedKey))
             .xor(sessionKey.toByteArray(LATIN1))
             .decodeToString()
     }
@@ -54,7 +54,7 @@ object Cipher {
         if (genres.isEmpty()) return "0"
         val bits = CharArray(maxOf(GENRE_BITS, genres.max() + 1)) { '0' }
         genres.forEach { bits[it] = '1' }
-        return String(bits)
+        return bits.concatToString()
     }
 
     private fun normalize(query: String): String {

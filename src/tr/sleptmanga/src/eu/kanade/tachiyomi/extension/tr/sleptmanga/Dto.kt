@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.tr.sleptmanga
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -30,11 +31,12 @@ class SeriesDto(
             else -> SManga.Status.UNKNOWN
         }
         genres = this@SeriesDto.genres
+        originalLanguage = comicTypeLanguage(manga.url.substringAfter('/').substringBefore('/'))
         author = owner?.username
         initialized = true
     }
 
-    fun toSChapterList(encodedPath: String): List<SChapter> = chapters.map { it.toSChapter(encodedPath) }.sortedByDescending { it.chapterNumber }
+    fun toSChapterList(encodedPath: String): List<SChapter> = chapters.map { it.toSChapter(encodedPath) }.sortedByDescending { it.number!! }
 }
 
 @Serializable
@@ -44,7 +46,7 @@ class OwnerDto(
 
 @Serializable
 class ChapterDto(
-    private val number: Float,
+    private val number: Double,
     private val chapterTitle: String? = null,
     private val createdAt: String? = null,
 ) {
@@ -53,7 +55,7 @@ class ChapterDto(
         url = "$encodedPath/$numStr"
         name = chapterTitle?.takeIf { it.isNotBlank() && it != $$"$undefined" }
             ?: "Bölüm $numStr"
-        chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(createdAt?.removePrefix($$"$D"))
     }
 }

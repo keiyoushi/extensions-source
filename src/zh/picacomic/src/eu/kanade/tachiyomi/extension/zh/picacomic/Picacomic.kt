@@ -36,7 +36,6 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
-import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -323,7 +322,7 @@ abstract class Picacomic :
         val hmacSha256Key = "~d}\$Q7\$eIni=V)9\\RK/P.RM4;9[7|@/CA}b~OW!3?EV`:<>M7pddUBL5n|0/*Cn"
         val apiKey = basicHeaders["api-key"]
         val path = url.substringAfter("$apiUrl/")
-        val raw = "$path$time$nonce${method}$apiKey".lowercase(Locale.ROOT)
+        val raw = "$path$time$nonce${method}$apiKey".lowercase()
         return raw.hmacSha256(hmacSha256Key.encodeToByteArray()).toHexString()
     }
 

@@ -1,9 +1,9 @@
 package keiyoushi.lib.aessiv
 
+import keiyoushi.utils.readIntLittleEndian
 import keiyoushi.utils.sha256
+import keiyoushi.utils.writeIntLittleEndian
 import java.math.BigInteger
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * NaCl XSalsa20-Poly1305 secretbox for IMGX v4 profile p04.
@@ -12,60 +12,52 @@ import java.nio.ByteOrder
  */
 object Xsalsa20Poly1305 {
 
-    private fun rotl(a: Int, b: Int): Int = (a shl b) or (a ushr (32 - b))
-
     private val SIGMA = intArrayOf(0x61707865, 0x3320646e, 0x79622d32, 0x6b206574)
 
     private fun salsa20Block(input: IntArray): IntArray {
         val x = input.copyOf()
         repeat(10) {
-            x[4] = x[4] xor rotl(x[0] + x[12], 7)
-            x[8] = x[8] xor rotl(x[4] + x[0], 9)
-            x[12] = x[12] xor rotl(x[8] + x[4], 13)
-            x[0] = x[0] xor rotl(x[12] + x[8], 18)
-            x[9] = x[9] xor rotl(x[5] + x[1], 7)
-            x[13] = x[13] xor rotl(x[9] + x[5], 9)
-            x[1] = x[1] xor rotl(x[13] + x[9], 13)
-            x[5] = x[5] xor rotl(x[1] + x[13], 18)
-            x[14] = x[14] xor rotl(x[10] + x[6], 7)
-            x[2] = x[2] xor rotl(x[14] + x[10], 9)
-            x[6] = x[6] xor rotl(x[2] + x[14], 13)
-            x[10] = x[10] xor rotl(x[6] + x[2], 18)
-            x[3] = x[3] xor rotl(x[15] + x[11], 7)
-            x[7] = x[7] xor rotl(x[3] + x[15], 9)
-            x[11] = x[11] xor rotl(x[7] + x[3], 13)
-            x[15] = x[15] xor rotl(x[11] + x[7], 18)
-            x[1] = x[1] xor rotl(x[0] + x[3], 7)
-            x[2] = x[2] xor rotl(x[1] + x[0], 9)
-            x[3] = x[3] xor rotl(x[2] + x[1], 13)
-            x[0] = x[0] xor rotl(x[3] + x[2], 18)
-            x[6] = x[6] xor rotl(x[5] + x[4], 7)
-            x[7] = x[7] xor rotl(x[6] + x[5], 9)
-            x[4] = x[4] xor rotl(x[7] + x[6], 13)
-            x[5] = x[5] xor rotl(x[4] + x[7], 18)
-            x[11] = x[11] xor rotl(x[10] + x[9], 7)
-            x[8] = x[8] xor rotl(x[11] + x[10], 9)
-            x[9] = x[9] xor rotl(x[8] + x[11], 13)
-            x[10] = x[10] xor rotl(x[9] + x[8], 18)
-            x[12] = x[12] xor rotl(x[15] + x[14], 7)
-            x[13] = x[13] xor rotl(x[12] + x[15], 9)
-            x[14] = x[14] xor rotl(x[13] + x[12], 13)
-            x[15] = x[15] xor rotl(x[14] + x[13], 18)
+            x[4] = x[4] xor (x[0] + x[12]).rotateLeft(7)
+            x[8] = x[8] xor (x[4] + x[0]).rotateLeft(9)
+            x[12] = x[12] xor (x[8] + x[4]).rotateLeft(13)
+            x[0] = x[0] xor (x[12] + x[8]).rotateLeft(18)
+            x[9] = x[9] xor (x[5] + x[1]).rotateLeft(7)
+            x[13] = x[13] xor (x[9] + x[5]).rotateLeft(9)
+            x[1] = x[1] xor (x[13] + x[9]).rotateLeft(13)
+            x[5] = x[5] xor (x[1] + x[13]).rotateLeft(18)
+            x[14] = x[14] xor (x[10] + x[6]).rotateLeft(7)
+            x[2] = x[2] xor (x[14] + x[10]).rotateLeft(9)
+            x[6] = x[6] xor (x[2] + x[14]).rotateLeft(13)
+            x[10] = x[10] xor (x[6] + x[2]).rotateLeft(18)
+            x[3] = x[3] xor (x[15] + x[11]).rotateLeft(7)
+            x[7] = x[7] xor (x[3] + x[15]).rotateLeft(9)
+            x[11] = x[11] xor (x[7] + x[3]).rotateLeft(13)
+            x[15] = x[15] xor (x[11] + x[7]).rotateLeft(18)
+            x[1] = x[1] xor (x[0] + x[3]).rotateLeft(7)
+            x[2] = x[2] xor (x[1] + x[0]).rotateLeft(9)
+            x[3] = x[3] xor (x[2] + x[1]).rotateLeft(13)
+            x[0] = x[0] xor (x[3] + x[2]).rotateLeft(18)
+            x[6] = x[6] xor (x[5] + x[4]).rotateLeft(7)
+            x[7] = x[7] xor (x[6] + x[5]).rotateLeft(9)
+            x[4] = x[4] xor (x[7] + x[6]).rotateLeft(13)
+            x[5] = x[5] xor (x[4] + x[7]).rotateLeft(18)
+            x[11] = x[11] xor (x[10] + x[9]).rotateLeft(7)
+            x[8] = x[8] xor (x[11] + x[10]).rotateLeft(9)
+            x[9] = x[9] xor (x[8] + x[11]).rotateLeft(13)
+            x[10] = x[10] xor (x[9] + x[8]).rotateLeft(18)
+            x[12] = x[12] xor (x[15] + x[14]).rotateLeft(7)
+            x[13] = x[13] xor (x[12] + x[15]).rotateLeft(9)
+            x[14] = x[14] xor (x[13] + x[12]).rotateLeft(13)
+            x[15] = x[15] xor (x[14] + x[13]).rotateLeft(18)
         }
         return x
     }
 
-    private fun leWords(bytes: ByteArray): IntArray {
-        val n = bytes.size / 4
-        val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        return IntArray(n) { bb.getInt(it * 4) }
-    }
+    private fun leWords(bytes: ByteArray): IntArray = IntArray(bytes.size / 4) { bytes.readIntLittleEndian(it * 4) }
 
     private fun wordsToBytes(words: IntArray): ByteArray {
         val out = ByteArray(words.size * 4)
-        ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN).apply {
-            words.forEachIndexed { i, w -> putInt(i * 4, w) }
-        }
+        words.forEachIndexed { i, w -> out.writeIntLittleEndian(i * 4, w) }
         return out
     }
 

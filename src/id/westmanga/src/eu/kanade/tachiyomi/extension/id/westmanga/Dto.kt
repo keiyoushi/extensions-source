@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.westmanga
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.countryLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -78,11 +79,12 @@ class Manga(
             }
             this@Manga.genres.forEach { add(it.name) }
         }
+        originalLanguage = countryLanguage(this@Manga.country)
 
         description = MarkdownDescription.Builder()
             .description(this@Manga.synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)
-            .field("Alternative Name", this@Manga.alternativeName)
             .build()
+        altTitles = listOfNotNull(this@Manga.alternativeName)
     }
 }
 
@@ -95,13 +97,14 @@ class Genre(
 class Chapter(
     private val slug: String,
     private val number: String,
-    @SerialName("updated_at") private val updatedAt: Time,
+    @SerialName("created_at") private val createdAt: Time,
 ) {
     fun toSChapter() = SChapter.create().apply {
         // old urls compatibility
         url = "/$slug/"
         name = "Chapter ${this@Chapter.number}"
-        dateUpload = updatedAt.time * 1000
+        number = this@Chapter.number.toDoubleOrNull() ?: Double.NaN
+        dateUpload = createdAt.time * 1000
     }
 }
 

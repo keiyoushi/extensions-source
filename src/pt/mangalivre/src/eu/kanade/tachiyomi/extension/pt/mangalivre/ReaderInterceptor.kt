@@ -39,7 +39,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-// Stores the open chapter's pages, each one naming the next
+// Stores the open chapter's pages
 internal class ReaderInterceptor(
     private val getBaseUrl: () -> String,
     private val getClient: () -> OkHttpClient,
@@ -62,7 +62,12 @@ internal class ReaderInterceptor(
     private val cacheDir get() = File(applicationContext.cacheDir, "toonlivre_pages")
 
     suspend fun getPageList(chapterUrl: String, reference: ChapterReferenceDto): List<Page> {
-        val pageCount = lock.withLock { startDownload(chapterUrl, reference, 1) }
+        val pageCount = lock.withLock {
+            val access = openChapter(chapterUrl, reference, 1)
+            access.chapter.pages?.let { pages -> return pages.mapIndexed { index, url -> Page(index, imageUrl = url) } }
+            startDownload(chapterUrl, reference.chapterId, access, 1)
+            access.chapter.pageCount
+        }
         val pageUrl = chapterUrl.toHttpUrl().newBuilder()
             .host(PAGE_HOST)
             .addQueryParameter("manga", reference.mangaId)
@@ -105,7 +110,8 @@ internal class ReaderInterceptor(
                 val chapterUrl = url.newBuilder().host(getBaseUrl().toHttpUrl().host).query(null).build().toString()
                 // The app's downloader asks for a few pages at once, in any order
                 val startPage = ((number - PARALLEL_PAGES + 1).coerceAtLeast(1)..number).first { !pageFile(chapterId, it).exists() }
-                startDownload(chapterUrl, ChapterReferenceDto(url.queryParameter("manga")!!, chapterId), startPage)
+                val access = openChapter(chapterUrl, ChapterReferenceDto(url.queryParameter("manga")!!, chapterId), startPage)
+                startDownload(chapterUrl, chapterId, access, startPage)
                 awaitDownload(chapterId, file)
             }
             if (!file.exists()) {
@@ -122,9 +128,9 @@ internal class ReaderInterceptor(
         while (!file.exists() && current.job.isActive) delay(100.milliseconds)
     }
 
-    private suspend fun startDownload(chapterUrl: String, reference: ChapterReferenceDto, startPage: Int): Int {
+    private suspend fun openChapter(chapterUrl: String, reference: ChapterReferenceDto, startPage: Int): ReaderAccessDto {
         download?.job?.join()
-        val access = try {
+        return try {
             requestAccess(chapterUrl, reference, startPage)
         } catch (e: CancellationException) {
             throw e
@@ -132,15 +138,20 @@ internal class ReaderInterceptor(
             failure = Failure(reference.chapterId, TimeSource.Monotonic.markNow(), e)
             throw e
         }
+    }
+
+    private fun startDownload(chapterUrl: String, chapterId: String, access: ReaderAccessDto, startPage: Int) {
         cacheDir.listFiles().orEmpty()
-            .filter { it.name != reference.chapterId }
+            .filter { it.name != chapterId }
             .sortedByDescending { it.lastModified() }
             .drop(KEPT_CHAPTERS)
             .forEach { it.deleteRecursively() }
         // async keeps a failure in the job
-        val job = scope.async { storePages(chapterUrl, reference.chapterId, access.firstHandle) }
-        download = Download(reference.chapterId, job)
-        return access.chapter.pageCount
+        val job = scope.async {
+            val pages = access.chapter.pages
+            if (pages != null) storeImages(chapterId, pages, startPage) else storePages(chapterUrl, chapterId, access.firstHandle!!)
+        }
+        download = Download(chapterId, job)
     }
 
     private suspend fun requestAccess(chapterUrl: String, reference: ChapterReferenceDto, startPage: Int): ReaderAccessDto {
@@ -174,22 +185,34 @@ internal class ReaderInterceptor(
         return client.post(url, headers, Fetch.XHR, RequestBody.EMPTY, ensureSuccess = false).use { it.isSuccessful }
     }
 
+    private suspend fun storeImages(chapterId: String, pages: List<String>, startPage: Int) = supervisorScope {
+        val slots = Semaphore(PARALLEL_IMAGES)
+        for (number in startPage..pages.size) {
+            val file = pageFile(chapterId, number)
+            if (file.exists()) continue
+            slots.acquire()
+            storeImageAsync(pages[number - 1], file, slots)
+        }
+    }
+
     private suspend fun storePages(chapterUrl: String, chapterId: String, firstHandle: ReaderHandleDto) = supervisorScope {
-        val slots = Semaphore(4)
+        val slots = Semaphore(PARALLEL_IMAGES)
         var handle: ReaderHandleDto? = firstHandle
         while (handle != null) {
             slots.acquire()
             val file = pageFile(chapterId, handle.pageNumber)
             val url = apiUrl.newBuilder().addPathSegment(handle.token).build()
             val page = retry { client.get(url, headers, Fetch.XHR.from(chapterUrl)).parseAs<ReaderPageDto>() }
-            async {
-                try {
-                    retry { storeImage(page.imageUrl, file) }
-                } finally {
-                    slots.release()
-                }
-            }
+            storeImageAsync(page.imageUrl, file, slots)
             handle = page.nextHandle
+        }
+    }
+
+    private fun CoroutineScope.storeImageAsync(imageUrl: String, file: File, slots: Semaphore) = async {
+        try {
+            retry { storeImage(imageUrl, file) }
+        } finally {
+            slots.release()
         }
     }
 
@@ -221,6 +244,7 @@ internal class ReaderInterceptor(
         private const val PAGE_HOST = "toonlivre.invalid"
         private const val KEPT_CHAPTERS = 4
         private const val PARALLEL_PAGES = 5
+        private const val PARALLEL_IMAGES = 4
         private const val TURNSTILE_SITE_KEY = "0x4AAAAAAC_2UGhBWthpfExC"
         private const val TURNSTILE_ACTION = "reader-chapter"
     }
