@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.tr.mangatepesi
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
 import java.time.ZoneId
@@ -31,16 +32,17 @@ class MangaDto(
     fun toSMangaDetails() = toSManga().apply {
         genres = (listOfNotNull(mangaType) + mangaCategories.orEmpty().split(","))
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        originalLanguage = comicTypeLanguage(mangaType)
         status = when (mangaStatus?.trim()) {
             "Devam Ediyor", "Güncel" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED
-            "Bırakıldı" -> SManga.Status.CANCELLED
+            "Bırakıldı" -> SManga.Status.DROPPED
             "Sezon Finali" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
+        extraInfo = listOf(SManga.ExtraInfo("Yıl", mangaStartDate))
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .field("Yıl", mangaStartDate)
             .build()
     }
 }

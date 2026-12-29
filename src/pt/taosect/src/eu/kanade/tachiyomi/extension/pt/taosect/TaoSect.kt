@@ -13,6 +13,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
@@ -30,7 +31,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class TaoSect : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 2.seconds)
 
     override fun Headers.Builder.configureHeaders() = set("User-Agent", USER_AGENT)
@@ -186,9 +186,9 @@ abstract class TaoSect : KeiSource() {
             artist = project.info.art
             genres = project.info.genres.map { it.name }
             status = project.info.status!!.name.toStatus()
-            description = Jsoup.parse(project.content!!.rendered).text() +
-                "\n\nTítulo original: " + project.info.originalTitle +
-                "\nSerialização: " + project.info.serialization
+            description = Jsoup.parse(project.content!!.rendered).toMarkdown()
+            altTitles = listOf(project.info.originalTitle)
+            extraInfo = listOf(SManga.ExtraInfo("Serialização", project.info.serialization))
             thumbnailUrl = project.thumbnail
         }
     }

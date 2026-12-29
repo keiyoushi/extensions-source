@@ -15,6 +15,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -154,7 +155,7 @@ abstract class RimuScans :
             .firstOrNull { it.number == chapterNumber && it.images.isNotEmpty() }
             ?.images
             ?: throw Exception(
-                if (chapter.name.startsWith("🔒")) {
+                if (chapter.memo["locked"]?.booleanOrNull == true) {
                     "Ce chapitre est premium. Lisez-le sur le site."
                 } else {
                     "Aucune image trouvée pour ce chapitre"
@@ -196,7 +197,7 @@ abstract class RimuScans :
         CheckBoxPreference(screen.context).apply {
             key = SHOW_PREMIUM_KEY
             title = "Afficher les chapitres premium"
-            summary = "Afficher les chapitres payants (identifiés par 🔒) dans la liste."
+            summary = "Afficher les chapitres payants dans la liste."
             setDefaultValue(SHOW_PREMIUM_DEFAULT)
         }.also(screen::addPreference)
     }

@@ -4,13 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
-import java.nio.ByteBuffer
+import kotlin.io.encoding.Base64
 
 class ImageInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -48,15 +47,15 @@ class Scramble(
     private val table: ByteArray,
 ) {
     fun encode(): String {
-        val buffer = ByteBuffer.allocate(HEADER_SIZE + table.size)
-            .putShort(width.toShort())
-            .putShort(height.toShort())
-            .put(margin.toByte())
-            .put(unit.toByte())
-            .put(if (generated) 1.toByte() else 0.toByte())
-            .put(table)
+        val buffer = Buffer()
+            .writeShort(width)
+            .writeShort(height)
+            .writeByte(margin)
+            .writeByte(unit)
+            .writeByte(if (generated) 1 else 0)
+            .write(table)
 
-        return Base64.encodeToString(buffer.array(), BASE64_FLAGS)
+        return BASE64.encode(buffer.readByteArray())
     }
 
     fun unscramble(source: Bitmap): Bitmap {
@@ -97,7 +96,7 @@ class Scramble(
             val position = (index * stride + start) % left
             val origin = cells[position]
             left--
-            System.arraycopy(cells, position + 1, cells, position, left - position)
+            cells.copyInto(cells, position, position + 1, left + 1)
 
             val sx = origin % columns * cell + margin
             val sy = origin / columns * cell + margin
@@ -157,17 +156,16 @@ class Scramble(
     }
 
     companion object {
-        private const val HEADER_SIZE = 7
-        private const val BASE64_FLAGS = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+        private val BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
 
         fun decode(fragment: String): Scramble {
-            val buffer = ByteBuffer.wrap(Base64.decode(fragment, BASE64_FLAGS))
-            val width = buffer.short.toInt() and 0xFFFF
-            val height = buffer.short.toInt() and 0xFFFF
-            val margin = buffer.get().toInt() and 0xFF
-            val unit = buffer.get().toInt() and 0xFF
-            val generated = buffer.get().toInt() != 0
-            val table = ByteArray(buffer.remaining()).also(buffer::get)
+            val buffer = Buffer().write(BASE64.decode(fragment))
+            val width = buffer.readShort().toInt() and 0xFFFF
+            val height = buffer.readShort().toInt() and 0xFFFF
+            val margin = buffer.readByte().toInt() and 0xFF
+            val unit = buffer.readByte().toInt() and 0xFF
+            val generated = buffer.readByte().toInt() != 0
+            val table = buffer.readByteArray()
             return Scramble(width, height, margin, unit, generated, table)
         }
     }

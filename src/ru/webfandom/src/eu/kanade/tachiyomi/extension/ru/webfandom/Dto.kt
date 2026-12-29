@@ -62,13 +62,13 @@ class SMangaDto(
 class ChapterResponseDto(
     private val slug: String,
     private val volume: Int,
-    private val chapter: Float,
+    private val chapter: Double,
     @SerialName("date_create") private val date: String,
 ) {
     fun toSChapter(): SChapter = SChapter(
         url = slug,
         name = "Том $volume Глава ${chapter.toString().removeSuffix(".0")}",
-        chapterNumber = chapter,
+        number = chapter,
         dateUpload = Instant.tryParse(date),
     )
 }

@@ -14,8 +14,11 @@ import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ArabManhwa : KeiSource() {
@@ -99,9 +102,9 @@ abstract class ArabManhwa : KeiSource() {
         val (amount, unit) = RELATIVE_UNITS.firstNotNullOfOrNull { (words, unit) ->
             words.firstOrNull(text::contains)?.let { word -> (count ?: if (word in DUALS) 2L else 1L) to unit }
         } ?: return 0L
-        val now = Instant.now()
-        val newest = now.minus(unit.multipliedBy(amount)).toEpochMilli()
-        val oldest = now.minus(unit.multipliedBy(amount + 1)).minus(PAGE_CACHE_MAX_AGE).toEpochMilli()
+        val now = Clock.System.now()
+        val newest = (now - unit * amount.toInt()).toEpochMilliseconds()
+        val oldest = (now - unit * (amount.toInt() + 1) - PAGE_CACHE_MAX_AGE).toEpochMilliseconds()
         return knownDate?.takeIf { it in oldest..newest } ?: newest
     }
 
@@ -110,17 +113,17 @@ abstract class ArabManhwa : KeiSource() {
         .mapIndexed { i, img -> Page(i, imageUrl = img.absUrl("data-src")) }
 
     companion object {
-        private val PAGE_CACHE_MAX_AGE = Duration.ofMinutes(5)
+        private val PAGE_CACHE_MAX_AGE = 5.minutes
         private val NUMBER_REGEX = Regex("""\d+""")
         private val DUALS = setOf("دقيقتين", "ساعتين", "يومين", "أسبوعين", "شهرين", "سنتين")
         private val RELATIVE_UNITS = listOf(
-            listOf("ثانية", "ثوان") to Duration.ofSeconds(1),
-            listOf("دقيقتين", "دقيقة", "دقائق") to Duration.ofMinutes(1),
-            listOf("ساعتين", "ساعة", "ساعات") to Duration.ofHours(1),
-            listOf("يومين", "يوم", "أيام") to Duration.ofDays(1),
-            listOf("أسبوعين", "أسبوع", "أسابيع") to Duration.ofDays(7),
-            listOf("شهرين", "شهر", "أشهر", "شهور") to Duration.ofDays(30),
-            listOf("سنتين", "سنة", "سنوات") to Duration.ofDays(365),
+            listOf("ثانية", "ثوان") to 1.seconds,
+            listOf("دقيقتين", "دقيقة", "دقائق") to 1.minutes,
+            listOf("ساعتين", "ساعة", "ساعات") to 1.hours,
+            listOf("يومين", "يوم", "أيام") to 1.days,
+            listOf("أسبوعين", "أسبوع", "أسابيع") to 7.days,
+            listOf("شهرين", "شهر", "أشهر", "شهور") to 30.days,
+            listOf("سنتين", "سنة", "سنوات") to 365.days,
         )
     }
 }

@@ -19,6 +19,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import org.jsoup.nodes.Document
+import kotlin.time.Clock
 
 @Source
 abstract class XAsiatAlbums : KeiSource() {
@@ -97,7 +98,7 @@ abstract class XAsiatAlbums : KeiSource() {
             params.forEach { (key, value) -> addQueryParameter(key, value) }
 
             // Cache-busting timestamp expected by the site.
-            addQueryParameter("_", System.currentTimeMillis().toString())
+            addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString())
         }.build()
 
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -161,7 +162,7 @@ abstract class XAsiatAlbums : KeiSource() {
                 requestUrl
             }
             name = "Photobook"
-            dateUpload = System.currentTimeMillis()
+            dateUpload = Clock.System.now().toEpochMilliseconds()
         }
 
         return SMangaUpdate(manga, listOf(chapter))

@@ -112,8 +112,8 @@ abstract class MyMangaList : KeiSource() {
         description = MarkdownDescription.Builder()
             .info(document.metaValue("Released")?.takeIf { year -> year.all { it.isDigit() } }, document.metaValue("Direction"))
             .description(document.selectFirst("section.panel:has(> h2:containsOwn(Story Overview)) > p"))
-            .altTitles(altTitles)
             .build()
+        this.altTitles = altTitles
         document.selectFirst("#chapterGroups")?.let { groups ->
             memo = buildJsonObject { put("permalink", groups.attr("data-title-permalink")) }
         }

@@ -53,7 +53,8 @@ class SeriesDto(
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "dropped", "cancelled" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
 
@@ -96,7 +97,7 @@ class ChapterDto(
                 )
 
         dateUpload = Instant.tryParse(createdAt)
-        chapterNumber = formattedNumber.toFloatOrNull() ?: -1f
+        number = formattedNumber.toDoubleOrNull() ?: Double.NaN
         thumbnail = thumbnailUrl?.let { SChapter.Thumbnail(baseUrl + it, 202.0 / 120) }
     }
 }

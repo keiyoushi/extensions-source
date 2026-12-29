@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.all.peppercarrot
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.SwitchPreferenceCompat
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -18,6 +17,7 @@ import okhttp3.OkHttpClient
 import org.jsoup.parser.Parser.unescapeEntities
 import org.jsoup.select.Evaluator
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 fun getPreferences(context: Context) = arrayOf(
     SwitchPreferenceCompat(context).apply {
@@ -91,7 +91,7 @@ suspend fun updateLangData(client: OkHttpClient, headers: Headers, preferences: 
             LangData(it.key, it.name, progress, it.translators, titles?.get(it.key) ?: if (it.key == "en") TITLE else "$TITLE (${it.key.uppercase()})")
         }
 
-    val encodedLangs = Base64.encodeToString(protoInstance.encodeToByteArray(langs), Base64.NO_WRAP)
+    val encodedLangs = Base64.encode(protoInstance.encodeToByteArray(langs))
     editor.putString(LANG_DATA_PREF, encodedLangs).apply()
 }
 

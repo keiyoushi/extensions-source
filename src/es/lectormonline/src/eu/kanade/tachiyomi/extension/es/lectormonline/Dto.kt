@@ -89,8 +89,8 @@ class ComicDto(
         artist = artist,
         description = MarkdownDescription.Builder()
             .description(description)
-            .altTitles(listOfNotNull(titleAlternative), "Títulos alternativos")
             .build(),
+        altTitles = listOfNotNull(titleAlternative),
         genres = listOf(
             when (type) {
                 "manhwa" -> "Manhwa"
@@ -146,13 +146,13 @@ class ScanGroupDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val releaseDate: String?,
 ) {
     fun toSChapter(comicPath: String, group: String) = SChapter(
         url = "$comicPath/chapters/$id",
         name = "Capítulo ${chapterNumber.toString().removeSuffix(".0")}",
-        chapterNumber = chapterNumber,
+        number = chapterNumber,
         scanlators = listOf(group),
         dateUpload = Instant.tryParse(releaseDate),
     )

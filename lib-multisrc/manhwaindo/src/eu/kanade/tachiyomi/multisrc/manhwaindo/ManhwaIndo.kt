@@ -12,8 +12,10 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -92,6 +94,7 @@ abstract class ManhwaIndo : KeiSource() {
         val type = document.selectFirst(".bm-series__badges .bm-badge:not(.bm-badge--status)")?.text()
         genres = (listOfNotNull(type) + document.select(".bm-chips a.bm-chip").map { it.text() })
             .distinctBy { it.lowercase() }
+        originalLanguage = comicTypeLanguage(type)
         status = when (document.selectFirst(".bm-series__badges .bm-badge--status")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -99,16 +102,16 @@ abstract class ManhwaIndo : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(document.statValue("skor")?.toDoubleOrNull())
-            .info(
-                type,
-                document.metaValue("Tahun Rilis"),
-                document.statValue("dilihat")?.let { "$it dilihat" },
-            )
+            .info(type)
             .description(document.selectFirst(".bm-synopsis__body"))
-            .field("Serialisasi", document.metaValue("Serialisasi"))
-            .altTitles(document.selectFirst(".bm-series__alt")?.text()?.split(",")?.map { it.trim() }.orEmpty(), "Judul Alternatif")
             .build()
+        stats = SManga.Stats(views = document.statValue("dilihat")?.parseCount())
+        rating = SManga.Rating.of(document.statValue("skor")?.toDoubleOrNull(), max = 10)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Tahun Rilis", document.metaValue("Tahun Rilis")),
+            SManga.ExtraInfo("Serialisasi", document.metaValue("Serialisasi")),
+        )
+        altTitles = document.selectFirst(".bm-series__alt")?.text()?.split(",")?.map { it.trim() }.orEmpty()
     }
 
     private fun Document.metaValue(label: String) = selectFirst(".bm-meta div:has(> dt:containsOwn($label)) > dd")?.textOrNull()

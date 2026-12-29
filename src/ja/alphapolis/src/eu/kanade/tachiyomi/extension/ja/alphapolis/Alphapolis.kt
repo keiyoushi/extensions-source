@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.alphapolis
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -30,6 +29,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.net.URLDecoder
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Alphapolis :
@@ -147,7 +147,7 @@ abstract class Alphapolis :
             val page = result.page ?: continue
             val keys = page.placeholder.extractKeys()
             val pages = page.images.mapIndexed { i, img ->
-                val keyEncoded = Base64.encodeToString(keys[i], Base64.NO_WRAP)
+                val keyEncoded = Base64.encode(keys[i])
                 Page(i, imageUrl = "${img.url}#key=$keyEncoded")
             }
 
@@ -158,7 +158,7 @@ abstract class Alphapolis :
     }
 
     private fun String.extractKeys(): List<ByteArray> {
-        val raw = Base64.decode(substringAfter("base64,"), Base64.DEFAULT)
+        val raw = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(substringAfter("base64,"))
 
         val keys = mutableListOf<ByteArray>()
         var pos = 33 // right after the PNG signature + IHDR chunk
@@ -182,7 +182,7 @@ abstract class Alphapolis :
     private fun xsrfToken(): String? {
         val cookies = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
         return cookies.firstOrNull { it.name == "XSRF-TOKEN" }?.value?.let {
-            URLDecoder.decode(it, "UTF-8")
+            URLDecoder.decode(it, Charsets.UTF_8.name())
         }
     }
 

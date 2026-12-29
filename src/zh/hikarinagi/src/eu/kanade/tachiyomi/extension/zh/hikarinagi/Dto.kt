@@ -50,7 +50,7 @@ class MangaItem(
     fun toSManga(people: Map<String, String>? = null, tags: List<String>? = null) = SManga.create().apply {
         url = id.toString()
         title = nameCn ?: name
-        author = people?.getOrDefault("ORIGINAL_CREATOR", people["AUTHOR"])
+        author = people?.let { it["ORIGINAL_CREATOR"] ?: it["AUTHOR"] }
         artist = people?.get("ART")
         thumbnailUrl = covers.firstOrNull()?.obj?.getObject("media")?.getString("src")?.let {
             if (it.startsWith("http")) it else "${Hikarinagi.IMAGE_BASR_URL}/$it"

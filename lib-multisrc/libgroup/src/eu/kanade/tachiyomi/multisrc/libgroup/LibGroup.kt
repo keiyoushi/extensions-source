@@ -18,6 +18,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -34,6 +35,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -130,7 +132,7 @@ abstract class LibGroup :
                     id = userId?.toIntOrNull() ?: 0,
                 ),
                 token = AuthToken.Token(
-                    timestamp = System.currentTimeMillis(),
+                    timestamp = Clock.System.now().toEpochMilliseconds(),
                     expiresIn = expiresIn,
                     tokenType = "Bearer",
                     accessToken = manualToken,
@@ -279,7 +281,7 @@ abstract class LibGroup :
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         // throw exception if old url
         if (!chapter.url.contains("--")) throw Exception(urlChangedError(name))
-        if (chapter.name.contains("$$")) throw Exception("Глава не куплена")
+        if (chapter.memo["locked"]?.booleanOrNull == true) throw Exception("Глава не куплена")
 
         return client.get("$apiDomain/api/manga${chapter.url}", Fetch.XHR).parseAs<Data<Pages>>().data
             .toPageList()
@@ -563,7 +565,7 @@ abstract class LibGroup :
         val paidChapterDisplayPref = androidx.preference.CheckBoxPreference(screen.context).apply {
             key = PAID_CHAPTER_DISPLAY_PREF // This key links to SharedPreferences
             title = PAID_CHAPTER_DISPLAY_TITLE
-            summary = "Показывает не купленные главы и отмечает их $$ (может вызвать ошибки при обновлении/автозагрузке)"
+            summary = "Показывает не купленные главы (может вызвать ошибки при обновлении/автозагрузке)"
             setDefaultValue(false) // Default value when no saved value exists
         }
 

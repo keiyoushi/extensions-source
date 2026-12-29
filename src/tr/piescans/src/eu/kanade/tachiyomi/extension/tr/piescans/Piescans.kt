@@ -14,7 +14,9 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -28,6 +30,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Instant
 
 @Source
 abstract class Piescans : KeiSource() {
@@ -61,8 +64,8 @@ abstract class Piescans : KeiSource() {
     // Every series is listed by an empty search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
-            if (page > 1) addPathSegments("page/$page/")
             addQueryParameter("s", query.trim())
+            addQueryParameter("paged", page.toString())
             filters.filterIsInstance<UriPartFilter>().forEach { filter ->
                 val (name, value) = filter.queryParameter
                 value?.let { addQueryParameter(name, it) }
@@ -91,24 +94,29 @@ abstract class Piescans : KeiSource() {
     }
 
     private fun parseDetails(document: Document, path: String): SManga {
-        val type = document.selectFirst(".kmk-badge--type")?.text()?.substringBefore('·')?.trim()
+        // Title and alternative titles, authors, then the type and the genres
+        val colophon = document.selectFirst("[class$=-colophon]")!!
+        val genres = colophon.selectFirst("p:last-child:contains(·)")?.text()?.split(" · ", ", ").orEmpty()
         return SManga(
             url = path,
-            title = document.selectFirst("h1.kmk-title")!!.ownText(),
-            thumbnailUrl = document.selectFirst(".kmk-poster img")?.fullSize(),
-            genres = (listOfNotNull(type) + document.select(".kmk-pills a.kmk-pill").map { it.text() }).distinct(),
-            status = document.selectFirst(".kmk-badges .series-status-badge")?.let {
-                when {
-                    it.hasClass("status-publishing") -> SManga.Status.ONGOING
-                    it.hasClass("status-finished") -> SManga.Status.COMPLETED
-                    it.hasClass("status-on-hiatus") -> SManga.Status.ON_HIATUS
-                    it.hasClass("status-discontinued") -> SManga.Status.CANCELLED
-                    else -> null
-                }
-            } ?: SManga.Status.UNKNOWN,
+            title = document.selectFirst("h1")!!.text(),
+            altTitles = colophon.selectFirst("p:contains(Diğer adları:)")?.text()
+                ?.substringAfter("Diğer adları:")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(),
+            thumbnailUrl = document.selectFirst("[class$=-poster] img")?.fullSize(),
+            author = colophon.selectFirst("p:contains(ⓒ)")?.text()?.removePrefix("ⓒ "),
+            genres = genres.distinct(),
+            originalLanguage = comicTypeLanguage(genres.firstOrNull()),
+            status = when (document.selectFirst("[class$=-schedule] li:last-child")?.text()) {
+                "Devam Ediyor" -> SManga.Status.ONGOING
+                "Tamamlandı" -> SManga.Status.COMPLETED
+                "Ara Verildi" -> SManga.Status.ON_HIATUS
+                "Yayından Kalktı" -> SManga.Status.CANCELLED
+                "Henüz Yayınlanmadı" -> SManga.Status.UPCOMING
+                else -> SManga.Status.UNKNOWN
+            },
+            stats = SManga.Stats(views = document.selectFirst("[class$=-stats] span:contains(görüntülenme)")?.text()?.parseCount()),
             description = MarkdownDescription.Builder()
-                .description(document.selectFirst("#kmk-summary-text"))
-                .altTitles(listOfNotNull(document.selectFirst(".kmk-alt")?.text()))
+                .description(document.selectFirst("[class$=-details__text]"))
                 .build(),
         )
     }
@@ -116,25 +124,28 @@ abstract class Piescans : KeiSource() {
     private fun parseChapters(document: Document): List<SChapter> = document.select("li[data-chapter-id] > a[href]").map { link ->
         SChapter(
             url = link.path(),
-            name = link.selectFirst("[data-chapter-title]")!!.text(),
+            name = link.selectFirst("[class$=__title]")!!.text(),
             dateUpload = DATE_FORMAT.tryParseDate(link.selectFirst(".chapter-date")?.text(), ZONE),
+            thumbnail = link.selectFirst("[class$=__thumb] img")?.let { SChapter.Thumbnail(it.absUrl("src"), 404.0 / 240) },
+            contentAccess = link.contentAccess(),
+            stats = SChapter.Stats(views = link.selectFirst(".chapter-views")?.attr("title")?.parseCount()),
         )
     }
 
-    // Chapter pages sit at the site's root and link to their series
+    private fun Element.contentAccess(): SChapter.ContentAccess {
+        if (selectFirst(".kitcoins-ch-badge:not(.is-unlocked, .is-free)") == null) return SChapter.ContentAccess.Open
+        val unlockAt = selectFirst("[data-unlock-at]") ?: return SChapter.ContentAccess.Locked
+        return SChapter.ContentAccess.Scheduled(Instant.fromEpochSeconds(unlockAt.attr("data-unlock-at").toLong()))
+    }
+
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) return null
-        val path = url.pathSegments.filter(String::isNotEmpty)
-        val seriesPath = when {
-            path.size == 2 && path[0] == "manga" -> "/manga/${path[1]}/"
-            path.size == 1 -> client.get(url, Fetch.DOCUMENT).asJsoup()
-                .selectFirst("div.chapter-buttons a[href*=/manga/]")
-                ?.path()
-                ?: return null
-            else -> return null
-        }
-        return parseDetails(client.get(baseUrl.toHttpUrl().resolve(seriesPath)!!, Fetch.DOCUMENT).asJsoup(), seriesPath)
-            .apply { initialized = true }
+        val page = client.get(url, Fetch.DOCUMENT).asJsoup()
+        // Chapter pages link to their series
+        val series = page.selectFirst("div.chapter-buttons a[title]")
+        val document = if (series == null) page else client.get(series.absUrl("href"), Fetch.DOCUMENT).asJsoup()
+        if (document.selectFirst("li[data-chapter-id]") == null) return null
+        return parseDetails(document, document.location().toHttpUrl().encodedPath).apply { initialized = true }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

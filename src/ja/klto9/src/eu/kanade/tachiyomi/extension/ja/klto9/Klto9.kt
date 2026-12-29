@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.klto9
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -23,6 +22,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Klto9 : KeiSource() {
@@ -110,7 +110,7 @@ abstract class Klto9 : KeiSource() {
         val src = absUrl("src")
         val encoded = coverRegex.find(src)?.groupValues?.get(1)
         return when {
-            encoded != null -> Base64.decode(encoded, Base64.URL_SAFE).decodeToString()
+            encoded != null -> Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).decodeToString()
             src.startsWith("http") -> src
             else -> null
         }
@@ -154,11 +154,10 @@ abstract class Klto9 : KeiSource() {
             title = document.selectFirst("h1.cinema-title")!!.text()
             author = document.creators("/manga-author")
             artist = document.creators("/manga-artist")
-            description = listOfNotNull(
-                document.selectFirst("#synopsis-content")?.wholeText()?.trim()?.takeUnless { it.isEmpty() || it == PLACEHOLDER },
-                document.selectFirst("span.alt-value")?.textOrNull()?.takeUnless { it == PLACEHOLDER }
-                    ?.split(", ")?.joinToString("\n", "**Other Names:**\n\n") { "- $it" },
-            ).joinToString("\n\n").ifEmpty { null }
+            description = document.selectFirst("#synopsis-content")?.wholeText()?.trim()?.takeUnless { it == PLACEHOLDER }
+            altTitles = document.selectFirst("span.alt-value")?.textOrNull()?.takeUnless { it == PLACEHOLDER }
+                ?.split(", ")
+                .orEmpty()
             genres = document.select("a.cinema-genre-pill").map { it.text() }
             status = when (document.selectFirst("span.poster-status-chip")?.text()?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING

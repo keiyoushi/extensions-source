@@ -66,7 +66,7 @@ abstract class CrunchyrollManga : KeiSource() {
         val sort = filters.firstInstance<SortFilter>().value
         val url = "$apiUrl/title/get_title_list".toHttpUrl().newBuilder().apply {
             if (query.isNotBlank()) {
-                addEncodedQueryParameter("free_word", URLEncoder.encode(query.trim(), "UTF-8"))
+                addEncodedQueryParameter("free_word", URLEncoder.encode(query.trim(), Charsets.UTF_8.name()))
                 addQueryParameter("page_no", page.toString())
             } else {
                 addQueryParameter("sort", sort)

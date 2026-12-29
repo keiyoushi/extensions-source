@@ -6,8 +6,9 @@ import android.graphics.BitmapFactory
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okio.Buffer
 
 class BaoziBannerInterceptor(var level: Int) : Interceptor {
 
@@ -48,11 +49,9 @@ class BaoziBannerInterceptor(var level: Int) : Interceptor {
                 } else {
                     val result = Bitmap.createBitmap(bitmap, 0, top, bitmap.width, bitmap.height - top - bottom)
                     try {
-                        val output = ByteArrayOutputStream().use {
-                            result.compress(Bitmap.CompressFormat.JPEG, 90, it)
-                            it.toByteArray()
-                        }
-                        response.newBuilder().body(output.toResponseBody(JPEG_MEDIA_TYPE)).build()
+                        val output = Buffer()
+                        result.compress(Bitmap.CompressFormat.JPEG, 90, output.outputStream())
+                        response.newBuilder().body(output.asResponseBody(JPEG_MEDIA_TYPE, output.size)).build()
                     } finally {
                         if (result !== bitmap) result.recycle()
                     }

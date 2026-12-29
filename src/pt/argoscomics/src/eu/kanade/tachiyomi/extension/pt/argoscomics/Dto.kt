@@ -73,17 +73,14 @@ class MangaDetailsDto(
         this.title = this@MangaDetailsDto.title
         this.thumbnailUrl = this@MangaDetailsDto.thumbnail
         this.status = when (this@MangaDetailsDto.status.lowercase()) {
-            "active", "up_to_date", "coming_soon" -> SManga.Status.ONGOING
+            "active", "up_to_date" -> SManga.Status.ONGOING
+            "coming_soon" -> SManga.Status.UPCOMING
             "hiatus" -> SManga.Status.ON_HIATUS
             "finished" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        this.description = buildString {
-            append(this@MangaDetailsDto.description)
-            if (this@MangaDetailsDto.altTitles.isNotEmpty()) {
-                appendLine("\n\nTitulos alternativos: ${this@MangaDetailsDto.altTitles.joinToString()}")
-            }
-        }
+        this.description = this@MangaDetailsDto.description
+        this.altTitles = this@MangaDetailsDto.altTitles
 
         genres = genders.map { it.name }
         authors.joinToString { it.name }.takeIf(String::isNotBlank)?.let { author = it }
@@ -110,7 +107,7 @@ class VolumeChapterDto(
     class ChapterDto(
         val id: String,
         @SerialName("title")
-        val number: Float,
+        val number: Double,
         @SerialName("created_at")
         val createdAt: String,
     )
@@ -118,9 +115,9 @@ class VolumeChapterDto(
     fun toChapterList(pathSegment: String): List<SChapter> = volumes.flatMap(ChapterListDto::chapters).map {
         SChapter.create().apply {
             name = it.number.toString()
-            chapterNumber = it.number
+            number = it.number
             dateUpload = DATE_FORMAT.tryParse(it.createdAt)
-            url = "$pathSegment/capitulo/$chapterNumber"
+            url = "$pathSegment/capitulo/${it.number}"
         }
     }
     companion object {

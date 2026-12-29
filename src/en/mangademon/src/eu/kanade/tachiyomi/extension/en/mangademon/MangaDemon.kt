@@ -152,7 +152,7 @@ abstract class MangaDemon : KeiSource() {
         }
     }
 
-    private fun Element.encodedAttr(attribute: String) = URLEncoder.encode(attr(attribute), "UTF-8")
+    private fun Element.encodedAttr(attribute: String) = URLEncoder.encode(attr(attribute), Charsets.UTF_8.name())
 
     companion object {
         private val DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ENGLISH)

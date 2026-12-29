@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.extension.zh.baozimanhua
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.io.encoding.Base64
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -137,7 +137,7 @@ internal object BannerChecker {
         expectedH: Int,
         sampleCount: Int = SIGNATURE_COLS,
     ): BannerSignature {
-        val buffer = Base64.decode(base64, Base64.DEFAULT)
+        val buffer = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64)
         val bmp = BitmapFactory.decodeByteArray(buffer, 0, buffer.size)
             ?: error("Unable to decode banner")
         if (bmp.width < expectedW || bmp.height < expectedH) {

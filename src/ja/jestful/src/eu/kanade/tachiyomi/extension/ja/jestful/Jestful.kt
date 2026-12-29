@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.jestful
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +12,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -22,6 +22,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Jestful : KeiSource() {
@@ -129,15 +130,14 @@ abstract class Jestful : KeiSource() {
         thumbnailUrl = fullResCover(document.selectFirst(".manga-detail-poster img")?.absUrl("src"))
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#synopsis-content")?.text())
-            .apply {
-                ratingParts(document)?.let { (score, votes) -> rating(score, max = 5, votes = votes) }
-                field("Followers", metaValue(document, "Followers"))
-                field("Magazine", metaValue(document, "Magazine"))
-                field("Views", metaValue(document, "Views"))
-                field("Year", metaValue(document, "Released"))
-            }
-            .altTitles(altTitles(document), label = "Associated Name(s)")
             .build()
+        stats = SManga.Stats(views = metaValue(document, "Views")?.parseCount(), followers = metaValue(document, "Followers")?.parseCount())
+        rating = ratingParts(document)?.let { (score, votes) -> SManga.Rating.of(score, max = 5, votes = votes) }
+        altTitles = altTitles(document)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Magazine", metaValue(document, "Magazine")),
+            SManga.ExtraInfo("Year", metaValue(document, "Released")),
+        )
     }
 
     // ================================ Chapters ==============================
@@ -162,7 +162,7 @@ abstract class Jestful : KeiSource() {
     // ================================ Utilities ==============================
     private fun fullResCover(url: String?): String? {
         val u = url?.let { COVER_PARAM.find(it)?.groupValues?.get(1) } ?: return url
-        return runCatching { String(Base64.decode(u, Base64.URL_SAFE or Base64.NO_PADDING)) }.getOrElse { url }
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(u).decodeToString()
     }
 
     private fun metaRow(document: Document, label: String): Element? = document.select(".manga-metadata-grid .meta-row").firstOrNull {

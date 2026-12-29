@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.nihonkuni
 
-import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.fmreader.FMReader
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -16,6 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class NihonKuni : FMReader() {
@@ -25,13 +25,12 @@ abstract class NihonKuni : FMReader() {
     override val mangaDetailsSelectorDescription = ".description-text-content"
     override val mangaDetailsSelectorThumbnail = "img.manga-cover-image"
     override val altNameSelector = "li:has(.fa-clone) .info-field-value"
-    override val altName = "Alternative Name: "
 
     // h1 title is base64 and uppercased, the breadcrumb keeps the list casing
     override fun parseMangaTitle(document: Document): String? = document.selectFirst(".breadcrumb-item.active")?.text()
         ?: document.selectFirst("h1.manga-main-title")
             ?.attr("data-enc")
-            ?.let { String(Base64.decode(it, Base64.DEFAULT)) }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("smartlink_shown" to "1")
 

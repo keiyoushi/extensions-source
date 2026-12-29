@@ -11,7 +11,7 @@ class ChapterListDto(
 class ChapterDto(
     val url: String,
     val name: String,
-    val num: Float,
+    val num: Double,
     val stime: String?,
 )
 

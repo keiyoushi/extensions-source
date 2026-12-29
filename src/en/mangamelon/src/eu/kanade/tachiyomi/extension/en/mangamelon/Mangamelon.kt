@@ -137,7 +137,7 @@ abstract class Mangamelon : KeiSource() {
     // ================================ API ================================
 
     private suspend inline fun <reified T> api(path: String, body: T): Response {
-        val data = body.toJsonString(requestJson).toByteArray().toByteString().base64()
+        val data = body.toJsonString(requestJson).encodeToByteArray().toByteString().base64()
         val formBody = FormBody.Builder()
             .add("data", data)
             .add("sessionid", "")

@@ -261,10 +261,9 @@ abstract class Inkr :
                     if (!accessible && !showPaid) return@mapNotNull null
                     chapter.toSChapter(
                         titleOid = title.oid,
-                        showPaidMarker = showPaid,
                         isSubscriber = isSubscriber,
                     )
-                }.sortedByDescending { it.chapterNumber }
+                }.sortedByDescending { it.number!! }
             },
         )
     }
@@ -357,7 +356,7 @@ abstract class Inkr :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_PAID_PREF_KEY
             title = "Show paid chapters"
-            summary = "Display locked coin/Extra chapters (marked 🔒). " +
+            summary = "Display locked coin/Extra chapters. " +
                 "Log in via WebView to unlock purchased/Extra chapters, then refresh the series."
             setDefaultValue(true)
         }.also(screen::addPreference)

@@ -17,6 +17,7 @@ abstract class AllPornComicsCo : MadaraNoAjax() {
     override val archiveUrlSelector = "h3 > a:not([target=_self]):last-of-type"
     override val genreDirectory = "comic-genre"
     override val filterGenresSelector = "ul.second-menu"
+    override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.withoutWordPressSize()
 
     override suspend fun getMangaUpdate(
         manga: SManga,

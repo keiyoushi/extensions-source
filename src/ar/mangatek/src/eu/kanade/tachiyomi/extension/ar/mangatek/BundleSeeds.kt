@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.ar.mangatek
 
-import android.util.Base64
 import app.cash.quickjs.QuickJs
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
+import kotlin.io.encoding.Base64
 
 // Reads the reader's two rotating seeds (proof salt, reader seed N0) out of the obfuscated
 // /_astro/ChapterImageViewer.<hash>.js. The bundle keeps its strings in one string array, rotated
@@ -75,7 +75,7 @@ object BundleSeeds {
 
             val wasm = values.firstOrNull { it.second.startsWith(WASM_BASE64_PREFIX) }?.second
                 ?: error("No WASM module in the reader script (its strings did not decode)")
-            require(Base64.decode(wasm, Base64.DEFAULT).sha256().toHexString() == WASM_SHA256) {
+            require(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(wasm).sha256().toHexString() == WASM_SHA256) {
                 "The reader script's WASM module did not match"
             }
 

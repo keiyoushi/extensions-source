@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.manta
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
@@ -29,6 +28,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -160,7 +160,7 @@ abstract class MantaComics :
             }
             if (!response.isSuccessful) throw HttpException(response.code)
             val token = response.parseAs<MantaResponse<Token>>().data.token
-            val claims = Base64.decode(token.split('.')[1], Base64.URL_SAFE).decodeToString().parseAs<TokenClaims>()
+            val claims = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(token.split('.')[1]).decodeToString().parseAs<TokenClaims>()
             // The login cookie is renewed on every exchange
             accessToken = AccessToken(loginCookie()!!, token, Instant.fromEpochSeconds(claims.exp))
             token

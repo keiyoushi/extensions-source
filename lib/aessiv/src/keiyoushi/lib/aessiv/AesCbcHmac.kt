@@ -1,8 +1,7 @@
 package keiyoushi.lib.aessiv
 
 import keiyoushi.utils.aesCbc
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import keiyoushi.utils.writeLongBigEndian
 import java.security.MessageDigest
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -24,9 +23,7 @@ object AesCbcHmac {
         val macKey = key.copyOfRange(0, 32)
         val encKey = key.copyOfRange(32, 64)
         try {
-            val lenBlock = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
-                .putLong(0, aad.size * 8L)
-                .array()
+            val lenBlock = ByteArray(8).apply { writeLongBigEndian(0, aad.size * 8L) }
             val macInput = aad + iv + ct + lenBlock
             val macInstance = Mac.getInstance("HmacSHA512")
             macInstance.init(SecretKeySpec(macKey, "HmacSHA512"))

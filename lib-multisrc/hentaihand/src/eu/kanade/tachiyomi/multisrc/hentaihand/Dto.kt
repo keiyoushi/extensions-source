@@ -5,6 +5,7 @@ package eu.kanade.tachiyomi.multisrc.hentaihand
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -79,7 +80,7 @@ class ChapterDto(
         chapter.url = slug
         chapter.name = "Chapter"
         chapter.dateUpload = parseDate(updated_at)
-        chapter.chapterNumber = 1f
+        chapter.number = 1.0
     }
 }
 
@@ -110,7 +111,7 @@ class MangaDto(
         manga.thumbnailUrl = image_url
     }
 
-    fun toSMangaDetails() = toSManga().also { manga ->
+    fun toSMangaDetails(lang: String) = toSManga().also { manga ->
         manga.artist = artists?.toNames()
         manga.author = authors?.toNames() ?: manga.artist
         manga.genres = listOfNotNull(tags, relationships).flatten().map { it.name }
@@ -121,16 +122,19 @@ class MangaDto(
             "canceled" -> SManga.Status.COMPLETED
             else -> SManga.Status.COMPLETED
         }
-        manga.description = listOf(
-            Pair("Alternative Title", alternative_title),
-            Pair("Groups", groups?.toNames()),
-            Pair("Description", description),
-            Pair("Pages", pages?.toString()),
-            Pair("Category", category?.name),
-            Pair("Language", language?.name),
-            Pair("Parodies", parodies?.toNames()),
-            Pair("Characters", characters?.toNames()),
-        ).filter { !it.second.isNullOrEmpty() }.joinToString("\n\n") { "${it.first}: ${it.second}" }
+        manga.altTitles = listOfNotNull(alternative_title)
+        manga.description = listOfNotNull(
+            description?.takeIf { it.isNotBlank() },
+            category?.name?.let { "Category: $it" },
+            language?.name?.let { "Language: $it" },
+        ).joinToString("\n\n").ifEmpty { null }
+        manga.extraInfo = listOf(
+            SManga.ExtraInfo("Groups", groups?.toNames()),
+            SManga.ExtraInfo("Pages", pages?.toString()),
+            SManga.ExtraInfo("Parodies", parodies?.toNames()),
+            SManga.ExtraInfo("Characters", characters?.toNames()),
+        )
+        if (lang == "all") manga.language = language?.name?.lowercase()?.let { languageTag(it) }
     }
 }
 

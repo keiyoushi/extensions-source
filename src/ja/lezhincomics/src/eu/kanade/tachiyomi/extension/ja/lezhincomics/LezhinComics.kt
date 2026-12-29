@@ -250,7 +250,7 @@ abstract class LezhinComics :
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_LOCKED
             title = "有料エピソードを表示"
-            summary = "購入が必要なエピソードと巻を🔒付きで一覧に表示します"
+            summary = "購入が必要なエピソードと巻を一覧に表示します"
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

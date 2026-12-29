@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.all.mangafire
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -92,12 +93,7 @@ class MangaDetailsDto(
             "not_yet_released" -> SManga.Status.UPCOMING
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (type) {
-            "manga" -> "ja"
-            "manhwa" -> "ko"
-            "manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(type),
         contentRating = when (contentRating) {
             "safe" -> SManga.ContentRating.Everyone
             "suggestive" -> SManga.ContentRating.Teen

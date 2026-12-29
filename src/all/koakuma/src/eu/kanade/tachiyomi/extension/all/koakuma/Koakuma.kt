@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.koakuma
 
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
@@ -27,6 +26,8 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -40,6 +41,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -59,7 +61,7 @@ abstract class Koakuma :
     private val prefsCookie: String
         get() {
             val prefs = if (preferences.getBoolean(PREF_ORIGINAL, false)) """{"adult":true,"original":true}""" else """{"adult":true}"""
-            return Base64.encodeToString(prefs.encodeToByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(prefs.encodeToByteArray())
         }
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -120,7 +122,7 @@ abstract class Koakuma :
                 addPathSegment("browse")
                 val q = terms + excludedTags.map { "-tag:\"$it\"" }
                 // written as the site writes it, which it redirects other forms to
-                if (q.isNotEmpty()) addEncodedQueryParameter("q", URLEncoder.encode(q.joinToString(" "), "UTF-8").replace("%3A", ":").replace("%24", "$"))
+                if (q.isNotEmpty()) addEncodedQueryParameter("q", URLEncoder.encode(q.joinToString(" "), Charsets.UTF_8.name()).replace("%3A", ":").replace("%24", "$"))
                 // the site redirects its default sort away: best for words, newest for tags alone or no query
                 val words = query.isNotEmpty() && query.toSearchTerm() == query && query.replace(QUOTED_REGEX, "\"\"").split(' ').any { ':' !in it }
                 if (sort != (if (words) "best" else "newest") && (q.isNotEmpty() || sort != "best")) addQueryParameter("sort", sort)
@@ -211,25 +213,11 @@ abstract class Koakuma :
         val rating = selectFirst("#gallery-box [data-rating-summary]")
 
         val description = MarkdownDescription.Builder()
-            .rating(
-                rating?.ownText()?.substringBefore(' ')?.toDoubleOrNull(),
-                max = 5,
-                votes = rating?.selectFirst("span")?.text()?.substringBefore(' ')?.filter(Char::isDigit)?.toIntOrNull(),
-            )
             .info(
                 category,
                 head.selectFirst("div:has(> span:containsOwn(Partition)) > span:last-child")?.text(),
                 head.selectFirst("div[title$=pages]")?.text(),
             )
-            .field("Published", head.selectFirst("time[datetime]")?.attr("datetime")?.substringBefore('T'))
-            .field("Uploaded by", selectFirst("#gallery-box dt:containsOwn(Uploader) + dd")?.text())
-            .field("Favorites", selectFirst("#gallery-box dd[data-stat=favorites]")?.attr("title"))
-            .apply {
-                tags.filterKeys { it !in GENRE_SUFFIXES }.forEach { (namespace, names) ->
-                    field(namespace.replaceFirstChar(Char::uppercase), names)
-                }
-            }
-            .altTitles(listOfNotNull(selectFirst("#gallery-title + div[lang] span")?.text()))
             .build()
 
         val title = selectFirst("#gallery-title")!!.text()
@@ -241,6 +229,19 @@ abstract class Koakuma :
             artist = tags["artist"]?.joinToString(),
             status = SManga.Status.COMPLETED,
             description = description,
+            rating = SManga.Rating.of(
+                rating?.ownText()?.substringBefore(' ')?.toDoubleOrNull(),
+                max = 5,
+                votes = rating?.selectFirst("span")?.text()?.substringBefore(' ')?.filter(Char::isDigit)?.toIntOrNull(),
+            ),
+            altTitles = listOfNotNull(selectFirst("#gallery-title + div[lang] span")?.text()),
+            language = tags["language"].orEmpty().mapNotNull { languageTag(it) }.toMangaLanguage(),
+            stats = SManga.Stats(likes = selectFirst("#gallery-box dd[data-stat=favorites]")?.attr("title")?.filter(Char::isDigit)?.toLongOrNull()),
+            extraInfo = tags.filterKeys { it !in GENRE_SUFFIXES }.map { (namespace, names) -> SManga.ExtraInfo(namespace.replaceFirstChar(Char::uppercase), names) } +
+                listOf(
+                    SManga.ExtraInfo("Published", head.selectFirst("time[datetime]")?.attr("datetime")?.substringBefore('T')),
+                    SManga.ExtraInfo("Uploaded by", selectFirst("#gallery-box dt:containsOwn(Uploader) + dd")?.text()),
+                ),
             genres = listOfNotNull(category) + GENRE_SUFFIXES.flatMap { (namespace, suffix) ->
                 tags[namespace].orEmpty().map { it + suffix }
             },
@@ -282,6 +283,11 @@ abstract class Koakuma :
             description = MarkdownDescription.Builder().apply {
                 url.searchFields().forEach { (label, values) -> field(label, values) }
             }.build()
+            // the first gallery's, not the search's
+            altTitles = emptyList()
+            rating = null
+            stats = SManga.Stats()
+            extraInfo = emptyList()
             status = SManga.Status.ONGOING
             updateStrategy = UpdateStrategy.ALWAYS_UPDATE
         }
@@ -303,7 +309,7 @@ abstract class Koakuma :
             SChapter(
                 url = link.absUrl("href").toHttpUrl().pathSegments[1],
                 name = if (shortTitles) title.shortenTitle() else title,
-                chapterNumber = title.titleNumber(),
+                number = title.titleNumber(),
                 dateUpload = Instant.tryParse(card.selectFirst("time[datetime]")?.attr("datetime")),
                 thumbnail = cover?.let {
                     val ratio = (it.attr("width").toDoubleOrNull() ?: 1.0) / (it.attr("height").toDoubleOrNull() ?: 1.0)
@@ -318,9 +324,9 @@ abstract class Koakuma :
             else -> chapters
         }
         // numbers of their own only help when every gallery has one; otherwise they are the position in this order
-        val numbered = ordered.none { it.chapterNumber < 0 }
+        val numbered = ordered.none { it.number?.isNaN() == true }
         ordered.forEachIndexed { index, chapter ->
-            if (!numbered) chapter.chapterNumber = index + 1f
+            if (!numbered) chapter.number = index + 1.0
             // apps drop the entry's title from the start of chapter names, which would leave this one empty or bare punctuation
             if (chapter.name.startsWith(manga.title) && chapter.name.drop(manga.title.length).none(Char::isLetterOrDigit)) {
                 chapter.name = "${manga.title} ${index + 1}"
@@ -330,9 +336,9 @@ abstract class Koakuma :
     }
 
     /** The number the gallery's title gives it, e.g. `Ch. 3`, `#3`, `Vol. 2`, or a number at its end. */
-    private fun String.titleNumber(): Float {
-        val match = TITLE_NUMBER_REGEX.findAll(replace(BRACKETS_REGEX, " ")).lastOrNull() ?: return -1f
-        return match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toFloatOrNull() ?: -1f
+    private fun String.titleNumber(): Double {
+        val match = TITLE_NUMBER_REGEX.findAll(replace(BRACKETS_REGEX, " ")).lastOrNull() ?: return Double.NaN
+        return match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toDoubleOrNull() ?: Double.NaN
     }
 
     /** Orders titles with their numbers as numbers, so `Ch. 2` comes before `Ch. 10`. */

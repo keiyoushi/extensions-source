@@ -3,9 +3,9 @@ package eu.kanade.tachiyomi.extension.uk.faust
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.hmacSha256
+import keiyoushi.utils.longOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
-import keiyoushi.utils.string
 import keiyoushi.utils.xorInPlace
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -18,8 +18,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.time.Instant
-import java.util.Base64
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class AuthInterceptor(
     private val clientProvider: () -> OkHttpClient,
@@ -30,17 +32,17 @@ class AuthInterceptor(
 
     private val secretBytes by lazy {
         try {
-            val b64 = SIGNING_SECRET_B64.replace(Regex("\\s+"), "").replace("-", "+").replace("_", "/")
+            val b64 = SIGNING_SECRET_B64.replace(Regex("""\s+"""), "").replace("-", "+").replace("_", "/")
             val padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')
-            Base64.getDecoder().decode(padded).toString(Charsets.UTF_8).trim().toByteArray(Charsets.UTF_8)
+            Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded).decodeToString().trim().encodeToByteArray()
         } catch (_: Exception) {
             byteArrayOf()
         }
     }
 
-    private var accessToken: String? = null
-    private var tokenExpiresAt: Long = 0L
-    private var isRefreshing: Boolean = false
+    @Volatile private var accessToken: String? = null
+
+    @Volatile private var tokenExpiresAt: Long = 0L
 
     override fun intercept(chain: Interceptor.Chain): Response {
         var originalRequest = chain.request()
@@ -50,12 +52,12 @@ class AuthInterceptor(
             return chain.proceed(originalRequest)
         }
 
-        if (url.host != domain.host || !url.encodedPath.startsWith("/api")) {
+        if (url.host != domain.host || !url.encodedPath.startsWith("/api") || url.encodedPath == AUTH_PATH) {
             return chain.proceed(originalRequest)
         }
 
         val currentToken = getValidAccessToken()
-        val timestamp = Instant.now().epochSecond.toString()
+        val timestamp = Clock.System.now().epochSeconds.toString()
         val pathAndQuery = url.encodedPath + if (url.encodedQuery != null) "?${url.encodedQuery}" else ""
         val signature = sign("$timestamp:$pathAndQuery")
 
@@ -77,7 +79,7 @@ class AuthInterceptor(
             synchronized(this) {
                 val freshToken = refreshAccessToken()
                 if (!freshToken.isNullOrEmpty()) {
-                    val retryTimestamp = Instant.now().epochSecond.toString()
+                    val retryTimestamp = Clock.System.now().epochSeconds.toString()
                     val retrySignature = sign("$retryTimestamp:$pathAndQuery")
                     val retryRequest = originalRequest.newBuilder()
                         .header(HEADER_TIMESTAMP, retryTimestamp)
@@ -110,55 +112,59 @@ class AuthInterceptor(
     }
 
     private fun getValidAccessToken(): String? {
-        synchronized(this) {
-            if (!accessToken.isNullOrEmpty() && Instant.now().epochSecond < tokenExpiresAt - 60) {
-                return accessToken
+        val currentToken = accessToken
+        if (!currentToken.isNullOrEmpty() && Clock.System.now().plus(60.seconds).epochSeconds < tokenExpiresAt) {
+            return currentToken
+        }
+        return synchronized(this) {
+            val freshToken = accessToken
+            if (!freshToken.isNullOrEmpty() && Clock.System.now().plus(60.seconds).epochSeconds < tokenExpiresAt) {
+                freshToken
+            } else {
+                refreshAccessToken()
             }
-            return refreshAccessToken()
         }
     }
 
     private fun refreshAccessToken(): String? {
-        if (isRefreshing) return accessToken
-        isRefreshing = true
-        try {
-            val url = "${baseUrlProvider()}$AUTH_PATH"
-            val timestamp = Instant.now().epochSecond.toString()
-            val signature = sign("$timestamp:$AUTH_PATH")
+        val url = "${baseUrlProvider()}$AUTH_PATH"
+        val timestamp = Clock.System.now().epochSeconds.toString()
+        val signature = sign("$timestamp:$AUTH_PATH")
 
-            val request = Request.Builder()
-                .url(url)
-                .post(EMPTY_POST_BODY)
-                .header(HEADER_TIMESTAMP, timestamp)
-                .header(HEADER_SIGN, signature)
-                .header(HEADER_OBFUSCATION, OBFUSCATION_MODE)
-                .header(HEADER_CONTENT, JSON_CONTENT_TYPE)
-                .fetch(Fetch.XHR)
-                .build()
+        val request = Request.Builder()
+            .url(url)
+            .post(EMPTY_POST_BODY)
+            .header(HEADER_TIMESTAMP, timestamp)
+            .header(HEADER_SIGN, signature)
+            .header(HEADER_OBFUSCATION, OBFUSCATION_MODE)
+            .header(HEADER_CONTENT, JSON_CONTENT_TYPE)
+            .fetch(Fetch.XHR)
+            .build()
 
-            val client = clientProvider()
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val bodyBytes = response.body.bytes()
-                    val bodyString = if (response.header(HEADER_RESP_OBFUSCATED)?.lowercase() == OBFUSCATION_MODE) {
-                        val respTs = response.header(HEADER_RESP_TIMESTAMP) ?: timestamp
-                        String(xorDecrypt(bodyBytes, respTs, secretBytes), Charsets.UTF_8)
-                    } else {
-                        String(bodyBytes, Charsets.UTF_8)
-                    }
+        return try {
+            clientProvider().newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
 
-                    val tokenDto = bodyString.parseAs<AuthResponseDto>()
-                    if (tokenDto.token.isNotEmpty()) {
-                        accessToken = tokenDto.token
-                        tokenExpiresAt = decodeJwtExpiration(tokenDto.token)
-                        return accessToken
-                    }
+                val bodyBytes = response.body.bytes()
+                val bodyString = if (response.header(HEADER_RESP_OBFUSCATED)?.lowercase() == OBFUSCATION_MODE) {
+                    val respTs = response.header(HEADER_RESP_TIMESTAMP) ?: timestamp
+                    xorDecrypt(bodyBytes, respTs, secretBytes)
+                } else {
+                    bodyBytes
+                }.decodeToString()
+
+                val tokenDto = bodyString.parseAs<AuthResponseDto>()
+                if (tokenDto.token.isNotEmpty()) {
+                    accessToken = tokenDto.token
+                    tokenExpiresAt = decodeJwtExpiration(tokenDto.token)
+                    accessToken
+                } else {
+                    null
                 }
             }
-        } catch (_: Exception) {} finally {
-            isRefreshing = false
+        } catch (_: Exception) {
+            null
         }
-        return null
     }
 
     private fun decodeJwtExpiration(token: String): Long = try {
@@ -166,14 +172,14 @@ class AuthInterceptor(
         if (parts.size > 1) {
             val base64Payload = parts[1].replace("-", "+").replace("_", "/")
             val padded = base64Payload.padEnd(base64Payload.length + ((4 - (base64Payload.length % 4)) % 4), '=')
-            val payloadJson = String(Base64.getDecoder().decode(padded), Charsets.UTF_8)
+            val payloadJson = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded).decodeToString()
             val jsonObject = payloadJson.parseAs<JsonObject>()
-            jsonObject["exp"]?.string?.toLong() ?: (Instant.now().epochSecond + 3600)
+            jsonObject["exp"]?.longOrNull ?: Clock.System.now().plus(20.minutes).epochSeconds
         } else {
-            Instant.now().epochSecond + 3600
+            Clock.System.now().plus(20.minutes).epochSeconds
         }
     } catch (_: Exception) {
-        Instant.now().epochSecond + 3600
+        Clock.System.now().plus(20.minutes).epochSeconds
     }
 
     private fun sign(data: String): String {

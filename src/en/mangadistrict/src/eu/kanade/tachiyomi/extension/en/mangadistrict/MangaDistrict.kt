@@ -27,7 +27,7 @@ abstract class MangaDistrict :
 
     override val mangaSubString = "series"
     override val genreDirectory = "publication-genre"
-    override fun nextPageSelector() = ".wp-pagenavi a.last"
+    override fun nextPageSelector() = ".wp-pagenavi .current + a"
 
     override fun OkHttpClient.Builder.configureClient() = addCookie("mtp_view" to "classic")
 

@@ -85,12 +85,8 @@ abstract class Omicaso : KeiSource() {
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            document.selectFirst(".synopsis-box p")?.text()?.let { append(it) }
-            document.selectFirst(".detail-alt-title")?.ownText()?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Name: ", it)
-            }
-        }.trim()
+        description = document.selectFirst(".synopsis-box p")?.text()
+        altTitles = listOfNotNull(document.selectFirst(".detail-alt-title")?.ownText())
     }
 
     private fun Document.statValue(label: String) = selectFirst(".detail-stat-grid div:has(> span:containsOwn($label)) > strong")?.textOrNull()

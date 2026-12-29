@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 class ReaderDataDto(
     @SerialName("p") val pageTokens: List<String>,
     @SerialName("r") val heartbeat: String,
+    @SerialName("n") val siteTime: Long?,
 )
 
 @Serializable

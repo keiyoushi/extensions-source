@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.araznovel
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -21,6 +20,7 @@ import keiyoushi.utils.string
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -93,8 +93,8 @@ abstract class ArazNovel : KeiSource() {
         }
         // data-src is base64 of an expiring proxy URL; its `u` param is the base64 of the plain image URL
         return document.select(".ao-reader-images__img[data-src]").mapIndexed { i, element ->
-            val proxyUrl = String(Base64.decode(element.attr("data-src"), Base64.DEFAULT)).toHttpUrl()
-            val imageUrl = String(Base64.decode(proxyUrl.queryParameter("u")!!, Base64.DEFAULT))
+            val proxyUrl = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(element.attr("data-src")).decodeToString().toHttpUrl()
+            val imageUrl = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(proxyUrl.queryParameter("u")!!).decodeToString()
             Page(i, imageUrl = imageUrl)
         }
     }

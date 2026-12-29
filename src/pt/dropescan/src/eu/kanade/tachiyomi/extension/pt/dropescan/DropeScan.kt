@@ -91,7 +91,7 @@ abstract class DropeScan : KeiSource() {
 
         return client.get("$API_URL/obras/$obraId/chapters", Fetch.XHR.from(mangaUrl)).parseAs<DataDto<ChapterListDto>>().data.chapters
             .map { it.toSChapter(obraId) }
-            .sortedByDescending { it.chapterNumber }
+            .sortedByDescending { it.number?.takeIf { n -> n.isFinite() } ?: Double.NEGATIVE_INFINITY }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

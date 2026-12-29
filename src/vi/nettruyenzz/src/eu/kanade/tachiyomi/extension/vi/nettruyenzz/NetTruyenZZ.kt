@@ -13,12 +13,14 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
@@ -28,11 +30,12 @@ abstract class NetTruyenZZ : KeiSource() {
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".rank-list a.rank-item").map { item ->
-            SManga.create().apply {
-                setUrlWithoutDomain(item.absUrl("href"))
-                title = item.selectFirst(".rank-name")!!.text()
-                thumbnailUrl = item.selectFirst(".rank-thumb")?.backgroundImage()
-            }
+            val href = item.absUrl("href")
+            SManga(
+                url = href.toStoredPath(),
+                title = item.selectFirst(".rank-name")!!.text(),
+                thumbnailUrl = item.selectFirst(".rank-thumb")?.backgroundImage(),
+            )
         }
         return MangasPage(mangas, false)
     }
@@ -56,11 +59,12 @@ abstract class NetTruyenZZ : KeiSource() {
             .build()
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.manga-card a.manga-link").map { link ->
-            SManga.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                title = link.selectFirst(".manga-title")!!.text()
-                thumbnailUrl = link.selectFirst(".cover-bg")?.backgroundImage()
-            }
+            val href = link.absUrl("href")
+            SManga(
+                url = href.toStoredPath(),
+                title = link.selectFirst(".manga-title")!!.text(),
+                thumbnailUrl = link.selectFirst(".cover-bg")?.backgroundImage(),
+            )
         }
         // The pager's links drop the query: only the next link's presence counts
         return MangasPage(mangas, document.selectFirst("a.page-link[rel=next]") != null)
@@ -72,11 +76,7 @@ abstract class NetTruyenZZ : KeiSource() {
         val document = client.get(baseUrl.toHttpUrl().newBuilder().addPathSegment(slug).build(), Fetch.DOCUMENT).asJsoup()
         // Genre and list pages sit at the same level as series
         if (document.selectFirst("h1.manga-main-title") == null) return null
-        return SManga.create().apply {
-            this.url = "/$slug"
-            parseDetails(document)
-            initialized = true
-        }
+        return parseDetails(document, "/$slug").apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -86,8 +86,8 @@ abstract class NetTruyenZZ : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        manga.parseDetails(document)
-        if (!fetchChapters) return SMangaUpdate(manga, chapters)
+        val details = parseDetails(document, manga.url)
+        if (!fetchChapters) return SMangaUpdate(details, chapters)
 
         // The page holds the first 50 chapters, the site's API gives the others
         val chapterList = document.select("#chapter-list a.chapter-row").map { it.toSChapter() }.toMutableList()
@@ -102,23 +102,34 @@ abstract class NetTruyenZZ : KeiSource() {
             result.chapters.mapTo(chapterList) { it.toSChapter(slug) }
             page = if (result.hasMore) page + 1 else null
         }
-        return SMangaUpdate(manga, chapterList)
+        return SMangaUpdate(details, chapterList)
     }
 
-    private fun SManga.parseDetails(document: Document) {
-        title = document.selectFirst("h1.manga-main-title")!!.text()
-        thumbnailUrl = document.selectFirst("img.cover-img")?.absUrl("src")
-        genres = document.select(".genre-tags a.genre-tag").map { it.text() }
-        status = when (document.statValue("Tình trạng")?.lowercase()) {
-            "đang tiến hành" -> SManga.Status.ONGOING
-            "đã hoàn thành" -> SManga.Status.COMPLETED
-            else -> SManga.Status.UNKNOWN
-        }
+    private fun parseDetails(document: Document, mangaUrl: String): SManga {
+        val genres = document.select(".genre-tags a.genre-tag").map { it.text() }
         // Series without a summary get the template of the site the data comes from
         val summary = document.selectFirst(".panel-text")?.takeUnless { SEO_SUMMARY in it.text() }
-        description = MarkdownDescription.Builder()
-            .description(summary)
-            .build()
+        return SManga(
+            url = mangaUrl,
+            title = document.selectFirst("h1.manga-main-title")!!.text(),
+            thumbnailUrl = document.selectFirst("img.cover-img")?.absUrl("src"),
+            genres = genres,
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = if (genres.any { it.lowercase() in ADULT_GENRES }) SManga.ContentRating.Adults else null,
+            status = when (document.statValue("Tình trạng")?.lowercase()) {
+                "đang tiến hành" -> SManga.Status.ONGOING
+                "đã hoàn thành" -> SManga.Status.COMPLETED
+                "tạm ngưng" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder()
+                .description(summary)
+                .build(),
+            extraInfo = listOfNotNull(
+                document.statValue("Số chương")?.let { SManga.ExtraInfo("Số chương", it) },
+                document.statValue("Cập nhật")?.let { SManga.ExtraInfo("Cập nhật", it) },
+            ),
+        )
     }
 
     private fun Document.statValue(label: String) = select(".stats-card .stat-row")
@@ -126,11 +137,18 @@ abstract class NetTruyenZZ : KeiSource() {
         ?.selectFirst(".stat-v")
         ?.textOrNull()
 
-    private fun Element.toSChapter() = SChapter.create().apply {
-        setUrlWithoutDomain(absUrl("href"))
-        name = selectFirst(".chapter-title")!!.text()
-        dateUpload = parseRelativeDate(selectFirst(".chapter-time")?.text())
+    private fun Element.toSChapter(): SChapter {
+        val href = absUrl("href")
+        return SChapter(
+            url = href.toStoredPath(),
+            name = selectFirst(".chapter-title")!!.text(),
+            number = attr("data-chapter-index").toDoubleOrNull() ?: Double.NaN,
+            dateUpload = parseRelativeDate(selectFirst(".chapter-time")?.text()),
+        )
     }
+
+    // Keep the decoded path as stored by the old setUrlWithoutDomain (special characters stay decoded)
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -152,5 +170,6 @@ abstract class NetTruyenZZ : KeiSource() {
         private const val ALL_GENRES = "truyen-tranh"
         private const val SEO_SUMMARY = "được cập nhật nhanh và đầy đủ nhất tại"
         private val BACKGROUND_IMAGE_REGEX = Regex("""url\('([^']+)'\)""")
+        private val ADULT_GENRES = setOf("adult", "18+", "smut", "nsfw", "sexual violence")
     }
 }

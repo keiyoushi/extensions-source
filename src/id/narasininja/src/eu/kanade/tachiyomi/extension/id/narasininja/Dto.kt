@@ -48,7 +48,8 @@ class MetaDto(
 private val STATUS_ONGOING = Regex("ongoing", RegexOption.IGNORE_CASE)
 private val STATUS_COMPLETED = Regex("completed|finished|tamat", RegexOption.IGNORE_CASE)
 private val STATUS_HIATUS = Regex("hiatus|on.hold", RegexOption.IGNORE_CASE)
-private val STATUS_CANCELLED = Regex("cancelled|canceled|dropped", RegexOption.IGNORE_CASE)
+private val STATUS_CANCELLED = Regex("cancelled|canceled", RegexOption.IGNORE_CASE)
+private val STATUS_DROPPED = Regex("dropped", RegexOption.IGNORE_CASE)
 
 internal fun String?.toStatus(): SManga.Status = when {
     this == null -> SManga.Status.UNKNOWN
@@ -56,5 +57,6 @@ internal fun String?.toStatus(): SManga.Status = when {
     STATUS_COMPLETED.containsMatchIn(this) -> SManga.Status.COMPLETED
     STATUS_HIATUS.containsMatchIn(this) -> SManga.Status.ON_HIATUS
     STATUS_CANCELLED.containsMatchIn(this) -> SManga.Status.CANCELLED
+    STATUS_DROPPED.containsMatchIn(this) -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }

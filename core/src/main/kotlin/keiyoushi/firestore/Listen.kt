@@ -90,7 +90,7 @@ internal fun readListenStream(reader: Reader, targetIds: Iterable<Int>): List<Fi
             read += count
         }
         // [[<index>,[<event or "noop">]],...]
-        for (event in String(chunk).parseAs<List<JsonArray>>().flatMap { it[1] as JsonArray }) {
+        for (event in chunk.concatToString().parseAs<List<JsonArray>>().flatMap { it[1] as JsonArray }) {
             if (event !is JsonObject) continue
             val change = event.parseAs<ListenEvent>()
             change.documentChange?.let { documents += it.document.toDocument() }

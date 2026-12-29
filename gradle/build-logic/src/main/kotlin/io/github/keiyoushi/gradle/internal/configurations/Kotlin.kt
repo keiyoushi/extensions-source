@@ -13,6 +13,7 @@ internal fun Project.configureKotlin() {
 
     kotlin {
         compilerOptions {
+            optIn.add("kotlin.concurrent.atomics.ExperimentalAtomicApi")
             optIn.add("kotlinx.serialization.ExperimentalSerializationApi")
         }
     }

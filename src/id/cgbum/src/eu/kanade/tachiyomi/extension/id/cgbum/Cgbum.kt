@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.id.cgbum
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -17,6 +16,7 @@ import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.array
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.int
@@ -32,6 +32,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.security.SecureRandom
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Cgbum : KeiSource() {
@@ -128,10 +129,11 @@ abstract class Cgbum : KeiSource() {
             document.selectFirst(".meta-row:has(.meta-label:containsOwn(Tipe)) .meta-value")?.text()?.let(::add)
             document.select(".comic-genres a.genre-pill").mapTo(this) { it.text() }
         },
+        originalLanguage = comicTypeLanguage(document.selectFirst(".meta-row:has(.meta-label:containsOwn(Tipe)) .meta-value")?.text()),
         status = parseStatus(document.selectFirst(".comic-cover .badge-status")?.text()),
+        altTitles = document.selectFirst("p.comic-alt-title")?.text()?.split(",").orEmpty(),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-content"))
-            .altTitles(document.selectFirst("p.comic-alt-title")?.text()?.split(",").orEmpty(), "Judul alternatif")
             .build(),
     )
 
@@ -139,7 +141,7 @@ abstract class Cgbum : KeiSource() {
         SChapter(
             url = getUrlWithoutDomain(element.absUrl("href")),
             name = element.text(),
-            chapterNumber = element.attr("data-chapter-sort").toFloatOrNull() ?: -1f,
+            number = element.attr("data-chapter-sort").toDoubleOrNull() ?: Double.NaN,
         )
     }
 
@@ -186,7 +188,7 @@ abstract class Cgbum : KeiSource() {
         val key = pageToken.substringAfterLast('.')
         require(resources.startsWith("2."))
 
-        val array = Base64.decode(resources.drop(2), Base64.URL_SAFE or Base64.NO_WRAP)
+        val array = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(resources.drop(2))
             .xorInPlace(key.decodeHex())
             .decodeToString()
             .parseAs<JsonElement>()
@@ -203,7 +205,7 @@ abstract class Cgbum : KeiSource() {
     private fun ByteArray.leadingZeroBits(): Int {
         val index = indexOfFirst { it != 0.toByte() }
         if (index == -1) return size * 8
-        return index * 8 + Integer.numberOfLeadingZeros(this[index].toInt() and 0xFF) - 24
+        return index * 8 + (this[index].toInt() and 0xFF).countLeadingZeroBits() - 24
     }
 
     override val supportsFilterFetching: Boolean get() = true

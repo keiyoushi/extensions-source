@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.vinetheme
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -32,6 +31,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 
 abstract class VineTheme :
     KeiSource(),
@@ -146,17 +146,21 @@ abstract class VineTheme :
             .map { it.toSChapter(manga, details.series.team?.name, baseUrl) }
         val retained = if (isPartialFetch) {
             // Only page one is fetched on a paginated refresh, and it holds the newest chapters.
-            val newest = details.chapters.maxOfOrNull { it.chapterNumber } ?: Float.MAX_VALUE
+            val newest = details.chapters.maxOfOrNull { it.number } ?: Double.MAX_VALUE
             existing.filter {
-                !(hideLocked && it.memo["isLocked"]?.booleanOrNull == true) && it.chapterNumber <= newest
+                !(hideLocked && it.memo["isLocked"]?.booleanOrNull == true) && it.sortNumber <= newest
             }
         } else {
             emptyList()
         }
         return (fetched + retained)
             .distinctBy { it.url }
-            .sortedByDescending { it.chapterNumber }
+            .sortedByDescending { it.sortNumber }
     }
+
+    // Chapters the app gives back can carry an unknown number, which sorts and compares last
+    private val SChapter.sortNumber: Double
+        get() = number?.takeIf(Double::isFinite) ?: Double.NEGATIVE_INFINITY
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         if (chapter.memo["isLocked"]?.booleanOrNull == true) throw Exception("This chapter is locked")
@@ -241,7 +245,7 @@ abstract class VineTheme :
         return "$baseUrl/series/comic/$slug/chapter/$number"
     }
 
-    private fun String.decodeBase64(): ByteArray = Base64.decode(this, Base64.DEFAULT)
+    private fun String.decodeBase64(): ByteArray = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
 
     companion object {
         private const val HIDE_LOCKED_PREF = "pref_hide_locked_chapters"

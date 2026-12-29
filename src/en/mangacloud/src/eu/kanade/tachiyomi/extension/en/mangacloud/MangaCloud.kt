@@ -25,6 +25,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import kotlin.time.Clock
 
 const val DOMAIN = "mangacloud.org"
 const val API_URL = "https://api.$DOMAIN"
@@ -51,7 +52,7 @@ abstract class MangaCloud : KeiSource() {
             action = "guard",
         )
         client.post("$API_URL/auth/handshake", fetch = Fetch.XHR, body = HandshakePayload(token).toJsonRequestBody())
-        lastHandshake = System.currentTimeMillis()
+        lastHandshake = Clock.System.now().toEpochMilliseconds()
     }
 
     private suspend fun <T> withHandshake(block: suspend () -> T): T {
@@ -61,7 +62,7 @@ abstract class MangaCloud : KeiSource() {
             block()
         } catch (e: HttpException) {
             if (e.code != 409) throw e
-            handshake(System.currentTimeMillis())
+            handshake(Clock.System.now().toEpochMilliseconds())
             block()
         }
     }
@@ -187,8 +188,8 @@ abstract class MangaCloud : KeiSource() {
         }
 
         val updatedChapters = data.chapters.map { chapter ->
-            SChapter.create().apply {
-                url = ChapterUrl(data.id, chapter.id).toJsonString()
+            SChapter(
+                url = ChapterUrl(data.id, chapter.id).toJsonString(),
                 name = buildString {
                     append("Chapter ")
                     append(chapter.number.toString().substringBefore(".0"))
@@ -196,10 +197,10 @@ abstract class MangaCloud : KeiSource() {
                         append(" - ")
                         append(it)
                     }
-                }
-                chapterNumber = chapter.number
-                dateUpload = chapter.date
-            }
+                },
+                number = chapter.number,
+                dateUpload = chapter.date,
+            )
         }
 
         return SMangaUpdate(data.toSManga(), updatedChapters)

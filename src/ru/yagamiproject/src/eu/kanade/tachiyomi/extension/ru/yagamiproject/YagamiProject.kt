@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
+import kotlin.time.Clock
 
 @Source
 abstract class YagamiProject : KeiSource() {
@@ -120,16 +121,9 @@ abstract class YagamiProject : KeiSource() {
                 ?.substringAfter("Жанры: ")
                 ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
-            val altName = infoElement.selectFirst("li:contains(Название:)")?.textNodes()?.let { text ->
-                text.filter { it.text() != ":" }.joinToString { "\n- ${it.text()}" }
-            }
-            val descriptionElem = infoElement.selectFirst("li:contains(Описание:)")?.ownText()?.substringAfter(":")?.trim()
-
-            description = buildString {
-                append(titleStr.last().replace(":: ", ""))
-                descriptionElem?.let { append("\n$it") }
-                altName?.let { append("\nАльтернативные названия:$it") }
-            }
+            altTitles = listOf(titleStr.last().replace(":: ", "")) +
+                infoElement.selectFirst("li:contains(Название:)")?.textNodes().orEmpty().map { it.text() }.filter { it != ":" }
+            description = infoElement.selectFirst("li:contains(Описание:)")?.ownText()?.substringAfter(":")?.trim()
         }
     }
 
@@ -139,10 +133,10 @@ abstract class YagamiProject : KeiSource() {
             val chapter = element.select(".title a").first()!!
             val chapterScanDate = element.select(".meta_r")
             name = chapter.attr("title").ifBlank { chapter.text() }
-            chapterNumber = name.substringBefore(":").substringAfterLast(" ")
-                .substringAfterLast("№").substringAfterLast("#").toFloatOrNull()
-                ?: chapter.attr("href").substringBeforeLast("/").substringAfterLast("/").toFloatOrNull()
-                ?: -1f
+            number = name.substringBefore(":").substringAfterLast(" ")
+                .substringAfterLast("№").substringAfterLast("#").toDoubleOrNull()
+                ?: chapter.attr("href").substringBeforeLast("/").substringAfterLast("/").toDoubleOrNull()
+                ?: Double.NaN
             setUrlWithoutDomain(chapter.absUrl("href"))
             dateUpload = parseDate(chapterScanDate.text().substringAfter(", "))
             scanlators = chapterScanDate.select("a").map { it.text() }
@@ -150,8 +144,8 @@ abstract class YagamiProject : KeiSource() {
     }
 
     private fun parseDate(date: String): Long = when (date) {
-        "Сегодня" -> System.currentTimeMillis()
-        "Вчера" -> System.currentTimeMillis() - 24 * 60 * 60 * 1000
+        "Сегодня" -> Clock.System.now().toEpochMilliseconds()
+        "Вчера" -> Clock.System.now().toEpochMilliseconds() - 24 * 60 * 60 * 1000
         else -> dateFormat.tryParseDate(date)
     }
 

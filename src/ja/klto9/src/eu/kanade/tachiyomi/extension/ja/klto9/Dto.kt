@@ -41,6 +41,7 @@ class Dto(
                 }
             }
             dateUpload = min(dateFormat.tryParseDateTime(lastUpdate), Clock.System.now().toEpochMilliseconds())
+            number = chapter.toDoubleOrNull() ?: Double.NaN
         }
     }
 }

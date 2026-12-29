@@ -6,6 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Manhua160"
+    theme = "qtcms"
     versionCode = 3
     contentWarning = ContentWarning.SAFE
 
@@ -16,6 +17,7 @@ keiyoushi {
     }
 
     deeplink {
+        host("m.mh160mh.com")
         path("/kanmanhua/..*")
     }
 }

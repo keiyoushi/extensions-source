@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.ja.ebookjapan
 
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.inflate
 import keiyoushi.utils.sha256
-import java.nio.ByteBuffer
+import okio.Buffer
+import kotlin.io.encoding.Base64
 
 class Book(
     private val fileId: String,
@@ -53,9 +53,9 @@ fun decryptBook(
         offset += stride
     }
 
-    val stage = decryptGcm(derived, Base64.decode(openPayload, Base64.DEFAULT))
-    val blob = decryptGcm(stage, Base64.decode(drmPayload, Base64.DEFAULT))
-    return parseBook(blob.inflate(), fileId)
+    val stage = decryptGcm(derived, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(openPayload))
+    val blob = decryptGcm(stage, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(drmPayload))
+    return parseBook(Buffer().write(blob).inflate(), fileId)
 }
 
 private fun decryptGcm(keyAndIv: ByteArray, data: ByteArray): ByteArray = data.aesDecrypt(aesGcm(keyAndIv.copyOfRange(0, 32), keyAndIv.copyOfRange(32, 48)))
@@ -70,9 +70,8 @@ private fun decryptGcm(keyAndIv: ByteArray, data: ByteArray): ByteArray = data.a
 // bit 0x20 of the flags picks how the tables are stored:
 // - set for newer books, ten bytes seeding a generated permutation of 'unit' sized tiles
 // - clear for older books, a plain 'unit * unit' table
-private fun parseBook(data: ByteArray, fileId: String): Book {
-    val buffer = ByteBuffer.wrap(data)
-    val generated = buffer.get().toInt() and 0x20 != 0
+private fun parseBook(buffer: Buffer, fileId: String): Book {
+    val generated = buffer.readByte().toInt() and 0x20 != 0
 
     val pages = List(buffer.readUShort()) {
         buffer.skip(2) // page number
@@ -81,7 +80,7 @@ private fun parseBook(data: ByteArray, fileId: String): Book {
         buffer.skip(1)
         val table = buffer.readUByte()
         buffer.skip(2)
-        buffer.skip(buffer.readUByte() * 10) // jump areas
+        buffer.skip(buffer.readUByte() * 10L) // jump areas
         BookPage(width, height, table)
     }
 
@@ -95,23 +94,21 @@ private fun parseBook(data: ByteArray, fileId: String): Book {
     val unit = buffer.readUByte()
     val tableSize = if (generated) GENERATED_TABLE_SIZE else unit * unit
     val tables = List(buffer.readUByte()) {
-        ByteArray(tableSize).also(buffer::get)
+        buffer.readByteArray(tableSize.toLong())
     }
 
     return Book(fileId, prefix, margin, unit, generated, tables, pages)
 }
 
-private fun ByteBuffer.readUByte() = get().toInt() and 0xFF
+private fun Buffer.readUByte() = readByte().toInt() and 0xFF
 
-private fun ByteBuffer.readUShort() = short.toInt() and 0xFFFF
+private fun Buffer.readUShort() = readShort().toInt() and 0xFFFF
 
-private fun ByteBuffer.skip(count: Int) = position(position() + count)
-
-private fun ByteBuffer.readString(): String = buildString {
-    var byte = get().toInt()
+private fun Buffer.readString(): String = buildString {
+    var byte = readByte().toInt()
     while (byte != 0) {
         append(byte.toChar())
-        byte = get().toInt()
+        byte = readByte().toInt()
     }
 }
 

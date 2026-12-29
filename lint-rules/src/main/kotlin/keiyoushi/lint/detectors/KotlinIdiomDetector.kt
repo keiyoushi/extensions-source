@@ -72,7 +72,7 @@ class KotlinIdiomDetector :
                 }
             }
 
-            "java.lang.String" -> if (node.valueArguments.size == 2 && node.valueArguments[1].sourcePsi?.text?.endsWith("UTF_8") == true) {
+            "java.lang.String" -> if (node.decodesUtf8()) {
                 context.report(
                     STDLIB_ENCODING,
                     node,
@@ -82,6 +82,9 @@ class KotlinIdiomDetector :
             }
         }
     }
+
+    private fun UCallExpression.decodesUtf8() = valueArguments.firstOrNull()?.getExpressionType()?.canonicalText == "byte[]" &&
+        (valueArguments.size == 1 || (valueArguments.size == 2 && valueArguments[1].sourcePsi?.text?.endsWith("UTF_8") == true))
 
     private fun checkRegex(context: JavaContext, node: UCallExpression) {
         val pattern = node.valueArguments.firstOrNull() ?: return
@@ -195,13 +198,14 @@ class KotlinIdiomDetector :
             }
 
             "format" -> {
-                val receiver = node.receiver.stringValue() ?: return
-                if (receiver.matches(HEX_FORMAT)) {
+                // `"%02x".format(byte)`, `String.format("%02x", byte)` or `String.format(locale, "%02x", byte)`
+                val pattern = node.receiver.stringValue() ?: node.valueArguments.take(2).firstNotNullOfOrNull { it.stringValue() } ?: return
+                if (pattern.matches(HEX_FORMAT)) {
                     context.report(
                         STDLIB_ENCODING,
                         node,
                         context.loc(node),
-                        "Use the stdlib `ByteArray.toHexString()` instead of formatting each byte",
+                        "Use the stdlib `toHexString()` of `ByteArray`, `Int` or `Long`",
                     )
                 }
             }
@@ -224,10 +228,7 @@ class KotlinIdiomDetector :
                 )
             }
 
-            "String" -> if (method.inClass("kotlin.text.StringsKt", "kotlin.text.StringsKt__StringsJVMKt") &&
-                node.valueArguments.size == 2 &&
-                node.valueArguments[1].sourcePsi?.text?.endsWith("UTF_8") == true
-            ) {
+            "String" -> if (method.inClass("kotlin.text.StringsKt", "kotlin.text.StringsKt__StringsJVMKt") && node.decodesUtf8()) {
                 context.report(STDLIB_ENCODING, node, context.loc(node), "Use `bytes.decodeToString()`")
             }
 
@@ -342,7 +343,7 @@ class KotlinIdiomDetector :
         // A list item: the bullet starts a line, unlike a `" • "` separator
         private val BULLET_ITEM = Regex("""(^|\n)• """)
         private val RESULT_FALLBACKS = setOf("getOrNull", "getOrDefault", "getOrElse")
-        private val HEX_FORMAT = Regex("%0?2[xX]")
+        private val HEX_FORMAT = Regex("%0?2[xX]|%0(8|16)[xX]")
         private val HTTP_MESSAGE = Regex("""^"HTTP (error )?\$\{?[\w.]*code""", RegexOption.IGNORE_CASE)
 
         val REGEX_IN_FUNCTION = issue<KotlinIdiomDetector>(

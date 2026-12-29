@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 class ChapterListResponse(
     val success: Boolean = false,
-    val data: ChapterData? = null,
+    val data: ChapterData?,
 )
 
 @Serializable
@@ -25,5 +25,8 @@ class ChapterDto(
     @SerialName("chapter_slug")
     val chapterSlug: String,
     @SerialName("updated_at")
-    val updatedAt: String? = null,
+    val updatedAt: String?,
+    @SerialName("chapter_num")
+    val chapterNum: Double?,
+    val view: Long?,
 )

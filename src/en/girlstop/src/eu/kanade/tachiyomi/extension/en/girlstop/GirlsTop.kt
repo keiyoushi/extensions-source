@@ -22,6 +22,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class GirlsTop : KeiSource() {
@@ -187,8 +188,8 @@ abstract class GirlsTop : KeiSource() {
         if (dateStr.isNullOrBlank()) return 0L
         val lower = dateStr.lowercase()
         return when {
-            lower.contains("today") || lower.contains("just now") || lower.contains("recently") -> System.currentTimeMillis()
-            lower.contains("yesterday") -> System.currentTimeMillis() - 86400000L
+            lower.contains("today") || lower.contains("just now") || lower.contains("recently") -> Clock.System.now().toEpochMilliseconds()
+            lower.contains("yesterday") -> Clock.System.now().toEpochMilliseconds() - 86400000L
             else -> dateFormat.tryParseDate(dateStr)
         }
     }

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Yaoi Flix"
-    versionCode = 69
+    versionCode = 70
     contentWarning = ContentWarning.NSFW
 
     source {

@@ -161,7 +161,7 @@ abstract class Atsumaru :
         if (url.pathSegments.getOrNull(0) !in listOf("manga", "read")) return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
 
-        return getMangaUpdate(SManga.create().apply { this.url = id }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = id, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
@@ -207,7 +207,7 @@ abstract class Atsumaru :
                 chapterDtos.map {
                     it.toSChapter(manga.url, it.scanlationMangaId?.let { id -> scanlatorMap[id] })
                 }.sortedWith(
-                    compareByDescending<SChapter> { it.chapterNumber }
+                    compareByDescending<SChapter> { it.number!! }
                         .thenBy { it.scanlators.firstOrNull() }
                         .thenByDescending { it.dateUpload },
                 )

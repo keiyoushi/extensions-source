@@ -80,11 +80,11 @@ abstract class SugoComics :
         val details = manga.apply {
             title = info["シリーズ"] ?: firstPage.selectFirst("h1.product_details-title")!!.text()
             author = info["著者"]?.split('/')?.joinToString { it.substringBefore('（').substringAfter('：').trim() }
-            description = listOfNotNull(
-                info["出版社"]?.let { "Publisher: $it" },
-                info["掲載誌"]?.let { "Magazine: $it" },
-                firstPage.selectFirst("p.product_details-area-text")?.textOrNull(),
-            ).joinToString("\n\n").ifEmpty { null }
+            description = firstPage.selectFirst("p.product_details-area-text")?.textOrNull()
+            extraInfo = listOf(
+                SManga.ExtraInfo("Publisher", info["出版社"]),
+                SManga.ExtraInfo("Magazine", info["掲載誌"]),
+            )
             genres = listOfNotNull(info["カテゴリー"], info["ジャンル"])
             thumbnailUrl = firstPage.selectFirst("img.product_details-main-content-img")?.absUrl("src")
         }
@@ -104,7 +104,8 @@ abstract class SugoComics :
                 val title = element.selectFirst("h2.product_details-series-title")!!.text().replace(TRIAL_PREFIX_REGEX, "")
                 SChapter.create().apply {
                     url = element.selectFirst("a.product_details-series-content-img-box")!!.absUrl("href").toHttpUrl().queryParameter("product_id")!!
-                    name = if (isLocked) "🔒 $title" else title
+                    name = title
+                    contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 }
             }
         }

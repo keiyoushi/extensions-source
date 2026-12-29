@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ar.mangatek
 
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.decodeHex
@@ -8,6 +7,7 @@ import keiyoushi.utils.readUShortBigEndian
 import keiyoushi.utils.sha256
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlin.io.encoding.Base64
 
 // The site reader's overlay unlock (proof, esid, pow, overlay key unwrap); its WASM module is
 // plain SHA-256 over these inputs and AES-GCM is done in JS.
@@ -47,7 +47,7 @@ object OverlayCrypto {
 
     // Version byte, then [tagLen u16][ivLen u16][tag][ct][iv] XORed with a SHA-256 keystream
     private fun decryptEnvelope(readerSeed: String, overlay: String, ks: String, token: String, chapterId: Long): String {
-        val bytes = Base64.decode(overlay, Base64.URL_SAFE)
+        val bytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(overlay)
         val version = bytes[0].toInt() and 0xFF
         require(version == 3) { "Unsupported overlay version $version" }
 
@@ -71,6 +71,6 @@ object OverlayCrypto {
     private fun leadingZeroBits(bytes: ByteArray): Int {
         val index = bytes.indexOfFirst { it.toInt() != 0 }
         if (index == -1) return bytes.size * 8
-        return index * 8 + Integer.numberOfLeadingZeros(bytes[index].toInt() and 0xFF) - 24
+        return index * 8 + (bytes[index].toInt() and 0xFF).countLeadingZeroBits() - 24
     }
 }

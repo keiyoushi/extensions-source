@@ -18,7 +18,6 @@ class KindFilter :
             Pair("Oneshot", "oneshot"),
             Pair("Short Manga", "short-manga"),
             Pair("Album ảnh", "album-anh"),
-            Pair("Video", "video"),
         ),
     )
 

@@ -154,10 +154,10 @@ abstract class Kutoon :
             readingMode = if (format != null) SManga.ReadingMode.LongStrip else null,
             genres = listOfNotNull(format, channel) + info.select(".cm_tags a").map { it.text() },
             description = MarkdownDescription.Builder()
-                .rating(rating?.ratingValue, votes = rating?.ratingCount)
                 .info(*info.select(".cm_stats > span:not(.star)").map { it.text() }.toTypedArray())
                 .description(info.selectFirst(".cm_brief"))
                 .build(),
+            rating = SManga.Rating.of(rating?.ratingValue, max = 10, votes = rating?.ratingCount),
         )
     }
 
