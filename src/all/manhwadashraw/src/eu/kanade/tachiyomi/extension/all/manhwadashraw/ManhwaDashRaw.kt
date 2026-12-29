@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.answerWebShield
 import keiyoushi.network.get
 import keiyoushi.source.model.MangasPage
 import keiyoushi.utils.asJsoup
@@ -21,7 +22,8 @@ abstract class ManhwaDashRaw : MadaraNoAjax() {
     override val chapterDatesWithoutYear = true
     override val archivePathFromHome = true
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = answerWebShield().answerReaderChecks()
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = answerWebShield(intl["webshield_error"]) { client }
+        .answerReaderChecks()
 
     private var searchToken: String? = null
 
