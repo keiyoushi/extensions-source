@@ -63,7 +63,7 @@ abstract class MangaDash :
     private var verifications = 0
     private var logins = 0
 
-    private val pdfReader = PdfReader("mangadash_pdf_cache", download = ::downloadPdf)
+    private val pdfReader = PdfReader(this, download = ::downloadPdf)
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 

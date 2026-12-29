@@ -37,7 +37,7 @@ abstract class UcraCizgiRoman : KeiSource() {
     // No time limit for the whole call since some files are large (the read timeout still stops a stalled download)
     private val pdfClient by lazy { client.newBuilder().callTimeout(Duration.ZERO).build() }
 
-    private val pdfReader = PdfReader("ucracizgiroman_pdf", download = ::downloadPdf)
+    private val pdfReader = PdfReader(this, download = ::downloadPdf)
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 

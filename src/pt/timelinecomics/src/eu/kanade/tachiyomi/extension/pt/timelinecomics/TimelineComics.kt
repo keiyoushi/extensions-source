@@ -34,7 +34,7 @@ abstract class TimelineComics : KeiSource() {
     // No time limit for the whole call since some files are over 100 MB (the read timeout still stops a stalled download)
     private val pdfClient by lazy { client.newBuilder().callTimeout(Duration.ZERO).build() }
 
-    private val pdfReader = PdfReader("timelinecomics_pdf", download = ::downloadPdf)
+    private val pdfReader = PdfReader(this, download = ::downloadPdf)
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 

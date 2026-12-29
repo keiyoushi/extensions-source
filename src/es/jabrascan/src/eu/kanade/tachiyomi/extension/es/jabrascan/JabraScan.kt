@@ -25,7 +25,7 @@ abstract class JabraScan : KeiSource() {
 
     private val booksUrl get() = "https://books.${baseUrl.toHttpUrl().host}"
 
-    private val pdfReader = PdfReader("jabrascan_pdf") { url -> client.get(url, Fetch.XHR, NO_STORE) }
+    private val pdfReader = PdfReader(this) { url -> client.get(url, Fetch.XHR, NO_STORE) }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 

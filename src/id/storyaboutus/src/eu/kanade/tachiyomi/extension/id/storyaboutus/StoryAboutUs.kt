@@ -33,7 +33,7 @@ abstract class StoryAboutUs : KeiSource() {
             .build()
     }
 
-    private val pdfReader = PdfReader("storyaboutus_pdf") { url -> pdfClient.get(url, Fetch.XHR, NO_STORE) }
+    private val pdfReader = PdfReader(this) { url -> pdfClient.get(url, Fetch.XHR, NO_STORE) }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
 
