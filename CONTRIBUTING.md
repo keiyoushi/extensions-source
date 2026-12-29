@@ -124,6 +124,7 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 | zlib / raw DEFLATE              | `inflate`                                                                                           | [`utils/Inflater.kt`](core/src/main/kotlin/keiyoushi/utils/Inflater.kt)                               |
 | JS-compatible seeded random     | `SeedRandom`                                                                                        | [`utils/SeedRandom.kt`](core/src/main/kotlin/keiyoushi/utils/SeedRandom.kt)                           |
 | Pages in a remote ZIP           | `zipDirectory`, `readZipEntry`; in interceptors `dataRange`, `rangeSource`, `readEntry`             | [`zip/`](core/src/main/kotlin/keiyoushi/zip)                                                          |
+| Pages in a PDF                  | `PdfReader`                                                                                         | [`pdf/PdfReader.kt`](core/src/main/kotlin/keiyoushi/pdf/PdfReader.kt)                                 |
 | Public Firestore database       | `Firestore`, `structuredQuery`, `fieldsAs`                                                          | [`firestore/`](core/src/main/kotlin/keiyoushi/firestore)                                              |
 
 - Make every request with the `client` helpers and the `Fetch` matching the site's own request (see
