@@ -6,6 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
 
 // Variables
 @Suppress("unused")
@@ -184,7 +185,7 @@ class UserSeriesEpisode(
     private val rentalFinishedAt: String?,
 ) {
     val isUnlocked: Boolean
-        get() = isPurchased || (rentalFinishedAt?.toLong() ?: 0L) > System.currentTimeMillis()
+        get() = isPurchased || (rentalFinishedAt?.toLong() ?: 0L) > Clock.System.now().toEpochMilliseconds()
 }
 
 @Serializable

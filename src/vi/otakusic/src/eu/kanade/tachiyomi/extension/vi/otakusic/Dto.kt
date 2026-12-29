@@ -13,11 +13,13 @@ class ChaptersResponse(
 class ChapterDto(
     @SerialName("chapter_name") val chapterName: JsonPrimitive,
     @SerialName("chapter_slug") val chapterSlug: String,
+    @SerialName("chapter_title") val chapterTitle: String?,
     @SerialName("chapter_original_slug") val chapterOriginalSlug: String,
-    @SerialName("api_url") val apiUrl: String? = null,
-    @SerialName("updated_at") val updatedAt: String? = null,
-    @SerialName("public_at") val publicAt: String? = null,
-    val status: String? = null,
+    @SerialName("api_url") val apiUrl: String?,
+    @SerialName("updated_at") val updatedAt: String?,
+    @SerialName("public_at") val publicAt: String?,
+    val status: String?,
+    @SerialName("is_locked") val isLocked: Boolean = false,
 )
 
 @Serializable
@@ -41,4 +43,14 @@ class ChapterPagesItem(
 class ChapterImage(
     @SerialName("image_page") val page: Int,
     @SerialName("image_file") val file: String,
+)
+
+@Serializable
+class TranslatorResponse(
+    val data: TranslatorDto,
+)
+
+@Serializable
+class TranslatorDto(
+    val fullname: String,
 )

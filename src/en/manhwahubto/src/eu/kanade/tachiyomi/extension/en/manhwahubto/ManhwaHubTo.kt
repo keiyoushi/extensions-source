@@ -9,6 +9,5 @@ import java.util.Locale
 abstract class ManhwaHubTo : Madara() {
     override val mangaSubString = "manhwa"
     override val genreDirectory = "genre"
-    override val chapterMode = ChapterMode.AdminAjaxGetChapters
     override val chapterDateFormat = DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH)
 }

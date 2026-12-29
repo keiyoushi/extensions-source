@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "id"
-        baseUrl = "https://bacakomik.my"
+        baseUrl = "https://bacakomik.cx"
     }
 }

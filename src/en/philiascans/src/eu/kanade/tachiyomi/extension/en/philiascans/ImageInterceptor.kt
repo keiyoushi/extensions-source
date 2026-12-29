@@ -8,6 +8,7 @@ import keiyoushi.utils.aesCtr
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.readIntLittleEndian
+import keiyoushi.utils.readUIntLittleEndian
 import keiyoushi.utils.writeIntLittleEndian
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,8 +19,6 @@ import okio.ByteString.Companion.decodeBase64
 import okio.Source
 import okio.buffer
 import okio.cipherSource
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -57,9 +56,8 @@ class ImageInterceptor : Interceptor {
         if (!source.request(if (hasSchemeMagic) 6L else 4L)) return response
         if (hasSchemeMagic) source.skip(2)
 
-        val header = ByteBuffer.wrap(source.readByteArray(4)).order(ByteOrder.BIG_ENDIAN)
-        val originalWidth = header.short.toInt() and 0xFFFF
-        val originalHeight = header.short.toInt() and 0xFFFF
+        val originalWidth = source.readShort().toInt() and 0xFFFF
+        val originalHeight = source.readShort().toInt() and 0xFFFF
 
         val plainSource: Source = when {
             isAes4Scheme -> source.cipherSource(aesCtrCipher(chapterKey, pageIndex, "aesctr4:"))
@@ -110,15 +108,15 @@ class ImageInterceptor : Interceptor {
             val tilesSig = "tiles:$pageIndex".hmacSha256(chapterKey)
             val mac = initMac(tilesSig)
             var nCounter = 0
-            var rBuf = ByteBuffer.allocate(0)
+            var rBuf = ByteArray(0)
             var aIndex = 8
 
             fun nextRandom(): Long {
                 if (aIndex >= 8) {
-                    rBuf = ByteBuffer.wrap(mac.doFinal("perm:${nCounter++}".toByteArray(Charsets.UTF_8))).order(ByteOrder.LITTLE_ENDIAN)
+                    rBuf = mac.doFinal("perm:${nCounter++}".encodeToByteArray())
                     aIndex = 0
                 }
-                return rBuf.getInt(aIndex++ * 4).toLong() and 0xFFFFFFFFL
+                return rBuf.readUIntLittleEndian(aIndex++ * 4)
             }
 
             for (idx in gridSizeSq - 1 downTo 1) {
@@ -176,7 +174,7 @@ private class XorKeystreamSource(
     private val mac = ImageInterceptor.initMac(chapterKey)
     private var blockIndex = 0
     private var blockOffset = 0
-    private var currentHash: ByteArray = mac.doFinal("page:$pageIndex:$blockIndex".toByteArray(Charsets.UTF_8))
+    private var currentHash: ByteArray = mac.doFinal("page:$pageIndex:$blockIndex".encodeToByteArray())
 
     override fun read(sink: Buffer, byteCount: Long): Long {
         val temp = Buffer()
@@ -187,7 +185,7 @@ private class XorKeystreamSource(
         for (i in bytes.indices) {
             if (blockOffset == 32) {
                 blockIndex++
-                currentHash = mac.doFinal("page:$pageIndex:$blockIndex".toByteArray(Charsets.UTF_8))
+                currentHash = mac.doFinal("page:$pageIndex:$blockIndex".encodeToByteArray())
                 blockOffset = 0
             }
             bytes[i] = bytes[i] xor currentHash[blockOffset]
@@ -269,12 +267,12 @@ private class ChaCha20Source(
 
     private fun quarterRound(state: IntArray, a: Int, b: Int, c: Int, d: Int) {
         state[a] += state[b]
-        state[d] = Integer.rotateLeft(state[d] xor state[a], 16)
+        state[d] = (state[d] xor state[a]).rotateLeft(16)
         state[c] += state[d]
-        state[b] = Integer.rotateLeft(state[b] xor state[c], 12)
+        state[b] = (state[b] xor state[c]).rotateLeft(12)
         state[a] += state[b]
-        state[d] = Integer.rotateLeft(state[d] xor state[a], 8)
+        state[d] = (state[d] xor state[a]).rotateLeft(8)
         state[c] += state[d]
-        state[b] = Integer.rotateLeft(state[b] xor state[c], 7)
+        state[b] = (state[b] xor state[c]).rotateLeft(7)
     }
 }

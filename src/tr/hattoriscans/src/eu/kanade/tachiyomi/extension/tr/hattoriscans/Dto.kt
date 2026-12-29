@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.tr.hattoriscans
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -71,10 +72,11 @@ class MangaDetailsDto(
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             genres.mapTo(this) { it.name }
         },
+        originalLanguage = comicTypeLanguage(type),
+        altTitles = alternativeTitles,
+        rating = SManga.Rating.of(ratingAverage?.takeIf { ratingCount != 0 }, max = 5, votes = ratingCount),
         description = MarkdownDescription.Builder()
-            .rating(ratingAverage?.takeIf { ratingCount != 0 }, max = 5, votes = ratingCount)
             .description(description)
-            .altTitles(alternativeTitles, label = "Alternatif isimler")
             .build(),
         status = status.toStatus(),
     )
@@ -98,14 +100,14 @@ class ChapterDto(
     private val slug: String,
     private val title: String,
     private val subtitle: String? = null,
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val releaseDate: String? = null,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter(
         url = slug,
         memo = buildJsonObject { put("manga", mangaSlug) },
         name = if (subtitle.isNullOrBlank()) title else "$title - $subtitle",
-        chapterNumber = chapterNumber,
+        number = chapterNumber,
         dateUpload = Instant.tryParse(releaseDate),
     )
 }

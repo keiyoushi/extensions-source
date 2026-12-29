@@ -113,7 +113,7 @@ class EditionDto(
 class ChapterDto(
     @SerialName("chapter_id") val id: Int,
     val name: String,
-    @SerialName("sequence_number") val sequence: Float,
+    @SerialName("sequence_number") val sequence: Double,
     @SerialName("publish_date") val publishDate: String?,
     val price: Int,
     @SerialName("is_chapter_purchased") val purchased: Int,
@@ -122,8 +122,9 @@ class ChapterDto(
 
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         url = "$mangaUrl/episode/$id"
-        name = if (locked) "🔒 ${this@ChapterDto.name}" else this@ChapterDto.name
-        chapterNumber = sequence
+        name = this@ChapterDto.name
+        if (locked) contentAccess = SChapter.ContentAccess.Locked
+        number = sequence
         dateUpload = DATE_FORMAT.tryParseDate(publishDate, SITE_ZONE)
     }
 }

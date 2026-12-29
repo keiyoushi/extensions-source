@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.es.ichijou
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -85,13 +86,24 @@ class WorkDetails(
             )?.imageUrl
         status = publicationStatus.toStatus()
         this.genres = (listOf(type.name) + genres.map { it.name } + workContentWarnings.map { it.name }).distinct()
+        originalLanguage = comicTypeLanguage(type.code)
         description = MarkdownDescription.Builder()
             .info(type.name)
             .description(synopsis)
-            .field("Traducción", groups)
-            .altTitles(workContentWarnings.map { listOfNotNull("${it.name} (${it.minAge}+)", it.description).joinToString(": ") }, "Advertencias de contenido")
-            .altTitles(alternatives.sortedBy { it.sortOrdex }.map { it.alternativeName }, "Nombres alternativos")
             .build()
+        contentRating = workContentWarnings.maxOfOrNull { it.minAge }?.let { age ->
+            when {
+                age < 13 -> SManga.ContentRating.Everyone
+                age < 16 -> SManga.ContentRating.Teen
+                age < 18 -> SManga.ContentRating.Mature
+                else -> SManga.ContentRating.Adults
+            }
+        }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Traducción", groups),
+            SManga.ExtraInfo("Advertencias de contenido", workContentWarnings.map { "${it.name} (${it.minAge}+)" }),
+        )
+        altTitles = alternatives.sortedBy { it.sortOrdex }.map { it.alternativeName }
     }
 }
 
@@ -148,7 +160,8 @@ class Chapter(
         name = listOfNotNull(volumeText?.let { "Vol. $it" }, "Cap. $displayNumber", title).joinToString(" - ")
         scanlators = groups
         dateUpload = Instant.tryParse(createdAt)
-        chapterNumber = displayNumber.toFloatOrNull() ?: -1f
+        volume = volumeText?.toIntOrNull()
+        number = displayNumber.toDoubleOrNull() ?: Double.NaN
     }
 
     companion object {

@@ -8,6 +8,7 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 
 // Port of the site's /__gatekeeper_challenge/ browser check (challenge.js + worker.js)
 object GatekeeperInterceptor : Interceptor {
@@ -27,7 +28,7 @@ object GatekeeperInterceptor : Interceptor {
         synchronized(this) {
             val host = request.url.host
             // Requests challenged while another one solved, or right after a failed solve, retry once
-            if (System.currentTimeMillis() - (lastSolve[host] ?: 0L) > SOLVE_INTERVAL_MS) {
+            if (Clock.System.now().toEpochMilliseconds() - (lastSolve[host] ?: 0L) > SOLVE_INTERVAL_MS) {
                 val page = if (challengeUrl != null) {
                     chain.proceed(Request.Builder().url(challengeUrl).headers(request.headers).build()).body.string()
                 } else {
@@ -39,7 +40,7 @@ object GatekeeperInterceptor : Interceptor {
                 try {
                     solve(chain, request, page)
                 } finally {
-                    lastSolve[host] = System.currentTimeMillis()
+                    lastSolve[host] = Clock.System.now().toEpochMilliseconds()
                 }
             }
         }
@@ -63,9 +64,9 @@ object GatekeeperInterceptor : Interceptor {
         val bits = field(DIFFICULTY_BITS_REGEX).toInt()
         // The site's own give-up time for the search
         val computeMs = field(COMPUTE_MS_REGEX).toLong()
-        val deadline = if (computeMs > 0) System.currentTimeMillis() + computeMs else Long.MAX_VALUE
+        val deadline = if (computeMs > 0) Clock.System.now().toEpochMilliseconds() + computeMs else Long.MAX_VALUE
         val nonce = generateSequence(0L) { it + 1 }.first {
-            if (System.currentTimeMillis() > deadline) throw IOException("Gatekeeper challenge timed out")
+            if (Clock.System.now().toEpochMilliseconds() > deadline) throw IOException("Gatekeeper challenge timed out")
             "$PREFIX$challengeId:$it".sha256().leadingZeroBits() >= bits
         }
 
@@ -91,7 +92,7 @@ object GatekeeperInterceptor : Interceptor {
     private fun ByteArray.leadingZeroBits(): Int {
         val index = indexOfFirst { it != 0.toByte() }
         if (index == -1) return size * 8
-        return index * 8 + Integer.numberOfLeadingZeros(this[index].toInt() and 0xFF) - 24
+        return index * 8 + (this[index].toInt() and 0xFF).countLeadingZeroBits() - 24
     }
 
     private const val PREFIX = "gatekeeper-pow-v1:"

@@ -13,52 +13,52 @@ class FeedResponseDto(
 
 @Serializable
 class FeedContainerDto(
-    val entry: List<FeedEntryDto>? = null,
+    val entry: List<FeedEntryDto>?,
     @SerialName("openSearch\$totalResults")
-    val totalResults: ValueContainerDto? = null,
+    val totalResults: ValueContainerDto?,
 )
 
 @Serializable
 class FeedEntryDto(
-    val id: ValueContainerDto? = null,
-    val title: ValueContainerDto? = null,
-    val content: FeedContentDto? = null,
-    val updated: ValueContainerDto? = null,
-    val published: ValueContainerDto? = null,
-    val link: List<FeedLinkDto>? = null,
-    val category: List<FeedCategoryDto>? = null,
+    val id: ValueContainerDto?,
+    val title: ValueContainerDto?,
+    val content: FeedContentDto?,
+    val updated: ValueContainerDto?,
+    val published: ValueContainerDto?,
+    val link: List<FeedLinkDto>?,
+    val category: List<FeedCategoryDto>?,
     @SerialName("media\$thumbnail")
-    val thumbnail: FeedThumbnailDto? = null,
+    val thumbnail: FeedThumbnailDto?,
     @SerialName("thr\$total")
-    val commentsCount: ValueContainerDto? = null,
+    val commentsCount: ValueContainerDto?,
 )
 
 @Serializable
 class FeedContentDto(
     @SerialName("\$t")
-    val value: String? = null,
+    val value: String?,
 )
 
 @Serializable
 class FeedLinkDto(
-    val rel: String? = null,
-    val href: String? = null,
+    val rel: String?,
+    val href: String?,
 )
 
 @Serializable
 class FeedCategoryDto(
-    val term: String? = null,
+    val term: String?,
 )
 
 @Serializable
 class FeedThumbnailDto(
-    val url: String? = null,
+    val url: String?,
 )
 
 @Serializable
 class ValueContainerDto(
     @SerialName("\$t")
-    val value: String? = null,
+    val value: String?,
 )
 
 @Serializable
@@ -69,27 +69,28 @@ class FeedEntryResponseDto(
 @Serializable
 class SeriesMetadataDto(
     @SerialName("series_id")
-    val seriesId: String? = null,
+    val seriesId: String?,
     val title: String,
-    val author: String? = null,
-    val artist: String? = null,
-    val status: String? = null,
-    val description: String? = null,
-    val coverImage: String? = null,
-    val tags: List<String>? = null,
-    val alternativeTitles: List<String>? = null,
-    val chapters: List<SeriesChapterDto>? = null,
+    val author: String?,
+    val artist: String?,
+    val status: String?,
+    val description: String?,
+    val coverImage: String?,
+    val tags: List<String>?,
+    val alternativeTitles: List<String>?,
+    val chapters: List<SeriesChapterDto>?,
 )
 
 @Serializable
 class SeriesChapterDto(
-    val id: String? = null,
-    val number: Double? = null,
-    val chapterNum: Double? = null,
-    val title: String? = null,
-    val chapterTitle: String? = null,
-    val createdAt: String? = null,
-    val updatedAt: String? = null,
+    val id: String?,
+    val number: Double?,
+    val chapterNum: Double?,
+    val volume: Int?,
+    val title: String?,
+    val chapterTitle: String?,
+    val createdAt: String?,
+    val updatedAt: String?,
 )
 
 @Serializable
@@ -111,36 +112,37 @@ class WorkerGetRequestDto(
 
 @Serializable
 class WorkerListResponseDto(
-    val items: List<WorkerPostDto>? = null,
+    val items: List<WorkerPostDto>?,
 )
 
 @Serializable
 class WorkerPostDto(
-    val id: String? = null,
-    val content: String? = null,
+    val id: String?,
+    val content: String?,
 )
 
 @Serializable
 class NodeChapterDto(
-    val id: String? = null,
-    val number: Double? = null,
-    val chapterNum: Double? = null,
-    val images: List<NodeImageDto>? = null,
+    val id: String?,
+    val number: Double?,
+    val chapterNum: Double?,
+    val images: List<NodeImageDto>?,
 )
 
 @Serializable
 class NodeImageDto(
-    val id: String? = null,
-    val dataUrl: String? = null,
+    val id: String?,
+    val dataUrl: String?,
 )
 
 @Serializable
 class NodeChapterContainerDto(
-    val chapters: List<NodeChapterDto>? = null,
+    val chapters: List<NodeChapterDto>?,
 )
 
 class ChapterItem(
     val number: Double,
+    val volume: Int?,
     val title: String?,
     val updatedAt: String?,
 )

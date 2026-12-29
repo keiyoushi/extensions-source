@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.hentaiforce
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -14,7 +13,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
@@ -28,6 +26,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class HentaiForce : KeiSource() {
@@ -129,12 +128,14 @@ abstract class HentaiForce : KeiSource() {
         genres = (info.links("Category") + info.links("Tags")).distinct()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        description = MarkdownDescription.Builder()
-            .field("Parodies", info.links("Parodies"))
-            .field("Characters", info.links("Characters"))
-            .field("Languages", info.links("Languages"))
-            .field("Pages", info.field("Pages"))
-            .build()
+        // these were in the description before, which a stored manga still carries
+        description = null
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parodies", info.links("Parodies")),
+            SManga.ExtraInfo("Characters", info.links("Characters")),
+            SManga.ExtraInfo("Pages", info.field("Pages")),
+            SManga.ExtraInfo("Languages", info.links("Languages")),
+        )
     }
 
     private fun Element.links(label: String) = select(".tag-container:containsOwn($label:) a.tag-btn").map { it.ownText() }
@@ -166,7 +167,7 @@ abstract class HentaiForce : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val encoded = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
             .select("script").firstNotNullOf { readerPagesRegex.find(it.data()) }.groupValues[1]
-        return Base64.decode(encoded, Base64.DEFAULT).decodeToString().parseAs<ReaderDto>()
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).decodeToString().parseAs<ReaderDto>()
             .imageUrls()
             .mapIndexed { index, url -> Page(index, imageUrl = url) }
     }

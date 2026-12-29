@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "NoxManga"
-    versionCode = 57
+    versionCode = 58
     contentWarning = ContentWarning.MIXED
 
     source {

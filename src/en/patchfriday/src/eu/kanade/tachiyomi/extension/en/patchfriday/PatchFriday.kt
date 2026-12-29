@@ -11,6 +11,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import kotlin.time.Clock
 
 @Source
 abstract class PatchFriday : KeiSource() {
@@ -62,7 +63,7 @@ abstract class PatchFriday : KeiSource() {
                 chapter.url = it.attr("abs:href").replace(baseUrl, "").trim()
                 chapter.chapterNumber = chapter.url.replace("/", "").trim().toFloat()
                 chapter.name = "#${chapter.chapterNumber.toInt()} - ${it.text()}"
-                chapter.dateUpload = System.currentTimeMillis()
+                chapter.dateUpload = Clock.System.now().toEpochMilliseconds()
                 chapters.add(chapter)
             }
             page -= 10
@@ -74,7 +75,7 @@ abstract class PatchFriday : KeiSource() {
                 url = "/1/"
                 chapterNumber = url.replace("/", "").trim().toFloat()
                 name = "#${chapterNumber.toInt()} - The One"
-                dateUpload = System.currentTimeMillis()
+                dateUpload = Clock.System.now().toEpochMilliseconds()
             },
         )
         return chapters

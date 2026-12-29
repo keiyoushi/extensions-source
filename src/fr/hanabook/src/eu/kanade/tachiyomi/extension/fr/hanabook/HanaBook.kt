@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.hanabook
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -26,6 +25,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 
 @Source
@@ -70,7 +70,7 @@ abstract class HanaBook :
 
     private fun fill(prefix: Int, value: String, suffix: Int): String = pad(prefix) + value + pad(suffix)
 
-    private fun b64(s: String): String = Base64.encodeToString(s.toByteArray(), Base64.NO_WRAP)
+    private fun b64(s: String): String = Base64.encode(s.encodeToByteArray())
 
     // Identity 10x10 permutation key → server returns unscrambled image.
     private val identityKey: String by lazy {

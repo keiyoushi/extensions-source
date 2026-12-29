@@ -45,7 +45,7 @@ private suspend fun readZipDirectory(
  * @param url the archive URL
  * @param headers headers to send with every request
  * @param cacheControl the cache control settings for the requests
- * @param charset the charset of entry names not flagged as UTF-8, e.g. `Charset.forName("MS932")` for archives made by Japanese tools;
+ * @param charset the charset of entry names not flagged as UTF-8, e.g. `charset("MS932")` for archives made by Japanese tools;
  * names with a matching Info-ZIP Unicode Path extra field are read as UTF-8 regardless
  * @return the parsed [ZipDirectory], with absolute offsets
  * @throws IOException if the server ignores the Range header or the total size cannot be read from the Content-Range

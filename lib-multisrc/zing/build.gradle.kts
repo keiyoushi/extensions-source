@@ -3,5 +3,5 @@ plugins {
 }
 
 keiyoushi {
-    baseVersionCode = 0
+    baseVersionCode = 1
 }

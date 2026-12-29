@@ -9,6 +9,7 @@ import keiyoushi.lint.detectors.ContentDetector
 import keiyoushi.lint.detectors.DateTimeDetector
 import keiyoushi.lint.detectors.FlowDetector
 import keiyoushi.lint.detectors.IconDetector
+import keiyoushi.lint.detectors.JavaApiDetector
 import keiyoushi.lint.detectors.JsonDetector
 import keiyoushi.lint.detectors.JsoupDetector
 import keiyoushi.lint.detectors.KotlinIdiomDetector
@@ -22,6 +23,7 @@ class KeiIssueRegistry : IssueRegistry() {
             JsoupDetector.ISSUES +
             DateTimeDetector.ISSUES +
             KotlinIdiomDetector.ISSUES +
+            JavaApiDetector.ISSUES +
             SourceDetector.ISSUES +
             FlowDetector.ISSUES +
             ContentDetector.ISSUES +

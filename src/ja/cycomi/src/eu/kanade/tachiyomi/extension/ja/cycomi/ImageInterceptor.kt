@@ -20,7 +20,7 @@ class ImageInterceptor : Interceptor {
         }
 
         val source = response.body.source()
-        val body = source.rc4(key.toByteArray()).buffer().asResponseBody(response.body.contentType())
+        val body = source.rc4(key.encodeToByteArray()).buffer().asResponseBody(response.body.contentType())
         return response.newBuilder()
             .body(body)
             .build()

@@ -47,12 +47,15 @@ class TypeFilter :
         private val TYPES = arrayOf(
             "Todos",
             "Manhwa +19",
+            "+19 Sin Censura",
             "Manhwa",
             "Manhwa BL",
+            "BL Sin Censura",
             "Manga",
             "Webtoon",
             "Manhua",
             "Novela",
+            "Novela visual",
         )
     }
 }

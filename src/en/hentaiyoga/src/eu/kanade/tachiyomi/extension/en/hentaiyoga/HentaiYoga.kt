@@ -13,6 +13,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
@@ -77,6 +78,7 @@ abstract class HentaiYoga : KeiSource() {
         author = document.info("author")
         artist = document.info("artist")
         genres = document.select("dl.manhwa-info dd.manhwa-genres a").eachText()
+        originalLanguage = comicTypeLanguage(document.info("Type"))
         status = when (document.info("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -88,10 +90,12 @@ abstract class HentaiYoga : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".manga-description")?.textOrNull())
-            .field("Origin", document.info("Origin"))
-            .field("Color", document.info("Color"))
-            .field("Censorship", document.info("Censorship"))
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Color", document.info("Color")),
+            SManga.ExtraInfo("Censorship", document.info("Censorship")),
+            SManga.ExtraInfo("Origin", document.info("Origin")),
+        )
     }
 
     private fun Document.info(label: String): String? = selectFirst("dl.manhwa-info dt:matchesOwn((?i)$label) + dd")?.textOrNull()

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.mangasaison
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -22,6 +21,7 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
+import keiyoushi.utils.sha256
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
@@ -33,7 +33,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okio.buffer
 import java.io.IOException
-import java.security.MessageDigest
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MangaSaison :
@@ -177,15 +177,13 @@ abstract class MangaSaison :
     private fun resolveImageKey(token: String): String {
         val parts = token.split('.') // mdc2.<material>.<origin>.<contentId>.<signature>
         // 56 bytes: timestamp header, then 3 wrapped AES blocks
-        val material = Base64.decode(parts[1], Base64.URL_SAFE)
+        val material = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(parts[1])
 
         // masterKey = SHA-256(timestamp header || origin || contentId || CHUNK4)
-        val master = MessageDigest.getInstance("SHA-256").run {
-            update(material, 0, TIMESTAMP_HEADER_SIZE)
-            update(Base64.decode(parts[2], Base64.URL_SAFE))
-            update(Base64.decode(parts[3], Base64.URL_SAFE))
-            digest(CHUNK4)
-        }
+        val master = (
+            material.copyOf(TIMESTAMP_HEADER_SIZE) + Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(parts[2]) +
+                Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(parts[3]) + CHUNK4
+            ).sha256()
 
         // unwrap with the master key (wasm func 89)
         val cipher = aesCbc(master, ByteArray(16))

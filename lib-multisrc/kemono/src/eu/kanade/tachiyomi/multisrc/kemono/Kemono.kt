@@ -508,7 +508,7 @@ abstract class Kemono :
                             listOf(
                                 post.toSChapter(datePref).apply {
                                     name = "Post"
-                                    chapterNumber = 1f
+                                    number = 1.0
                                 },
                             )
                         } else {
@@ -635,7 +635,7 @@ abstract class Kemono :
 
         // Unique numbers stop "Skip duplicate chapters" merging posts
         finalChapters.forEachIndexed { index, chapter ->
-            chapter.chapterNumber = (finalChapters.size - index).toFloat()
+            chapter.number = (finalChapters.size - index).toDouble()
         }
 
         ChapterListResult(finalChapters, if (!newOnly) pages else null)

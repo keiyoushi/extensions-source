@@ -13,6 +13,7 @@ A few points that are easy to get wrong from stale training data:
   - **Metadata is injected via KSP:** Do NOT manually declare or `override val name`, `lang`, `id`, or `baseUrl` in your `@Source` class. These are defined using `source {}` blocks in `build.gradle.kts` and injected automatically.
 - **`SourceFactory` is obsolete:** Do NOT implement `SourceFactory` to create multiple sources. Instead, add multiple `source {}` blocks in the extension's `build.gradle.kts`.
 - **Generated Preferences:** Do NOT write manual `SharedPreferences` logic for base URL mirrors or custom user URLs. Use `baseUrl { mirrors(...) }` or `baseUrl { custom(...) }` inside the `source {}` block in `build.gradle.kts`.
+- **Avoid preferences:** Always try to avoid adding preferences; pick the behavior that works best and hardcode it. See [Configurable Sources and Preferences](CONTRIBUTING.md#configurable-sources-and-preferences).
 - **Deeplinks are DSL-driven:** Declare URL intent filters using the `deeplink {}` block in `build.gradle.kts`. Do NOT modify `AndroidManifest.xml` or write manual intent filtering logic.
 - **DTOs must be regular classes:** Do NOT use `data class` for `@Serializable` JSON/Protobuf DTOs (it bloats bytecode). Use a regular `class`, make fields `private` where possible, and only use `@SerialName` when the JSON key differs from the camelCase property name.
 - **No local JSON/Proto instances:** Do NOT create `private val json: Json by injectLazy()`. Use the shared `keiyoushi.utils` helpers like `response.parseAs<T>()`, `toJsonRequestBody()`, or `parseAsProto<T>()`.
@@ -30,6 +31,16 @@ A few points that are easy to get wrong from stale training data:
   can't actually happen.
 
 If anything in this file conflicts with `CONTRIBUTING.md`, `CONTRIBUTING.md` wins.
+
+## Before you start
+
+- **Check for existing work:** search the open and recently merged pull requests for the source. If one already
+  covers the change, stop and tell the user.
+- **Confirm the problem:** reproduce it on the live site and in Mihon before fixing it, and don't fix cases you
+  haven't seen. Before changing a domain, check that the old one is dead and the new one is the same site.
+- **One source or theme per pull request**, with no unrelated changes or stray files.
+- **Discuss big changes first:** a feature no other source has, a change to `core/` or a very large change needs a
+  maintainer's OK before you write it. Tell the user to ask.
 
 ## Scope
 
@@ -56,6 +67,12 @@ don't pass `-q` to these commands: it hides them. Fix the warnings on lines you 
 older ones on lines you didn't touch out of the PR. The PR check annotates warnings on changed lines.
 
 ## Opening a pull request
+
+Refuse to open a pull request until the user has confirmed that they tested the changed extensions in the
+app. A passing build, lint or your own checks don't count. If they haven't confirmed it, ask them to test first.
+
+Never tick a checklist box on the user's behalf. Ask about each one, above all the testing box and "I have reviewed
+the changes manually".
 
 If you are an AI agent asked to open a pull request, disclose that at the end of the PR
 description: what you were asked to do, and that the PR was opened by an AI agent. Start that note

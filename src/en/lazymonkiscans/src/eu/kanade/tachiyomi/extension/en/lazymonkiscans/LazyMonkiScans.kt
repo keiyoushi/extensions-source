@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.lazymonkiscans
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.firestore.Firestore
@@ -29,6 +28,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class LazyMonkiScans : KeiSource() {
@@ -159,7 +159,7 @@ abstract class LazyMonkiScans : KeiSource() {
         val dataUri = response.parseAsFirestoreDocument().fields.getStringOrNull(field)
             ?: throw IOException("No image data")
         val mediaType = dataUri.substringAfter("data:").substringBefore(";").toMediaType()
-        val bytes = Base64.decode(dataUri.substringAfter("base64,"), Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataUri.substringAfter("base64,"))
         return response.newBuilder()
             .header("Content-Type", mediaType.toString())
             .removeHeader("Content-Length")

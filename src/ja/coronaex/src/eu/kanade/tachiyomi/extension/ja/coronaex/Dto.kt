@@ -47,11 +47,8 @@ class TitleDetails(
             if (!copyright.isNullOrBlank()) {
                 append("\n\n$copyright")
             }
-
-            if (!altTitle.isNullOrBlank()) {
-                append("\n\nAlternative Title: ", altTitle)
-            }
         }
+        altTitles = listOfNotNull(altTitle)
 
         genres = this@TitleDetails.genres?.map { it.name }.orEmpty()
         thumbnailUrl = coverImageUrl
@@ -88,13 +85,9 @@ class ChapterResources(
 
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = id
-        name = if (isLocked) {
-            "\uD83D\uDCB3 $title"
-        } else {
-            title
-        }
-
-        chapterNumber = episodeOrder.toFloat()
+        name = title
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
+        number = episodeOrder.toDouble()
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

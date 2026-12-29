@@ -1,15 +1,19 @@
 package eu.kanade.tachiyomi.extension.en.hiveworks
 
-import android.net.Uri
 import eu.kanade.tachiyomi.source.model.Filter
+import okhttp3.HttpUrl
 
-internal class OriginalsFilter : Filter.CheckBox("Original Comics")
-internal class KidsFilter : Filter.CheckBox("Kids Comics")
-internal class CompletedFilter : Filter.CheckBox("Completed Comics")
-internal class HiatusFilter : Filter.CheckBox("On Hiatus Comics")
+internal abstract class ExtraListFilter(name: String, val path: String) : Filter.CheckBox(name)
+
+internal class OriginalsFilter : ExtraListFilter("Original Comics", "originals")
+internal class KidsFilter : ExtraListFilter("Kids Comics", "kids")
+internal class CompletedFilter : ExtraListFilter("Completed Comics", "completed")
+internal class HiatusFilter : ExtraListFilter("On Hiatus Comics", "hiatus")
 
 internal interface UriFilter {
-    fun addToUri(uri: Uri.Builder)
+    val isActive: Boolean
+
+    fun addToUri(uri: HttpUrl.Builder)
 }
 
 internal open class UriSelectFilter(
@@ -20,11 +24,10 @@ internal open class UriSelectFilter(
     defaultValue: Int = 0,
 ) : Filter.Select<String>(displayName, vals.map { it.second }.toTypedArray(), defaultValue),
     UriFilter {
-    override fun addToUri(uri: Uri.Builder) {
-        if (state != 0 || !firstIsUnspecified) {
-            uri.appendPath(uriParam)
-                .appendPath(vals[state].first)
-        }
+    override val isActive: Boolean get() = state != 0 || !firstIsUnspecified
+
+    override fun addToUri(uri: HttpUrl.Builder) {
+        uri.addPathSegment(uriParam).addPathSegments(vals[state].first)
     }
 }
 

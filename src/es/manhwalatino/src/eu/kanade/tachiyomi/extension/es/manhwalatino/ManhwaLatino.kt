@@ -42,6 +42,9 @@ abstract class ManhwaLatino : MadaraNoAjax() {
         rateLimit(1, 2.seconds)
     }
 
+    // Every search page redirects to the first one
+    override val supportsSearchPaging = false
+
     override val chapterUrlSelector = "div.mini-letters > a"
 
     override val mangaDetailsSelectorStatus = "div.post-content_item:contains(Estado del comic) > div.summary-content"

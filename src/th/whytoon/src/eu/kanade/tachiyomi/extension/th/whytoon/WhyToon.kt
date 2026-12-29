@@ -12,6 +12,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -75,11 +76,11 @@ abstract class WhyToon : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         val rating = infoValue("คะแนน")?.let { RATING_REGEX.matchEntire(it) }?.groupValues?.takeIf { it[2] != "0" }
+        this.rating = SManga.Rating.of(rating?.get(1)?.toDouble(), max = 5, votes = rating?.get(2)?.toInt())
         description = MarkdownDescription.Builder()
-            .rating(rating?.get(1)?.toDouble(), max = 5, votes = rating?.get(2)?.toInt())
-            .field("เรตอายุ", infoValue("เรตอายุ:"))
             .description(selectFirst("h2:containsOwn(เรื่องย่อ) + div"))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("เรตอายุ", infoValue("เรตอายุ:")))
     }
 
     private fun Document.infoValue(label: String) = selectFirst("span:matchesOwn(^$label$)")?.nextElementSibling()?.text()
@@ -112,7 +113,7 @@ abstract class WhyToon : KeiSource() {
         .takeIf { host.removePrefix("www.") == baseUrl.toHttpUrl().host }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.name.startsWith("🔒")) return emptyList()
+        if (chapter.memo["locked"]?.booleanOrNull == true) return emptyList()
         val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
             .extractNextJs<ReaderDto> { it is JsonObject && "data" in it && "slug" in it && "no" in it }!!
         return reader.data.images.mapIndexed { i, path -> Page(i, imageUrl = "$CDN_URL/$path") }

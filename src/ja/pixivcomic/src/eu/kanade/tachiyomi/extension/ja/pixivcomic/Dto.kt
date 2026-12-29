@@ -93,8 +93,8 @@ class OfficialWork(
         title = name,
         description = MarkdownDescription.Builder()
             .description(description?.let { Jsoup.parseBodyFragment(it).body() })
-            .field("掲載誌", magazine?.name)
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("掲載誌", magazine?.name)),
         author = author,
         genres = categories?.map { it.name }.orEmpty() + tags?.map { it.name }.orEmpty(),
         thumbnailUrl = image?.mainBig,
@@ -143,12 +143,12 @@ class Episode(
         get() = state != "readable"
 
     fun toSChapter(): SChapter {
-        val lock = if (isLocked) "🔒 " else ""
         val title = if (subTitle.isNullOrEmpty()) "" else ": $subTitle"
         return SChapter(
             url = id.toString(),
-            name = lock + numberingTitle + title,
+            name = numberingTitle + title,
             dateUpload = readStartAt ?: 0L,
+            contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
         )
     }
 }
@@ -175,14 +175,12 @@ class Variant(
     val isLocked: Boolean
         get() = purchasedAt == null && price?.value != 0
 
-    fun toSChapter(): SChapter {
-        val lock = if (isLocked) "🔒 " else ""
-        return SChapter(
-            url = sku,
-            name = lock + name,
-            dateUpload = permitStartOn ?: 0L,
-        )
-    }
+    fun toSChapter(): SChapter = SChapter(
+        url = sku,
+        name = name,
+        dateUpload = permitStartOn ?: 0L,
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+    )
 }
 
 @Serializable

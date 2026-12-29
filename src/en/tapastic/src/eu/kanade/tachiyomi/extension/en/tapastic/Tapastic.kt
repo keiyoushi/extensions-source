@@ -27,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import okio.IOException
 import kotlin.text.RegexOption.IGNORE_CASE
+import kotlin.time.Clock
 
 @Source
 abstract class Tapastic :
@@ -187,7 +188,7 @@ abstract class Tapastic :
             val url = "$baseUrl${manga.url}/episodes".toHttpUrl().newBuilder()
                 .addQueryParameter("page", (page++).toString())
                 .addQueryParameter("sort", "NEWEST")
-                .addQueryParameter("since", System.currentTimeMillis().toString())
+                .addQueryParameter("since", Clock.System.now().toEpochMilliseconds().toString())
                 .addQueryParameter("large", "true")
                 .addQueryParameter("last_access", "0")
                 .addQueryParameter("", "") // make the same request as the browser

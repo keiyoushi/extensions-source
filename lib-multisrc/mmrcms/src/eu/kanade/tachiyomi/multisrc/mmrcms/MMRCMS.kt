@@ -233,7 +233,7 @@ abstract class MMRCMS : KeiSource() {
                 in detailStatus -> status = when (element.nextElementSibling()?.text()?.lowercase()) {
                     in detailStatusComplete -> SManga.Status.COMPLETED
                     in detailStatusOngoing -> SManga.Status.ONGOING
-                    in detailStatusDropped -> SManga.Status.CANCELLED
+                    in detailStatusDropped -> SManga.Status.DROPPED
                     else -> SManga.Status.UNKNOWN
                 }
             }

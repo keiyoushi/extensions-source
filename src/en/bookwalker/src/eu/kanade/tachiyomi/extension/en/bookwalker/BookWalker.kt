@@ -124,7 +124,7 @@ abstract class BookWalker :
     private suspend fun fetchChapters(manga: SManga): List<SChapter> = coroutineScope {
         val volumes = async { fetchChildren(manga, CHILDREN_VOLUMES) }
         val chapters = async { fetchChildren(manga, CHILDREN_CHAPTERS) }
-        volumes.await().toSChapters() + chapters.await().toSChapters()
+        volumes.await().toSChapters(isVolume = true) + chapters.await().toSChapters(isVolume = false)
     }
 
     private suspend fun fetchChildren(manga: SManga, type: Int): List<ChildDto> = client.post(
@@ -133,7 +133,7 @@ abstract class BookWalker :
         ChildrenRequestDto(manga.seriesId, type).toProtoBody(),
     ).parseAsProto<ChildrenResponseDto>().items
 
-    private fun List<ChildDto>.toSChapters(): List<SChapter> {
+    private fun List<ChildDto>.toSChapters(isVolume: Boolean): List<SChapter> {
         val shown = preferences.getString(PREF_SHOWN_CHAPTERS, SHOW_OBTAINABLE)!!
         return mapNotNull { child ->
             val suffix = when {
@@ -147,7 +147,8 @@ abstract class BookWalker :
             SChapter.create().apply {
                 url = "/read/${child.readId.removePrefix("PRD_")}/${child.slug}"
                 name = child.title + suffix
-                child.number.number.toFloatOrNull()?.let { chapterNumber = it }
+                child.number.number.toDoubleOrNull()?.let { number = it }
+                if (isVolume) volume = child.number.number.toIntOrNull()
                 dateUpload = child.release.date.seconds * 1000
             }
         }.asReversed()

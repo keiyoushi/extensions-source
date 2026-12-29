@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaCloud"
-    versionCode = 2
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {

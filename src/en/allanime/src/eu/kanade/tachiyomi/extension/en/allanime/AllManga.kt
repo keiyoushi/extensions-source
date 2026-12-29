@@ -80,7 +80,7 @@ abstract class AllManga :
             query = SEARCH_QUERY,
             variables = SearchVariables(
                 search = SearchPayload(
-                    query = query.ifEmpty { null },
+                    query = query.replace(unsearchableRegex, " ").trim().ifEmpty { null },
                     sortBy = filters.firstInstanceOrNull<SortFilter>()?.getValue(),
                     genres = filters.firstInstanceOrNull<GenreFilter>()?.included,
                     excludeGenres = filters.firstInstanceOrNull<GenreFilter>()?.excluded,
@@ -282,6 +282,10 @@ private const val LIMIT = 20
 private const val MAX_RETRIES = 5
 private const val TURNSTILE_KEY = "0x4AAAAAADXpHZ1lTeqKwhch"
 private val retryAfterRegex = Regex("""again in (\d+)\s*second""")
+
+// Parts of a title the site's search often fails on
+private val unsearchableRegex = Regex("""(?:['’]s\b|['’"&\s])+""")
+
 const val IMAGE_PROXY = "https://wp.youtube-anime.com"
 
 private const val SHOW_ADULT_PREF = "pref_adult"

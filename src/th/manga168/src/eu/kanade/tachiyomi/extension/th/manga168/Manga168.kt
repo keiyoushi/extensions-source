@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.th.manga168
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -29,6 +28,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 @Source
@@ -127,7 +127,8 @@ abstract class Manga168 : KeiSource() {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS
-                "dropped", "cancelled" -> SManga.Status.CANCELLED
+                "cancelled" -> SManga.Status.CANCELLED
+                "dropped" -> SManga.Status.DROPPED
                 else -> SManga.Status.UNKNOWN
             }
         }
@@ -145,7 +146,7 @@ abstract class Manga168 : KeiSource() {
                     put("number", JsonPrimitive(chapterNo))
                 }
             }
-        }.sortedByDescending { it.chapterNumber }
+        }.sortedByDescending { it.number }
 
         return SMangaUpdate(updatedManga, chapterList)
     }
@@ -166,8 +167,8 @@ abstract class Manga168 : KeiSource() {
     }
 
     private fun String.decodeImages(key: String): List<String> {
-        val keyBytes = key.toByteArray()
-        val bytes = Base64.decode(this, Base64.DEFAULT)
+        val keyBytes = key.encodeToByteArray()
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
         for (i in bytes.indices) {
             bytes[i] = (bytes[i].toInt() xor keyBytes[i % keyBytes.size].toInt()).toByte()
         }

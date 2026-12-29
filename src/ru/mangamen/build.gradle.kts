@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaMen"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {

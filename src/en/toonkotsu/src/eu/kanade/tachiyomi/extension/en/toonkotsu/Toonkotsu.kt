@@ -178,31 +178,43 @@ abstract class Toonkotsu :
         if (page.select("script").none { "self.__next_f" in it.data() }) throw Exception("The site didn't return this title, try again")
         val synopsis = page.extractNextJs<DescriptionDto> { it is JsonObject && it.keys == setOf("text") }
         val tags = page.extractNextJs<TagListDto> { it is JsonObject && ((it["tags"] as? JsonArray)?.firstOrNull() as? JsonObject)?.containsKey("spoiler") == true }
-        val trackers = page.extractNextJs<JsonObject> { it is JsonObject && it["data-links"]?.stringOrNull == "trackers" }
+        val links = page.extractNextJs<JsonObject> { it is JsonObject && it["data-links"]?.stringOrNull == "trackers" }
         val ldJson = page.selectFirst("script[type=application/ld+json]")?.data()?.parseAs<LdJsonDto>()
         val showSpoilers = preferences.getBoolean(PREF_SPOILER_TAGS, false)
         return card.toSManga(imageUrl, englishCovers).apply {
             genres = (card.genres() + tags?.tags.orEmpty().filter { showSpoilers || !it.spoiler }.map { it.name })
                 .distinctBy { it.lowercase() }
-            description = MarkdownDescription.Builder().apply {
-                rating(card.rating)
-                info(card.year?.toString())
-                markdown(synopsis?.text)
-                links(trackers?.findLinks().orEmpty())
-                altTitles(listOfNotNull(card.altTitle, card.native) + ldJson?.alternateName.orEmpty())
-            }.build()
+            description = MarkdownDescription.Builder().markdown(synopsis?.text).build()
+            rating = SManga.Rating.of(card.rating, max = 10)
+            extraInfo = listOf(SManga.ExtraInfo("Year", card.year?.toString()))
+            externalLinks = links?.findLinks().orEmpty()
+            trackers = externalLinks.toTrackers()
+            altTitles = listOfNotNull(card.altTitle, card.native) + ldJson?.alternateName.orEmpty()
         }
     }
 
     // Tracker buttons: the site's label on a wrapper whose child is the link element ["$", "a", key, props]
-    private fun JsonElement.findLinks(): List<Pair<String, String?>> = when (this) {
+    private fun JsonElement.findLinks(): List<SManga.ExternalLink> = when (this) {
         is JsonObject -> {
             val href = ((this["children"] as? JsonArray)?.getOrNull(3) as? JsonObject)?.get("href")?.stringOrNull
             val label = this["label"]?.stringOrNull
-            if (label != null && href != null) listOf(label to href) else values.flatMap { it.findLinks() }
+            if (label != null && href != null) listOf(SManga.ExternalLink(label, href)) else values.flatMap { it.findLinks() }
         }
         is JsonArray -> flatMap { it.findLinks() }
         else -> emptyList()
+    }
+
+    // The links end in the tracker's id, apart from Kitsu's, which end in a slug
+    private fun List<SManga.ExternalLink>.toTrackers(): SManga.Trackers {
+        val ids = associate { it.label to it.url?.toHttpUrl()?.pathSegments?.last() }
+        return SManga.Trackers(
+            aniList = ids["AniList"],
+            mangaBaka = ids["MangaBaka"],
+            // Base 36 in links, decimal in the API
+            mangaUpdates = ids["MangaUpdates"]?.toLongOrNull(36)?.toString(),
+            myAnimeList = ids["MyAnimeList"],
+            animePlanet = ids["Anime-Planet"],
+        )
     }
 
     private suspend fun fetchChapters(id: String): ChaptersDto = client.get("$baseUrl/api/chapters/$id", Fetch.XHR.from("/manga/$id")).parseAs()

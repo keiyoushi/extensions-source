@@ -29,6 +29,8 @@ abstract class Zing : ZingBase() {
     // Synopsis on the series page
     protected open val descriptionSelector = ".z-single-mg .content-text p"
 
+    protected open val chapterListSelector = ".chapter-box h4 a"
+
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select(".hero-banners .swiper-slide").map(::mangaFromCard), false)
@@ -82,18 +84,17 @@ abstract class Zing : ZingBase() {
     override fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst(".z-single-mg h1.name")!!.text().removeTitleSuffix()
         thumbnailUrl = document.selectFirst(".z-single-mg .main-thumb img")?.absUrl("src")
-        genres = document.select(".z-single-mg .genres:not(.grid-related .genres) a").map { it.text() }
-        val altTitles = document.selectFirst(".z-single-mg p:containsOwn(Other Names:)")?.ownText()
+        genres = document.select(".z-single-mg .genres:not(.grid-related .genres) a").map { it.text() }.filter { it != "Uncategorized" }
+        altTitles = document.selectFirst(".z-single-mg p:containsOwn(Other Names:)")?.ownText()
             ?.substringAfter(':')
             ?.split(';')
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(descriptionSelector))
-            .altTitles(altTitles)
             .build()
     }
 
-    override fun parseChapters(document: Document) = document.select(".chapter-box h4 a").map { link ->
+    override fun parseChapters(document: Document) = document.select(chapterListSelector).map { link ->
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = chapterName(link).removeTitleSuffix()

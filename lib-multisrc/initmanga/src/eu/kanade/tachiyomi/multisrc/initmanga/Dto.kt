@@ -68,7 +68,7 @@ class ChapterListDto(
 @Serializable
 class ChapterDto(
     val title: String?,
-    val number: Float,
+    val number: Double,
     val slug: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("lock_type") val lockType: String,

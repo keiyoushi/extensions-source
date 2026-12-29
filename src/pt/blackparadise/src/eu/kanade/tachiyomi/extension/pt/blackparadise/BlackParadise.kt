@@ -11,7 +11,7 @@ abstract class BlackParadise : Madara() {
     override val chapterDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
     override val altNameSelector = ".post-content_item:contains(Nome) .summary-content"
     override val hiatusStatus = super.hiatusStatus + "hiato"
-    override val cancelledStatus = super.cancelledStatus + "dropado"
+    override val droppedStatus = super.droppedStatus + "dropado"
 
     override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.withoutWordPressSize()
 }

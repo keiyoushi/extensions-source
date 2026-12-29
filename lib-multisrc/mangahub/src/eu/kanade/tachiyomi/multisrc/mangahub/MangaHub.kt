@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.mangahub
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
@@ -43,6 +42,7 @@ import java.security.GeneralSecurityException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -243,31 +243,17 @@ abstract class MangaHub : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
 
-        description = buildString {
-            this@toSManga.description?.let(::append)
-
-            val altTitles = alternativeTitle
-                ?.split(";")
-                ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
-                .orEmpty()
-
-            if (altTitles.isNotEmpty()) {
-                if (isNotBlank()) append("\n\n")
-                append("Alternative Names:\n")
-                append(altTitles.joinToString("\n") { "- $it" })
-            }
-        }
+        description = this@toSManga.description
+        altTitles = alternativeTitle?.split(";").orEmpty()
     }
 
     private fun ApiMangaData.toChapterList(): List<SChapter> = chapters!!.map {
-        SChapter.create().apply {
-            val numberString = it.number.toString().removeSuffix(".0")
-
-            name = generateChapterName(it.title.trim().replace(spaceRegex, " "), numberString)
-            url = "/$slug/chapter-${it.number}"
-            chapterNumber = it.number
-            dateUpload = Instant.tryParse(it.date)
-        }
+        SChapter(
+            url = "/$slug/chapter-${it.number}",
+            name = generateChapterName(it.title.trim().replace(spaceRegex, " "), it.number.toString().removeSuffix(".0")),
+            number = it.number,
+            dateUpload = Instant.tryParse(it.date),
+        )
     }.asReversed()
 
     private fun generateChapterName(title: String, number: String): String = when {
@@ -309,7 +295,7 @@ abstract class MangaHub : KeiSource() {
         val recentlyCookie = Cookie.Builder()
             .domain(baseHttpUrl.host)
             .name("recently")
-            .value(URLEncoder.encode(recently, "utf-8"))
+            .value(URLEncoder.encode(recently, Charsets.UTF_8.name()))
             .expiresAt((now + 60.days).toEpochMilliseconds())
             .build()
 
@@ -354,10 +340,10 @@ abstract class MangaHub : KeiSource() {
         val keyData = cryptoParams.keys?.get(keyId)
             ?: cryptoParams.key?.takeIf { cryptoParams.keyId == null || cryptoParams.keyId == keyId }
             ?: throw GeneralSecurityException("Key not found for keyId: $keyId")
-        val keyBytes = Base64.decode(keyData, Base64.URL_SAFE)
-        val ivBytes = Base64.decode(iv, Base64.URL_SAFE)
-        val authTagBytes = Base64.decode(authTag, Base64.URL_SAFE)
-        val cipherBytes = Base64.decode(ciphertext, Base64.URL_SAFE)
+        val keyBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(keyData)
+        val ivBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(iv)
+        val authTagBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(authTag)
+        val cipherBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(ciphertext)
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, ivBytes))

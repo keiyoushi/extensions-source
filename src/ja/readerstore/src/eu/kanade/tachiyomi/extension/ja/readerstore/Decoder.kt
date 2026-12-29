@@ -18,13 +18,13 @@ class Decoder {
         var f = key[1]
         var v = key[2]
         var q = key[3]
-        val x = (q ushr 24) xor (q shl 8)
+        val x = q.rotateLeft(8)
         var z = t0[x and 255] xor t1[(x ushr 8) and 255] xor t2[(x ushr 16) and 255] xor
             t3[(x ushr 24) and 255] xor o xor 16777216
         var c = z xor f
         var fAcc = c xor v
         var g = fAcc xor q
-        val h = (g ushr 24) xor (g shl 8)
+        val h = g.rotateLeft(8)
         var i = t0[h and 255] xor t1[(h ushr 8) and 255] xor t2[(h ushr 16) and 255] xor
             t3[(h ushr 24) and 255] xor z xor 33554432
         var j = i xor c

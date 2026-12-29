@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Maid - Manga"
-    versionCode = 10
+    versionCode = 11
     contentWarning = ContentWarning.MIXED
     theme = "zmanga"
 

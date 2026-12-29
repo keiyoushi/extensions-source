@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.echomanga
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -21,6 +20,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.minutes
 
 @Source
@@ -322,7 +322,7 @@ abstract class EchoManga : KeiSource() {
 
         val mimeType = metadata.substringBefore(';').removePrefix("data:")
 
-        val bytes = Base64.decode(base64, Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64)
 
         return Response.Builder()
             .request(request)

@@ -16,6 +16,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
@@ -113,12 +114,7 @@ abstract class BlackArmy :
                 "Hiatus" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             },
-            originalLanguage = when (type) {
-                "Manga" -> "ja"
-                "Manhwa" -> "ko"
-                "Manhua" -> "zh"
-                else -> null
-            },
+            originalLanguage = comicTypeLanguage(type),
             rating = document.selectFirst("#global-rating")?.text()?.let(::parseRating),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#synopsis-content"))

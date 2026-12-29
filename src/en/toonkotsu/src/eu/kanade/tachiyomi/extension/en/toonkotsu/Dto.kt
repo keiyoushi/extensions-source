@@ -39,7 +39,13 @@ class MangaDto(
     val rating: Double?,
     private val authors: List<String> = emptyList(),
     private val artists: List<String> = emptyList(),
+    private val originalLanguage: String?,
     private val demographic: String?,
+    private val follows: Long?,
+    // Only sent when true
+    private val suggestive: Boolean = false,
+    private val adult: Boolean = false,
+    @SerialName("porn") private val pornographic: Boolean = false,
     private val tagNames: List<String> = emptyList(),
     private val editions: EditionsDto?,
 ) {
@@ -59,6 +65,14 @@ class MangaDto(
         author = authors.joinToString().ifEmpty { null },
         artist = artists.joinToString().ifEmpty { null },
         genres = genres(),
+        originalLanguage = originalLanguage?.ifEmpty { null },
+        contentRating = when {
+            pornographic -> SManga.ContentRating.Adults
+            adult -> SManga.ContentRating.Mature
+            suggestive -> SManga.ContentRating.Teen
+            else -> SManga.ContentRating.Everyone
+        },
+        stats = SManga.Stats(followers = follows),
         status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -125,7 +139,8 @@ class ChapterDto(
     fun toSChapter() = SChapter(
         url = id,
         name = name,
-        chapterNumber = number?.toFloatOrNull() ?: -1f,
+        volume = volume?.content?.toIntOrNull(),
+        number = number?.toDoubleOrNull() ?: Double.NaN,
         scanlators = groups,
         // A timestamp, or a plain date on some uploads
         dateUpload = if (date?.length == 10) DATE_FORMAT.tryParseDate(date) else Instant.tryParse(date),

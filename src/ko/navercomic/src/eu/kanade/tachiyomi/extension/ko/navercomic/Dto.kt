@@ -47,7 +47,7 @@ class MangaChapter(
     fun toSChapter(mType: String, titleId: Int, parseDate: (String) -> Long) = SChapter(
         url = "/$mType/detail?titleId=$titleId&no=$number",
         name = subtitle,
-        chapterNumber = number.toFloat(),
+        number = number.toDouble(),
         dateUpload = parseDate(serviceDateDescription),
         hasMusic = bgm,
     )

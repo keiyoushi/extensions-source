@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.unext
 
-import android.util.Base64
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.parseAs
 import keiyoushi.zip.dataRange
@@ -17,6 +16,7 @@ import okio.ByteString.Companion.decodeHex
 import okio.ByteString.Companion.encodeUtf8
 import okio.buffer
 import okio.cipherSource
+import kotlin.io.encoding.Base64
 
 class ImageInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -35,8 +35,8 @@ class ImageInterceptor : Interceptor {
         val response = chain.proceed(newRequest)
         if (!response.isSuccessful) return response
 
-        val key = Base64.decode(data.key, Base64.DEFAULT)
-        val iv = Base64.decode(data.iv, Base64.DEFAULT)
+        val key = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.key)
+        val iv = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.iv)
         val cipher = aesCbc(key, iv, padding = false)
 
         val ciphertext = readEntry(response.body.source(), data.compressedSize, data.method)

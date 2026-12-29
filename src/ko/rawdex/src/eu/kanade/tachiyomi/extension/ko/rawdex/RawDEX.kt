@@ -14,6 +14,7 @@ import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.time.Clock
 
 // The site used to run a Madara theme but moved to custom markup (rdx-* classes),
 // so this source cannot live on the madaralegacy theme anymore.
@@ -86,23 +87,11 @@ abstract class RawDEX : KeiSource() {
         genres = document.select(".rdx-manga-tags a")
             .map { it.text() }
 
-        val altNames = document.selectFirst(".rdx-manga-alternative")?.text()
+        altTitles = document.selectFirst(".rdx-manga-alternative")?.text()
             ?.split('/', ';')
-            ?.map(String::trim)
-            ?.filter(String::isNotEmpty)
             .orEmpty()
 
-        description = buildString {
-            document.selectFirst(".rdx-manga-summary")?.text()
-                ?.takeIf { it.isNotEmpty() }
-                ?.let(::append)
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append(ALT_NAME_PREFIX)
-                append("\n")
-                altNames.joinTo(this, "\n") { "- $it" }
-            }
-        }.takeIf(String::isNotEmpty)
+        description = document.selectFirst(".rdx-manga-summary")?.text()
     }
 
     // Chapters render newest first, matching the descending order the app expects.
@@ -117,11 +106,11 @@ abstract class RawDEX : KeiSource() {
             dateUpload = element.selectFirst(".rdx-chapter-row__date")?.text()
                 ?.let(::parseRelativeDate)
                 ?: 0L
-            chapterNumber = CHAPTER_NUMBER_REGEX.find(name)
+            number = CHAPTER_NUMBER_REGEX.find(name)
                 ?.groupValues
                 ?.get(1)
-                ?.toFloatOrNull()
-                ?: -1f
+                ?.toDoubleOrNull()
+                ?: Double.NaN
         }
     }
 
@@ -145,11 +134,9 @@ abstract class RawDEX : KeiSource() {
             "year" -> 31_536_000_000L
             else -> return 0L
         }
-        return System.currentTimeMillis() - amount * unitMillis
+        return Clock.System.now().toEpochMilliseconds() - amount * unitMillis
     }
 }
-
-private const val ALT_NAME_PREFIX = "Alternative Names:"
 
 private val CHAPTER_NUMBER_REGEX = Regex("""(\d+(?:\.\d+)?)""")
 private val RELATIVE_DATE_REGEX = Regex("""(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago""")

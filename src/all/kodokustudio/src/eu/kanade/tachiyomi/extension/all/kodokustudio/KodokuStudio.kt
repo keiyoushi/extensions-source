@@ -62,7 +62,7 @@ abstract class KodokuStudio :
                         .parseAs<List<ChapterEntryDto>>()
                         .filter { it.languageCode == lang && (showLocked || it.available) }
                         .map { it.toSChapter() }
-                        .sortedByDescending { it.chapterNumber }
+                        .sortedByDescending { it.number?.takeIf(Double::isFinite) ?: Double.NEGATIVE_INFINITY }
                 } else {
                     chapters
                 }

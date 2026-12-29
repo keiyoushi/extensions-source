@@ -20,8 +20,10 @@ import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -490,8 +492,16 @@ abstract class GalleryAdults :
             thumbnailUrl = getCover()
             genres = getInfoList("Tags")
             author = getInfo("Artists").ifEmpty { getInfo("Groups") }
-            description = getDescription(document)
+            extraInfo = getExtraInfo(document)
+            altTitles = getAltTitles()
+            language = galleryLanguage()
         }
+    }
+
+    /** The gallery's language as a BCP 47 tag, in a source with `lang = "all"`. */
+    private fun Element.galleryLanguage(): String? {
+        if (lang != "all") return null
+        return getInfoList("Languages").mapNotNull { languageTag(it) }.toMangaLanguage()
     }
 
     protected open fun Element.getCover() = selectFirst(".cover img")?.imgAttr()
@@ -517,26 +527,14 @@ abstract class GalleryAdults :
         .filter(String::isNotBlank)
         .sorted()
 
-    protected open fun Element.getDescription(document: Document? = null): String = (
-        listOf("Parodies", "Characters", "Groups", "Languages", "Categories", "Category")
-            .mapNotNull { tag ->
-                getInfo(tag)
-                    .takeIf { it.isNotBlank() }
-                    ?.let { "**$tag**: $it" }
-            } +
-            listOfNotNull(
-                getInfoPages(document)
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { "**Pages**: $it" },
-                getInfoAlternativeTitle()
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { "**Alternative title**: $it" },
-                getInfoFullTitle()
-                    ?.takeIf { preferences.shortTitle && it.isNotBlank() }
-                    ?.let { "**Full title**: $it" },
-            )
-        )
-        .joinToString("\n\n")
+    protected open fun Element.getExtraInfo(document: Document? = null): List<SManga.ExtraInfo> = listOf("Parodies", "Characters", "Groups", "Languages", "Categories", "Category")
+        .map { tag -> SManga.ExtraInfo(tag, getInfo(tag)) } +
+        SManga.ExtraInfo("Pages", getInfoPages(document))
+
+    protected open fun Element.getAltTitles(): List<String> = listOfNotNull(
+        getInfoAlternativeTitle(),
+        getInfoFullTitle()?.takeIf { preferences.shortTitle },
+    )
 
     protected open fun Element.getInfoPages(document: Document? = null) = document?.totalPages()
 

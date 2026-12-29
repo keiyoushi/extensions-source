@@ -37,10 +37,10 @@ class SeriesDto(
             .filter { it.isNotEmpty() }
             .distinct()
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDto.rating)
             .description(quote)
             .description(this@SeriesDto.description)
             .build()
+        rating = SManga.Rating.of(this@SeriesDto.rating, max = 10)
         status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 
@@ -48,7 +48,8 @@ class SeriesDto(
     fun toChapters(label: String) = ((publishedLimit ?: totalChapters) downTo (if (hasChapterZero) 0 else 1)).map { chapterNo ->
         SChapter.create().apply {
             url = "/chapter?manhwa=$id&cap=$chapterNo"
-            name = if (isVip(chapterNo)) "🔒 $label $chapterNo" else "$label $chapterNo"
+            name = "$label $chapterNo"
+            contentAccess = if (isVip(chapterNo)) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
             number = chapterNo.toDouble()
             // What reading needs, so that it doesn't load the catalogue again
             memo = buildJsonObject {

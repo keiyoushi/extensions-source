@@ -27,7 +27,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okio.Buffer
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -78,9 +78,9 @@ abstract class HV2TComics : KeiSource() {
 
         val bytes = response.body.use { it.bytes() }
         val webp = runCatching {
-            ByteArrayOutputStream().also {
-                ImageDecoder.decode(bytes).compress(Bitmap.CompressFormat.WEBP, 90, it)
-            }.toByteArray()
+            val output = Buffer()
+            ImageDecoder.decode(bytes).compress(Bitmap.CompressFormat.WEBP, 90, output.outputStream())
+            output.readByteArray()
         }.getOrNull()
 
         val body = webp?.toResponseBody("image/webp".toMediaType())

@@ -400,14 +400,10 @@ abstract class Dynasty :
                         Jsoup.parseBodyFragment(decodeUnicode(html)).body().apply { select("a").remove() }
                     },
                 )
-                .field("Type", data.type)
-                .apply {
-                    for ((type, values) in others.groupBy { it.first }) {
-                        field(type, values.map { it.second })
-                    }
-                }
-                .altTitles(data.aliases, "Aliases")
                 .build()
+            extraInfo = others.groupBy { it.first }.map { (type, values) -> SManga.ExtraInfo(type, values.map { it.second }) } +
+                SManga.ExtraInfo("Type", data.type)
+            altTitles = data.aliases
             genres = tags.toList()
             status = when {
                 publishingStatus.contains("Ongoing") -> SManga.Status.ONGOING
@@ -418,7 +414,10 @@ abstract class Dynasty :
 
                 publishingStatus.contains("Licensed") -> SManga.Status.LICENSED
 
-                listOf("Dropped", "Cancelled", "Not Updated", "Abandoned", "Removed")
+                listOf("Dropped", "Abandoned")
+                    .any { publishingStatus.contains(it) } -> SManga.Status.DROPPED
+
+                listOf("Cancelled", "Not Updated", "Removed")
                     .any { publishingStatus.contains(it) } -> SManga.Status.CANCELLED
 
                 else -> SManga.Status.UNKNOWN
@@ -467,15 +466,9 @@ abstract class Dynasty :
             title = data.title
             author = authors.joinToString { it.first }
             artist = author
-            description = MarkdownDescription.Builder()
-                .field("Type", CHAPTER_TYPE)
-                .apply {
-                    for ((type, values) in others.groupBy { it.first }) {
-                        field(type, values.map { it.second })
-                    }
-                }
-                .field("Released", data.releasedOn)
-                .build()
+            extraInfo = others.groupBy { it.first }.map { (type, values) -> SManga.ExtraInfo(type, values.map { it.second }) } +
+                SManga.ExtraInfo("Released", data.releasedOn) +
+                SManga.ExtraInfo("Type", CHAPTER_TYPE)
             genres = tags.toList()
             thumbnailUrl = buildCoverUrl(data.pages.first().url)
             status = SManga.Status.COMPLETED

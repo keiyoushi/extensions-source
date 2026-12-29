@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Little Tyrant"
-    versionCode = 14
+    versionCode = 15
     contentWarning = ContentWarning.MIXED
     theme = "madara"
 

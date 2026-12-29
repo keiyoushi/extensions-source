@@ -164,7 +164,8 @@ abstract class SolarisScans :
             "en cours" in value -> SManga.Status.ONGOING
             "termin" in value || "achev" in value -> SManga.Status.COMPLETED
             "pause" in value -> SManga.Status.ON_HIATUS
-            "abandon" in value || "annul" in value -> SManga.Status.CANCELLED
+            "abandon" in value -> SManga.Status.DROPPED
+            "annul" in value -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -195,21 +196,17 @@ abstract class SolarisScans :
         return document.select("article.sw-chapter").mapNotNull { element ->
             val link = element.selectFirst(".sw-chapter__link") ?: return@mapNotNull null
             val href = link.absUrl("href").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val number = element.selectFirst(".sw-chapter__number")?.textOrNull()
+            val numberString = element.selectFirst(".sw-chapter__number")?.textOrNull()
                 ?.removePrefix("Ch.")?.trim()
             val baseName = element.selectFirst(".sw-chapter__content h3")?.textOrNull()
                 ?: return@mapNotNull null
             val isPremium = element.hasClass("is-premium")
             val chapter = SChapter(
                 url = getUrlWithoutDomain(href),
-                name = buildString {
-                    if (isPremium) {
-                        append("🔒 ")
-                    }
-                    append(baseName)
-                },
+                name = baseName,
+                contentAccess = if (isPremium) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
             ).apply {
-                number?.toFloatOrNull()?.let { chapterNumber = it }
+                numberString?.toDoubleOrNull()?.let { number = it }
             }
             chapter to isPremium
         }

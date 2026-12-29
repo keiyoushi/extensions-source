@@ -48,7 +48,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.apache.commons.text.StringSubstitutor
-import java.util.Locale
 
 @Source
 class Komga(
@@ -247,7 +246,7 @@ class Komga(
             val book = response.parseAs<BookDto>()
             return listOf(
                 SChapter.create().apply {
-                    chapterNumber = 1F
+                    number = 1.0
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList = true, manga.title)
                     scanlators = book.metadata.authors
@@ -271,7 +270,7 @@ class Komga(
             }
             .mapIndexed { index, book ->
                 SChapter.create().apply {
-                    chapterNumber = if (!isFromReadList) book.metadata.numberSort else index + 1F
+                    number = if (!isFromReadList) book.metadata.numberSort else index + 1.0
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList, manga.title)
                     scanlators = book.metadata.authors
@@ -287,7 +286,7 @@ class Komga(
                     )
                 }
             }
-            .sortedByDescending { it.chapterNumber }
+            .sortedByDescending { it.number!! }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -325,7 +324,7 @@ class Komga(
             fun addOptions(name: String, options: List<MultiSelectOption>?, appliesToBooks: Boolean = true, toCondition: (String) -> ConditionDto) {
                 if (!options.isNullOrEmpty()) add(MultiSelectFilter(name, options, appliesToBooks, toCondition))
             }
-            val status = listOf("Ongoing", "Ended", "Abandoned", "Hiatus").map { MultiSelectOption(it, it.uppercase(Locale.ROOT)) }
+            val status = listOf("Ongoing", "Ended", "Abandoned", "Hiatus").map { MultiSelectOption(it, it.uppercase()) }
             addOptions("Status", status, appliesToBooks = false) { ConditionDto(seriesStatus = OperatorDto("is", it)) }
             addOptions("Genres", filterData?.genres?.map(::MultiSelectOption), appliesToBooks = false) { ConditionDto(genre = OperatorDto("is", it)) }
             addOptions("Tags", filterData?.tags?.map(::MultiSelectOption)) { ConditionDto(tag = OperatorDto("is", it)) }

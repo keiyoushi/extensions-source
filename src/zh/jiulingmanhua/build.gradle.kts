@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "90Manhua"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
     theme = "sinmh"
 

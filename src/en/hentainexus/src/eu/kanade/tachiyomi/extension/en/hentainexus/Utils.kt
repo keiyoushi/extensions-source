@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.en.hentainexus
 
-import android.util.Base64
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 
 object Utils {
-    fun decryptData(data: String): String = decryptData(Base64.decode(data, Base64.DEFAULT))
+    fun decryptData(data: String): String = decryptData(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data))
 
     private val primeNumbers = intArrayOf(2, 3, 5, 7, 11, 13, 17, 19)
 

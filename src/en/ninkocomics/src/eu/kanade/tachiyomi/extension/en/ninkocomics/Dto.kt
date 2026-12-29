@@ -24,8 +24,8 @@ class SeriesDto(
         description = MarkdownDescription.Builder()
             .info(schedule)
             .description(synopsis)
-            .altTitles(alternateName)
             .build()
+        altTitles = alternateName
     }
 }
 

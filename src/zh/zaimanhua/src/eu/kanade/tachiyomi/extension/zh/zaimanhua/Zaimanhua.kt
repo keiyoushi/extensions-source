@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.zaimanhua
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
@@ -38,6 +37,8 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.IOException
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -127,8 +128,8 @@ abstract class Zaimanhua :
         if (token.isBlank()) return false
         val parts = token.split(".")
         if (parts.size != 3) throw Exception("token格式错误，不符合JWT规范")
-        val payload = Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP).toString(Charsets.UTF_8).parseAs<JwtPayload>()
-        if (payload.expirationTime * 1000 < System.currentTimeMillis()) return false
+        val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(parts[1]).decodeToString().parseAs<JwtPayload>()
+        if (payload.expirationTime * 1000 < Clock.System.now().toEpochMilliseconds()) return false
 
         val response = client.newCall(
             Request.Builder()

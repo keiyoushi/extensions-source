@@ -6,25 +6,15 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
-import keiyoushi.source.model.MangasPage
 import keiyoushi.utils.asJsoup
 import okhttp3.FormBody
 import org.jsoup.nodes.Document
 
-private val RESULT_COUNT_REGEX = Regex("""\d[\d,]*""")
-private val POSTS_PER_PAGE_REGEX = Regex(""""posts_per_page":(\d+)""")
 private val LOCK_SUM_REGEX = Regex("""(\d+)\s*\+\s*(\d+)""")
 
 @Source
 abstract class BunManga : MadaraNoAjax() {
-    // The load-more button stays on the last page, so count pages from the archive's total instead
-    override suspend fun archivePage(page: Int, order: String, path: String, query: String): MangasPage {
-        val document = client.get(archiveUrlBuilder(page, order, path, query).build(), Fetch.DOCUMENT).asJsoup()
-        val mangas = parseArchive(document)
-        val total = document.selectFirst(".c-blog__heading .h4")?.text()?.let(RESULT_COUNT_REGEX::find)?.value?.filter(Char::isDigit)?.toIntOrNull()
-        val perPage = document.selectFirst("script:containsData(var manga_args)")?.data()?.let(POSTS_PER_PAGE_REGEX::find)?.groupValues?.get(1)?.toIntOrNull()
-        return MangasPage(mangas, total != null && perPage != null && page * perPage < total)
-    }
+    override fun hasNextPage(document: Document, page: Int) = hasNextPageByTotal(document, page)
 
     // Newest chapters sit behind a 403 password page that prints its own answer; unlocking sets a site-wide cookie
     override suspend fun fetchChapterDocument(chapterUrl: String): Document {

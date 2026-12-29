@@ -259,7 +259,7 @@ abstract class HoneyManga :
         private const val CONTENT_PREF_TITLE = "Виберіть тип контенту для відображення"
         private const val HIDE_LOCKED_CHAPTERS = "hide_locked_chapters"
         private const val HIDE_LOCKED_CHAPTERS_TITLE = "Приховувати платні розділи"
-        private const val HIDE_LOCKED_CHAPTERS_SUM = "Може викликати помилки при оновленні. Будуть відмічені іконкою: \uD83D\uDD12"
+        private const val HIDE_LOCKED_CHAPTERS_SUM = "Може викликати помилки при оновленні."
     }
 
     // ============================ Preferences =============================

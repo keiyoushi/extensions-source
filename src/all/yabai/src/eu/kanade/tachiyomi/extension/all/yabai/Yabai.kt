@@ -105,13 +105,13 @@ abstract class Yabai : KeiSource() {
         // Extract CSRF token and URL Decode it (Fixes Laravel 419 mismatch)
         val cookie = client.cookieJar.loadForRequest(requestUrl).firstOrNull { it.name == "XSRF-TOKEN" }
         if (cookie != null) {
-            xsrfToken = URLDecoder.decode(cookie.value, "UTF-8")
+            xsrfToken = URLDecoder.decode(cookie.value, Charsets.UTF_8.name())
         } else {
             val cookies = response.headers("Set-Cookie")
             for (c in cookies) {
                 if (c.startsWith("XSRF-TOKEN=")) {
                     val value = c.substringAfter("=").substringBefore(";")
-                    xsrfToken = URLDecoder.decode(value, "UTF-8")
+                    xsrfToken = URLDecoder.decode(value, Charsets.UTF_8.name())
                     break
                 }
             }

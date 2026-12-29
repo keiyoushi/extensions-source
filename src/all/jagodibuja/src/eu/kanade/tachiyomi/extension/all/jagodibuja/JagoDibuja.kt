@@ -42,22 +42,24 @@ abstract class JagoDibuja : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val comic = comics.first { it.url == manga.url }
-        val chapters = if (fetchChapters) {
-            val chapters = when (comic.category) {
-                null -> posts("slug" to comic.post!!).map { it.toSChapter() }
-                else -> {
-                    val parts = posts("categories[terms]" to comic.category.toString(), "categories[include_children]" to "true")
-                    val strips = if (comic.strips) newStrips(parts.maxOf { it.modified }) else emptyList()
-                    strips + parts.map { it.toSChapter() }
-                }
+        return SMangaUpdate(
+            manga = { comic.toSManga() },
+            chapters = { if (fetchChapters) getChapterList(comic) else chapters },
+        )
+    }
+
+    private suspend fun getChapterList(comic: Comic): List<SChapter> {
+        val chapters = when (comic.category) {
+            null -> posts("slug" to comic.post!!).map { it.toSChapter() }
+            else -> {
+                val parts = posts("categories[terms]" to comic.category.toString(), "categories[include_children]" to "true")
+                val strips = if (comic.strips) newStrips(parts.maxOf { it.modified }) else emptyList()
+                strips + parts.map { it.toSChapter() }
             }
-            // Numbered in reading order: the parts' names hold ranges of strips
-            chapters.asReversed().forEachIndexed { idx, chapter -> chapter.chapterNumber = idx + 1f }
-            chapters
-        } else {
-            chapters
         }
-        return SMangaUpdate(comic.toSManga(), chapters)
+        // Numbered in reading order: the parts' names hold ranges of strips
+        chapters.asReversed().forEachIndexed { idx, chapter -> chapter.number = idx + 1.0 }
+        return chapters
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -117,12 +119,19 @@ abstract class JagoDibuja : KeiSource() {
         return client.get(url, Fetch.XHR)
     }
 
-    private fun Element.largestImage(): String = attr("srcset").split(",")
-        .map { it.trim().split(" ") }
-        .filter { it.size == 2 }
-        .maxByOrNull { it[1].removeSuffix("w").toIntOrNull() ?: 0 }
-        ?.let { baseUrl.toHttpUrl().resolve(it[0])!!.toString() }
-        ?: absUrl("src")
+    private fun Element.largestImage(): String {
+        val srcset = attr("srcset")
+        // An image can link to a bigger one than its srcset lists
+        closest("a[href~=(?i)\\.(jpe?g|png|webp)$]")?.absUrl("href")
+            ?.takeIf { it.substringAfterLast('/') !in srcset }
+            ?.let { return it }
+        return srcset.split(",")
+            .map { it.trim().split(" ") }
+            .filter { it.size == 2 }
+            .maxByOrNull { it[1].removeSuffix("w").toIntOrNull() ?: 0 }
+            ?.let { baseUrl.toHttpUrl().resolve(it[0])!!.toString() }
+            ?: absUrl("src")
+    }
 
     private val comics: List<Comic>
         get() = when (lang) {
@@ -145,13 +154,13 @@ abstract class JagoDibuja : KeiSource() {
         val post: String? = null,
         val strips: Boolean = false,
     ) {
-        fun toSManga() = SManga.create().apply {
-            url = this@Comic.url
-            title = this@Comic.title
-            thumbnailUrl = "$baseUrl/wp-content/uploads/$cover"
-            author = "Jago"
-            artist = author
-        }
+        fun toSManga() = SManga(
+            url = url,
+            title = title,
+            thumbnailUrl = "$baseUrl/wp-content/uploads/$cover",
+            artist = "Jago",
+            author = "Jago",
+        )
     }
 
     companion object {

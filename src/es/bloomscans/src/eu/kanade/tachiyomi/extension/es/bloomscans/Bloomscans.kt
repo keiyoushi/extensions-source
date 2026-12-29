@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 
 @Source
 abstract class Bloomscans : MangaThemesia() {
@@ -82,7 +83,7 @@ abstract class Bloomscans : MangaThemesia() {
     private var refreshed: RefreshedImages? = null
 
     private fun recentImages(chapterId: String) = refreshed
-        ?.takeIf { it.chapterId == chapterId && System.currentTimeMillis() - it.fetchedAt < REFRESHED_TTL }
+        ?.takeIf { it.chapterId == chapterId && Clock.System.now().toEpochMilliseconds() - it.fetchedAt < REFRESHED_TTL }
         ?.urls
 
     @Synchronized
@@ -101,7 +102,7 @@ abstract class Bloomscans : MangaThemesia() {
             throw IOException("Error HTTP ${response.code}")
         }
         val urls = pageListParse(response.asJsoup()).mapNotNull { it.imageUrl?.toHttpUrlOrNull() }
-        refreshed = RefreshedImages(chapterId, System.currentTimeMillis(), urls)
+        refreshed = RefreshedImages(chapterId, Clock.System.now().toEpochMilliseconds(), urls)
         return urls
     }
 

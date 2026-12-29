@@ -1,6 +1,5 @@
 package keiyoushi.utils
 
-import android.util.Base64
 import okhttp3.MediaType
 import okhttp3.Response
 import okhttp3.ResponseBody
@@ -18,6 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 
 /**
  * Decodes this hexadecimal string into a [ByteArray].
@@ -629,6 +629,6 @@ fun ByteArray.cryptoJsDecrypt(passphrase: String): ByteArray {
  * @return the decrypted UTF-8 string
  * @throws IllegalArgumentException if this is not valid Base64, or as [ByteArray.cryptoJsDecrypt]
  */
-fun String.cryptoJsDecrypt(passphrase: String): String = Base64.decode(this, Base64.DEFAULT).cryptoJsDecrypt(passphrase).decodeToString()
+fun String.cryptoJsDecrypt(passphrase: String): String = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this).cryptoJsDecrypt(passphrase).decodeToString()
 
 private val SALTED_HEADER = "Salted__".encodeToByteArray()

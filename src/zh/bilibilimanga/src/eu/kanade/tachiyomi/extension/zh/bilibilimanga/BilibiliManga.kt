@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.bilibilimanga
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -37,6 +36,7 @@ import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.TimeZone
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 import kotlin.time.Clock
 
@@ -157,7 +157,7 @@ abstract class BilibiliManga :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_LOCKED_PREF
             title = "显示付费章节"
-            summary = "需购买的章节以 🔒 标记。已购章节在 WebView 登录后可读。"
+            summary = "显示需购买的章节。已购章节在 WebView 登录后可读。"
             setDefaultValue(false)
         }.also(screen::addPreference)
 
@@ -186,7 +186,7 @@ abstract class BilibiliManga :
         val response = client.post(url, apiHeaders, Fetch.XHR.from(from), body.toRequestBody(JSON_MEDIA_TYPE)).parseAs<ResponseDto>()
         if (response.code != 0) throw Exception(response.msg.ifEmpty { "Error ${response.code}" })
         val encrypted = response.bytesData ?: return response.data!!
-        return BytesData.decrypt(Base64.decode(encrypted, Base64.DEFAULT), buvid3, idField!!).parseAs<JsonElement>()
+        return BytesData.decrypt(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encrypted), buvid3, idField!!).parseAs<JsonElement>()
     }
 
     private val buvidLock = Mutex()
@@ -204,14 +204,14 @@ abstract class BilibiliManga :
     }
 
     private val m1 by lazy {
-        Base64.encodeToString(Ece.publicKeyToRaw(keyPair.public as ECPublicKey), Base64.NO_WRAP)
+        Base64.encode(Ece.publicKeyToRaw(keyPair.public as ECPublicKey))
     }
 
     private val m2: String get() {
         val seed = preferences.getLong(M2_SEED_PREF, 0L).takeIf { it != 0L }
             ?: Random.nextLong().also { preferences.edit().putLong(M2_SEED_PREF, it).apply() }
         val fingerprint = M2.fingerprint(headers["User-Agent"].orEmpty(), headers["Accept-Language"], TimeZone.getDefault().id, seed)
-        return M2.fromBase64(Base64.encodeToString(fingerprint.encodeToByteArray(), Base64.NO_WRAP))
+        return M2.fromBase64(Base64.encode(fingerprint.encodeToByteArray()))
     }
 
     companion object {

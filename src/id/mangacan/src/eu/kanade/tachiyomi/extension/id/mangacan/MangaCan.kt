@@ -20,7 +20,11 @@ abstract class MangaCan : MangaThemesia() {
 
     override val seriesGenreSelector = ".seriestugenre a[href*=genre]"
 
-    override val pageSelector = "div.images img"
+    override val pageSelector = "div.images img, img.ts-main-image"
+
+    override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
+        title = title.removePrefix("Mangacanblog ")
+    }
 
     override fun searchMangaUrl(page: Int, query: String, filters: FilterList) = baseUrl.toHttpUrl().newBuilder().apply {
         val selected = filters.filterIsInstance<GenreFilter>()
@@ -65,6 +69,6 @@ abstract class MangaCan : MangaThemesia() {
     )
 
     companion object {
-        val SPACES_REGEX = "\\s+".toRegex()
+        val SPACES_REGEX = """\s+""".toRegex()
     }
 }

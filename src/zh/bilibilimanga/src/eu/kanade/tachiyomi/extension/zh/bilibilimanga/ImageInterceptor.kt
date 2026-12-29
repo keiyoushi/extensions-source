@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.bilibilimanga
 
-import android.util.Base64
 import okhttp3.Interceptor
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
@@ -9,6 +8,7 @@ import okio.ByteString.Companion.decodeHex
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.PrivateKey
+import kotlin.io.encoding.Base64
 
 private val JPEG_SIGNATURE = "ffd8ff".decodeHex()
 
@@ -27,7 +27,7 @@ class ImageInterceptor(private val privateKey: PrivateKey) : Interceptor {
         val encrypted = Buffer()
         response.body.source().use { it.readAll(encrypted) }
         val image = try {
-            ImageCipher.decrypt(encrypted, Base64.decode(cpx, Base64.DEFAULT), ts, privateKey)
+            ImageCipher.decrypt(encrypted, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(cpx), ts, privateKey)
         } catch (e: GeneralSecurityException) {
             throw IOException("Image decryption failed", e)
         } catch (e: IllegalArgumentException) {

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Chikari"
-    versionCode = 2
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
 
     source {
