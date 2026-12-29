@@ -22,7 +22,7 @@ class Episode(
     val thumbnail: String?,
     val hasBgm: Boolean = false,
 ) {
-    var chapterNumber = -1f
+    var chapterNumber = -1.0
     var seasonNumber = 1
 }
 

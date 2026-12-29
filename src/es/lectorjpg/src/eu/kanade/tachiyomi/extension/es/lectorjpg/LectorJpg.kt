@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.lectorjpg
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -27,6 +26,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -148,7 +149,7 @@ abstract class LectorJpg : KeiSource() {
     private fun createLatestCursor(): String {
         val now: String? = cursorDateFormat.format(Instant.now())
         val json = """{"last_update_at":"$now","id":0,"_pointsToNextItems":true}"""
-        return Base64.encodeToString(json.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        return Base64.encode(json.encodeToByteArray())
     }
 
     private fun Element?.parseStatus(): SManga.Status = when (this?.text()) {
@@ -172,17 +173,17 @@ abstract class LectorJpg : KeiSource() {
             when {
                 "hora" in cleanDate -> {
                     val hours = cleanDate.substringBefore("hora").trim().toIntOrNull() ?: return 0L
-                    return System.currentTimeMillis() - hours * 60 * 60 * 1000
+                    return Clock.System.now().toEpochMilliseconds() - hours * 60 * 60 * 1000
                 }
 
                 "minuto" in cleanDate -> {
                     val minutes = cleanDate.substringBefore("minuto").trim().toIntOrNull() ?: return 0L
-                    return System.currentTimeMillis() - minutes * 60 * 1000
+                    return Clock.System.now().toEpochMilliseconds() - minutes * 60 * 1000
                 }
 
                 "segundo" in cleanDate -> {
                     val seconds = cleanDate.substringBefore("segundo").trim().toIntOrNull() ?: return 0L
-                    return System.currentTimeMillis() - seconds * 1000
+                    return Clock.System.now().toEpochMilliseconds() - seconds * 1000
                 }
 
                 "día" in cleanDate -> {

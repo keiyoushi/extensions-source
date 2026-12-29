@@ -5,7 +5,6 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
-import java.util.Locale
 
 @Suppress("unused")
 private inline val INFO: Nothing get() = error("INFO")
@@ -49,7 +48,7 @@ class ProjectSukiPreferences(internal val shared: SharedPreferences) {
         override val rawGet: SharedPreferences.(identifier: String, default: String) -> String = { id, def -> getString(id, def)!! }
         override fun String.transform(): Set<String> = split(',')
             .filter { it.isNotBlank() }
-            .mapTo(HashSet()) { it.trim().lowercase(Locale.US) }
+            .mapTo(HashSet()) { it.trim().lowercase() }
 
         override fun PreferenceScreen.constructPreference() = EditTextPreference(context).apply {
             key = preferenceIdentifier
@@ -72,7 +71,7 @@ class ProjectSukiPreferences(internal val shared: SharedPreferences) {
         override val rawGet: SharedPreferences.(identifier: String, default: String) -> String = { id, def -> getString(id, def)!! }
         override fun String.transform(): Set<String> = split(",")
             .filter { it.isNotBlank() }
-            .mapTo(HashSet()) { it.trim().lowercase(Locale.US) }
+            .mapTo(HashSet()) { it.trim().lowercase() }
 
         override fun PreferenceScreen.constructPreference() = EditTextPreference(context).apply {
             key = preferenceIdentifier

@@ -18,6 +18,6 @@ class ApiDataResponse(
 class ApiChapter(
     @SerialName("chapter_name") val chapterName: String?,
     @SerialName("chapter_slug") val chapterSlug: String?,
-    @SerialName("chapter_num") val chapterNum: Float?,
+    @SerialName("chapter_num") val chapterNum: Double?,
     @SerialName("updated_at") val updatedAt: String?,
 )

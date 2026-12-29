@@ -5,13 +5,19 @@ plugins {
 }
 
 keiyoushi {
-    name = "Izanami Scans"
-    versionCode = 1
-    contentWarning = ContentWarning.SAFE
-    theme = "mangathemesia"
+    name = "Asmori"
+    versionCode = 5
+    contentWarning = ContentWarning.MIXED
 
     source {
         lang = "id"
-        baseUrl = "https://izanamiscans.my.id"
+        baseUrl = "https://asmori.my.id"
+        // Kept from "Izanami Scans"
+        id = 831567442922111170L
+    }
+
+    deeplink {
+        path("/komik/..*")
+        path("/baca/..*")
     }
 }

@@ -30,7 +30,6 @@ import okhttp3.OkHttpClient
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
@@ -120,7 +119,7 @@ abstract class Yupmanga : KeiSource() {
     private fun Element?.parseStatus(): SManga.Status = when (this?.text()?.lowercase()) {
         "activo" -> SManga.Status.ONGOING
         "finalizado" -> SManga.Status.COMPLETED
-        "abandonado" -> SManga.Status.CANCELLED
+        "abandonado" -> SManga.Status.DROPPED
         "pausado" -> SManga.Status.ON_HIATUS
         else -> SManga.Status.UNKNOWN
     }
@@ -158,7 +157,7 @@ abstract class Yupmanga : KeiSource() {
         SChapter.create().apply {
             name = chapterName
             url = "$chapterKey#$mangaId"
-            chapterNumber = chapterKey.toFloat()
+            number = chapterKey.toDouble()
         }
     }
 
@@ -265,7 +264,7 @@ abstract class Yupmanga : KeiSource() {
                     if (request.isForMainFrame || request.url.host == null) {
                         null
                     } else {
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
                 webMessageBridge(bridge, setOf(baseUrl)) { resolve(it) }

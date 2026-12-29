@@ -138,7 +138,7 @@ abstract class NSFWalbum : KeiSource() {
         val viewer = client.get(viewerUrl, Fetch.DOCUMENT).body.string()
         val (token, keyText) = SPIRIT_REGEX.find(viewer)!!.destructured
         val key = keyText.toInt()
-        val spirit = String(CharArray(token.length) { (token[it].code xor key).toChar() })
+        val spirit = CharArray(token.length) { (token[it].code xor key).toChar() }.concatToString()
         val url = siteUrl("backend.php").newBuilder()
             .addQueryParameter("spirit", spirit)
             .addQueryParameter("photo", photoId)

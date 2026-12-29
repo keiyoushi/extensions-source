@@ -533,7 +533,7 @@ class DataExtractor(val extractionElement: Element) {
 
                         val chapterNumber: ChapterNumber? = chapterElement.text().tryAnalyzeChapterNumber()
                         val dateAdded: Long = addedElement.text().tryAnalyzeChapterDate()
-                        val chapterLanguage: String = languageElement?.text()?.trim()?.lowercase(Locale.US) ?: UNKNOWN_LANGUAGE
+                        val chapterLanguage: String = languageElement?.text()?.lowercase() ?: UNKNOWN_LANGUAGE
 
                         BookChapter(
                             chapterUrl = chapterUrl,

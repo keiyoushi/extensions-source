@@ -6,6 +6,7 @@ import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
 
 @Serializable
 class ComicListResponse(
@@ -114,7 +115,7 @@ class SortDto(
 
 fun parseRelativeLabel(label: String?): Long {
     if (label.isNullOrBlank()) return 0L
-    val now = System.currentTimeMillis()
+    val now = Clock.System.now().toEpochMilliseconds()
     when {
         "baru saja" in label -> return now
         "menit" in label -> return now - (label.filter { it.isDigit() }.toLongOrNull() ?: 0L) * 60_000L

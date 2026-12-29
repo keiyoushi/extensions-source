@@ -87,14 +87,8 @@ abstract class PornhwadbReader : KeiSource() {
             artist = main.select("p.credits > span:containsOwn(Art) a").joinToString { it.text() }.ifEmpty { null }
             genres = main.select("ul[aria-label=Genres] a").map { it.text() }
             status = parseStatus(main.selectFirst("dt:containsOwn(Status) + dd")?.text())
-            description = buildString {
-                main.selectFirst(".synopsis > p")?.textOrNull()?.let(::append)
-                val altTitles = main.select("dt:containsOwn(Also known as) ~ dd").map { it.text() }
-                if (altTitles.isNotEmpty()) {
-                    if (isNotEmpty()) append("\n\n")
-                    append("Alternative titles: ", altTitles.joinToString())
-                }
-            }.ifEmpty { null }
+            description = main.selectFirst(".synopsis > p")?.textOrNull()
+            altTitles = main.select("dt:containsOwn(Also known as) ~ dd").map { it.text() }
         }
     }
 
@@ -120,9 +114,9 @@ abstract class PornhwadbReader : KeiSource() {
         val otherEditions = document.select(".edition-switch a:not([aria-current])").map { it.absUrl("href") }
         val editions = listOf(collectEdition(document)) + otherEditions.map { collectEdition(fetchDocument(it)) }
         return editions.flatMap { chapters ->
-            var position = Float.MAX_VALUE
+            var position = Double.MAX_VALUE
             chapters.map { chapter ->
-                if (chapter.chapterNumber >= 0) position = chapter.chapterNumber
+                chapter.number?.let { if (it >= 0.0) position = it }
                 position to chapter
             }
         }.sortedByDescending { it.first }.map { it.second }
@@ -142,7 +136,7 @@ abstract class PornhwadbReader : KeiSource() {
         return SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.selectFirst(".chapter-title")!!.ownText()
-            chapterNumber = element.attr("data-number").toFloatOrNull() ?: -1f
+            number = element.attr("data-number").toDoubleOrNull() ?: Double.NaN
             dateUpload = Instant.tryParse(link.selectFirst("time")?.attr("datetime"))
             scanlators = listOf(link.attr("data-edition").replaceFirstChar { it.uppercase() })
         }

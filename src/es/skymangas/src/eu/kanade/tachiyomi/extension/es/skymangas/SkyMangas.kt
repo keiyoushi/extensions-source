@@ -27,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
 @Source
@@ -173,7 +174,7 @@ abstract class SkyMangas : KeiSource() {
     }
 
     private fun releasePages(chain: Interceptor.Chain, release: String): List<PageImage> = synchronized(reissueLock) {
-        lastReissue?.takeIf { it.release == release && System.currentTimeMillis() - it.time < REISSUE_REUSE.inWholeMilliseconds }?.let {
+        lastReissue?.takeIf { it.release == release && Clock.System.now().toEpochMilliseconds() - it.time < REISSUE_REUSE.inWholeMilliseconds }?.let {
             return it.pages
         }
         val request = Request.Builder()
@@ -191,7 +192,7 @@ abstract class SkyMangas : KeiSource() {
         } catch (e: SerializationException) {
             throw IOException("Unexpected page list", e)
         }
-        lastReissue = Reissue(release, pages, System.currentTimeMillis())
+        lastReissue = Reissue(release, pages, Clock.System.now().toEpochMilliseconds())
         pages
     }
 

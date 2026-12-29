@@ -11,7 +11,9 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.getUrlWithoutDomain
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -160,31 +162,25 @@ abstract class FuzzyDoodle : KeiSource() {
         val details = document.selectFirst("main > section > div")!!
         genres.addAll(details.select("div.flex > a.inline-block").eachText())
         val info = document.selectFirst("div#buttons + div.hidden, div:has(> div#buttons) + div.flex")
-        info?.run {
-            (getInfo("Type") ?: getInfo("النوع"))?.also { genres.add(0, it) }
-        }
+        val type = info?.run { getInfo("Type") ?: getInfo("النوع") }
+        type?.also { genres.add(0, it) }
         return SManga(
             url = getUrlWithoutDomain(document.location()),
             thumbnailUrl = details.selectFirst("div.relative img")?.imgAttr(),
             title = details.selectFirst("div.flex > h1, div.flex > h2")!!.ownText(),
-            description = buildString {
-                details.selectFirst("div:has(> p#description)")?.let {
-                    it.selectFirst("span.font-semibold")?.remove()
-                    it.select("#show-more").remove()
-                    append(it.text())
-                }
-                details.selectFirst("div.flex > h1 + div > span.text-sm, div.flex > h2 + div > span.text-sm")?.text()?.let {
-                    if (it.isNotEmpty()) {
-                        append("\n\n")
-                        append("Alternative Title: ")
-                        append(it)
-                    }
-                }
-            }.trim(),
+            description = details.selectFirst("div:has(> p#description)")?.let {
+                it.selectFirst("span.font-semibold")?.remove()
+                it.select("#show-more").remove()
+                MarkdownDescription.Builder().description(it.text()).build()
+            },
+            altTitles = listOfNotNull(
+                details.selectFirst("div.flex > h1 + div > span.text-sm, div.flex > h2 + div > span.text-sm")?.text(),
+            ),
             status = (info?.getInfo("Status") ?: info?.getInfo("Statut")).parseStatus(),
             artist = (info?.getInfo("Artist") ?: info?.getInfo("المؤلف") ?: info?.getInfo("Artiste")).removePlaceHolder(),
             author = (info?.getInfo("Author") ?: info?.getInfo("الرسام") ?: info?.getInfo("Auteur")).removePlaceHolder(),
             genres = genres,
+            originalLanguage = comicTypeLanguage(type),
         )
     }
 
@@ -193,7 +189,8 @@ abstract class FuzzyDoodle : KeiSource() {
 
         return when {
             listOf("ongoing", "مستمر", "en cours").any { contains(it, true) } -> SManga.Status.ONGOING
-            listOf("dropped", "cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
+            contains("dropped", true) -> SManga.Status.DROPPED
+            listOf("cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
             listOf("completed", "مكتمل", "terminé").any { contains(it, true) } -> SManga.Status.COMPLETED
             listOf("hiatus").any { contains(it, true) } -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN

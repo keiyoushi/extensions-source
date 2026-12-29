@@ -13,7 +13,7 @@ keiyoushi {
     source {
         lang = "ja"
         baseUrl {
-            custom("https://jmanga.cloud")
+            custom("https://jmanga.review")
         }
     }
 }

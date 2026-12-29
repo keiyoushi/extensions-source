@@ -5,13 +5,14 @@ plugins {
 }
 
 keiyoushi {
-    name = "Mangafree"
-    versionCode = 1
+    name = "Eggplants"
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
     theme = "madara"
 
     source {
         lang = "en"
-        baseUrl = "https://mangafree.info"
+        baseUrl = "https://eggplants.net"
+        id = 3386549954655095711L
     }
 }

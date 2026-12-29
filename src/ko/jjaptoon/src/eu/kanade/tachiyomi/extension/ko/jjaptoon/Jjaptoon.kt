@@ -3,80 +3,106 @@ package eu.kanade.tachiyomi.extension.ko.jjaptoon
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.textOrNull
-import keiyoushi.utils.tryParseDateTime
+import keiyoushi.utils.getString
+import keiyoushi.utils.int
+import keiyoushi.utils.parseAs
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Jjaptoon : KeiSource() {
 
-    // Old domains redirect to the current one
-    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
-        client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() },
-    )
+    @Volatile
+    private var imageApi: ImageApi? = null
+
+    // The site gives the links of 120 images a minute
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::renewImageLink)
+        .rateLimit(115, 1.minutes) { it.encodedPath == IMAGE_API }
+
+    // Image links work for an hour, while the app keeps the covers and the pages of a chapter longer
+    private fun renewImageLink(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val url = request.url
+        if (url.pathSegments.first() != "prod-obj") return chain.proceed(request)
+        if (url.query == null) return chain.proceed(request.newBuilder().url(getPageLink(chain, url)).build())
+
+        val response = chain.proceed(request)
+        val seriesId = url.fragment
+        if (response.code != 403 || seriesId == null) return response
+        response.close()
+        val series = chain.getDocument("$baseUrl/comics/$seriesId").parseSeries()
+        return chain.proceed(request.newBuilder().url(series.toSManga().thumbnailUrl!!).build())
+    }
+
+    private fun getPageLink(chain: Interceptor.Chain, url: HttpUrl): String {
+        val api = getImageApi(chain)
+        val request = Request.Builder()
+            .url("$baseUrl$IMAGE_API")
+            .headers(headersBuilder().addAll(api.headers).build())
+            .post(api.requestBody(url.pathSegments.drop(1).joinToString("/")))
+            .fetch(Fetch.XHR)
+            .build()
+        return api.decrypt(chain.proceed(request).parseAs<AnswerDto>().getOrThrow())
+    }
+
+    // The app opens a chapter it has the pages of without getPageList
+    @Synchronized
+    private fun getImageApi(chain: Interceptor.Chain): ImageApi = imageApi
+        ?: ImageApi(chain.getDocument("$baseUrl/login")).also { imageApi = it }
+
+    private fun Interceptor.Chain.getDocument(url: String): Document = proceed(Request.Builder().url(url).headers(headers).fetch(Fetch.DOCUMENT).build()).asJsoup()
+
+    // The first request waits for this lookup, and Korean networks block the address
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
+        val lookup = client.newBuilder().callTimeout(3.seconds).build()
+        // 짭툰.com, the fixed address that links to the numbered domain in use
+        val document = lookup.get("https://xn--kd6b44m.com", Fetch.DOCUMENT).asJsoup()
+        return listOf(document.selectFirst("a.address")!!.absUrl("href"))
+    }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(popular = true)))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isNotBlank()) {
-            val url = "$baseUrl/search".toHttpUrl().newBuilder()
-                .addQueryParameter("q", query.trim())
-                .build()
-            // Search answers on one page, without pagination
-            val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-            return MangasPage(document.select("a[href^=/comics/]:has(h3)").map(::mangaFromCard), false)
-        }
-        val url = baseUrl.toHttpUrl().newBuilder().apply {
-            filters.filterIsInstance<UriPartFilter>().forEach { filter ->
-                filter.value?.let { addQueryParameter(filter.param, it) }
+        val url = if (query.isNotBlank()) {
+            "$baseUrl/search".toHttpUrl().newBuilder().addQueryParameter("q", query.trim())
+        } else {
+            "$baseUrl/comics".toHttpUrl().newBuilder().apply {
+                filters.filterIsInstance<UriPartFilter>().forEach { filter ->
+                    filter.value?.let { addQueryParameter(filter.param, it) }
+                }
             }
-            if (page > 1) addQueryParameter("comicsPage", page.toString())
-        }.build()
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        // The home page also shows a carousel of featured series above the list
-        val mangas = document.select("section[data-pagination-scroll-target] a[href^=/comics/]").map(::mangaFromCard)
-        val hasNextPage = document.select("a[href*=comicsPage=]").any {
-            it.absUrl("href").toHttpUrl().queryParameter("comicsPage") == (page + 1).toString()
-        }
-        return MangasPage(mangas, hasNextPage)
-    }
-
-    private fun mangaFromCard(card: Element) = SManga.create().apply {
-        url = card.attr("href").substringAfterLast('/')
-        title = card.selectFirst("h2, h3")!!.text()
-        thumbnailUrl = card.selectFirst("img")?.absUrl("src")
+        }.addQueryParameter("page", page.toString()).build()
+        return client.get(url, Fetch.DOCUMENT).asJsoup().parseNuxt<SeriesListDto>("rows", "total").toMangasPage(page)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
+        if (url.pathSegments[0] != "comics" && url.pathSegments[0] != "reader") return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
-        val seriesId = when (url.pathSegments.first()) {
-            "comics" -> id
-            "chapters" -> client.get(getChapterUrl(SChapter.create().apply { this.url = id }), Fetch.DOCUMENT).asJsoup()
-                .selectFirst("[data-comic-id]")?.attr("data-comic-id") ?: return null
-            else -> return null
-        }
-        val manga = SManga.create().apply { this.url = seriesId }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(SManga(url = id, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
@@ -87,58 +113,35 @@ abstract class Jjaptoon : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseDetails(manga.url, document), parseChapters(document))
+        val series = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().parseSeries()
+        return SMangaUpdate(series.toSManga(), series.toSChapters())
     }
 
-    private fun parseDetails(id: String, document: Document): SManga = SManga.create().apply {
-        val heading = document.selectFirst("h1")!!
-        val header = heading.parent()!!
-        // Badges: status, then the day of release, then genres
-        val badges = header.selectFirst("> div")?.select("span")?.map { it.text() }.orEmpty()
-        // Age rating, bookmark count and source platform
-        val facts = header.selectFirst("p:contains(작가) + div")
-        url = id
-        title = heading.text()
-        author = header.selectFirst("p:contains(작가) span")?.textOrNull()
-        thumbnailUrl = document.selectFirst("img[src*=/covers/]")?.absUrl("src")
-        description = MarkdownDescription.Builder()
-            .info(facts?.selectFirst("span")?.text(), facts?.selectFirst("span:contains(출처) strong")?.text())
-            .description(document.selectFirst("h2:containsOwn(작품 소개) + p"))
-            .build()
-        genres = badges.drop(1).filterNot { it in DAYS }
-        status = when (badges.firstOrNull()) {
-            "연재" -> SManga.Status.ONGOING
-            "완결" -> SManga.Status.COMPLETED
-            "휴재" -> SManga.Status.ON_HIATUS
-            else -> SManga.Status.UNKNOWN
-        }
-    }
+    private fun Document.parseSeries(): SeriesPageDto = parseNuxt("detail", "chapters")
 
-    private fun parseChapters(document: Document): List<SChapter> = document.select("a[data-chapter-list-id]").map { link ->
-        val lines = link.select("p")
-        SChapter.create().apply {
-            url = link.attr("data-chapter-list-id")
-            name = lines.first()!!.text()
-            dateUpload = dateFormat.tryParseDateTime(lines.getOrNull(1)?.text(), KOREA_ZONE)
-        }
-    }
-
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapters/${chapter.url}"
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/reader/${chapter.memo.getString("series")}/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        // The reader may show a watermarked copy of the original in data-original
-        return document.select("div[data-reader-image] img").mapIndexed { i, img ->
-            Page(i, imageUrl = img.absUrl("data-original").ifEmpty { img.absUrl("src") })
-        }
+        val api = ImageApi(document).also { imageApi = it }
+        return document.parseNuxt<ReaderPageDto>("chapter", "firstUrl").chapter.toPages(api.imageUrl)
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
 
+    // The page's data is a flat array, where objects and arrays hold the positions of their values
+    private inline fun <reified T> Document.parseNuxt(vararg keys: String): T {
+        val data = selectFirst("script#__NUXT_DATA__")!!.data().parseAs<JsonArray>()
+        return data.unflatten(data.indexOfFirst { it is JsonObject && it.keys.containsAll(keys.asList()) }).parseAs()
+    }
+
+    private fun JsonArray.unflatten(index: Int): JsonElement = when (val value = getOrNull(index) ?: JsonNull) {
+        is JsonObject -> JsonObject(value.mapValues { unflatten(it.value.int) })
+        is JsonArray -> JsonArray(value.map { unflatten(it.int) })
+        else -> value
+    }
+
     companion object {
-        private val KOREA_ZONE = ZoneId.of("Asia/Seoul")
-        private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
-        private val DAYS = setOf("월", "화", "수", "목", "금", "토", "일")
+        private const val IMAGE_API = "/api/file/visitsign"
     }
 }

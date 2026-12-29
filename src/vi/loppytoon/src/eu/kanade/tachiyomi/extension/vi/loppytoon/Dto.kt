@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 class SearchResult(
     val slug: String,
     val title: String,
-    val cover: String? = null,
+    val cover: String?,
 )
 
 @Serializable

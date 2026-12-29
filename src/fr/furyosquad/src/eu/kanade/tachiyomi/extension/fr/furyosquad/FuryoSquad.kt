@@ -105,7 +105,7 @@ abstract class FuryoSquad : KeiSource() {
             title = document.selectFirst("h1.fs-comic-title")?.text() ?: title
             val info = document.selectFirst("div.comic-info") ?: return@apply
             info.select("p.fs-comic-label").forEach { el ->
-                when (el.text().lowercase(Locale.ROOT)) {
+                when (el.text().lowercase()) {
                     "scénario" -> author = el.nextElementSibling()?.text()
                     "dessins" -> artist = el.nextElementSibling()?.text()
                     "genre" -> genres = el.nextElementSibling()?.text()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
@@ -144,7 +144,7 @@ abstract class FuryoSquad : KeiSource() {
     // ========================= Utilities =========================
 
     private fun parseChapterDate(date: String): Long {
-        val lcDate = date.lowercase(Locale.ROOT)
+        val lcDate = date.lowercase()
         if (lcDate.startsWith("il y a")) {
             return parseRelativeDate(lcDate)
         }

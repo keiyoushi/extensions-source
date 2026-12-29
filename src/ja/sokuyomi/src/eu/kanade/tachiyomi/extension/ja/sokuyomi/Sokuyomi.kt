@@ -33,6 +33,8 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class Sokuyomi :
@@ -43,7 +45,7 @@ abstract class Sokuyomi :
     private val cdnUrl get() = "https://cdn.$domain"
     private val preferences by getPreferencesLazy()
     private val jst = ZoneId.of("Asia/Tokyo")
-    private val clientVersionFormat = DateTimeFormatter.ofPattern("yyyyMMdd")
+    private val clientVersionFormat = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.ROOT)
     private val tokenMutex = Mutex()
 
     private var loginFailed = false
@@ -69,7 +71,7 @@ abstract class Sokuyomi :
         graphQLBody(
             LIST_QUERY,
             "ListTitle",
-            ListVariables(50, page - 1, "LIKE_COUNT", "DESC"),
+            ListVariables(50, page - 1, "LIKE_COUNT", "DESC", keyword = null, tagSlug = null),
         ),
     ).toMangasPage()
 
@@ -79,16 +81,16 @@ abstract class Sokuyomi :
         graphQLBody(
             LIST_QUERY,
             "ListTitle",
-            ListVariables(50, page - 1, "LATEST_BOOK_OPEND_AT", "DESC"),
+            ListVariables(50, page - 1, "LATEST_BOOK_OPEND_AT", "DESC", keyword = null, tagSlug = null),
         ),
     ).toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val tags = filters.firstInstance<TagFilter>().value
         val variables = if (query.isNotBlank()) {
-            ListVariables(50, page - 1, "LIKE_COUNT", "DESC", query)
+            ListVariables(50, page - 1, "LIKE_COUNT", "DESC", query, tagSlug = null)
         } else {
-            ListVariables(20, page - 1, "LIKE_COUNT", "ASC", tagSlug = tags)
+            ListVariables(20, page - 1, "LIKE_COUNT", "ASC", keyword = null, tagSlug = tags)
         }
 
         return client.post(
@@ -116,28 +118,31 @@ abstract class Sokuyomi :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val result = client.post(
-            apiUrl,
-            apiHeaders(),
-            Fetch.XHR,
-            graphQLBody(
-                DETAILS_QUERY,
-                "GetTitle",
-                DetailsVariables(manga.url),
-            ),
-        ).parseGraphQLAs<DetailsResponse>()
+        val pages = mutableListOf<DetailsResponse>()
+        do {
+            pages += client.post(
+                apiUrl,
+                apiHeaders(),
+                Fetch.XHR,
+                graphQLBody(
+                    DETAILS_QUERY,
+                    "GetTitle",
+                    DetailsVariables(manga.url, pages.size),
+                ),
+            ).parseGraphQLAs<DetailsResponse>()
+        } while (pages.last().hasNextPage())
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = result.listChapter.edges
+        val chapterList = pages.flatMap { it.listChapter.edges }
             .filter { !hideLocked || !it.node.isLocked }
             .map { it.node.toSChapter("chapter") }
 
-        val volumeList = result.listVolume.edges
+        val volumeList = pages.flatMap { it.listVolume.edges }
             .filter { !hideLocked || !it.node.isLocked }
             .map { it.node.toSChapter("volume") }
 
         return SMangaUpdate(
-            result.getTitle.toSManga(cdnUrl),
+            pages.first().getTitle.toSManga(manga.url, cdnUrl),
             chapterList + volumeList,
         )
     }
@@ -179,7 +184,7 @@ abstract class Sokuyomi :
 
     private suspend fun getToken(): String? = tokenMutex.withLock {
         if (loginFailed) return null
-        if (System.currentTimeMillis() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)
+        if (Clock.System.now().toEpochMilliseconds() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)
 
         val refreshToken = preferences.getString(REFRESH, "")!!
         val tokens = refreshToken.takeIf { it.isNotEmpty() }?.let { refresh(it) }

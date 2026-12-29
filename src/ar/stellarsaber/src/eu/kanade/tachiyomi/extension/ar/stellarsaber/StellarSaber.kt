@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ar.stellarsaber
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -28,6 +27,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -150,14 +150,11 @@ abstract class StellarSaber : KeiSource() {
             artist = meta["الرسّام"],
             status = parseStatus(meta["الحالة"]),
             genres = (listOfNotNull(type) + genres),
+            altTitles = element.selectFirst(".detail-info__alt-title")?.text()?.split(", ").orEmpty(),
+            rating = SManga.Rating.of(element.selectFirst(".detail-rating__score")?.text()?.toDoubleOrNull(), max = 10),
+            extraInfo = listOf(SManga.ExtraInfo("سنة الإصدار", meta["سنة الإصدار"])),
             description = MarkdownDescription.Builder()
-                .rating(element.selectFirst(".detail-rating__score")?.text()?.toDoubleOrNull())
                 .description(element.selectFirst("#detail-desc"))
-                .field("سنة الإصدار", meta["سنة الإصدار"])
-                .altTitles(
-                    element.selectFirst(".detail-info__alt-title")?.text()?.split(", ").orEmpty(),
-                    label = "أسماء أخرى",
-                )
                 .build(),
         )
     }
@@ -264,7 +261,7 @@ abstract class StellarSaber : KeiSource() {
         val request = chain.request()
         val response = chain.proceed(request)
         val fragment = request.url.fragment ?: return response
-        val keyBytes = Base64.decode(fragment, Base64.DEFAULT)
+        val keyBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(fragment)
 
         return response.aesDecryptWithPrependedIv(ivSize = 12, contentType = JPEG_MEDIA_TYPE) { iv ->
             aesGcm(keyBytes, iv)

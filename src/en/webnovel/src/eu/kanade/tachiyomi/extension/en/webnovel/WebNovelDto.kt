@@ -5,7 +5,6 @@ import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
-import java.util.Locale
 
 @Serializable
 class ResponseWrapper<T>(
@@ -94,7 +93,7 @@ data class ComicDetailInfo(
             append(description)
             if (status == ONGOING && updateCycle.isNotBlank()) {
                 append("\n\nInformation:")
-                append("\n• ${updateCycle.replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) }}")
+                append("\n- ${updateCycle.replaceFirstChar { c -> c.uppercase() }}")
             }
         }
         it.genres = listOf(genre)

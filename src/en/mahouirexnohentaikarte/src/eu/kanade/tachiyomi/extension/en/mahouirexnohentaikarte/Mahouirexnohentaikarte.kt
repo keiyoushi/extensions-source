@@ -67,10 +67,8 @@ abstract class Mahouirexnohentaikarte : KeiSource() {
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            document.selectFirst(".synopsis")?.text()?.let { append(it) }
-            document.selectFirst("h1 + p")?.text()?.let { append("\n\nAlternative titles: ", it) }
-        }.trim()
+        description = document.selectFirst(".synopsis")?.text()
+        altTitles = listOfNotNull(document.selectFirst("h1 + p")?.text())
     }
 
     private fun Document.infoValue(label: String) = selectFirst("dl div:has(> dt:containsOwn($label)) > dd")?.text()

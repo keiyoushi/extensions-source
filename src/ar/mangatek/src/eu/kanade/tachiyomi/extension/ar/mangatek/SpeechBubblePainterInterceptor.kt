@@ -11,8 +11,8 @@ import keiyoushi.utils.parseAs
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
 import kotlin.math.max
 import kotlin.math.min
 
@@ -69,15 +69,13 @@ class SpeechBubblePainterInterceptor(baseUrl: () -> String, id: Long) : Intercep
             }
         }
 
-        val output = ByteArrayOutputStream().use { stream ->
-            bitmap.compress(format, 100, stream)
-            stream.toByteArray()
-        }
+        val output = Buffer()
+        bitmap.compress(format, 100, output.outputStream())
 
         bitmap.recycle()
 
         return response.newBuilder()
-            .body(output.toResponseBody(mediaType))
+            .body(output.asResponseBody(mediaType, output.size))
             .build()
     }
 

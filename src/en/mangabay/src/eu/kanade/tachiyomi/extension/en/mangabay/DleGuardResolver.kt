@@ -6,6 +6,7 @@ import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -52,7 +53,7 @@ object DleGuardResolver {
     @Synchronized
     private fun solve(siteUrl: String, userAgent: String?, call: Call): Boolean {
         if (failedOnce) return false
-        if (System.currentTimeMillis() - lastSolveAt < PARALLEL_TRUST_WINDOW_MS) return true
+        if (Clock.System.now().toEpochMilliseconds() - lastSolveAt < PARALLEL_TRUST_WINDOW_MS) return true
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setCookie(siteUrl, "$TRUST_COOKIE=; Max-Age=0; Path=/")
@@ -73,7 +74,7 @@ object DleGuardResolver {
             }
             val solved = hasTrust(cookieManager, siteUrl)
             if (solved) {
-                lastSolveAt = System.currentTimeMillis()
+                lastSolveAt = Clock.System.now().toEpochMilliseconds()
             } else {
                 failedOnce = true
             }

@@ -51,17 +51,9 @@ class SeriesDto(
 
     fun toSMangaDetails() = toSManga().apply {
         genres = (listOfNotNull(tipo) + generos)
-        description = buildString {
-            sinopsis?.let { append(it) }
-            tituloAlternativo?.takeIf(String::isNotBlank)?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Nombres alternativos: ", it)
-            }
-            grupo?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Grupo: ", it.nombre)
-            }
-        }
+        description = sinopsis
+        altTitles = listOfNotNull(tituloAlternativo)
+        extraInfo = listOf(SManga.ExtraInfo("Grupo", grupo?.nombre))
         status = when (estado?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
@@ -86,7 +78,7 @@ class ChapterDto(
             append("Capítulo ", numero.content)
             titulo?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
-        chapterNumber = numero.content.toFloatOrNull() ?: -1f
+        number = numero.content.toDoubleOrNull() ?: Double.NaN
         dateUpload = Instant.tryParse(publicadoEn)
         memo = buildJsonObject {
             put("series", seriesSlug)

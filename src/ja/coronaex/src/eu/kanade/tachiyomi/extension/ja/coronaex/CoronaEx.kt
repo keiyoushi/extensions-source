@@ -29,6 +29,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 
 @Source
 abstract class CoronaEx :
@@ -194,7 +195,7 @@ abstract class CoronaEx :
 
     private suspend fun getToken(): String? = tokenMutex.withLock {
         if (loginFailed) return null
-        if (System.currentTimeMillis() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)
+        if (Clock.System.now().toEpochMilliseconds() < preferences.getLong(EXPIRES, 0L)) return preferences.getString(TOKEN, null)
 
         val refreshToken = preferences.getString(REFRESH, "")!!
         val tokens = refreshToken.takeIf { it.isNotEmpty() }?.let { refresh(it) }
@@ -204,7 +205,7 @@ abstract class CoronaEx :
         preferences.edit().apply {
             putString(TOKEN, tokens.idToken)
             putString(REFRESH, tokens.refreshToken)
-            putLong(EXPIRES, System.currentTimeMillis() + 3_600_000L)
+            putLong(EXPIRES, Clock.System.now().toEpochMilliseconds() + 3_600_000L)
             apply()
         }
         tokens.idToken

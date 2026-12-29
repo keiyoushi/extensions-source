@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import keiyoushi.utils.readUShortBigEndian
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -12,6 +11,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 class ImageInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -65,7 +65,7 @@ class ImageInterceptor : Interceptor {
 }
 
 fun decodeMap(encrypted: String, nonce: String, count: Int): List<Int> {
-    val encryptedBytes = Base64.decode(encrypted, Base64.DEFAULT)
+    val encryptedBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encrypted)
     val bytes = encryptedBytes.copyOfRange(6, encryptedBytes.size)
     var seed = 0x811c9dc5.toInt()
     val salt = intArrayOf(88, 107, 74, 118, 82, 109, 100, 81)

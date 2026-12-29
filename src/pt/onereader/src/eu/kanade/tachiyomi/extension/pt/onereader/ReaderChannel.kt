@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.pt.onereader
 
-import android.util.Base64
 import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
@@ -13,6 +12,7 @@ import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 /** The site reader's ECDH P-256 channel: page request proofs and image key unwrapping. */
@@ -67,8 +67,8 @@ internal class ReaderChannel {
     }
 }
 
-internal fun String.decodeBase64Url(): ByteArray = Base64.decode(this, BASE64_URL_FLAGS)
+internal fun String.decodeBase64Url(): ByteArray = BASE64_URL.decode(this)
 
-private fun ByteArray.toBase64Url(): String = Base64.encodeToString(this, BASE64_URL_FLAGS)
+private fun ByteArray.toBase64Url(): String = BASE64_URL.encode(this)
 
-private const val BASE64_URL_FLAGS = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+private val BASE64_URL = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)

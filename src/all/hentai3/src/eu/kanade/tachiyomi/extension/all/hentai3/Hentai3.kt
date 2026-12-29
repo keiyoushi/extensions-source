@@ -19,6 +19,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -30,7 +32,6 @@ import java.io.IOException
 abstract class Hentai3 :
     KeiSource(),
     ConfigurableSource {
-
     private val searchLang: String
         get() = when (lang) {
             "all" -> ""
@@ -258,17 +259,22 @@ abstract class Hentai3 :
             author = authors ?: artists
             artist = artists ?: authors
 
-            description = MarkdownDescription.Builder().apply {
-                field("Pages", getNumPages(document))
-                field("Categories", document.tagNames("category"))
-                field("Groups", document.tagNames("groups"))
-                field("Series", document.tagNames("series"))
-                field("Characters", document.tagNames("characters"))
-                field("Languages", document.tagNames("language"))
-                links(getCodes(document, baseUrl), label = "Code")
-                altTitles(listOfNotNull(fullTitle.takeIf { it != title }), label = "Full Title")
-            }.build()
+            description = MarkdownDescription.Builder()
+                .field("Languages", document.tagNames("language"))
+                .build()
+            extraInfo = listOf(
+                SManga.ExtraInfo("Pages", getNumPages(document)),
+                SManga.ExtraInfo("Categories", document.tagNames("category")),
+                SManga.ExtraInfo("Groups", document.tagNames("groups")),
+                SManga.ExtraInfo("Series", document.tagNames("series")),
+                SManga.ExtraInfo("Characters", document.tagNames("characters")),
+            )
+            externalLinks = getCodes(document, baseUrl).map { (label, url) -> SManga.ExternalLink(label, url) }
+            altTitles = listOfNotNull(fullTitle.takeIf { it != title })
             genres = getTags(document)
+            if (lang == "all") {
+                language = document.tagNames("language").mapNotNull { languageTag(it) }.toMangaLanguage()
+            }
 
             thumbnailUrl = document.selectFirst("#main-info img")?.getImage()
             status = SManga.Status.COMPLETED

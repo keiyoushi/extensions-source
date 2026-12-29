@@ -6,14 +6,14 @@ plugins {
 
 keiyoushi {
     name = "Rawfree"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
     theme = "zing"
 
     source {
         lang = "ja"
         baseUrl {
-            custom("https://rawfree.news")
+            custom("https://rawfree.mobi")
         }
     }
 

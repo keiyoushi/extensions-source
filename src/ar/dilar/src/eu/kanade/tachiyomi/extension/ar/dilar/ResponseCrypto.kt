@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ar.dilar
 
-import android.util.Base64
 import keiyoushi.lib.aessiv.Xsalsa20Poly1305
 import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.aesDecrypt
@@ -11,6 +10,7 @@ import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import kotlin.io.encoding.Base64
 
 // The site's response envelope (ECIES v17) and the page list inside it (media payload v1)
 class ResponseCrypto {
@@ -65,9 +65,9 @@ class ResponseCrypto {
 
     private fun ByteArray.withLength() = byteArrayOf((size ushr 8).toByte(), size.toByte()) + this
 
-    private fun String.decodeBase64Url() = Base64.decode(this, Base64.URL_SAFE)
+    private fun String.decodeBase64Url() = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
 
-    private fun ByteArray.encodeBase64Url() = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    private fun ByteArray.encodeBase64Url() = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(this)
 
     companion object {
         private const val ENVELOPE_VERSION = 17

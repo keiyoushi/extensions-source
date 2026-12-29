@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Astral-Manga"
-    versionCode = 2
-    contentWarning = ContentWarning.SAFE
+    versionCode = 4
+    contentWarning = ContentWarning.MIXED
 
     source {
         name = "AstralManga"

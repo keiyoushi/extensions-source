@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.cocomic
 
-import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.madara.Madara
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
@@ -9,6 +8,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -45,7 +45,7 @@ abstract class Cocomic : Madara() {
     override fun Document.mangaId(): String? = selectFirst("script#wp-manga-js-extra[src^=data:text/javascript;base64,]")
         ?.attr("src")
         ?.substringAfter(',')
-        ?.let { Base64.decode(it, Base64.DEFAULT).toString(Charsets.UTF_8) }
+        ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
         ?.let { mangaIdRegex.find(it)?.groupValues?.get(1) }
 
     override val chapterMode = ChapterMode.MangaAjax

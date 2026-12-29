@@ -201,13 +201,16 @@ class FlowDetector :
                 )
             }
 
-            "shuffled", "shuffle", "nextInt", "random" -> if (node.getParentOfType<UMethod>(true)?.isReachedFromListing() == true) {
-                context.report(
-                    RANDOM_LISTING,
-                    node,
-                    context.loc(node),
-                    "Listings must be deterministic; use one ordered request",
-                )
+            "shuffled", "shuffle", "nextInt", "random" -> {
+                if (method.containingClass?.qualifiedName?.startsWith("kotlin.uuid.") == true) return
+                if (node.getParentOfType<UMethod>(true)?.isReachedFromListing() == true) {
+                    context.report(
+                        RANDOM_LISTING,
+                        node,
+                        context.loc(node),
+                        "Listings must be deterministic; use one ordered request",
+                    )
+                }
             }
         }
     }

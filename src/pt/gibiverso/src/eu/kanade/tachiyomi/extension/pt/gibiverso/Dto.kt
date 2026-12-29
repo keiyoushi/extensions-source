@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.gibiverso
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -90,11 +91,15 @@ class SeriesDto(
         author = creators.filter { it.role == "writer" }.map { it.name }.distinct().joinToString().ifEmpty { null }
         artist = creators.filter { it.role == "artist" }.map { it.name }.distinct().joinToString().ifEmpty { null }
         genres = (listOfNotNull(categoryName) + this@SeriesDto.genres).distinct()
+        originalLanguage = comicTypeLanguage(categoryName?.removeSuffix("s"))
         description = MarkdownDescription.Builder()
-            .info(publicationYear?.toString(), publisher)
             .description(synopsis)
-            .field("Personagens", characters)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Ano", publicationYear?.toString()),
+            SManga.ExtraInfo("Editora", publisher),
+            SManga.ExtraInfo("Personagens", characters),
+        )
     }
 }
 
@@ -115,8 +120,9 @@ class IssueDto(
 
     fun toSChapter() = SChapter.create().apply {
         url = readerId
-        name = if (isLocked) "🔒 $title" else title
-        issueNumber?.let { chapterNumber = it.toFloat() }
+        name = title
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
+        issueNumber?.let { number = it.toDouble() }
     }
 }
 
@@ -155,15 +161,13 @@ class SearchIssueDto(
         thumbnailUrl = coverUrl?.resolveCover(baseUrl)
         author = creators.distinct().joinToString().ifEmpty { null }
         genres = (listOfNotNull(category) + this@SearchIssueDto.genres).distinct()
-        description = MarkdownDescription.Builder()
-            .info(publisher)
-            .build()
+        extraInfo = listOf(SManga.ExtraInfo("Editora", publisher))
     }
 
     fun toSChapter() = SChapter.create().apply {
         url = id
         name = title
-        issueNumber?.let { chapterNumber = it.toFloat() }
+        issueNumber?.let { number = it.toDouble() }
         dateUpload = Instant.tryParse(updatedAt)
     }
 }

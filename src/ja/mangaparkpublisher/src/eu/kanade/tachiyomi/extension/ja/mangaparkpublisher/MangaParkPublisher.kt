@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.mangaparkpublisher
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -27,6 +26,7 @@ import okio.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MangaParkPublisher : KeiSource() {
@@ -34,7 +34,11 @@ abstract class MangaParkPublisher : KeiSource() {
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy/M/d", Locale.ROOT).withZone(ZoneId.of("Asia/Tokyo"))
 
     override fun OkHttpClient.Builder.configureClient() = apply {
-        addInterceptor(XorInterceptor { it.url.fragment?.let { f -> Base64.decode(f, Base64.DEFAULT) } })
+        addInterceptor(
+            XorInterceptor { request ->
+                request.url.fragment?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it) }
+            },
+        )
         addInterceptor { chain ->
             val request = chain.request()
             val response = chain.proceed(request)

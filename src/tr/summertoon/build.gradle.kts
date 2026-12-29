@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "SummerToon"
-    versionCode = 60
+    versionCode = 61
     contentWarning = ContentWarning.SAFE
     theme = "mangathemesia"
 
     source {
         lang = "tr"
-        baseUrl = "https://summertoons.org"
+        baseUrl = "https://summertoons.xyz"
     }
 }

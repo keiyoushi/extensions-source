@@ -67,19 +67,15 @@ abstract class CManhua : KeiSource() {
         val details = SManga.create().apply {
             title = document.selectFirst("#MainContent_lblTitle")!!.text()
             author = document.selectFirst("#MainContent_lblAuthor")?.text()
-            status = when (document.selectFirst("#MainContent_lblStatus")?.text()?.lowercase(Locale.ROOT)) {
+            status = when (document.selectFirst("#MainContent_lblStatus")?.text()?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             }
             genres = document.select(".cd-tag").map { it.text() }
-            description = buildString {
-                document.selectFirst("#MainContent_lblDescription")?.text()?.let(::append)
-                document.selectFirst("#MainContent_lblOtherName")?.text()?.takeIf { it.isNotBlank() }?.let {
-                    append("\n\nAlternative name: ", it)
-                }
-            }
+            description = document.selectFirst("#MainContent_lblDescription")?.text()
+            altTitles = listOfNotNull(document.selectFirst("#MainContent_lblOtherName")?.text())
             thumbnailUrl = document.selectFirst("#MainContent_imgCover")?.absUrl("src")
         }
 
@@ -96,7 +92,7 @@ abstract class CManhua : KeiSource() {
                 SChapter.create().apply {
                     url = link.absUrl("href").toHttpUrl().queryParameter("id")!!
                     name = match?.let { "Chapter ${it.groupValues[1]}: ${it.groupValues[2]}" } ?: link.text()
-                    chapterNumber = match?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+                    number = match?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN
                     dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("span.small")?.text())
                 }
             }

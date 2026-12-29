@@ -52,6 +52,7 @@ abstract class ToomicsGlobal :
         get() = when (lang) {
             "zh-Hans" -> "sc"
             "zh-Hant" -> "tc"
+            "ko" -> "kr"
             "es", "es-419" -> "esp"
             "pt-BR" -> "por"
             else -> lang
@@ -91,7 +92,7 @@ abstract class ToomicsGlobal :
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("/$siteLang/webtoon/new_comics")
 
     private suspend fun getMangaList(path: String): MangasPage {
-        val mangas = getAdultDocument(path).select("li > div.visual a[href]:has(img)").map { element ->
+        val mangas = getAdultDocument(path).select("li > div.visual a[href^=/]:has(img)").map { element ->
             SManga(
                 url = seriesUrl(siteLang, element.absUrl("href").toHttpUrl().pathSegments.last().toInt()),
                 title = element.selectFirst("h4.title")!!.ownText(),

@@ -55,3 +55,10 @@ val publishDayMap = mapOf(
     7 to "일",
     10 to "열흘",
 )
+
+// Only a few series have one
+val originalLanguagesMap = mapOf(
+    1 to "ko",
+    2 to "zh",
+    3 to "ja",
+)

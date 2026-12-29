@@ -176,10 +176,8 @@ abstract class UniComics : KeiSource() {
             }.toMap()
             author = infoMap["Издательство"]
 
-            description = buildString {
-                if (!titleEn.isNullOrEmpty()) append(titleEn).append("\n\n")
-                document.selectFirst(".series-description")?.text()?.let { append(it) }
-            }
+            altTitles = listOfNotNull(titleEn)
+            description = document.selectFirst(".series-description")?.text()
         }
         initialized = true
     }
@@ -195,7 +193,7 @@ abstract class UniComics : KeiSource() {
                 name = document.selectFirst(".issue-info h1")?.text() ?: "Глава"
                 val match = CHAPTER_NUMBER_REGEX.find(name)
                 if (match != null) {
-                    chapterNumber = match.groupValues[1].toFloatOrNull() ?: 1f
+                    number = match.groupValues[1].toDoubleOrNull() ?: 1.0
                 }
 
                 val readBtn = document.selectFirst(".btn-read-online-issues")
@@ -245,7 +243,7 @@ abstract class UniComics : KeiSource() {
         name = ruTitle.ifEmpty { enTitle }
 
         val match = CHAPTER_NUMBER_REGEX.find(name)?.groupValues?.get(1)?.let {
-            chapterNumber = it.toFloatOrNull() ?: -1f
+            number = it.toDoubleOrNull() ?: Double.NaN
         }
     }
 

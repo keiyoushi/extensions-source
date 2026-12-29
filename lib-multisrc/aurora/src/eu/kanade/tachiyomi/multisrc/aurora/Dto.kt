@@ -41,8 +41,8 @@ class MangaDto(
         thumbnailUrl = coverUrl
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .altTitles(listOfNotNull(alternateName), "Títulos alternativos")
             .build()
+        altTitles = listOfNotNull(alternateName)
         author = this@MangaDto.author?.name
         genres = this@MangaDto.genre
         val location = slug.toHttpUrlOrNull()
@@ -77,7 +77,7 @@ class ChapterDto(
         val type = manga.memo["type"]!!.string
         name = "Capítulo ${this@ChapterDto.number}"
         dateUpload = dateFormat.tryParseDate(releaseDate)
-        chapterNumber = this@ChapterDto.number.toFloat()
+        number = this@ChapterDto.number.toDouble()
         url = id
         memo = buildJsonObject {
             put("id", id)

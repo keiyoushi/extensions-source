@@ -5,37 +5,55 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
+import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.get
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Eshadow : KeiSource() {
 
-    override val supportsLatest = false
+    override suspend fun getPopularMangaList(page: Int) = getMangaList("popular")
 
-    private suspend fun getMangas(page: Int, query: String? = null) = "$baseUrl/api/manga".toHttpUrl().newBuilder().apply {
-        addQueryParameter("page", page.toString())
-        if (query != null) addQueryParameter("query", query)
-    }.build()
-        .let { client.get(it, Fetch.XHR).parseAs<MangaList>().toMangasPage() }
+    override suspend fun getLatestMangaList(page: Int) = getMangaList("updated")
 
-    override suspend fun getPopularMangaList(page: Int) = getMangas(page)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangaList(
+        filters.firstInstanceOrNull<OrderFilter>()?.value.orEmpty(),
+        query,
+        filters.firstInstanceOrNull<StatusFilter>()?.value.orEmpty(),
+    )
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangas(page, query)
-
-    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
-
-    override fun getMangaUrl(manga: SManga): String {
-        val slug = manga.memo["slug"]!!.string
-        return "$baseUrl/manga/$slug"
+    // The API gives the whole catalogue at once, last updated first
+    private suspend fun getMangaList(order: String, query: String = "", status: String = ""): MangasPage {
+        val url = "$baseUrl/api/manga".toHttpUrl().newBuilder()
+            .addQueryParameter("q", query)
+            .addQueryParameter("status", status)
+            .build()
+        val mangas = client.get(url, Fetch.XHR).parseAs<MangaList>().sorted(order)
+        return MangasPage(mangas.map { it.toSManga(baseUrl) }, false)
     }
 
-    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/read/${chapter.url}"
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) return null
+        val (type, slug) = url.pathSegments.takeIf { it.size > 1 } ?: return null
+        if (type !in LINK_TYPES || slug.isEmpty()) return null
+        val manga = SManga(url = "", title = "", memo = buildJsonObject { put("slug", slug) })
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    }
+
+    private val SManga.slug get() = memo["slug"]!!.string.let { OLD_SLUGS[it] ?: it }
+
+    override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.slug}"
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -43,20 +61,29 @@ abstract class Eshadow : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val response = client.get("$baseUrl/api/manga/${manga.url}", Fetch.XHR)
-        val mangaDto = response.parseAs<Manga>()
-
-        val updatedChapters = mangaDto.chapters.map {
-            it.toSChapter()
-        }.sortedByDescending { it.chapterNumber }
-
-        return SMangaUpdate(mangaDto.toSManga(), updatedChapters)
+        // By slug: the new site doesn't know the ids of the entries saved from eshadow.net
+        val details = client.get("$baseUrl/api/manga/${manga.slug}", Fetch.XHR).parseAs<MangaDetails>().manga
+        return SMangaUpdate(details.toSManga(baseUrl), details.toSChapterList())
     }
 
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/read/${chapter.memo["slug"]?.string ?: chapter.url}"
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val images = chapter.memo["pages"]!!.parseAs<List<String>>()
-        return images.mapIndexed { index, imageUrl ->
-            Page(index, imageUrl = imageUrl)
-        }
+        // Chapters saved from eshadow.net hold their page links, still online
+        val images = chapter.memo["pages"]?.parseAs<List<String>>()
+            ?: client.get("$baseUrl/api/chapters/${chapter.url}", Fetch.XHR).parseAs<ChapterDetails>().chapter.pages.map { baseUrl + it }
+        return images.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
+    }
+
+    override fun getFilterList(data: JsonElement?) = FilterList(OrderFilter(), StatusFilter())
+
+    companion object {
+        private val LINK_TYPES = setOf("manga", "read")
+
+        // Slugs that changed between eshadow.net and shadowss.net
+        private val OLD_SLUGS = mapOf(
+            "manga" to "boruto-two-blue-vortex",
+            "boruto-two-blue-vortex-english" to "boruto-two-blue-vortex",
+        )
     }
 }

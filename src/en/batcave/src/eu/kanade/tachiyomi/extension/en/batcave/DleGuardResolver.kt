@@ -7,19 +7,21 @@ import okhttp3.Interceptor
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 object DleGuardResolver {
 
-    private const val TIMEOUT_SECONDS = 30L
-    private const val POLL_INTERVAL_MS = 250L
-    private const val PARALLEL_TRUST_WINDOW_MS = 5_000L
+    private val TIMEOUT = 30.seconds
+    private val POLL_INTERVAL = 250.milliseconds
+    private val PARALLEL_TRUST_WINDOW = 5.seconds
     private const val TRUST_COOKIE = "__guard_trust"
 
     @Volatile
     private var failedOnce = false
 
     @Volatile
-    private var lastSolveAt = 0L
+    private var lastSolve: TimeMark? = null
 
     fun interceptor(baseUrl: String): Interceptor = Interceptor { chain ->
         val originalRequest = chain.request()
@@ -42,18 +44,18 @@ object DleGuardResolver {
     @Synchronized
     private fun solve(siteUrl: String, userAgent: String?, call: Call): Boolean {
         if (failedOnce) return false
-        if (System.currentTimeMillis() - lastSolveAt < PARALLEL_TRUST_WINDOW_MS) return true
+        if (lastSolve?.let { it.elapsedNow() < PARALLEL_TRUST_WINDOW } == true) return true
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setCookie(siteUrl, "$TRUST_COOKIE=; Max-Age=0; Path=/")
 
         return try {
-            runWebViewBlocking<Unit>(call, timeout = TIMEOUT_SECONDS.seconds) {
+            runWebViewBlocking<Unit>(call, timeout = TIMEOUT) {
                 this.userAgent = userAgent!!
                 blockImages = true
 
                 onPageFinished { url ->
-                    poll(POLL_INTERVAL_MS.milliseconds) {
+                    poll(POLL_INTERVAL) {
                         if (hasTrust(cookieManager, url)) {
                             resolve(Unit)
                         }
@@ -63,13 +65,13 @@ object DleGuardResolver {
             }
             val solved = hasTrust(cookieManager, siteUrl)
             if (solved) {
-                lastSolveAt = System.currentTimeMillis()
+                lastSolve = TimeSource.Monotonic.markNow()
             } else {
                 failedOnce = true
             }
             solved
         } catch (e: Exception) {
-            failedOnce = true
+            failedOnce = !call.isCanceled()
             false
         }
     }

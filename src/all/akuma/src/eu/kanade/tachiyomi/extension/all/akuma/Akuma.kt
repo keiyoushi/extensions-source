@@ -18,11 +18,12 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
@@ -42,7 +43,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Akuma :
     KeiSource(),
     ConfigurableSource {
-
     private val akumaLang: String
         get() = when (lang) {
             "en" -> "english"
@@ -240,6 +240,7 @@ abstract class Akuma :
         val males = document.select(".male~.value").map { "${it.text()} ♂" }
         val females = document.select(".female~.value").map { "${it.text()} ♀" }
         val others = document.select(".other~.value").map { "${it.text()} ◊" }
+        val languages = document.select(".language~.value").eachText()
 
         return SManga(
             url = url,
@@ -248,15 +249,20 @@ abstract class Akuma :
             author = document.select(".group~.value").eachText().joinToString().ifEmpty { null },
             artist = document.select(".artist~.value").eachText().joinToString().ifEmpty { null },
             genres = (males + females + others),
-            description = MarkdownDescription.Builder()
-                .altTitles(listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()), label = "Full titles")
-                .field("Language", document.select(".language~.value").eachText())
-                .field("Pages", document.selectFirst(".pages .value")?.text())
-                .field("Upload Date", document.selectFirst(".date .value > time")?.text()?.let { "$it UTC" })
-                .field("Category", document.selectFirst(".info-list .value")?.text())
-                .field("Parodies", document.select(".parody~.value").eachText())
-                .field("Characters", document.select(".character~.value").eachText())
-                .build(),
+            altTitles = listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()),
+            language = if (lang == "all") {
+                languages.mapNotNull { languageTag(it) }.toMangaLanguage()
+            } else {
+                null
+            },
+            extraInfo = listOf(
+                SManga.ExtraInfo("Pages", document.selectFirst(".pages .value")?.text()),
+                SManga.ExtraInfo("Upload Date", document.selectFirst(".date .value > time")?.text()?.let { "$it UTC" }),
+                SManga.ExtraInfo("Parodies", document.select(".parody~.value").eachText()),
+                SManga.ExtraInfo("Characters", document.select(".character~.value").eachText()),
+                SManga.ExtraInfo("Language", languages),
+                SManga.ExtraInfo("Category", document.selectFirst(".info-list .value")?.text()),
+            ),
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )
     }
@@ -265,7 +271,7 @@ abstract class Akuma :
         SChapter(
             url = "$mangaUrl/1",
             name = "Chapter",
-            chapterNumber = 1f,
+            number = 1.0,
             dateUpload = dateFormat.tryParseDateTime(document.selectFirst(".date .value > time")?.attr("datetime"), ZoneOffset.UTC),
         ),
     )

@@ -26,7 +26,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
-import java.net.URLDecoder
 
 @Source
 abstract class Cartoon18 :
@@ -185,13 +184,10 @@ abstract class Cartoon18 :
         val document = client.get("$baseUrlWithLang/category", headers, Fetch.DOCUMENT).asJsoup()
         val items = document.select("div.content a.btn")
         val keywords = items.mapNotNull { btn ->
-            val href = btn.attr("href")
+            val href = btn.absUrl("href")
             val name = btn.text().trim()
             if (name.isEmpty() || href.isEmpty()) return@mapNotNull null
-            val value = runCatching {
-                URLDecoder.decode(href.substringAfterLast('/'), "UTF-8")
-            }.getOrDefault(href.substringAfterLast('/'))
-            KeywordDto(name, value)
+            KeywordDto(name, href.toHttpUrl().pathSegments.last())
         }
         return keywords.toJsonElement()
     }

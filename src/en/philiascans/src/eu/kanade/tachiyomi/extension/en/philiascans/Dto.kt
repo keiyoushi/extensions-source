@@ -42,13 +42,8 @@ class DetailsResponse(
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@DetailsResponse.title
-        description = buildString {
-            synopsis?.let { append(it) }
-            alternativeTitles?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Titles:\n")
-                append(it.joinToString("\n") { altTitle -> "- $altTitle" })
-            }
-        }
+        description = synopsis
+        altTitles = alternativeTitles.orEmpty()
         author = authors?.joinToString { it.name }
         artist = artists?.joinToString { it.name }
         genres = this@DetailsResponse.genres?.map { it.name }.orEmpty()
@@ -93,11 +88,11 @@ class ChapterItem(
 
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
         url = "$mangaSlug/$slug"
-        val lock = if (isLocked) "🔒 " else ""
         val validTitle = title?.takeIf { it.isNotBlank() && it != "null" && it != this@ChapterItem.number }
-        name = lock + if (validTitle != null) "Chapter ${this@ChapterItem.number} - $validTitle" else "Chapter ${this@ChapterItem.number}"
+        name = if (validTitle != null) "Chapter ${this@ChapterItem.number} - $validTitle" else "Chapter ${this@ChapterItem.number}"
+        if (isLocked) contentAccess = SChapter.ContentAccess.Locked
         dateUpload = Instant.tryParse(publishedAt)
-        this@ChapterItem.number.toFloatOrNull()?.let { chapterNumber = it }
+        this@ChapterItem.number.toDoubleOrNull()?.let { number = it }
     }
 }
 

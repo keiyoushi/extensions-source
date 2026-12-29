@@ -65,7 +65,7 @@ abstract class OppaiStream : KeiSource() {
                 title = element.select("h3.man-title").text()
                 val rawUrl = element.absUrl("href")
                 val url = if (rawUrl.contains("/fw?to=")) {
-                    URLDecoder.decode(rawUrl.substringAfter("/fw?to="), "UTF-8")
+                    URLDecoder.decode(rawUrl.substringAfter("/fw?to="), Charsets.UTF_8.name())
                 } else {
                     rawUrl
                 }

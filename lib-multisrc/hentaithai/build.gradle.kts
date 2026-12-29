@@ -3,7 +3,7 @@ plugins {
 }
 
 keiyoushi {
-    baseVersionCode = 1
+    baseVersionCode = 2
 
     deeplink {
         // /t<id>: pathPattern has no digit class, and /t..* would also catch /tag- and /top-

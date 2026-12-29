@@ -14,6 +14,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getString
@@ -92,18 +93,16 @@ abstract class Viz :
 
         if (service != servicePath) return null
 
-        val manga = SManga.create().apply {
-            this.url = seriesSlug
-        }
+        val manga = SManga(url = seriesSlug, title = "")
 
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
-        title = element.selectFirst("div.pad-x-rg")!!.text()
-        thumbnailUrl = element.selectFirst("div.pos-r img.disp-bl")?.absUrl("data-original")
-        url = element.absUrl("href").toHttpUrl().pathSegments[2]
-    }
+    private fun mangaFromElement(element: Element): SManga = SManga(
+        url = element.absUrl("href").toHttpUrl().pathSegments[2],
+        title = element.selectFirst("div.pad-x-rg")!!.text(),
+        thumbnailUrl = element.selectFirst("div.pos-r img.disp-bl")?.absUrl("data-original"),
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/$servicePath/chapters/${manga.url}"
 
@@ -123,13 +122,16 @@ abstract class Viz :
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT, cacheControl = CacheControl.FORCE_NETWORK).asJsoup()
 
         val seriesIntro = document.selectFirst("section#series-intro")!!
-        val sManga = SManga.create().apply {
-            url = manga.url
-            title = seriesIntro.selectFirst("h2")!!.text()
+        val sManga = SManga(
+            url = manga.url,
+            title = seriesIntro.selectFirst("h2")!!.text(),
+        ).apply {
             author = seriesIntro.selectFirst("span.disp-bl--bm")?.text()?.replace("Created by ", "")
-            description = seriesIntro.selectFirst("h2 + div")?.text()
-            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
-                ?: document.selectFirst("section.section_chapters td a > img")?.absUrl("data-original")
+            description = MarkdownDescription.Builder()
+                .description(seriesIntro.selectFirst("h2 + div"))
+                .build()
+            thumbnailUrl = document.selectFirst("section.section_chapters td a > img")?.absUrl("data-original")
+            banner = document.selectFirst("img.o_hero-media")?.absUrl("src")
         }
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
@@ -151,32 +153,50 @@ abstract class Viz :
             val isLocked = isMarkupLocked && !isSubscriber
             if (hideLocked && isLocked) return@mapNotNull null
 
-            val lock = if (isLocked) "🔒 " else ""
             val dateTable = it.selectFirst("div:nth-child(1) table")
 
-            SChapter.create().apply {
-                if (dateTable == null) {
-                    name = lock + it.text()
-                } else {
-                    name = lock + (it.selectFirst("div:nth-child(2) table")?.selectFirst("td")?.text() ?: "Oneshot")
+            val chapterName = if (dateTable == null) {
+                it.text()
+            } else {
+                it.selectFirst("div:nth-child(2) table")?.selectFirst("td")?.text() ?: "Oneshot"
+            }
+
+            val cleanUrl = if (isMarkupLocked) urlStr.substringAfter(",'").substringBeforeLast("'") else urlStr
+            val absoluteUrl = if (cleanUrl.startsWith("http")) cleanUrl else "$baseUrl$cleanUrl"
+            val paths = absoluteUrl.toHttpUrl().pathSegments
+
+            // "id#slug" is the chapter url already stored in users' libraries, so keep this form.
+            val chapterUrl = "${paths[3]}#${paths[1]}"
+
+            SChapter(
+                url = chapterUrl,
+                name = chapterName,
+                number = chapterName.substringAfter("Ch. ").substringBefore(':').trim().toDoubleOrNull() ?: Double.NaN,
+                contentAccess = when {
+                    !isMarkupLocked -> SChapter.ContentAccess.Open
+                    isSubscriber -> SChapter.ContentAccess.Unlocked
+                    else -> SChapter.ContentAccess.Locked
+                },
+            ).apply {
+                if (dateTable != null) {
                     dateTable.selectFirst("td[align=right], td > span")?.text()?.let { dateStr ->
                         dateUpload = DATE_FORMATTER.tryParseDate(dateStr, ZoneOffset.UTC)
                     }
                 }
 
-                chapterNumber = name.substringAfter("Ch. ").substringBefore(':').trim().toFloatOrNull() ?: -1F
-                val cleanUrl = if (isMarkupLocked) urlStr.substringAfter(",'").substringBeforeLast("'") else urlStr
-                val absoluteUrl = if (cleanUrl.startsWith("http")) cleanUrl else "$baseUrl$cleanUrl"
-                val paths = absoluteUrl.toHttpUrl().pathSegments
-                url = "${paths[3]}#${paths[1]}"
                 memo = buildJsonObject {
                     put("id", paths[3])
                     put("slug", paths[1])
                 }
             }
-        }.sortedByDescending { it.chapterNumber }
+        }
 
-        return SMangaUpdate(sManga, chapterList)
+        // Finished series are listed oldest first
+        val firstId = elements.firstOrNull()?.id()?.removePrefix("ch-")?.toIntOrNull()
+        val lastId = elements.lastOrNull()?.id()?.removePrefix("ch-")?.toIntOrNull()
+        val listedOldestFirst = firstId != null && lastId != null && firstId < lastId
+
+        return SMangaUpdate(sManga, if (listedOldestFirst) chapterList.reversed() else chapterList)
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -94,7 +94,7 @@ abstract class TeamShadowi : KeiSource() {
             SChapter(
                 url = "/read/$slug/$number",
                 name = if (chapter.title.isNullOrBlank()) "Chapter $number" else "Chapter $number: ${chapter.title}",
-                chapterNumber = chapter.number,
+                number = chapter.number,
                 dateUpload = Instant.tryParse(chapter.createdAt),
             )
         }.reversed()

@@ -14,6 +14,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
@@ -116,21 +117,22 @@ abstract class LeerMangaEsp : KeiSource() {
             title = document.selectFirst("h1.manga-title")!!.text(),
             thumbnailUrl = document.selectFirst("img.manga-cover")?.absUrl("src"),
             description = MarkdownDescription.Builder()
-                .rating(rating?.takeIf { it > 0 }, max = 5)
                 .description(document.selectFirst("#synopsis-text"))
-                .altTitles(document.select(".alternate-titles li").map { it.text() }, label = "Títulos alternativos")
                 .build(),
+            altTitles = document.select(".alternate-titles li").map { it.text() },
+            rating = SManga.Rating.of(rating?.takeIf { it > 0 }, max = 5),
             genres = listOfNotNull(
                 document.body().attrOrNull("data-manga-tipo"),
                 document.body().attrOrNull("data-manga-demografia"),
             ) + document.select("#info-generos .genero-item").map { it.text() },
+            originalLanguage = comicTypeLanguage(document.body().attrOrNull("data-manga-tipo")),
             status = parseStatus(document.selectFirst("#info-block .status-text")?.text()),
             initialized = true,
         )
     }
 
     private fun parseStatus(status: String?): SManga.Status {
-        val normalized = status?.lowercase(Locale.ROOT) ?: return SManga.Status.UNKNOWN
+        val normalized = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
             "en curso" in normalized -> SManga.Status.ONGOING
             "finalizado" in normalized || "completo" in normalized -> SManga.Status.COMPLETED
@@ -142,7 +144,7 @@ abstract class LeerMangaEsp : KeiSource() {
         SChapter(
             url = element.absUrl("href").toHttpUrl().encodedPath,
             name = element.selectFirst(".chapter-title")!!.text(),
-            chapterNumber = element.attr("data-chapter").toFloatOrNull() ?: -1f,
+            number = element.attr("data-chapter").toDoubleOrNull() ?: Double.NaN,
             dateUpload = chapterDateFormat.tryParseDate(element.selectFirst(".chapter-date")?.textOrNull()),
         )
     }

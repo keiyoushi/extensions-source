@@ -166,7 +166,7 @@ abstract class Hiper :
         val chaptersDTO = trpc("series.chapters", buildJsonObject { put("seriesId", mangaId) }).parseTrpc<List<ChapterDto>>()!!
 
         // Make chapter url unique only when needed
-        val seen = mutableSetOf<Float>()
+        val seen = mutableSetOf<Double>()
         return chaptersDTO.map {
             it.toSChapter(manga.url, !seen.add(it.number))
         }
@@ -369,9 +369,7 @@ abstract class Hiper :
         ?.takeIf(String::isNotBlank)
         ?: throw IOException("Migrate from $name to $name")
 
-    fun SChapter.getNumber() = if (chapterNumber > 0) {
-        chapterNumber
-    } else {
-        url.trim('/').substringAfterLast("/").substringAfter("-").toFloatOrNull() ?: 1f
-    }
+    fun SChapter.getNumber(): Double = number?.takeIf { it > 0 }
+        ?: url.trim('/').substringAfterLast("/").substringAfter("-").toDoubleOrNull()
+        ?: 1.0
 }

@@ -138,7 +138,7 @@ abstract class Mangacix : KeiSource() {
     // =============================== Crypto ===============================
 
     private class MangacixAuthInterceptor : Interceptor {
-        private val keyBytes = ("i4C7R2fXGocdYg" + "FLzCbDlsJ" + "jukf8G58b").toByteArray(Charsets.UTF_8)
+        private val keyBytes = ("i4C7R2fXGocdYg" + "FLzCbDlsJ" + "jukf8G58b").encodeToByteArray()
         private val random = SecureRandom()
 
         override fun intercept(chain: Interceptor.Chain): Response {
@@ -157,7 +157,7 @@ abstract class Mangacix : KeiSource() {
 
         private fun generateXeh(queryString: String): String {
             val iv = ByteArray(12).apply { random.nextBytes(this) }
-            val plaintext = ("{version}" + queryString).toByteArray(Charsets.UTF_8)
+            val plaintext = ("{version}" + queryString).encodeToByteArray()
             val ciphertext = plaintext.aesEncrypt(aesGcm(keyBytes, iv, encrypt = true))
             return "${ciphertext.toByteString().base64()}.${iv.toByteString().base64()}"
         }

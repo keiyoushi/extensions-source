@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.pt.pizzariascan
 import eu.kanade.tachiyomi.multisrc.mangawork.MangaWork
 import keiyoushi.annotation.Source
 import java.text.Normalizer
-import java.util.Locale
 
 @Source
 abstract class Pizzariascan : MangaWork() {
@@ -23,7 +22,7 @@ abstract class Pizzariascan : MangaWork() {
     override fun parseChapterDate(date: String?): Long {
         val normalizedDate = date
             ?.let(::normalizeDiacritics)
-            ?.lowercase(Locale.ROOT)
+            ?.lowercase()
             ?.split(" de ")
             ?.takeIf { it.size == 3 }
             ?.let { (day, month, year) ->

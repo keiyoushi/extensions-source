@@ -7,8 +7,8 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
 
 class ImageDecoderInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -21,14 +21,16 @@ class ImageDecoderInterceptor : Interceptor {
         val token = fragment.parseAs<Map<String, String>>().getValue("token")
 
         val response = chain.proceed(imageRequest(request, token))
+        if (!response.isSuccessful) return response
+
         val body = response.body.bytes()
         val bitmap = decode(body, getKey(token))
 
-        val output = ByteArrayOutputStream()
+        val output = Buffer()
 
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 100, output)
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
 
-        val responseBody = output.toByteArray().toResponseBody("image/jpg".toMediaType())
+        val responseBody = output.asResponseBody("image/jpg".toMediaType(), output.size)
 
         return response.newBuilder()
             .body(responseBody)

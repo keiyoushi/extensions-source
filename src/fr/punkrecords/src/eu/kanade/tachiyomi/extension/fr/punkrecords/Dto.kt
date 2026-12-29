@@ -55,14 +55,14 @@ class MangaDto(
         genres = (this@MangaDto.genres + tags).distinct()
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .altTitles(altTitle?.split(", ").orEmpty())
             .build()
+        altTitles = altTitle?.split(", ").orEmpty()
     }
 }
 
 @Serializable
 class ChapterDto(
-    private val number: Float,
+    private val number: Double,
     private val title: String? = null,
     private val slug: String,
     private val publishedAt: String? = null,
@@ -71,7 +71,7 @@ class ChapterDto(
         url = "/$mangaSlug/$slug"
         val defaultName = "Chapitre ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = title?.takeIf { it != defaultName }?.let { "$defaultName - $it" } ?: defaultName
-        chapterNumber = this@ChapterDto.number
+        number = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

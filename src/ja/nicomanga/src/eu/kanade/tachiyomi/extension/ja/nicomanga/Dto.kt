@@ -80,8 +80,8 @@ class NManga(
             ?.takeUnless { it.equals("Updating", ignoreCase = true) }
         description = MarkdownDescription.Builder()
             .markdown(desc)
-            .altTitles(listOfNotNull(otherName?.takeIf { it.isNotBlank() }))
             .build()
+        altTitles = listOfNotNull(otherName?.takeIf { it.isNotBlank() })
     }
 }
 
@@ -95,6 +95,7 @@ class NChapter(
     fun toSChapter() = SChapter.create().apply {
         url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl
         name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${chapter.orEmpty()}"
+        number = chapter?.toDoubleOrNull() ?: Double.NaN
         dateUpload = updatedAt?.times(1000L) ?: 0L
     }
 }

@@ -22,6 +22,7 @@ import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class Mangatown : KeiSource() {
@@ -174,7 +175,7 @@ abstract class Mangatown : KeiSource() {
     }
 
     private fun parseDate(date: String): Long = when {
-        date.contains("Today") -> Calendar.getInstance().timeInMillis
+        date.contains("Today") -> Clock.System.now().toEpochMilliseconds()
         date.contains("Yesterday") -> Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -1) }.timeInMillis
         else -> dateFormat.tryParseDate(date)
     }

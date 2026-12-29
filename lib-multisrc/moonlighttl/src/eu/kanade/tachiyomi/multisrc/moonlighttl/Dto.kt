@@ -32,24 +32,22 @@ class SeriesDto(
 ) {
     val isNovel: Boolean get() = type == "novela"
 
-    fun toSManga(seriesPath: String): SManga = SManga.create().apply {
-        title = name
-        thumbnailUrl = thumbnail
-        url = "$seriesPath/$slug"
-    }
+    fun toSManga(seriesPath: String): SManga = SManga(
+        url = "$seriesPath/$slug",
+        title = name,
+        thumbnailUrl = thumbnail,
+    )
 
-    fun toSMangaDetails(intl: Intl): SManga = SManga.create().apply {
-        title = name
-        thumbnailUrl = thumbnail
-        description = synopsis
-        if (!alternativeName.isNullOrBlank()) {
-            if (!description.isNullOrBlank()) description += "\n\n"
-            description += "${intl["alternative_names"]}: $alternativeName"
-        }
-        genres = genders.map { it.gender.name }
-        author = authors.joinToString { it.author.name }
-        artist = artists.joinToString { it.artist.name }
-    }
+    fun toSMangaDetails(): SManga = SManga(
+        url = "",
+        title = name,
+        thumbnailUrl = thumbnail,
+        description = synopsis,
+        altTitles = listOfNotNull(alternativeName),
+        genres = genders.map { it.gender.name },
+        author = authors.joinToString { it.author.name },
+        artist = artists.joinToString { it.artist.name },
+    )
 }
 
 @Serializable

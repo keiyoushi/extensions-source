@@ -32,11 +32,9 @@ abstract class Wolf : KeiSource() {
 
     private val isWebtoon get() = name.endsWith("웹툰")
     private val isComic get() = name.endsWith("만화책")
-    private val isPhoto get() = name.endsWith("포토툰")
 
     private val browsePath get() = when {
         isComic -> "cm"
-        isPhoto -> "pt"
         else -> "ing" // Webtoon
     }
 
@@ -90,11 +88,11 @@ abstract class Wolf : KeiSource() {
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select("a.t-card[href*=/$entryPath?]").map { el ->
-            SManga.create().apply {
-                url = el.absUrl("href").toHttpUrl().queryParameter("toon")!!
-                title = el.selectFirst(".t-title")!!.text()
-                thumbnailUrl = el.selectFirst(".t-img img")?.absUrl("src")
-            }
+            SManga(
+                url = el.absUrl("href").toHttpUrl().queryParameter("toon")!!,
+                title = el.selectFirst(".t-title")!!.text(),
+                thumbnailUrl = el.selectFirst(".t-img img")?.absUrl("src"),
+            )
         }
 
         return MangasPage(mangas, document.hasNextPage())
@@ -118,6 +116,11 @@ abstract class Wolf : KeiSource() {
         val updatedManga = manga.apply {
             title = document.selectFirst("h1.w-title")!!.text()
             thumbnailUrl = document.selectFirst(".thumb-wrap img")?.absUrl("src")
+            status = when (document.selectFirst(".nav-item.active")?.attr("href")) {
+                "/ing" -> SManga.Status.ONGOING
+                "/end" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
+            }
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".summary"))
                 .build()
@@ -131,14 +134,14 @@ abstract class Wolf : KeiSource() {
         while (true) {
             document.select("a.ep-item").mapTo(updatedChapters) { el ->
                 val chapUrl = el.absUrl("href").toHttpUrl()
-                SChapter.create().apply {
+                SChapter(
                     url = ChapterUrl(
                         chapUrl.queryParameter("toon")!!,
                         chapUrl.queryParameter("num")!!,
-                    ).toJsonString()
-                    name = el.selectFirst(".ep-title")!!.text()
-                    dateUpload = dateFormat.tryParseDate(el.selectFirst(".ep-date")?.text())
-                }
+                    ).toJsonString(),
+                    name = el.selectFirst(".ep-title")!!.text(),
+                    dateUpload = dateFormat.tryParseDate(el.selectFirst(".ep-date")?.text()),
+                )
             }
             if (!document.hasNextPage()) break
 
@@ -177,7 +180,7 @@ abstract class Wolf : KeiSource() {
         }
     }
 
-    override val supportsFilterFetching get() = !isPhoto
+    override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement {
         val document = client.get("$baseUrl/$browsePath", Fetch.DOCUMENT).asJsoup()
@@ -196,8 +199,6 @@ abstract class Wolf : KeiSource() {
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
-        if (isPhoto) return FilterList()
-
         val filters: MutableList<Filter<*>> = mutableListOf(
             Filter.Header("검색어 입력 시 필터는 무시됩니다"),
             SortFilter(sortOptions),

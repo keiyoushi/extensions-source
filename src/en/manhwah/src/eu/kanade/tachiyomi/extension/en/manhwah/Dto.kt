@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.en.manhwah
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -70,17 +71,16 @@ class ComicDetailDto(
         author = this@ComicDetailDto.author?.takeUnless { it == PLACEHOLDER_CREATOR }
         artist = this@ComicDetailDto.artist?.takeUnless { it == PLACEHOLDER_CREATOR }
         genres = genreOf(type, this@ComicDetailDto.genres)
+        originalLanguage = comicTypeLanguage(type)
         status = parseStatus(this@ComicDetailDto.status)
         description = MarkdownDescription.Builder()
-            .rating(this@ComicDetailDto.rating?.takeIf { (ratingCount ?: 0) > 0 }, votes = ratingCount)
             .info(releaseYear)
             .description(synopsis)
-            .altTitles(
-                alternativeTitles?.split(" | ").orEmpty()
-                    .filterNot { it.equals(title, ignoreCase = true) }
-                    .distinctBy { it.lowercase() },
-            )
             .build()
+        rating = SManga.Rating.of(this@ComicDetailDto.rating?.takeIf { (ratingCount ?: 0) > 0 }, max = 10, votes = ratingCount)
+        altTitles = alternativeTitles?.split(" | ").orEmpty()
+            .filterNot { it.equals(title, ignoreCase = true) }
+            .distinctBy { it.lowercase() }
     }
 }
 
@@ -98,14 +98,14 @@ class GenreNameDto(
 @Serializable
 class ChapterDto(
     private val id: String,
-    @SerialName("chapter_number") private val chapterNumber: Float,
+    @SerialName("chapter_number") private val chapterNumber: Double,
     @SerialName("created_at") private val createdAt: String? = null,
 ) {
     fun toSChapter(raw: Boolean) = SChapter.create().apply {
         url = id
         // The site shows the number, not the API's chapter title
         name = "Chapter ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
-        chapterNumber = this@ChapterDto.chapterNumber
+        number = this@ChapterDto.chapterNumber
         scanlators = listOfNotNull(if (raw) "Raw" else null)
         dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, ZoneOffset.UTC)
     }

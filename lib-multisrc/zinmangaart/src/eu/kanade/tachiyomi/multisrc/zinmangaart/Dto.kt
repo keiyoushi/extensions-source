@@ -48,12 +48,12 @@ class ChapterData(
 class ChapterDto(
     @SerialName("chapter_name") private val chapterName: String,
     @SerialName("chapter_slug") private val chapterSlug: String,
-    @SerialName("chapter_num") private val chapterNum: Float? = null,
+    @SerialName("chapter_num") private val chapterNum: Double?,
     @SerialName("updated_at") private val updatedAt: String? = null,
 ) {
     fun toSChapter(mangaSlug: String, urlLayout: UrlLayout) = SChapter.create().apply {
         name = chapterName
-        chapterNumber = chapterNum ?: -1f
+        number = chapterNum ?: Double.NaN
         dateUpload = Instant.tryParse(updatedAt)
         if (urlLayout == UrlLayout.LEGACY_MANGA_PATH_CHAPTER_PATH) {
             url = "/manga/$mangaSlug/$chapterSlug"

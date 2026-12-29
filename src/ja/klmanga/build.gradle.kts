@@ -6,14 +6,14 @@ plugins {
 
 keiyoushi {
     name = "Klmanga"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
     theme = "zing"
 
     source {
         lang = "ja"
         baseUrl {
-            custom("https://klmanga.show")
+            custom("https://klmanga.bond")
         }
     }
 

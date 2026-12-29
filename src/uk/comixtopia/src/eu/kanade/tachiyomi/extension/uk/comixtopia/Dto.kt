@@ -8,7 +8,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.util.Locale
 import kotlin.time.Instant
 
 private const val IMG_HOST = "https://comicbookstorage.fra1.cdn.digitaloceanspaces.com"
@@ -48,14 +47,10 @@ class MangaFull(
         url = slug
         title = ukrainianName
         thumbnailUrl = "$IMG_HOST/$cover"
-        description = buildString {
-            originalName?.let { append("**Оригінальна назва**: $it\n") }
-            votes?.map { it.rating }?.takeIf { it.isNotEmpty() }?.let { ratings ->
-                append("**Рейтинг**: ${String.format(Locale.ROOT, "%.2f", ratings.average())}/5 (Голосів: ${ratings.count()})\n")
-            }
-            releaseYear?.let { append("**Рік випуску**: $it\n") }
-            this@MangaFull.description?.let { append(it) }
-        }
+        description = this@MangaFull.description
+        altTitles = listOfNotNull(originalName)
+        rating = votes?.map { it.rating }?.takeIf { it.isNotEmpty() }?.let { SManga.Rating.of(it.average(), max = 5, votes = it.size) }
+        extraInfo = listOf(SManga.ExtraInfo("Рік випуску", releaseYear))
         author = authors?.joinToString { it.name }
         artist = publishers?.joinToString { it.name }
         genres = buildList {
@@ -73,7 +68,7 @@ class MangaFull(
         SChapter.create().apply {
             url = chapter.id.toString()
             name = "Розділ #${chapter.number}"
-            chapterNumber = chapter.number.toFloat()
+            number = chapter.number.toDouble()
             dateUpload = Instant.tryParse(chapter.createdAt)
             scanlators = listOfNotNull(chapter.translator.takeIf { it.isNotBlank() })
             memo = buildJsonObject {
