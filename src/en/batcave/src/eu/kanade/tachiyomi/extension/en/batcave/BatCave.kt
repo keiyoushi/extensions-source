@@ -22,6 +22,7 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -244,7 +245,13 @@ abstract class BatCave : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val data = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup().parseData<ReaderData>()
+        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        val body = document.parseData<ReaderData>().solve().toJsonRequestBody()
+        val data = client.post(
+            "$baseUrl/engine/ajax/controller.php?mod=api&action=reader/getChapterData",
+            Fetch.XHR.from(document.location()),
+            body,
+        ).parseAs<PagesResponse>().data
 
         return data.images.take(data.pages).mapIndexed { idx, img ->
             val imageUrl = if (img.startsWith("http")) img.trim() else baseUrl + img.trim()
