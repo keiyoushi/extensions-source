@@ -15,11 +15,16 @@ import keiyoushi.utils.stringOrNull
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 
 @Source
 abstract class Nichtlustig : KeiSource() {
 
     private val jsonHeaders: Headers get() = headersBuilder().set("Accept", "application/json").build()
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
+        addInterceptor(CoverInterceptor())
+    }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(buildManga(fetchCartoonList())), false)
 
@@ -98,9 +103,10 @@ abstract class Nichtlustig : KeiSource() {
         private const val SERIES_TITLE = "Nichtlustig"
 
         /**
-         * Cover art ("Die Serie"-Aufdruck entfernt), mitgeliefert im Repo, damit die Extension
-         * keine Abhängigkeit von einem fremden Bildhoster hat.
+         * Lokale Dummy-URL für das mitgelieferte Cover ("Die Serie"-Aufdruck entfernt):
+         * [CoverInterceptor] serviert die Bytes direkt aus dem APK-Assets-Verzeichnis, damit
+         * die Extension keine Abhängigkeit von einem fremden Bildhoster hat.
          */
-        private const val COVER_URL = "https://raw.githubusercontent.com/Darnasion/extensions-source-NichtLustig/main/src/de/nichtlustig/cover.jpg"
+        private const val COVER_URL = "http://$COVER_HOST/nichtlustig/cover.jpg"
     }
 }
