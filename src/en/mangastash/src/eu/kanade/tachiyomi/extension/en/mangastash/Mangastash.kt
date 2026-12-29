@@ -42,7 +42,8 @@ abstract class Mangastash :
 
     private val preferences by getPreferencesLazy()
 
-    override fun OkHttpClient.Builder.configureClient() = rateLimit(5)
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
+        .rateLimit(5)
         .addCookie { listOfNotNull(contentFilterCookie()) }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "popular-month") }
@@ -86,24 +87,19 @@ abstract class Mangastash :
         selectFirst(".pagination a.page-next") != null,
     )
 
-    private fun Element.toSManga() = SManga.create().apply {
-        url = slug()
-        title = selectFirst("h3")!!.text()
-        thumbnailUrl = selectFirst("img")?.absUrl("src")
-        status = select(".badge").firstNotNullOfOrNull { STATUSES[it.text().lowercase()] } ?: SManga.Status.UNKNOWN
-    }
+    private fun Element.toSManga() = SManga(
+        url = slug(),
+        title = selectFirst("h3")!!.text(),
+        thumbnailUrl = selectFirst("img")?.absUrl("src"),
+        status = select(".badge").map { it.text() }.toStatus(),
+    )
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         val slug = segments.firstOrNull() ?: return null
         if (segments.size > 2 || segments.getOrNull(1)?.startsWith("chapter-") == false) return null
-        val manga = SManga.create().apply { this.url = slug }
-        val page = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().selectFirst(".series-page") ?: return null
-        return manga.apply {
-            title = page.selectFirst(".series-meta h1")!!.text()
-            thumbnailUrl = page.selectFirst(".series-cover img")?.coverUrl()
-        }
+        return getSeriesPage(SManga(url = slug, title = ""))?.toMangaDetails(slug)?.apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -112,45 +108,51 @@ abstract class Mangastash :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val page = document.selectFirst(".series-page")!!
+        val page = getSeriesPage(manga)!!
+        return SMangaUpdate(
+            manga = { page.toMangaDetails(manga.url) },
+            chapters = { page.select("#chapter-list a.chapter-row").map { it.toSChapter() }.asReversed() },
+        )
+    }
 
-        manga.apply {
-            title = page.selectFirst(".series-meta h1")!!.text()
-            thumbnailUrl = page.selectFirst(".series-cover img")?.coverUrl()
-            val credits = page.selectFirst(".series-author")?.text()?.split(" · ").orEmpty()
-            author = credits.firstOrNull { it.startsWith("by ") }?.removePrefix("by ")
-            artist = credits.firstOrNull { it.startsWith("Art by ") }?.removePrefix("Art by ")
-            val badges = page.select(".series-badges .badge:not(.lang-badge)").map { it.text() }
-            status = badges.firstNotNullOfOrNull { STATUSES[it.lowercase()] } ?: SManga.Status.UNKNOWN
-            genres = page.select(".series-tags .tag-group")
+    private suspend fun getSeriesPage(manga: SManga): Element? = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().selectFirst(".series-page")
+
+    private fun Element.toMangaDetails(slug: String): SManga {
+        val credits = selectFirst(".series-author")?.text()?.split(" · ").orEmpty()
+        val badges = select(".series-badges .badge:not(.lang-badge)").map { it.text() }
+        val formats = select(".series-tags .tag-group:has(.tag-category:containsOwn(Formats:)) a.tag-chip").map { it.text() }
+        val rating = selectFirst(".rating-average")?.text()?.let(RATING_REGEX::find)
+        return SManga(
+            url = slug,
+            title = selectFirst(".series-meta h1")!!.text(),
+            altTitles = listOfNotNull(selectFirst(".series-title-romaji")?.textOrNull()),
+            thumbnailUrl = selectFirst(".series-cover img")?.coverUrl(),
+            author = credits.firstOrNull { it.startsWith("by ") }?.removePrefix("by "),
+            artist = credits.firstOrNull { it.startsWith("Art by ") }?.removePrefix("Art by "),
+            status = badges.toStatus(),
+            originalLanguage = formats.firstNotNullOfOrNull(::comicTypeLanguage),
+            contentRating = badges.firstNotNullOfOrNull { CONTENT_RATINGS[it.lowercase()] },
+            rating = SManga.Rating.of(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 5, votes = rating?.groupValues?.get(2)?.toIntOrNull()),
+            description = MarkdownDescription.Builder()
+                .info(*(badges.filter { it.lowercase() !in STATUSES } + select(".series-rankings span").map { it.text() }).toTypedArray())
+                .description(selectFirst(".series-description"))
+                .build(),
+            genres = select(".series-tags .tag-group")
                 .sortedBy { TAG_GROUP_ORDER.indexOf(it.selectFirst(".tag-category")?.text()).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
                 .flatMap { group -> group.select("a.tag-chip").map { it.text() } }
-                .distinct()
-            originalLanguage = page.select(".series-tags .tag-group:has(.tag-category:containsOwn(Formats:)) a.tag-chip")
-                .firstNotNullOfOrNull { comicTypeLanguage(it.text()) }
-            val rating = page.selectFirst(".rating-average")?.text()?.let(RATING_REGEX::find)
-            description = MarkdownDescription.Builder()
-                .info(*(badges.filter { it.lowercase() !in STATUSES } + page.select(".series-rankings span").map { it.text() }).toTypedArray())
-                .description(page.selectFirst(".series-description"))
-                .build()
-            this.rating = SManga.Rating.of(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 5, votes = rating?.groupValues?.get(2)?.toIntOrNull())
-            altTitles = listOfNotNull(page.selectFirst(".series-title-romaji")?.textOrNull())
-        }
-
-        val chapterList = page.select("#chapter-list a.chapter-row").map { row ->
-            SChapter.create().apply {
-                setUrlWithoutDomain(row.absUrl("href"))
-                name = buildString {
-                    append(row.selectFirst(".chapter-num")!!.text())
-                    row.selectFirst(".chapter-title")?.textOrNull()?.let { append(" - ", it) }
-                }
-                number = row.attrOrNull("data-num")?.toDoubleOrNull() ?: Double.NaN
-            }
-        }.asReversed()
-
-        return SMangaUpdate(manga, chapterList)
+                .distinct(),
+            extraInfo = listOf(SManga.ExtraInfo("Published", selectFirst(".series-published")?.text()?.removePrefix("Published "))),
+            readingMode = SManga.ReadingMode.LongStrip.takeIf { "Webtoon" in formats },
+        )
     }
+
+    private fun List<String>.toStatus() = firstNotNullOfOrNull { STATUSES[it.lowercase()] } ?: SManga.Status.UNKNOWN
+
+    private fun Element.toSChapter() = SChapter(
+        url = absUrl("href").toHttpUrl().encodedPath,
+        name = listOfNotNull(selectFirst(".chapter-num")!!.text(), selectFirst(".chapter-title")?.textOrNull()).joinToString(" - "),
+        number = attrOrNull("data-num")?.toDoubleOrNull() ?: Double.NaN,
+    )
 
     override val supportsRelatedMangas = true
 
@@ -259,6 +261,12 @@ abstract class Mangastash :
             "completed" to SManga.Status.COMPLETED,
             "hiatus" to SManga.Status.ON_HIATUS,
             "cancelled" to SManga.Status.CANCELLED,
+        )
+
+        private val CONTENT_RATINGS = mapOf(
+            "safe" to SManga.ContentRating.Everyone,
+            "suggestive" to SManga.ContentRating.Teen,
+            "mature" to SManga.ContentRating.Mature,
         )
 
         // Type and demographic first, then the site's tag groups

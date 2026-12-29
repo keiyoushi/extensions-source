@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Inkapk"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.NSFW
     theme = "madara"
 
     source {
         lang = "pt-BR"
-        baseUrl = "https://inkapk.net"
+        baseUrl = "https://inka.noveltraduz.com"
     }
 }

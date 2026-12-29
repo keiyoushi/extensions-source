@@ -108,7 +108,7 @@ abstract class FoolSlide :
         val info = document.selectFirst(mangaDetailsInfoSelector)
         val facts = info?.select("b").orEmpty().associate { label ->
             val value = (label.nextSibling() as? TextNode)?.wholeText.orEmpty()
-            label.text().lowercase(Locale.ROOT) to value.trim().removePrefix(":").trim()
+            label.text().lowercase() to value.trim().removePrefix(":").trim()
         }
         fun fact(vararg names: String) = facts.entries
             .firstOrNull { (label, value) -> value.isNotEmpty() && names.any { it in label } }
@@ -180,7 +180,7 @@ abstract class FoolSlide :
     }
 
     protected fun parseChapterDate(date: String): Long {
-        val text = date.lowercase(Locale.ROOT)
+        val text = date.lowercase()
         val today = ZonedDateTime.now().truncatedTo(ChronoUnit.DAYS)
         val day = when {
             text.endsWith(" ago") -> parseRelativeDate(text)

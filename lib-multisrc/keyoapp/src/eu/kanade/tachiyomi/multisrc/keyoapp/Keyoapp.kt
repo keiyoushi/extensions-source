@@ -21,7 +21,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.Locale
 
 abstract class Keyoapp : KeyoappBase() {
 
@@ -144,7 +143,7 @@ abstract class Keyoapp : KeyoappBase() {
         val type = document.selectFirst(typeSelector)?.text()
         genres = buildList {
             type?.replaceFirstChar {
-                it.titlecase(Locale.ENGLISH)
+                it.titlecase()
             }?.let(::add)
             document.select(genreSelector).forEach { add(it.text().trim(',', ' ')) }
         }.filter(String::isNotBlank)

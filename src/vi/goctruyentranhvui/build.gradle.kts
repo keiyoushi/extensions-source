@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Goc Truyen Tranh Vui"
-    versionCode = 22
+    versionCode = 23
     contentWarning = ContentWarning.SAFE
 
     source {

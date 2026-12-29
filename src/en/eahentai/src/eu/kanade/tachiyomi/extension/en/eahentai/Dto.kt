@@ -11,7 +11,7 @@ import java.net.URLEncoder
 private const val IMAGE_URL = "https://i.eahentai.com/file/ea-gallery/"
 
 // Older galleries sit in folders named after them, with spaces and brackets: the image host wants every part form-encoded
-fun imageUrl(uri: String) = IMAGE_URL + uri.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8") }
+fun imageUrl(uri: String) = IMAGE_URL + uri.split("/").joinToString("/") { URLEncoder.encode(it, Charsets.UTF_8.name()) }
 
 @Serializable
 class AlbumListDto(

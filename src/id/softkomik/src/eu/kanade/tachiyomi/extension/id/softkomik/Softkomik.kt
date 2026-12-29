@@ -31,7 +31,8 @@ import okhttp3.Request
 import okhttp3.Response
 import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -328,7 +329,7 @@ abstract class Softkomik : KeiSource() {
     private fun getBearerTokenFromCookie(): BearerTokenDto? {
         synchronized(this) {
             val currentToken = bearerToken
-            if (currentToken != null && currentToken.ex > System.currentTimeMillis()) {
+            if (currentToken != null && currentToken.ex > Clock.System.now().toEpochMilliseconds()) {
                 return currentToken
             }
 
@@ -395,10 +396,14 @@ abstract class Softkomik : KeiSource() {
     }
 
     private fun getSession(route: SessionRoute, call: Call): SessionDto {
-        sessionsByUrlKey[route.key]?.takeIf { it.ex > System.currentTimeMillis() }?.let { return it }
+        sessionsByUrlKey[route.key]
+            ?.takeIf { it.ex > Clock.System.now().toEpochMilliseconds() }
+            ?.let { return it }
 
         synchronized(this) {
-            sessionsByUrlKey[route.key]?.takeIf { it.ex > System.currentTimeMillis() }?.let { return it }
+            sessionsByUrlKey[route.key]
+                ?.takeIf { it.ex > Clock.System.now().toEpochMilliseconds() }
+                ?.let { return it }
             val apiHeaders = headersBuilder()
                 .set("Accept", "application/json")
                 .set("Content-Type", "application/json")
@@ -493,7 +498,7 @@ abstract class Softkomik : KeiSource() {
                                         token = token,
                                         sign = sign,
                                         // Based on response session API, expire the session in 2 hours.
-                                        ex = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(2),
+                                        ex = (Clock.System.now() + 2.hours).toEpochMilliseconds(),
                                         contentAccess = if (!contentToken.isNullOrEmpty() && !contentSign.isNullOrEmpty()) {
                                             ContentAccessDto(contentToken, contentSign)
                                         } else {

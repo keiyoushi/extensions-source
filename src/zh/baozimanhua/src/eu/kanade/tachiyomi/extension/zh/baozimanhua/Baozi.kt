@@ -32,6 +32,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -268,7 +269,7 @@ abstract class Baozi :
             "小时", "小時" -> amount.hours
             else -> amount.days
         }
-        return System.currentTimeMillis() - duration.inWholeMilliseconds
+        return Clock.System.now().toEpochMilliseconds() - duration.inWholeMilliseconds
     }
 
     // Covers from other sites come wrapped in the site's resizer, which answers 500 for them

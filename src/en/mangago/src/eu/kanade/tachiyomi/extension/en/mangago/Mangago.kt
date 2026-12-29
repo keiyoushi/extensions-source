@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.mangago
 
-import android.util.Base64
 import android.util.LruCache
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
@@ -45,6 +44,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Mangago :
@@ -365,7 +365,7 @@ abstract class Mangago :
         val encryptedImages = document.selectFirst("script:containsData(imgsrcs)")
             ?.data()
             ?.let { IMG_SRCS_REGEX.find(it)?.groupValues?.get(1) }
-            ?.let { Base64.decode(it, Base64.DEFAULT) }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it) }
             ?: return emptyList()
 
         val chapterJsUrl = document.selectFirst("script[src*=chapter.js]")?.absUrl("src")

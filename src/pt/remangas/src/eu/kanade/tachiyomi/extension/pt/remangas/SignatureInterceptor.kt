@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.pt.remangas
 
-import android.util.Base64
 import keiyoushi.utils.sha256
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 class SignatureInterceptor(private val baseUrl: () -> String) : Interceptor {
 
@@ -73,7 +73,7 @@ class SignatureInterceptor(private val baseUrl: () -> String) : Interceptor {
         fun sign(method: String, path: String): String {
             val payload = listOf(method.uppercase(), path, SITE_ID, slot, token, key).joinToString("|")
             val digest = payload.sha256()
-            return Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(digest)
         }
     }
 

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ko.kakaopage
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -29,6 +28,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.TimeMark
@@ -137,7 +137,7 @@ abstract class KakaoPage : KeiSource() {
         }
         if (!response.isSuccessful) return response
 
-        val key = Base64.decode(request.url.fragment!!.substringAfterLast(","), Base64.URL_SAFE)
+        val key = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(request.url.fragment!!.substringAfterLast(","))
         return response.aesDecryptWithPrependedIv(IV_SIZE) { iv -> aesGcm(key, iv) }
     }
 

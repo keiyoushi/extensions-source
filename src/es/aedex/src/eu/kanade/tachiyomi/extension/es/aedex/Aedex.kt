@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.aedex
 
-import android.util.Base64
 import android.util.LruCache
 import eu.kanade.tachiyomi.multisrc.catharsis.Catharsis
 import eu.kanade.tachiyomi.multisrc.catharsis.ChapterDto
@@ -42,6 +41,7 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import org.jsoup.nodes.Document
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -114,7 +114,7 @@ abstract class Aedex : Catharsis() {
 
     // The site XORs the chapter list with a xorshift stream seeded by the FNV-1a hash of "<id>~<uuid>"
     private fun unpackChapters(packed: String, seed: String): JsonArray {
-        val bytes = Base64.decode(packed, Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(packed)
         var state = FNV_OFFSET
         for (char in seed) {
             state = (state xor char.code) * FNV_PRIME
@@ -268,7 +268,7 @@ abstract class Aedex : Catharsis() {
             ?: reader.getElementById("bv-frame")?.attr("data-seed")
             ?: throw IOException(READER_CHANGED)
         val lector = reader.select("script").firstNotNullOfOrNull { LECTOR_REGEX.find(it.data())?.groupValues?.get(1) }
-            ?.let { Base64.decode(it, Base64.DEFAULT).decodeToString().parseAs<LectorDto>() }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString().parseAs<LectorDto>() }
             ?: throw IOException(READER_CHANGED)
         val handles = lector.pages.ifEmpty {
             reader.select("canvas.manga-page-canvas").mapNotNull { it.attrOrNull("data-cid") ?: it.attrOrNull("data-h") }

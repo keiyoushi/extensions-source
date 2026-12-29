@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.jcomic
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -26,6 +25,7 @@ import org.jsoup.nodes.Element
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class JComic : KeiSource() {
@@ -162,7 +162,7 @@ abstract class JComic : KeiSource() {
         return response.asJsoup().select(".comic-thumb").mapIndexed { i, img ->
             val locked = img.attr("data-locked")
             val url = if (locked.isNotEmpty()) {
-                String(Base64.decode(locked.removePrefix("JCOMIC_TRAP_").reversed(), Base64.NO_WRAP))
+                Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(locked.removePrefix("JCOMIC_TRAP_").reversed()).decodeToString()
             } else {
                 img.attr("data-src").ifEmpty { img.attr("src") }
             }

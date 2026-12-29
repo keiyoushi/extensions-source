@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.rinkocomics
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -39,6 +38,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class RinkoComics :
@@ -248,14 +248,14 @@ abstract class RinkoComics :
     private fun Document.info(label: String): String? = selectFirst("main dt:containsOwn($label) + dd")?.textOrNull()
 
     private fun decodePages(payload: String): List<String> {
-        val raw = Base64.decode(payload, Base64.DEFAULT)
+        val raw = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload)
 
         return ByteArray(raw.size - 16) { i ->
             ((raw[i + 16].toInt() and 0xFF) xor (raw[i % 16].toInt() and 0xFF)).toByte()
         }.decodeToString().parseAs()
     }
 
-    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
         "dropped" -> SManga.Status.DROPPED

@@ -1,16 +1,17 @@
 package eu.kanade.tachiyomi.extension.all.lunaranime
 
-import android.util.Base64
 import app.cash.quickjs.QuickJs
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readUShortBigEndian
 import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.Serializable
 import org.jsoup.nodes.Document
 import java.security.GeneralSecurityException
+import kotlin.io.encoding.Base64
 
 // The module of the site that a page gives its keys to. It also holds the constants and the field names of the page lists.
 class ReaderModule private constructor(
@@ -75,17 +76,17 @@ class PageListCodec(
             val mask = digest[i % digest.size].toInt() xor (i * keyStep + keyOffset)
             axis[i % axis.length].code xor pitch[i % pitch.length].code xor mask
         }
-        val bytes = Base64.decode(token, Base64.URL_SAFE)
+        val bytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(token)
         val start = bytes[0].toInt() and 0xFF
         val text = CharArray(bytes.size - 1) { i ->
             val mask = key[(i + start) % key.size] xor (start + i * tokenStep)
             ((bytes[i + 1].toInt() xor mask) and 0xFF).toChar()
         }
-        return String(text).split("|")[fields.indexOf(NONCE_FIELD)]
+        return text.concatToString().split("|")[fields.indexOf(NONCE_FIELD)]
     }
 
     fun decrypt(sealed: String, nonce: String): String {
-        val bytes = Base64.decode(sealed, Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed)
         return listOf("$axis\u0001$nonce$secret", "$axis\u0001$nonce").firstNotNullOfOrNull { password ->
             try {
                 bytes.aesDecrypt(aesCbc(password.sha256(), ByteArray(16))).decodeToString().takeIf { it.startsWith("{") }
@@ -120,7 +121,7 @@ class PageListCodec(
         val order = MutableList(size) { it }
         val stream = keystream("shuf1|$salt|$nonce|", size * 2)
         for (i in order.indices) {
-            val pick = i + (((stream[i * 2].toInt() and 0xFF) shl 8) or (stream[i * 2 + 1].toInt() and 0xFF)) % (size - i)
+            val pick = i + stream.readUShortBigEndian(i * 2) % (size - i)
             order[i] = order[pick].also { order[pick] = order[i] }
         }
         return order
@@ -175,5 +176,5 @@ private fun keystream(prefix: String, size: Int): ByteArray {
 
 private fun ByteArray.mask(prefix: String): String {
     val stream = keystream(prefix, size)
-    return String(CharArray(size) { ((this[it].toInt() xor stream[it].toInt()) and 0xFF).toChar() })
+    return CharArray(size) { ((this[it].toInt() xor stream[it].toInt()) and 0xFF).toChar() }.concatToString()
 }

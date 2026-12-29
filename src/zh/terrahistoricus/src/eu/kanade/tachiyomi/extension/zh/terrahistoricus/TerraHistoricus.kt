@@ -20,6 +20,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import kotlin.time.Clock
 
 @Source
 abstract class TerraHistoricus : KeiSource() {
@@ -93,7 +94,7 @@ abstract class TerraHistoricus : KeiSource() {
     private fun Response.pageImageUrl(): String = use { it.parseAs<THResult<THPage>>().data.url }
 
     private fun freshPageUrl(pageApiUrl: String): String = pageApiUrl.toHttpUrl().newBuilder()
-        .addQueryParameter("_", System.currentTimeMillis().toString())
+        .addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString())
         .build()
         .toString()
 

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.templescan
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.parseAs
@@ -11,10 +10,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -66,7 +65,7 @@ internal class SitePages(
     private suspend fun load(url: String, call: String, awaitReport: Boolean): String {
         lastLoad?.let { delay(LOAD_GAP - it.elapsedNow()) }
         lastLoad = TimeSource.Monotonic.markNow()
-        val siteKey = AtomicReference<String?>()
+        val siteKey = AtomicReference<String?>(null)
         val reportSeen = AtomicBoolean(!awaitReport)
         var readyAt: TimeMark? = null
 
@@ -77,9 +76,9 @@ internal class SitePages(
                 interceptRequest { request ->
                     val requestHost = request.url.host
                     when {
-                        requestHost == host && request.url.path == REPORT_PATH -> blocked().also { reportSeen.set(true) }
+                        requestHost == host && request.url.path == REPORT_PATH -> blocked().also { reportSeen.store(true) }
                         requestHost == host && request.url.path == VERIFY_PATH -> {
-                            reject(siteKey.get()?.let(::SiteCheckException) ?: IOException("Cloudflare Turnstile did not load, check your DNS or ad blocker"))
+                            reject(siteKey.load()?.let(::SiteCheckException) ?: IOException("Cloudflare Turnstile did not load, check your DNS or ad blocker"))
                             blocked()
                         }
                         requestHost == host -> proxyRequest(request, client) { removeHeader("X-Requested-With") } ?: blocked()
@@ -89,7 +88,7 @@ internal class SitePages(
                             blocked()
                         }
                         requestHost == TURNSTILE_HOST || requestHost.endsWith(".$TURNSTILE_HOST") -> {
-                            TURNSTILE_KEY.find(request.url.path.orEmpty())?.let { siteKey.set(it.value) }
+                            TURNSTILE_KEY.find(request.url.path.orEmpty())?.let { siteKey.store(it.value) }
                             null
                         }
                         // Page images: the reader loads a few at a time and mounts the next ones once those have loaded
@@ -106,12 +105,12 @@ internal class SitePages(
                         val json = output.parseAs<String?>() ?: return@evaluateJs
                         val page = json.parseAs<PageStatus?>() ?: return@evaluateJs
                         when {
-                            page.check -> siteKey.get()?.let { reject(SiteCheckException(it)) }
+                            page.check -> siteKey.load()?.let { reject(SiteCheckException(it)) }
                             page.status != null -> reject(IOException("HTTP error ${page.status}"))
                             page.error != null -> reject(IOException(page.error))
                             else -> {
                                 val ready = readyAt ?: TimeSource.Monotonic.markNow().also { readyAt = it }
-                                if (reportSeen.get() || ready.elapsedNow() > REPORT_WAIT) resolve(json)
+                                if (reportSeen.load() || ready.elapsedNow() > REPORT_WAIT) resolve(json)
                             }
                         }
                     }
@@ -134,9 +133,9 @@ internal class SitePages(
     private fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()
 
     // An empty 200: a failed script load fires the site's onerror handlers
-    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
 
-    private fun pixel() = WebResourceResponse("image/gif", null, ByteArrayInputStream(PIXEL))
+    private fun pixel() = WebResourceResponse("image/gif", null, PIXEL.inputStream())
 
     companion object {
         private const val TURNSTILE_HOST = "challenges.cloudflare.com"
@@ -148,7 +147,7 @@ internal class SitePages(
         private const val REPORT_PATH = "/api/reader/report"
 
         /** A 1x1 transparent GIF, served for the site's images instead of downloading them. */
-        private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", Base64.DEFAULT)
+        private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 
         private val POLL_INTERVAL = 250.milliseconds
 

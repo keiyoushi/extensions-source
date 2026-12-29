@@ -13,13 +13,13 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
@@ -29,7 +29,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -47,7 +46,7 @@ abstract class Kumanga : KeiSource() {
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".update_item h4 a").map { element ->
-            val url = getUrlWithoutDomain(element.absUrl("href"))
+            val url = element.absUrl("href").toHttpUrl().encodedPath
             SManga(url = url, title = element.text(), thumbnailUrl = coverUrl(url.toMangaId()))
         }.distinctBy { it.url }
         return MangasPage(mangas, false)
@@ -66,7 +65,7 @@ abstract class Kumanga : KeiSource() {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("a[href*=/manga/]:has(h3)").map { element ->
             SManga(
-                url = getUrlWithoutDomain(element.absUrl("href")),
+                url = element.absUrl("href").toHttpUrl().encodedPath,
                 title = element.selectFirst("h3")!!.text(),
                 thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
             )
@@ -86,7 +85,7 @@ abstract class Kumanga : KeiSource() {
             else -> return null
         }
         val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
-        val storedUrl = getUrlWithoutDomain(document.selectFirst("meta[property=og:url]")!!.absUrl("content"))
+        val storedUrl = document.selectFirst("meta[property=og:url]")!!.absUrl("content").toHttpUrl().encodedPath
         return parseDetails(document, storedUrl).apply { initialized = true }
     }
 
@@ -127,19 +126,26 @@ abstract class Kumanga : KeiSource() {
     private fun Document.infoValue(title: String) = selectFirst(".media-info-list__item:has(.media-info-list__title:contains($title)) .media-info-list__value")?.text()
 
     private fun parseChapters(document: Document, mangaId: Int): List<SChapter> {
-        val listed = document.select("a[href*=/capitulo/]:has(strong)").map { element ->
+        val listed = document.select("a.media-chapter__elink[href*=/capitulo/], a[href*=/capitulo/]:has(strong)").map { element ->
+            val url = element.absUrl("href")
             SChapter(
-                url = getUrlWithoutDomain(element.absUrl("href")),
-                name = listOfNotNull(element.selectFirst("strong")!!.text(), element.selectFirst("strong + span")?.textOrNull())
+                url = url.toHttpUrl().encodedPath,
+                name = listOfNotNull(
+                    element.selectFirst("strong, b")?.textOrNull() ?: element.selectFirst(".media-chapter__name")?.textOrNull() ?: element.text(),
+                    element.selectFirst("strong + span, b + span")?.textOrNull(),
+                )
                     .joinToString(": "),
+                number = url.toHttpUrl().pathSegments.last().toDoubleOrNull() ?: Double.NaN,
             )
         }
-        val others = document.selectFirst("script:containsData(\"NumCap\")")?.data()
-            ?.let { OTHER_CHAPTERS_REGEX.find(it)!!.value.parseAs<List<OtherChapterDto>>() }
+        val others = document.select("script").asSequence()
+            .mapNotNull { OTHER_CHAPTERS_REGEX.find(it.data())?.value }
+            .firstOrNull()
+            ?.let { it.parseAs<List<OtherChapterDto>>() }
             .orEmpty()
             .map { it.toSChapter(mangaId) }
         val chapters = listed + others
-        val total = document.infoValue("Capítulos disponibles")?.toInt()
+        val total = document.infoValue("Capítulos disponibles")?.parseCount()
         if (total != null && chapters.size < total) throw IOException("La lista de capítulos está incompleta")
         return chapters
     }
@@ -179,7 +185,7 @@ abstract class Kumanga : KeiSource() {
                     if (path.endsWith(".js") && (host == siteDomain || host.endsWith(".$siteDomain") || "alpinejs" in path)) {
                         proxyRequest(request, client)
                     } else {
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
                 poll {
@@ -216,6 +222,6 @@ abstract class Kumanga : KeiSource() {
 
     companion object {
         private val HEX_REGEX = Regex("(?:[0-9A-Fa-f]{2})+")
-        private val OTHER_CHAPTERS_REGEX = Regex("""\[\{"NumCap":.*?\}\]""")
+        private val OTHER_CHAPTERS_REGEX = Regex("""\[\s*\{[^}]*"(?:NumCap|kxN)"\s*:[\s\S]*?\}\s*\]""")
     }
 }

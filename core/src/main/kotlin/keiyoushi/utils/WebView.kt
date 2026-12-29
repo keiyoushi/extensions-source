@@ -41,12 +41,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 import kotlin.time.Duration
@@ -324,7 +323,7 @@ class WebViewScope<T> internal constructor(
             val url = target.toString().replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
             val html = "<meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"refresh\" content=\"0;url=$url\">"
             refreshPages += request.url.toString()
-            return WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray()))
+            return WebResourceResponse("text/html", "utf-8", html.byteInputStream())
         }
         return response.toWebResourceResponse() ?: run {
             response.close()

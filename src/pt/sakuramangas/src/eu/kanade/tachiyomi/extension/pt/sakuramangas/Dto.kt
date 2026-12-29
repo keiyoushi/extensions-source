@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.sakuramangas
 
-import android.util.Base64
 import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.io.encoding.Base64
 
 @Serializable
 class UpdateDto(
@@ -16,12 +16,12 @@ class UpdateDto(
 @Serializable
 class PayloadDto(private val payload: String) {
     fun decode(): String {
-        val bytes = Base64.decode(payload, Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload)
         for (i in bytes.indices) {
             val key = PAYLOAD_KEY[i % PAYLOAD_KEY.length].code
             bytes[i] = ((bytes[i].toInt() xor key) - key - i).toByte()
         }
-        return String(bytes)
+        return bytes.decodeToString()
     }
 }
 

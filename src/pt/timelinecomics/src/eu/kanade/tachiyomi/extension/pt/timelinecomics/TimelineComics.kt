@@ -37,6 +37,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.File
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
@@ -170,12 +171,12 @@ abstract class TimelineComics : KeiSource() {
                 if (!file.exists()) download(url, file)
             }
         }
-        file.setLastModified(System.currentTimeMillis())
+        file.setLastModified(Clock.System.now().toEpochMilliseconds())
         return file
     }
 
     private suspend fun download(url: HttpUrl, file: File) {
-        val expired = System.currentTimeMillis() - PDF_LIFETIME.inWholeMilliseconds
+        val expired = Clock.System.now().toEpochMilliseconds() - PDF_LIFETIME.inWholeMilliseconds
         pdfCache.listFiles()?.filter { it.lastModified() < expired }?.forEach { it.delete() }
 
         var response = pdfClient.get(url, Fetch.DOCUMENT, NO_STORE, ensureSuccess = false)
@@ -212,7 +213,7 @@ abstract class TimelineComics : KeiSource() {
         // getPageList downloaded the file: it's only gone if the chapter stayed open past the cache's lifetime
         val pdf = cachedPdf(request.url.newBuilder().fragment(null).build()).takeIf { it.exists() }
             ?: throw IOException("Open the chapter again to download it")
-        pdf.setLastModified(System.currentTimeMillis())
+        pdf.setLastModified(Clock.System.now().toEpochMilliseconds())
         val image = Buffer()
         pdf.openPdf { renderer ->
             renderer.openPage(index).use { page ->

@@ -24,6 +24,7 @@ import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class MangaMen : KeiSource() {
@@ -246,7 +247,7 @@ abstract class MangaMen : KeiSource() {
             return absoluteDateFormat.tryParseDate(trimmed)
         }
         val lower = trimmed.lowercase()
-        if (lower.startsWith("сегодня")) return Calendar.getInstance().timeInMillis
+        if (lower.startsWith("сегодня")) return Clock.System.now().toEpochMilliseconds()
         if (lower.startsWith("вчера")) {
             return Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.timeInMillis
         }

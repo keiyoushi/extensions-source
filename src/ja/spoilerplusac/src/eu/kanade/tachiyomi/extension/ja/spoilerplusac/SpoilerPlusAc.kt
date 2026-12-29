@@ -14,7 +14,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.Locale
 
 @Source
 abstract class SpoilerPlusAc : SpoilerPlus() {
@@ -77,7 +76,7 @@ abstract class SpoilerPlusAc : SpoilerPlus() {
             thumbnailUrl = info.selectFirst("div.detail_avatar img")?.attrOrNull("abs:src"),
             author = rows["Author"]?.text()?.takeIf { it != UPDATING },
             artist = rows["Artist"]?.text()?.takeIf { it != UPDATING },
-            status = when (rows["Status"]?.text()?.lowercase(Locale.ROOT)) {
+            status = when (rows["Status"]?.text()?.lowercase()) {
                 "on going", "ongoing" -> SManga.Status.ONGOING
                 "completed", "complete" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN

@@ -28,6 +28,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.net.URLDecoder
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
 @Source
@@ -173,8 +174,8 @@ abstract class JumpToon :
 
     private suspend fun getToken(): String? = tokenMutex.withLock {
         val cookie = client.cookieJar.loadForRequest(baseUrl.toHttpUrl()).firstOrNull { it.name == "session" } ?: return null
-        val refreshToken = URLDecoder.decode(cookie.value, "UTF-8").parseAs<SessionCookie>().refreshToken
-        if (refreshToken == tokenSource && System.currentTimeMillis() < tokenExpires) return token
+        val refreshToken = URLDecoder.decode(cookie.value, Charsets.UTF_8.name()).parseAs<SessionCookie>().refreshToken
+        if (refreshToken == tokenSource && Clock.System.now().toEpochMilliseconds() < tokenExpires) return token
 
         val url = "https://securetoken.googleapis.com/v1/token".toHttpUrl().newBuilder()
             .addQueryParameter("key", LOGIN_KEY)
@@ -182,7 +183,7 @@ abstract class JumpToon :
 
         token = client.post(url, Fetch.XHR, RefreshRequestBody("refresh_token", refreshToken).toJsonRequestBody()).parseAs<TokenResponse>().idToken
         tokenSource = refreshToken
-        tokenExpires = System.currentTimeMillis() + 50.minutes.inWholeMilliseconds
+        tokenExpires = Clock.System.now().toEpochMilliseconds() + 50.minutes.inWholeMilliseconds
         token
     }
 

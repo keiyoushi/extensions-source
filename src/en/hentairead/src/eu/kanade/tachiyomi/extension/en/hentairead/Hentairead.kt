@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.hentairead
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -28,6 +27,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Hentairead :
@@ -246,7 +246,7 @@ abstract class Hentairead :
 
         val pages = document.selectFirst("[id=single-chapter-js-before]")?.data()
             ?.let { pagesDataRegex.find(it)?.groups }?.get(1)?.value
-            ?.let { String(Base64.decode(it, Base64.DEFAULT)).parseAs<PagesDto>() }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString().parseAs<PagesDto>() }
             ?: throw Exception("Failed to find page list. Non-English entries are not supported.")
 
         return pages.data.chapter.images.mapIndexed { idx, page ->

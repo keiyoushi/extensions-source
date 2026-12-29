@@ -35,6 +35,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -131,7 +132,7 @@ abstract class LibGroup :
                     id = userId?.toIntOrNull() ?: 0,
                 ),
                 token = AuthToken.Token(
-                    timestamp = System.currentTimeMillis(),
+                    timestamp = Clock.System.now().toEpochMilliseconds(),
                     expiresIn = expiresIn,
                     tokenType = "Bearer",
                     accessToken = manualToken,

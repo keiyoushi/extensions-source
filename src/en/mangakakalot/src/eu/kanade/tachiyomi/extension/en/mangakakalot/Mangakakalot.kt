@@ -6,7 +6,6 @@ import keiyoushi.network.rateLimit
 import keiyoushi.source.model.SManga
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -24,7 +23,7 @@ abstract class Mangakakalot : MangaBox() {
     private val idSlugRegex = Regex("^[a-z]{2}\\d+$")
 
     private fun titleToSlug(title: String): String = title
-        .lowercase(Locale.ENGLISH)
+        .lowercase()
         .replace("[^a-z0-9\\s-]".toRegex(), "")
         .trim()
         .replace("[\\s-]+".toRegex(), "-")

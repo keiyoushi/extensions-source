@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.mmlook
 
-import android.util.Base64
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 
 // all2.js?v=2.3
 fun decrypt(data: String, index: Int): String {
@@ -19,9 +19,9 @@ fun decrypt(data: String, index: Int): String {
         else -> throw Exception("Unknown index: $index")
     }.encodeToByteArray()
     val keyLength = key.size
-    val bytes = Base64.decode(data, Base64.DEFAULT)
+    val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data)
     for (i in bytes.indices) {
         bytes[i] = bytes[i] xor key[i % keyLength]
     }
-    return String(Base64.decode(bytes, Base64.DEFAULT))
+    return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(bytes).decodeToString()
 }

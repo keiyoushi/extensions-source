@@ -141,7 +141,7 @@ abstract class TruyenHentaiz : KeiSource() {
     }
 
     private fun parseStatus(statusText: String?): SManga.Status {
-        val normalizedStatus = statusText?.lowercase(Locale.ROOT)
+        val normalizedStatus = statusText?.lowercase()
         return when {
             normalizedStatus == null -> SManga.Status.UNKNOWN
             "đang tiến hành" in normalizedStatus || "đang cập nhật" in normalizedStatus -> SManga.Status.ONGOING
@@ -167,7 +167,7 @@ abstract class TruyenHentaiz : KeiSource() {
         if (dateText.isNullOrBlank()) return 0L
 
         val normalizedDate = multipleSpacesRegex.replace(dateText, " ")
-        val relativeDate = parseRelativeDate(normalizedDate.lowercase(Locale.ROOT))
+        val relativeDate = parseRelativeDate(normalizedDate.lowercase())
         if (relativeDate != 0L) return relativeDate
 
         return runCatching {

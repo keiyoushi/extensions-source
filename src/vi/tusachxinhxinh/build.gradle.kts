@@ -6,12 +6,14 @@ plugins {
 
 keiyoushi {
     name = "TuSachXinhXinh"
-    versionCode = 8
+    versionCode = 9
     contentWarning = ContentWarning.MIXED
     theme = "koi"
 
     source {
         lang = "vi"
-        baseUrl = "https://tusachxinhxinh12.online"
+        baseUrl {
+            custom("https://tusachxinhxinh12.online")
+        }
     }
 }

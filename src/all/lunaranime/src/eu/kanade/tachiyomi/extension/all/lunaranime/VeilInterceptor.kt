@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.RectF
-import android.util.Base64
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.sha256
@@ -19,6 +18,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.io.IOException
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 
 // Draws the page's veil patches over the banners burned into the page, as the site's reader does
 class VeilInterceptor(private val cdnHost: String) : Interceptor {
@@ -65,7 +65,7 @@ class VeilInterceptor(private val cdnHost: String) : Interceptor {
         val scaleY = height / veil.floatAttr("height")
         val canvas = Canvas(this)
         for (patch in veil.select("image")) {
-            val bytes = Base64.decode(patch.attr("xlink:href").substringAfter("base64,"), Base64.DEFAULT)
+            val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(patch.attr("xlink:href").substringAfter("base64,"))
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException("Failed to decode page veil")
             val left = patch.floatAttr("x")
             val top = patch.floatAttr("y")

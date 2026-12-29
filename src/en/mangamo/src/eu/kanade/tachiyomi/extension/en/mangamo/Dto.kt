@@ -25,7 +25,7 @@ class SeriesDto(
     val onlyTransactional: Boolean?,
 ) {
     // Stored urls keep the form encoding of the slug
-    val url get() = "/catalog/${URLEncoder.encode(nameLowercase.replace(' ', '-'), "utf-8")}?$SERIES_QUERY_PARAM=$id"
+    val url get() = "/catalog/${URLEncoder.encode(nameLowercase.replace(' ', '-'), Charsets.UTF_8.name())}?$SERIES_QUERY_PARAM=$id"
 
     fun toSManga() = SManga.create().apply {
         url = this@SeriesDto.url

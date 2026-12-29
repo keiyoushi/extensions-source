@@ -264,7 +264,7 @@ private fun extractRscPayloads(
                 when {
                     body[pos].code < 0x80 -> bytes += 1
                     body[pos].code < 0x800 -> bytes += 2
-                    Character.isHighSurrogate(body[pos]) -> {
+                    body[pos].isHighSurrogate() -> {
                         bytes += 4
                         pos++ // consume the high surrogate; the loop increment handles the low
                     }

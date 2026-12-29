@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.vi.mtoon
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,6 +28,7 @@ class ComicDto(
     @SerialName("banner_url") val bannerUrl: String?,
     val status: String?,
     @SerialName("rating_avg") val ratingAvg: Double?,
+    @SerialName("rating_count") val ratingCount: Int?,
     @SerialName("like_count") val likeCount: Long?,
     @SerialName("follow_count") val followCount: Long?,
     @SerialName("view_count") val viewCount: Long?,
@@ -48,6 +50,7 @@ class ChapterDto(
     val title: String?,
     val label: String?,
     @SerialName("published_at") val publishedAt: String?,
+    @SerialName("view_count") val viewCount: Long?,
 )
 
 @Serializable
@@ -116,18 +119,22 @@ fun ComicDto.toSManga(cdnUrl: String): SManga = SManga(
         isAdult == true -> SManga.ContentRating.Mature
         else -> null
     },
-    rating = ratingAvg?.takeIf { it > 0 }?.let { SManga.Rating.of(it, 10) },
+    rating = ratingAvg?.takeIf { it > 0 }?.let { SManga.Rating.of(it, 10, ratingCount) },
     description = MarkdownDescription.Builder().description(synopsis).build(),
     genres = (genresList + tagsList).distinct(),
+    originalLanguage = (genresList + tagsList).firstNotNullOfOrNull { comicTypeLanguage(it) },
     extraInfo = listOfNotNull(
         team?.let { SManga.ExtraInfo("Nhóm dịch", it) },
         releaseYear?.let { SManga.ExtraInfo("Năm phát hành", it.toString()) },
     ),
     stats = SManga.Stats(views = viewCount, likes = likeCount, followers = followCount),
-    memo = buildJsonObject { put("comic_id", id) },
+    memo = buildJsonObject {
+        put("comic_id", id)
+        team?.let { put("team", it) }
+    },
 )
 
-fun ChapterDto.toSChapter(slug: String): SChapter {
+fun ChapterDto.toSChapter(slug: String, scanlators: List<String> = emptyList()): SChapter {
     val numberText = number.toString().removeSuffix(".0")
     val chapterLabel = label?.takeIf { it.isNotBlank() } ?: "Chương $numberText"
     val chapterTitle = title?.takeIf { it.isNotBlank() }
@@ -135,7 +142,9 @@ fun ChapterDto.toSChapter(slug: String): SChapter {
         url = "/truyen/$slug/chuong-$numberText",
         name = if (chapterTitle == null) chapterLabel else "$chapterLabel: $chapterTitle",
         number = number,
+        scanlators = scanlators,
         dateUpload = Instant.tryParse(publishedAt),
+        stats = SChapter.Stats(views = viewCount),
         memo = buildJsonObject { put("chapter_id", id) },
     )
 }

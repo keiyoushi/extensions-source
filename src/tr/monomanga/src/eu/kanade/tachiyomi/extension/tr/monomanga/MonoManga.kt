@@ -22,7 +22,6 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.util.Locale
 
 @Source
 abstract class MonoManga : KeiSource() {
@@ -40,7 +39,7 @@ abstract class MonoManga : KeiSource() {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.manga-card")
             .filterNot { element ->
-                element.select("span").any { it.text().lowercase(Locale.ROOT) == "novel" }
+                element.select("span").any { it.text().lowercase() == "novel" }
             }
             .map { element ->
                 val a = element.selectFirst("a")!!
@@ -116,14 +115,14 @@ abstract class MonoManga : KeiSource() {
         dto.manga.type?.let {
             tags.add(
                 it.replaceFirstChar { char ->
-                    if (char.isLowerCase()) char.titlecase(Locale.ROOT) else char.toString()
+                    if (char.isLowerCase()) char.titlecase() else char.toString()
                 },
             )
         }
         genres = tags
-        originalLanguage = comicTypeLanguage(dto.manga.type?.lowercase(Locale.ROOT))
+        originalLanguage = comicTypeLanguage(dto.manga.type?.lowercase())
 
-        status = when (dto.manga.status?.lowercase(Locale.ROOT)) {
+        status = when (dto.manga.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS

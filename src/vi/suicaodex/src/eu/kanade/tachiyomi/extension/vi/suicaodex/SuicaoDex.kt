@@ -26,6 +26,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 
 @Source
@@ -37,8 +38,6 @@ abstract class SuicaoDex : KeiSource() {
         rateLimit(3)
     }
 
-    // ============================== Popular =======================================
-
     // "BXH truyện" ranking on the homepage. Server-side rendered, not paginated.
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page > 1) return MangasPage(emptyList(), false)
@@ -48,29 +47,26 @@ abstract class SuicaoDex : KeiSource() {
             ?: return MangasPage(emptyList(), false)
 
         val mangas = section.select("ol > li > a[href^=/manga/]").mapNotNull { element ->
-            val href = element.attrOrNull("href") ?: return@mapNotNull null
-            val id = href.removePrefix("/manga/").substringBefore('/')
-            SManga.create().apply {
-                url = id
+            val link = element.absUrl("href").toHttpUrlOrNull() ?: return@mapNotNull null
+            val id = link.pathSegments.getOrNull(1) ?: return@mapNotNull null
+            val slug = link.pathSegments.getOrNull(2)
+            SManga(
+                url = id,
                 title = element.selectFirst("img")?.attrOrNull("alt")
                     ?.removePrefix("Bìa truyện ")
                     ?: element.selectFirst("span.line-clamp-2")?.text()
-                    ?: throw IllegalArgumentException("Missing manga title in ranking entry")
-                thumbnailUrl = element.selectFirst("img")?.attrOrNull("src")
+                    ?: throw IllegalArgumentException("Missing manga title in ranking entry"),
+                thumbnailUrl = element.selectFirst("img")?.attrOrNull("src"),
                 memo = buildJsonObject {
-                    put("slug", href.substringAfterLast('/'))
-                }
-            }
+                    slug?.let { put("slug", it) }
+                },
+            )
         }
 
         return MangasPage(mangas, hasNextPage = false)
     }
 
-    // ============================== Latest ========================================
-
     override suspend fun getLatestMangaList(page: Int): MangasPage = searchManga(page, "", FilterList())
-
-    // ============================== Search ========================================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = searchManga(page, query, filters)
 
@@ -132,20 +128,18 @@ abstract class SuicaoDex : KeiSource() {
         return when (url.pathSegments.getOrNull(0)) {
             "manga" -> {
                 val id = url.pathSegments.getOrNull(1) ?: return null
-                client.get("$apiUrl/v1/manga/$id", Fetch.XHR).parseAs<MangaDto>().toSManga()
+                client.get("$apiUrl/v1/manga/$id", Fetch.XHR).parseAs<MangaDto>().toSManga().apply { initialized = true }
             }
             "chapter" -> {
                 val chapterId = url.pathSegments.getOrNull(1) ?: return null
                 val chapter = client.get("$apiUrl/v1/chapters/$chapterId", Fetch.XHR)
                     .parseAs<ChapterDetailDto>()
                 val mangaId = chapter.manga?.id ?: return null
-                client.get("$apiUrl/v1/manga/$mangaId", Fetch.XHR).parseAs<MangaDto>().toSManga()
+                client.get("$apiUrl/v1/manga/$mangaId", Fetch.XHR).parseAs<MangaDto>().toSManga().apply { initialized = true }
             }
             else -> null
         }
     }
-
-    // ============================== Details & Chapters ============================
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -177,15 +171,6 @@ abstract class SuicaoDex : KeiSource() {
         chapters
     }
 
-    override fun getMangaUrl(manga: SManga): String {
-        val slug = manga.memo["slug"]?.stringOrNull
-        return "$baseUrl/manga/${manga.url}" + (slug?.let { "/$it" } ?: "")
-    }
-
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.url}"
-
-    // ============================== Pages =========================================
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val data = client.get("$apiUrl/v1/chapters/${chapter.url}", Fetch.XHR)
             .parseAs<ChapterDetailDto>()
@@ -196,7 +181,12 @@ abstract class SuicaoDex : KeiSource() {
         }
     }
 
-    // ============================== Filters =======================================
+    override fun getMangaUrl(manga: SManga): String {
+        val slug = manga.memo["slug"]?.stringOrNull
+        return "$baseUrl/manga/${manga.url}" + (slug?.let { "/$it" } ?: "")
+    }
+
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.url}"
 
     override val supportsFilterFetching get() = true
 

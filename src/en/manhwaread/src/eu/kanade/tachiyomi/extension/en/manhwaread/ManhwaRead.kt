@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.manhwaread
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -21,6 +20,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class ManhwaRead : KeiSource() {
@@ -176,7 +176,7 @@ abstract class ManhwaRead : KeiSource() {
             ?: throw Exception("Chapter data not found")
 
         val chapterData = chapterDataString.parseAs<ChapterData>()
-        val chapterDataData = String(Base64.decode(chapterData.data, Base64.DEFAULT))
+        val chapterDataData = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(chapterData.data).decodeToString()
         val pages = chapterDataData.parseAs<List<ChapterDataData>>()
 
         return pages.mapIndexed { index, page ->

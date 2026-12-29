@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.mangasin
 
-import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.mmrcms.MMRCMS
 import eu.kanade.tachiyomi.multisrc.mmrcms.SuggestionDto
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -26,6 +25,7 @@ import java.net.URLDecoder
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.crypto.BadPaddingException
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -125,7 +125,7 @@ abstract class MangasIn : MMRCMS() {
         val chapterData = unescapedChapterData.parseAs<CDT>()
         val salt = chapterData.s.decodeHex()
 
-        val unsaltedCipherText = Base64.decode(chapterData.ct, Base64.DEFAULT)
+        val unsaltedCipherText = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(chapterData.ct)
         val cipherText = SALTED + salt + unsaltedCipherText
 
         val chapters = decrypt(cipherText).decodeToString().parseAs<String>().parseAs<List<Chapter>>()
@@ -149,8 +149,8 @@ abstract class MangasIn : MMRCMS() {
     override fun pageListParse(document: Document): List<Page> = document.select("#all > img.img-responsive").mapIndexed { i, it ->
         var url = it.imgAttr()
         if (url.toHttpUrlOrNull() == null) {
-            val decodedB64 = Base64.decode(url.substringAfter("://"), Base64.DEFAULT).decodeToString()
-            url = URLDecoder.decode(decodedB64, "UTF-8")
+            val decodedB64 = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(url.substringAfter("://")).decodeToString()
+            url = URLDecoder.decode(decodedB64, Charsets.UTF_8.name())
         }
         Page(i, imageUrl = url)
     }

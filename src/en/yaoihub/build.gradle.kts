@@ -6,11 +6,11 @@ plugins {
 
 keiyoushi {
     name = "Yaoihub"
-    versionCode = 69
+    versionCode = 70
     contentWarning = ContentWarning.NSFW
 
     source {
         lang = "en"
-        baseUrl = "https://yaoihub.io"
+        baseUrl = "https://yaoihub.me"
     }
 }

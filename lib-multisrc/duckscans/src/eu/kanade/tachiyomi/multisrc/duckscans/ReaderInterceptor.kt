@@ -23,8 +23,8 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
-import java.util.Base64
 import javax.crypto.KeyAgreement
+import kotlin.io.encoding.Base64
 import kotlin.math.abs
 import kotlin.time.Clock
 
@@ -187,17 +187,17 @@ class ReaderInterceptor : Interceptor {
             generateKeyPair()
         }
         private val rawPublicKey = Ece.publicKeyToRaw(keyPair.public as ECPublicKey)
-        val publicKey: String = BASE64_URL_ENCODER.encodeToString(rawPublicKey)
-        val cacheKey: String = BASE64_URL_ENCODER.encodeToString(rawPublicKey.sha256()).take(22)
+        val publicKey: String = BASE64_URL_ENCODER.encode(rawPublicKey)
+        val cacheKey: String = BASE64_URL_ENCODER.encode(rawPublicKey.sha256()).take(22)
     }
 
     private class FreshPages(val chapterUrl: String, val urls: Map<String, HttpUrl>, val until: Long)
 
     companion object {
-        private val BASE64_URL = Base64.getUrlDecoder()
-        private val BASE64_URL_ENCODER = Base64.getUrlEncoder().withoutPadding()
-        private val WRAP_INFO = "duck-reader-wrap-v1".toByteArray()
-        private val PAYLOAD_MAGIC = "DRP1".toByteArray()
+        private val BASE64_URL = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
+        private val BASE64_URL_ENCODER = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
+        private val WRAP_INFO = "duck-reader-wrap-v1".encodeToByteArray()
+        private val PAYLOAD_MAGIC = "DRP1".encodeToByteArray()
         private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
         private const val FRESH_MILLIS = 4 * 60 * 1000L
     }

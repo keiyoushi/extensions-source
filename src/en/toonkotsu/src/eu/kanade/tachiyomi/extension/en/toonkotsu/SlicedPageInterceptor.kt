@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.util.Base64
 import keiyoushi.lib.imagedecoder.ImageDecoder
 import keiyoushi.utils.asJsoup
 import okhttp3.Interceptor
@@ -16,6 +15,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 // Tall pages come as an SVG of stacked image slices
 class SlicedPageInterceptor : Interceptor {
@@ -46,7 +46,7 @@ class SlicedPageInterceptor : Interceptor {
 
         // A slice covers its own shifted copies, which only show in the gaps between slices
         svg.getElementsByTag("image").forEach { image ->
-            val slice = ImageDecoder.decode(Base64.decode(image.attr("href").substringAfter("base64,"), Base64.DEFAULT))
+            val slice = ImageDecoder.decode(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(image.attr("href").substringAfter("base64,")))
             copies[image.id()].orEmpty().forEach { image.drawAt(slice, it.floatAttr("y")) }
             image.drawAt(slice, 0f)
             slice.recycle()

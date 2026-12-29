@@ -44,7 +44,7 @@ abstract class Manwa :
     private val rewriteOctetStream: Interceptor = Interceptor { chain ->
         val originalResponse: Response = chain.proceed(chain.request())
         if (originalResponse.request.url.toString().endsWith("?v=20220724")) {
-            val key = "my2ecret782ecret".toByteArray()
+            val key = "my2ecret782ecret".encodeToByteArray()
             originalResponse.aesDecrypt(
                 cipher = aesCbc(key, key, padding = false),
                 contentType = "image/webp".toMediaTypeOrNull(),

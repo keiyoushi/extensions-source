@@ -6,11 +6,15 @@ plugins {
 
 keiyoushi {
     name = "Les Poroiniens"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
 
     source {
         lang = "fr"
         baseUrl = "https://lesporoiniens.org"
+    }
+
+    deeplink {
+        path("/oeuvres/..*")
     }
 }

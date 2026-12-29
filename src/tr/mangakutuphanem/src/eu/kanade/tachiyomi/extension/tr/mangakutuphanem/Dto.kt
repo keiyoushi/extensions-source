@@ -73,7 +73,7 @@ class SeriesDto(
             .info("Bölümler kaynak sitede okunur".takeIf { linkOnly })
             .description(this@SeriesDto.description)
             .build()
-        genres = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + this@SeriesDto.genres.orEmpty()).distinct()
+        genres = (listOfNotNull(format?.replaceFirstChar { it.titlecase() }) + this@SeriesDto.genres.orEmpty()).distinct()
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED

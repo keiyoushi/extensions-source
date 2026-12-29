@@ -208,7 +208,7 @@ abstract class GlobalComix :
 
     companion object {
         fun titleToSlug(title: String) = title.trim()
-            .lowercase(Locale.US)
+            .lowercase()
             .replace(titleSpecialCharactersRegex, "-")
 
         val titleSpecialCharactersRegex = "[^a-z0-9]+".toRegex()

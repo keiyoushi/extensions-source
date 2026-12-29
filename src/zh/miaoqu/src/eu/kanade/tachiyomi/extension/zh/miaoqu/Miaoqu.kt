@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.miaoqu
 
-import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.mccms.MCCMSWeb
 import eu.kanade.tachiyomi.multisrc.mccms.mobileUrl
 import eu.kanade.tachiyomi.multisrc.mccms.pcHeaders
@@ -19,6 +18,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 
 // This site shares the same database with 6Manhua (SixMH), but uses manga slug as URL.
 @Source
@@ -90,11 +90,11 @@ abstract class Miaoqu : MCCMSWeb() {
         }.encodeToByteArray()
         check(key.size == 8)
         val data = response.body.string().substringBetween("var DATA='", '\'')
-        val bytes = Base64.decode(data, Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data)
         for (i in bytes.indices) {
             bytes[i] = bytes[i] xor key[i and 7]
         }
-        val decrypted = String(Base64.decode(bytes, Base64.DEFAULT))
+        val decrypted = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(bytes).decodeToString()
         return decrypted.parseAs<List<Image>>().mapIndexed { i, image -> Page(i, imageUrl = image.url) }
     }
 

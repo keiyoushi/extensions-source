@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.vihentai
 
+import kotlin.math.pow
+
 /**
  * Decodes viHentai's packed JavaScript to extract chapter image URLs.
  *
@@ -46,7 +48,7 @@ object ViHentaiPacker {
         val chars = BASE_CHARSET.substring(0, fromBase)
         return d.reversed().foldIndexed(0) { idx, acc, c ->
             val pos = chars.indexOf(c)
-            if (pos != -1) acc + pos * Math.pow(fromBase.toDouble(), idx.toDouble()).toInt() else acc
+            if (pos != -1) acc + pos * fromBase.toDouble().pow(idx).toInt() else acc
         }
     }
 

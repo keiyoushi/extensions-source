@@ -11,6 +11,7 @@ import org.jsoup.Jsoup
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -24,7 +25,7 @@ class HeanCmsTokenPayloadDto(
             ?.let { Instant.parseOrNull(it)?.toEpochMilliseconds()?.minus(1000 * 60 * 60 * 24) }
             ?: 0L
 
-        return System.currentTimeMillis() > expiredTime
+        return Clock.System.now().toEpochMilliseconds() > expiredTime
     }
 }
 

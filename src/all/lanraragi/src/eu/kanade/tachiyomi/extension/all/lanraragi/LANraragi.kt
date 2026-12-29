@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.all.lanraragi
 import android.content.SharedPreferences
 import android.net.Uri
 import android.text.InputType
-import android.util.Base64
 import android.widget.Toast
 import androidx.preference.ListPreference
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -34,7 +33,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.net.URL
+import kotlin.io.encoding.Base64
 import kotlin.math.max
+import kotlin.time.Clock
 
 @Source
 class LANraragi(
@@ -82,7 +83,7 @@ class LANraragi(
 
     override fun Headers.Builder.configureHeaders() = apply {
         if (apiKey.isNotEmpty()) {
-            val apiKey64 = Base64.encodeToString(apiKey.toByteArray(), Base64.NO_WRAP)
+            val apiKey64 = Base64.encode(apiKey.encodeToByteArray())
             add("Authorization", "Bearer $apiKey64")
         }
     }
@@ -206,7 +207,7 @@ class LANraragi(
         )
 
         url = "/reader?id=${archive.arcid}"
-        if (isRandom && preferences.getBoolean(REDUPE_KEY, REDUPE_DEFAULT)) url += "&ts" + System.currentTimeMillis()
+        if (isRandom && preferences.getBoolean(REDUPE_KEY, REDUPE_DEFAULT)) url += "&ts" + Clock.System.now().toEpochMilliseconds()
         title = archive.title
         description = if (archive.summary.isNullOrBlank()) archive.title else archive.summary
         thumbnailUrl = getThumbnailUri(archive.arcid)

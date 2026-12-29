@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Kumanga"
-    versionCode = 8
+    versionCode = 10
     contentWarning = ContentWarning.MIXED
 
     source {

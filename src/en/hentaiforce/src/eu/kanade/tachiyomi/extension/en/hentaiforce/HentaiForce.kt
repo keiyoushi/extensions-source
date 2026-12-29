@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.hentaiforce
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -27,6 +26,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class HentaiForce : KeiSource() {
@@ -167,7 +167,7 @@ abstract class HentaiForce : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val encoded = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
             .select("script").firstNotNullOf { readerPagesRegex.find(it.data()) }.groupValues[1]
-        return Base64.decode(encoded, Base64.DEFAULT).decodeToString().parseAs<ReaderDto>()
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).decodeToString().parseAs<ReaderDto>()
             .imageUrls()
             .mapIndexed { index, url -> Page(index, imageUrl = url) }
     }
