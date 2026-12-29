@@ -33,7 +33,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.util.Locale
 import kotlin.uuid.Uuid
 
 @Source
@@ -93,7 +92,7 @@ abstract class MrBlue :
         } else {
             url.addQueryParameter("query", query)
                 .addQueryParameter("sort", sort ?: "RELEVANCE")
-                .addQueryParameter("filters", listOfNotNull(status?.lowercase(Locale.ROOT), if (showAdult) null else "adultExcluded").joinToString(","))
+                .addQueryParameter("filters", listOfNotNull(status?.lowercase(), if (showAdult) null else "adultExcluded").joinToString(","))
         }
         return client.get(url.build(), apiHeaders, Fetch.XHR).parseAs()
     }

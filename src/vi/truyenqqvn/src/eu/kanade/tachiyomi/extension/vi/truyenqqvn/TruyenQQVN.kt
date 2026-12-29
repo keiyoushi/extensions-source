@@ -28,6 +28,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -154,7 +155,7 @@ abstract class TruyenQQVN : KeiSource() {
         val text = date?.lowercase() ?: return 0L
 
         if (text.contains("hôm qua")) {
-            return System.currentTimeMillis() - 1.days.inWholeMilliseconds
+            return Clock.System.now().toEpochMilliseconds() - 1.days.inWholeMilliseconds
         }
 
         relativeDateRegex.find(text)?.let { match ->
@@ -169,7 +170,7 @@ abstract class TruyenQQVN : KeiSource() {
                 else -> (amount * 365).days
             }
 
-            return System.currentTimeMillis() - elapsed.inWholeMilliseconds
+            return Clock.System.now().toEpochMilliseconds() - elapsed.inWholeMilliseconds
         }
 
         return dateFormat.tryParseDate(text, TIME_ZONE)

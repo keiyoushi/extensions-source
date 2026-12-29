@@ -81,5 +81,9 @@ class AuthorFilter : TextUuidFilter("Tác giả, cách nhau bởi dấu phẩy)"
 class ArtistFilter : TextUuidFilter("Họa sĩ, cách nhau bởi dấu phẩy)")
 
 class YearFilter : Filter.Text("Năm phát hành") {
-    fun toApiValue(): String? = state.trim().takeIf { it.matches(Regex("\\d{4}")) }
+    fun toApiValue(): String? = state.trim().takeIf { it.matches(YEAR_REGEX) }
+
+    companion object {
+        private val YEAR_REGEX = Regex("""\d{4}""")
+    }
 }

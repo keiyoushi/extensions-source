@@ -274,8 +274,8 @@ abstract class GroupLe :
     protected open fun parseMangaDetails(document: Document, mangaUrl: String): SManga {
         val details = mutableMapOf<String, String>()
         document.selectFirst(".cr-hero .cr-info-details")?.children()?.forEach { element ->
-            val title = element.selectFirst(".cr-info-details-item__title")?.text()?.lowercase(Locale.ROOT).orEmpty()
-            val value = element.selectFirst(".cr-info-details-item__status")?.text()?.lowercase(Locale.ROOT).orEmpty()
+            val title = element.selectFirst(".cr-info-details-item__title")?.text()?.lowercase().orEmpty()
+            val value = element.selectFirst(".cr-info-details-item__status")?.text()?.lowercase().orEmpty()
 
             if (title.isNotEmpty() && value.isNotEmpty() && !details.containsKey(title)) {
                 details[title] = value
@@ -288,7 +288,7 @@ abstract class GroupLe :
         val authorNames = mutableListOf<String>()
         val artistNames = mutableListOf<String>()
         document.select(".cr-main-person-item").forEach { person ->
-            val role = person.selectFirst(".cr-main-person-item__role")?.text()?.lowercase(Locale.ROOT).orEmpty()
+            val role = person.selectFirst(".cr-main-person-item__role")?.text()?.lowercase().orEmpty()
             val name = person.select(".cr-main-person-item__name a, .cr-main-person-item__name").map { it.text() }
 
             if (name.isEmpty()) return@forEach
@@ -333,7 +333,7 @@ abstract class GroupLe :
                 add(category)
                 add(age)
                 addAll(tags)
-            }.filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT) }.distinct(),
+            }.filter { it.isNotBlank() }.map { it.lowercase() }.distinct(),
             originalLanguage = comicTypeLanguage(category),
             status = when {
                 releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.Status.ONGOING

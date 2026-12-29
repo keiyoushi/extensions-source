@@ -27,7 +27,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -47,8 +46,6 @@ abstract class Faust :
         rateLimit(10) { it.host == domain.host }
         addInterceptor(AuthInterceptor({ client }, { baseUrl }))
     }
-
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = add("Content-Type", "application/json")
 
     // ============================== Popular ===============================
     override suspend fun getPopularMangaList(page: Int): MangasPage = makeSearchRequest(sort = "-popularity", page = page)
@@ -79,6 +76,7 @@ abstract class Faust :
                 is TranslationStatusFilter -> filter.selected?.let { requestBodyData.translationStatus = it }
                 is PublicationStatusFilter -> filter.selected?.let { requestBodyData.publicationStatus = it }
                 is AgeStatusFilter -> filter.selected?.let { requestBodyData.ageBracket = it }
+                is TranslatorsFilter -> filter.selected?.let { requestBodyData.teamId = it }
                 is YearRangeFilter -> {
                     filter.minValue?.let { requestBodyData.yearFrom = checkMinRange(it, 1970, checkYear) }
                     filter.maxValue?.let { requestBodyData.yearTo = checkMaxRange(it, 1970, checkYear) }
@@ -119,9 +117,10 @@ abstract class Faust :
     // =========================== Deeplink ============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host == baseUrl.toHttpUrl().host && url.pathSegments[0] == "manga") {
-            val tmpManga = SManga.create().apply {
-                this.url = url.pathSegments[1]
-            }
+            val tmpManga = SManga(
+                url = url.pathSegments[1],
+                title = "Title",
+            )
             return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
@@ -189,32 +188,39 @@ abstract class Faust :
                 tags.parseAs<GenreListPageDto>().items.map { it.name to it.id }
             }
         }
+        val translators = async {
+            client.get("$apiUrl/translationteams/all", Fetch.XHR).use { teams ->
+                teams.parseAs<List<GenreDto>>().map { it.name to it.id }
+            }
+        }
 
         FiltersDto(
             genres = genres.await(),
             tags = tags.await(),
+            translators = translators.await(),
         ).toJsonElement()
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val filters = mutableListOf<Filter<*>>()
         filters.add(OrderBy())
+        filters.add(Filter.Separator())
         data?.parseAs<FiltersDto>()?.let {
             if (it.genres?.isNotEmpty() == true) {
                 val ignoredGenres = ignoreGenres()
                 GenresFilter.options = it.genres
-                filters.add(Filter.Separator())
                 filters.add(GenresFilter(ignoredGenres))
+                filters.add(Filter.Separator())
             }
             if (it.tags?.isNotEmpty() == true) {
                 TagsFilter.options = it.tags
-                filters.add(Filter.Separator())
                 filters.add(TagsFilter())
+                filters.add(Filter.Separator())
             }
+            if (it.translators?.isNotEmpty() == true) filters.add(TranslatorsFilter(listOf("Всі команди" to "") + it.translators))
         }
         filters.addAll(
             listOf(
-                Filter.Separator(),
                 CategoriesFilter(),
                 TranslationStatusFilter(),
                 PublicationStatusFilter(),

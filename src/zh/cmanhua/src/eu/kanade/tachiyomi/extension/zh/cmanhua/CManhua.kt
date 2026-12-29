@@ -67,7 +67,7 @@ abstract class CManhua : KeiSource() {
         val details = SManga.create().apply {
             title = document.selectFirst("#MainContent_lblTitle")!!.text()
             author = document.selectFirst("#MainContent_lblAuthor")?.text()
-            status = when (document.selectFirst("#MainContent_lblStatus")?.text()?.lowercase(Locale.ROOT)) {
+            status = when (document.selectFirst("#MainContent_lblStatus")?.text()?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS

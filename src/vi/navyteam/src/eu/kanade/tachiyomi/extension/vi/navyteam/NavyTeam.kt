@@ -11,12 +11,16 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.time.ZoneId
@@ -45,12 +49,13 @@ abstract class NavyTeam : KeiSource() {
             val link = card.selectFirst("a[href*=/truyen/]") ?: return@mapNotNull null
             val title = card.selectFirst(".comic-title")?.text()?.takeIf(String::isNotBlank)
                 ?: return@mapNotNull null
+            val href = link.absUrl("href")
 
-            SManga.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                this.title = title
-                thumbnailUrl = card.selectFirst(".comic-cover img")?.absUrl("src")
-            }
+            SManga(
+                url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+                title = title,
+                thumbnailUrl = card.selectFirst(".comic-cover img")?.absUrl("src"),
+            )
         }
         val hasNextPage = document.select(".pagination a, nav a")
             .any { link ->
@@ -87,8 +92,9 @@ abstract class NavyTeam : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotBlank) ?: return null
-        val manga = SManga.create().apply { this.url = "/truyen/$slug" }
-        return getMangaUpdate(manga, emptyList(), true, true).manga()
+        val mangaUrl = "/truyen/$slug"
+        val document = client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, mangaUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -98,29 +104,51 @@ abstract class NavyTeam : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val scanlators = scanlatorsFrom(document)
         return SMangaUpdate(
             manga = parseMangaDetails(document, manga.url),
-            chapters = parseChapterList(document),
+            chapters = parseChapterList(document, scanlators),
         )
     }
 
-    private fun parseMangaDetails(document: Document, mangaUrl: String) = SManga.create().apply {
-        url = mangaUrl
-        title = document.selectFirst(".info-title h2")!!.text()
-        thumbnailUrl = document.selectFirst(".info-cover img")?.absUrl("src")
-        author = document.findValue("Tác giả")
-        genres = document.selectFirst(".tags")?.select("a[href*=/the-loai/]")
+    private fun scanlatorsFrom(document: Document): List<String> = document.findValue("Nhóm dịch")
+        ?.split(",")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
+        .distinct()
+
+    private fun parseMangaDetails(document: Document, mangaUrl: String): SManga {
+        val genres = document.selectFirst(".tags")?.select("a[href*=/the-loai/]")
             .orEmpty()
             .map { it.text().removePrefix("#").trim() }
             .filter(String::isNotBlank)
             .distinct()
-        description = document.selectFirst(".pop-description, .description, .story-description")?.text()
-        status = when (document.findValue("Tình trạng")?.lowercase()) {
-            "ongoing" -> SManga.Status.ONGOING
-            "completed" -> SManga.Status.COMPLETED
-            else -> SManga.Status.UNKNOWN
-        }
+        return SManga(
+            url = mangaUrl,
+            title = document.selectFirst(".info-title h2")!!.text(),
+            thumbnailUrl = document.selectFirst(".info-cover img")?.absUrl("src"),
+            author = document.findValue("Tác giả"),
+            status = when (document.findValue("Tình trạng")?.lowercase()) {
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
+            },
+            genres = genres,
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = if (genres.any { it in adultTags }) SManga.ContentRating.Adults else null,
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst(".pop-description, .description, .story-description")?.text())
+                .build(),
+            stats = SManga.Stats(views = document.findValue("Lượt xem")?.parseCount()),
+            extraInfo = listOfNotNull(
+                scanlatorsFrom(document).takeIf { it.isNotEmpty() }
+                    ?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+            ),
+        )
     }
+
+    private val adultTags = setOf("18+", "Adult", "Smut", "Hentai", "NSFW")
 
     private fun Document.findValue(label: String): String? = select(".info-row")
         .firstOrNull { it.selectFirst(".info-label")?.text() == label }
@@ -128,14 +156,17 @@ abstract class NavyTeam : KeiSource() {
         ?.text()
         ?.takeIf(String::isNotBlank)
 
-    private fun parseChapterList(document: Document): List<SChapter> = document
+    private fun parseChapterList(document: Document, scanlators: List<String>): List<SChapter> = document
         .select(".episode-title a[href*=/truyen/][href*=/chap-]")
         .map { link ->
-            SChapter.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                name = link.selectFirst("h3")!!.text()
-                dateUpload = parseChapterDate(link.selectFirst(".chapter-date")?.text())
-            }
+            val href = link.absUrl("href")
+            val name = link.selectFirst("h3")!!.text()
+            SChapter(
+                url = href.toHttpUrlOrNull()?.encodedPath ?: href,
+                name = name,
+                scanlators = scanlators,
+                dateUpload = parseChapterDate(link.selectFirst(".chapter-date")?.text()),
+            )
         }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl${manga.url}"
@@ -186,10 +217,10 @@ abstract class NavyTeam : KeiSource() {
         private val title: String,
         private val cover: String,
     ) {
-        fun toSManga() = SManga.create().apply {
-            url = "/truyen/$slug"
-            title = this@SearchResult.title
-            thumbnailUrl = cover
-        }
+        fun toSManga() = SManga(
+            url = "/truyen/$slug",
+            title = title,
+            thumbnailUrl = cover,
+        )
     }
 }

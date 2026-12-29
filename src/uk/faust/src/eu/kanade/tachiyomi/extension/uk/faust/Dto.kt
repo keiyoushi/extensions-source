@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.extension.uk.faust
 
+import android.annotation.SuppressLint
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.escapeMarkdown
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -32,11 +34,12 @@ private fun ageBracket(type: String?): String? = when (type) {
 }
 
 // ============================== Search ===============================
+@SuppressLint("KeiNullDefault")
 @Serializable
 class SearchRequestBody(
-    var searchQuery: String? = null,
-    var page: Int? = null,
-    var pageSize: Int = 30,
+    val searchQuery: String? = null,
+    val page: Int,
+    val pageSize: Int,
     var sortBy: String? = null,
     var mangaType: String? = null,
     var translationStatus: String? = null,
@@ -46,6 +49,7 @@ class SearchRequestBody(
     var yearTo: String? = null,
     var minChapters: String? = null,
     var maxChapters: String? = null,
+    var teamId: String? = null,
     var genreIds: JsonArray? = null,
     var excludeGenreIds: JsonArray? = null,
     var tagIds: JsonArray? = null,
@@ -66,56 +70,89 @@ class SearchResponseTitlesDto(
     private val slug: String,
     private val coverImageUrl: String,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = slug
-        title = name
-        thumbnailUrl = coverImageUrl
-    }
+    fun toSManga() = SManga(
+        url = slug,
+        title = name,
+        thumbnailUrl = coverImageUrl,
+    )
 }
 
 @Serializable
 class SMangaDto(
     private val name: String,
     private val coverImageUrl: String,
-    private val description: String? = null,
+    private val description: String?,
     private val slug: String,
-    private val artists: List<Person>? = null,
-    private val authors: List<Person>? = null,
-    private val mangaType: String? = null,
-    private val ageBracket: String? = null,
-    private val tags: List<Tags>? = null,
-    private val genres: List<Tags>? = null,
-    private val translationStatus: String? = null,
+    private val artists: List<Person>?,
+    private val authors: List<Person>?,
+    private val mangaType: String?,
+    private val ageBracket: String?,
+    private val tags: List<Tags>?,
+    private val genres: List<Tags>?,
+    private val translationStatus: String?,
+    private val publicationStatus: String?,
     private val averageRating: Float? = 0.0F,
-    private val bookmarksCount: Int? = 0,
-    private val englishName: String? = "",
-    private val votesCount: Int? = 0,
-    private val volumes: List<VolumesListDto>? = null,
+    private val bookmarksCount: Int?,
+    private val englishName: String?,
+    private val originalName: String?,
+    private val additionalTitles: List<String> = emptyList(),
+    private val votesCount: Int?,
+    private val viewsCount: Int?,
+    private val releasedChaptersCount: Int? = 0,
+    private val translatedChaptersCount: Int? = 0,
+    private val volumes: List<VolumesListDto>?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = slug
-        title = name
-        thumbnailUrl = coverImageUrl
-        description = this@SMangaDto.description
-        altTitles = listOfNotNull(englishName)
-        rating = SManga.Rating.of(averageRating, max = 5, votes = votesCount).takeIf { (votesCount ?: 0) > 0 }
-        stats = SManga.Stats(followers = bookmarksCount?.toLong())
-        artist = artists?.joinToString { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotBlank() }
-        author = authors?.joinToString { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotBlank() }
+    fun toSManga() = SManga(
+        url = slug,
+        title = name,
+        thumbnailUrl = coverImageUrl,
+        description = description?.escapeMarkdown(),
+        altTitles = listOfNotNull(englishName, originalName) + additionalTitles,
+        rating = SManga.Rating.of(averageRating, max = 5, votes = votesCount).takeIf { (votesCount ?: 0) > 0 },
+        stats = SManga.Stats(followers = bookmarksCount?.toLong(), views = viewsCount?.toLong()),
+        artist = artists?.joinToString { "${it.firstName} ${it.lastName}".trim() },
+        author = authors?.joinToString { "${it.firstName} ${it.lastName}".trim() },
         genres = buildList {
             ageBracket(ageBracket)?.let { add(it) }
             add(mangaType(mangaType))
             this@SMangaDto.genres?.map { it.name }?.let { addAll(it) }
             tags?.map { it.name }?.let { addAll(it) }
-        }
-        originalLanguage = comicTypeLanguage(mangaType)
+        },
+        originalLanguage = when (mangaType?.lowercase()) {
+            "manga", "doujinshi" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            "comics" -> "en"
+            "malyopys" -> "uk"
+            else -> null
+        },
         status = when (translationStatus) {
-            "Inactive" -> SManga.Status.CANCELLED
+            "Inactive" -> SManga.Status.DROPPED
             "Translated" -> SManga.Status.COMPLETED
             "Active" -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN
-        }
-    }
+        },
+        contentRating = when (ageBracket) {
+            "FitForAll" -> SManga.ContentRating.Everyone
+            "ThirteenPlus" -> SManga.ContentRating.Teen
+            "SixteenPlus" -> SManga.ContentRating.Mature
+            "AdultsOnly" -> SManga.ContentRating.Adults
+            else -> null
+        },
+        extraInfo = listOf(
+            SManga.ExtraInfo(
+                "Статус тайтлу",
+                when (publicationStatus) {
+                    "Ongoing" -> "Триває"
+                    "Paused" -> "Призупинено"
+                    "Completed" -> "Закінчено"
+                    "Hiatus" -> "Гіатус"
+                    else -> "Невідомо"
+                },
+            ),
+            SManga.ExtraInfo("Прогрес перекладу", "$translatedChaptersCount/$releasedChaptersCount"),
+        ),
+    )
     fun makeSChapters(mangaSlug: String) = volumes.orEmpty().flatMap {
         it.chapters.map { chapter ->
             chapter.toSChapter(mangaSlug, ageBracket)
@@ -125,8 +162,8 @@ class SMangaDto(
 
 @Serializable
 class Person(
-    val firstName: String? = null,
-    val lastName: String? = null,
+    val firstName: String?,
+    val lastName: String?,
 )
 
 @Serializable
@@ -145,26 +182,31 @@ class ChaptersListDto(
     private val slug: String,
     private val volumeOrder: Double,
     private val number: Double,
-    private val updatedDate: String? = null,
-    private val createdDate: String? = null,
+    private val updatedDate: String?,
+    private val createdDate: String?,
+    private val likesCount: Int,
+    private val viewsCount: Int,
     private val translationTeams: List<Tags>? = emptyList(),
 ) {
-    fun toSChapter(mangaSlug: String, ageBracket: String?) = SChapter.create().apply {
+    fun toSChapter(mangaSlug: String, ageBracket: String?): SChapter {
         val vol = volumeOrder.toString().removeSuffix(".0")
         val chp = this@ChaptersListDto.number.toString().removeSuffix(".0")
-        val time = updatedDate ?: createdDate ?: ""
-        name = when {
-            this@ChaptersListDto.name.contains("Розділ") -> "Том $vol ${this@ChaptersListDto.name}"
-            else -> "Том $vol Розділ $chp ${this@ChaptersListDto.name}"
-        }
-        url = "$slug/$mangaSlug"
-        dateUpload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
-        volume = volumeOrder.toInt()
-        number = this@ChaptersListDto.number
-        scanlators = translationTeams?.map { it.name }.orEmpty()
-        memo = buildJsonObject {
-            put("age", ageBracket)
-        }
+        val time = createdDate ?: updatedDate ?: ""
+        return SChapter(
+            name = when {
+                this@ChaptersListDto.name.contains("Розділ") -> "Том $vol ${this@ChaptersListDto.name}"
+                else -> "Том $vol Розділ $chp ${this@ChaptersListDto.name}"
+            },
+            url = "$slug/$mangaSlug",
+            dateUpload = Instant.tryParse(time),
+            volume = volumeOrder.toInt(),
+            number = number,
+            scanlators = translationTeams?.map { it.name }.orEmpty(),
+            stats = SChapter.Stats(views = viewsCount.toLong(), likes = likesCount.toLong()),
+            memo = buildJsonObject {
+                put("age", ageBracket)
+            },
+        )
     }
 }
 
@@ -195,4 +237,5 @@ class GenreDto(
 class FiltersDto(
     val genres: List<Pair<String, String>>? = emptyList(),
     val tags: List<Pair<String, String>>? = emptyList(),
+    val translators: List<Pair<String, String>>? = emptyList(),
 )

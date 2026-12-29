@@ -27,6 +27,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
+import kotlin.time.Clock
 
 abstract class HeanCms :
     KeiSource(),
@@ -279,7 +280,7 @@ abstract class HeanCms :
 
     private suspend fun fetchChapters(seriesId: String, seriesSlug: String): List<SChapter> {
         val showPaidChapters = preferences.showPaidChapters
-        val currentTimestamp = System.currentTimeMillis()
+        val currentTimestamp = Clock.System.now().toEpochMilliseconds()
         val apiHeaders = headers.newBuilder().add("Accept", ACCEPT_JSON).build()
 
         val chapterList = mutableListOf<HeanCmsChapterDto>()

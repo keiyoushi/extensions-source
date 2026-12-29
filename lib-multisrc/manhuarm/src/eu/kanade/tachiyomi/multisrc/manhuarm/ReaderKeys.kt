@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.manhuarm
 
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.parseAs
@@ -9,6 +8,7 @@ import okhttp3.Headers
 import okio.Buffer
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 // The keys the chapter page's reader derives from its one-time parameters and its challenge answer
 class ReaderKeys private constructor(
@@ -32,9 +32,9 @@ class ReaderKeys private constructor(
 
     fun decryptInit(sealed: SealedDto): ChapterDataDto {
         val key = "v9|${params.seed}|$answer|$splitKey|${params.nonce}|${params.timestamp}".sha256()
-        val cipher = aesGcm(key, Base64.decode(sealed.iv, Base64.DEFAULT))
-        val data = Base64.decode(sealed.data, Base64.DEFAULT) + Base64.decode(sealed.tag, Base64.DEFAULT)
-        return String(data.aesDecrypt(cipher)).parseAs()
+        val cipher = aesGcm(key, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed.iv))
+        val data = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed.data) + Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(sealed.tag)
+        return data.aesDecrypt(cipher).decodeToString().parseAs()
     }
 
     fun imageHeaders(base: Headers, page: ManifestEntryDto): Headers = headers(base, proof("$answer|${page.imageKey}|${page.imageSeed}|${params.nonce}|v9-img"))

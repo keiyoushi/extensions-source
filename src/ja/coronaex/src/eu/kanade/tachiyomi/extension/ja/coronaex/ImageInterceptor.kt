@@ -4,12 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import kotlin.io.encoding.Base64
 
 class ImageInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -31,7 +31,7 @@ class ImageInterceptor : Interceptor {
     }
 
     private fun unscramble(image: Bitmap, drmHash: String): Bitmap {
-        val scrambleData = Base64.decode(drmHash, Base64.DEFAULT)
+        val scrambleData = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(drmHash)
         val col = scrambleData[0].toInt() and 0xFF
         val row = scrambleData[1].toInt() and 0xFF
 

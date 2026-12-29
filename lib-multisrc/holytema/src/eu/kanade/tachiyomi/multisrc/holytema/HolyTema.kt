@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.holytema
 
-import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
@@ -43,6 +42,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.TimeMark
@@ -268,7 +268,7 @@ abstract class HolyTema : KeiSource() {
             response = chain.proceed(request)
         }
         if (!response.isSuccessful || request.url.queryParameter("e") != "1") return response
-        val chapterKey = Base64.decode(request.url.fragment, Base64.DEFAULT)
+        val chapterKey = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(request.url.fragment!!)
         return response.aesDecrypt(aesCtr(file.hmacSha256(chapterKey), ByteArray(16)))
     }
 

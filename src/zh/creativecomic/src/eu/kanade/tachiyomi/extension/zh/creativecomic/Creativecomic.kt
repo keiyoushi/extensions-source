@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.creativecomic
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -25,6 +24,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 @Source
 abstract class Creativecomic : KeiSource() {
@@ -51,9 +52,9 @@ abstract class Creativecomic : KeiSource() {
 
         // Check token expiration
         val claims = token.substringAfter(".").substringBefore(".")
-        val decoded = Base64.decode(claims, Base64.DEFAULT).decodeToString()
+        val decoded = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(claims).decodeToString()
         val expiration = decoded.parseAs<JWTClaims>().exp
-        val now = System.currentTimeMillis() / 1000
+        val now = Clock.System.now().epochSeconds
         if (now > expiration) throw Exception("token过期，请到WebView重新登录")
 
         return headers.newBuilder()
@@ -64,7 +65,7 @@ abstract class Creativecomic : KeiSource() {
 
     private suspend fun getPageKeyIv(): Pair<ByteArray, ByteArray> {
         pageIv?.also { return Pair(pageKey!!, pageIv!!) }
-        val token = (getToken() ?: "freeforccc2020reading").toByteArray()
+        val token = (getToken() ?: "freeforccc2020reading").encodeToByteArray()
         val digest = token.sha512()
         pageKey = digest.sliceArray(0..31)
         pageIv = pageKey!!.sliceArray(15..30)
@@ -87,7 +88,7 @@ abstract class Creativecomic : KeiSource() {
         val cipherBytes = response.body.bytes()
         val data = cipherBytes.aesDecrypt(aesCbc(keyBytes, ivBytes)).decodeToString()
 
-        val image = Base64.decode(data.substringAfter("base64,"), Base64.DEFAULT)
+        val image = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.substringAfter("base64,"))
         val mediaType = data.substringAfter("data:").substringBefore(";").toMediaType()
         val body = image.toResponseBody(mediaType)
         return response.newBuilder().body(body).build()
@@ -167,7 +168,7 @@ abstract class Creativecomic : KeiSource() {
         val encryptedKey = client.get("$apiUrl/book/chapter/image/${page.url}", getApiHeaders(), Fetch.XHR)
             .parseAs<ImageUrlResponseDto>().data.key
         val (pageKey, pageIv) = getPageKeyIv()
-        val decryptedKey = Base64.decode(encryptedKey, Base64.DEFAULT).aesDecrypt(aesCbc(pageKey, pageIv)).decodeToString()
+        val decryptedKey = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encryptedKey).aesDecrypt(aesCbc(pageKey, pageIv)).decodeToString()
         return "https://storage.googleapis.com/ccc-www/fs/chapter_content/encrypt/${page.url}/2#$decryptedKey"
     }
 

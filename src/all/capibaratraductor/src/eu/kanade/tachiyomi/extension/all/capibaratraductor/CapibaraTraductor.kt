@@ -36,7 +36,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.text.Normalizer
 
@@ -206,7 +205,7 @@ abstract class CapibaraTraductor :
                     if (host == null || host == baseUrlHost || host.endsWith(".$baseUrlHost") || host == "challenges.cloudflare.com") {
                         null
                     } else {
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
                 poll {

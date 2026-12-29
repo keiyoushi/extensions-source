@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.ko.jjaptoon
 
 import android.annotation.SuppressLint
-import android.util.Base64
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesEncrypt
@@ -16,6 +15,7 @@ import org.jsoup.nodes.Document
 import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.Cipher
+import kotlin.io.encoding.Base64
 
 // Built from the settings that every page of the site holds
 class ImageApi(document: Document) {
@@ -47,7 +47,7 @@ class ImageApi(document: Document) {
     fun decrypt(data: String): String = data.decodeBase64().aesDecrypt(aesCbc(key, iv)).decodeToString()
         .parseAs<SignedUrlsDto>().data.first()
 
-    private fun String.decodeBase64() = Base64.decode(this, Base64.DEFAULT)
+    private fun String.decodeBase64() = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
 
-    private fun ByteArray.encodeBase64() = Base64.encodeToString(this, Base64.NO_WRAP)
+    private fun ByteArray.encodeBase64() = Base64.encode(this)
 }

@@ -11,11 +11,10 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.tryParse
+import keiyoushi.utils.parseCount
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -23,7 +22,6 @@ import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 @Source
 abstract class Yaoihub : KeiSource() {
@@ -59,20 +57,18 @@ abstract class Yaoihub : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    private fun Element.toSManga() = SManga.create().apply {
-        url = attr("href").substringAfter("/read/")
-        title = selectFirst("h3")!!.text()
-        // Covers go through Next.js's resizer; its `url` parameter is the original file
-        thumbnailUrl = selectFirst("img")?.absUrl("src")?.toHttpUrlOrNull()?.queryParameter("url")
-            ?.let { baseUrl.toHttpUrl().resolve(it).toString() }
-    }
+    private fun Element.toSManga() = SManga(
+        url = attr("href").substringAfter("/read/"),
+        title = selectFirst("h3")!!.text(),
+        // Covers go through a resizer, "/img/<width>/", over the originals in "/uploads/"
+        thumbnailUrl = selectFirst("img")?.absUrl("src")?.replace(RESIZER_REGEX, "/uploads/"),
+    )
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") !in HOSTS) return null
         if (url.pathSegments.getOrNull(0) !in listOf("read", "manga")) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
-        val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return client.get("$baseUrl/read/$slug", Fetch.DOCUMENT).asJsoup().toSManga(slug).apply { initialized = true }
     }
 
     // Entries saved before the site left Madara hold /manga/<slug>/ and /manga/<slug>/<chapter>/
@@ -96,19 +92,20 @@ abstract class Yaoihub : KeiSource() {
         return SMangaUpdate(document.toSManga(slug), chapterList)
     }
 
-    private fun Document.toSManga(slug: String) = SManga.create().apply {
+    private fun Document.toSManga(slug: String): SManga {
         val series = selectFirst("script[type=application/ld+json]")!!.data().parseAs<SeriesDto>()
-        val badges = selectFirst("main h1:not(.sr-only)")?.previousElementSibling()
-        url = slug
-        title = series.name
-        thumbnailUrl = series.image
-        genres = (listOfNotNull(badges?.selectFirst("a")?.text()) + series.genre)
-        status = badges?.select("span")?.firstNotNullOfOrNull { STATUSES[it.text()] } ?: SManga.Status.UNKNOWN
-        description = MarkdownDescription.Builder()
-            .description(series.description)
-            .build()
-        altTitles = series.alternateName
+        // Type, status and age rating
+        val badges = selectFirst("main h1:not(.sr-only)")!!.previousElementSibling()!!
+        val labels = badges.select("span").eachText()
+        return series.toSManga(slug).apply {
+            genres = listOfNotNull(badges.selectFirst("a")?.text()) + genres
+            status = labels.firstNotNullOfOrNull(STATUSES::get) ?: SManga.Status.UNKNOWN
+            contentRating = SManga.ContentRating.Adults.takeIf { "+18" in labels }
+            stats = SManga.Stats(views = count("Views"), likes = count("Favorites"), followers = count("Followers"))
+        }
     }
+
+    private fun Document.count(label: String) = selectFirst("dt:contains($label) + dd")?.text()?.parseCount()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -118,7 +115,8 @@ abstract class Yaoihub : KeiSource() {
     }
 
     companion object {
-        private val HOSTS = listOf("yaoihub.io", "yaoihub.org")
+        private val HOSTS = listOf("yaoihub.me", "yaoihub.io", "yaoihub.org")
+        private val RESIZER_REGEX = Regex("""/img/\d+/""")
         private val STATUSES = mapOf(
             "Ongoing" to SManga.Status.ONGOING,
             "Completed" to SManga.Status.COMPLETED,
@@ -127,10 +125,3 @@ abstract class Yaoihub : KeiSource() {
         )
     }
 }
-
-private fun ChapterDto.toSChapter(mangaSlug: String) = SChapter(
-    url = "$mangaSlug/$slug",
-    name = listOfNotNull("Chapter ${number.toString().removeSuffix(".0")}", title).joinToString(" - "),
-    number = number,
-    dateUpload = Instant.tryParse(publishedAt),
-)

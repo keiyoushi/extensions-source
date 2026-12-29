@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.cubari
 
 import android.os.Build
-import android.util.Base64
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -17,9 +16,10 @@ import keiyoushi.utils.array
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.double
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -34,7 +34,7 @@ abstract class Cubari : KeiSource() {
     )
 
     // History and pins only exist in the site's remoteStorage cache, reachable through its own JS
-    private suspend fun fetchHistory(): List<HistoryEntryDto> = runWebView<String>(10.seconds) {
+    private suspend fun fetchHistory(): List<HistoryEntryDto> = runWebView<String>(WEBVIEW_TIMEOUT) {
         userAgent = headers["User-Agent"]!!
         webMessageBridge("android", setOf(baseUrl)) { resolve(it) }
         onPageFinished {
@@ -46,17 +46,29 @@ abstract class Cubari : KeiSource() {
         loadUrl("$baseUrl/")
     }.parseAs()
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(fetchHistory(), SortType.UNPINNED)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchHistory().filter { it.pinned }.map { it.toSManga() }, false)
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(fetchHistory(), SortType.PINNED)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(fetchHistory().filterNot { it.pinned }.map { it.toSManga() }, false)
 
-    private fun seriesApiUrl(url: String): String {
-        val urlComponents = url.split("/")
-        val source = urlComponents[2]
-        val slug = urlComponents[3]
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        // legacy cubari:source/slug format
+        if (query.startsWith("cubari:")) {
+            val (source, slug) = query.substringAfter("cubari:").split("/", limit = 2)
+            return MangasPage(listOf(fetchManga(source, slug)), false)
+        }
 
-        return "$baseUrl/read/api/$source/series/$slug/"
+        val mangas = fetchHistory().filter { it.matches(query.trim()) }.map { it.toSManga() }
+        require(mangas.isNotEmpty()) { "Please enter a valid Cubari URL" }
+
+        return MangasPage(mangas, false)
     }
+
+    private suspend fun fetchSeries(url: String): SeriesDto {
+        val (source, slug) = parseSeriesPath(url)!!
+        return fetchSeries(source, slug)
+    }
+
+    private suspend fun fetchSeries(source: String, slug: String): SeriesDto = client.get("$baseUrl/read/api/$source/series/$slug/", Fetch.XHR).parseAs()
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -64,42 +76,38 @@ abstract class Cubari : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val series = client.get(seriesApiUrl(manga.url), Fetch.XHR).parseAs<SeriesDto>()
+        val series = fetchSeries(manga.url)
 
-        return SMangaUpdate(series.toSManga(manga.url), parseChapterList(series, manga))
+        return SMangaUpdate(series.toSManga(manga.url), series.toSChapters(manga.url))
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = when {
-        chapter.url.contains("/chapter/") -> {
-            client.get("$baseUrl${chapter.url}", Fetch.XHR)
-                .parseAs<JsonArray>()
-                .mapIndexed { i, jsonEl -> Page(i, imageUrl = jsonEl.pageSrc()) }
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val images = if (chapter.url.contains("/chapter/")) {
+            client.get(getChapterUrl(chapter), Fetch.XHR).parseAs<JsonArray>()
+        } else {
+            val (chapterKey, groupKey) = chapter.url.split("/").takeLast(2)
+            fetchSeries(chapter.url).chapters[chapterKey]!!.groups[groupKey]!!.array
         }
 
-        else -> {
-            val (chapterKey, groupKey) = chapter.url.split("/").takeLast(2)
-            client.get(seriesApiUrl(chapter.url), Fetch.XHR).parseAs<SeriesDto>()
-                .chapters[chapterKey]!!.groups[groupKey]!!.array
-                .mapIndexed { i, jsonEl -> Page(i, imageUrl = jsonEl.pageSrc()) }
-        }
+        return images.mapIndexed { index, image -> Page(index, imageUrl = image.pageSrc()) }
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val (source, slug) = parseUrl(url) ?: return null
-        return fetchSeries(source, slug)
+        return fetchManga(source, slug)
     }
 
-    private suspend fun fetchSeries(source: String, slug: String): SManga {
-        val series = client.get("$baseUrl/read/api/$source/series/$slug/", Fetch.XHR).parseAs<SeriesDto>()
+    private suspend fun fetchManga(source: String, slug: String): SManga {
+        val series = fetchSeries(source, slug)
         // Only tag for recently read on search; a failed tag shouldn't fail the search
         runCatching { tagHistory(source, slug) }
 
-        return series.toSManga("/read/$source/$slug")
+        return series.toSManga("/read/$source/$slug").apply { initialized = true }
     }
 
     // The series page adds itself to the site's history. tag() is re-run so that
     // history-ready fires after our listener is attached.
-    private suspend fun tagHistory(source: String, slug: String) = runWebView<Unit>(10.seconds) {
+    private suspend fun tagHistory(source: String, slug: String) = runWebView<Unit>(WEBVIEW_TIMEOUT) {
         userAgent = headers["User-Agent"]!!
         webMessageBridge("android", setOf(baseUrl)) { resolve(Unit) }
         onPageFinished {
@@ -108,133 +116,39 @@ abstract class Cubari : KeiSource() {
         loadUrl("$baseUrl/read/$source/$slug/")
     }
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        // legacy cubari:source/slug format
-        if (query.startsWith("cubari:")) {
-            val queryFragments = query.substringAfter("cubari:").split("/", limit = 2)
-            return MangasPage(listOf(fetchSeries(queryFragments[0], queryFragments[1])), false)
-        }
-
-        val filtered = fetchHistory().filter { it.matches(query.trim()) }
-        val mangasPage = parseMangaList(filtered, SortType.ALL)
-        require(mangasPage.mangas.isNotEmpty()) { SEARCH_FALLBACK_MSG }
-
-        return mangasPage
+    // Cubari's name for the source and the series' slug on it
+    private fun parseUrl(url: HttpUrl): Pair<String, String>? = when {
+        url.isOn(baseUrl.toHttpUrl().host) -> parseSeriesPath(url.encodedPath)
+        url.isOn("githubusercontent.com") -> "gist" to gistSlug(url)
+        else -> parseGalleryLink(url)
     }
 
-    private fun parseUrl(url: HttpUrl): Pair<String, String>? {
-        val host = url.host
-        val pathSegments = url.pathSegments
+    private fun HttpUrl.isOn(domain: String) = host == domain || host.endsWith(".$domain")
 
-        return if (
-            host.endsWith("imgur.com") &&
-            pathSegments.size >= 2 &&
-            pathSegments[0] in listOf("a", "gallery")
-        ) {
-            "imgur" to pathSegments[1]
-        } else if (
-            host.endsWith("reddit.com") &&
-            pathSegments.size >= 2 &&
-            pathSegments[0] == "gallery"
-        ) {
-            "reddit" to pathSegments[1]
-        } else if (
-            host == "imgchest.com" &&
-            pathSegments.size >= 2 &&
-            pathSegments[0] == "p"
-        ) {
-            "imgchest" to pathSegments[1]
-        } else if (
-            host.endsWith("catbox.moe") &&
-            pathSegments.size >= 2 &&
-            pathSegments[0] == "c"
-        ) {
-            "catbox" to pathSegments[1]
-        } else if (
-            host.endsWith("cubari.moe") &&
-            pathSegments.size >= 3
-        ) {
-            pathSegments[1] to pathSegments[2]
-        } else if (
-            host.endsWith(".githubusercontent.com")
-        ) {
-            val src = host.substringBefore(".")
-            val path = url.encodedPath
+    private fun parseSeriesPath(path: String): Pair<String, String>? = SERIES_PATH.find(path)?.destructured?.let { (source, slug) -> source to slug }
 
-            "gist" to Base64.encodeToString("$src$path".toByteArray(), Base64.NO_PADDING)
-        } else {
-            null
+    private fun parseGalleryLink(url: HttpUrl): Pair<String, String>? {
+        val link = url.host + url.encodedPath
+        return GALLERY_LINKS.firstNotNullOfOrNull { (source, pattern) ->
+            pattern.find(link)?.destructured?.let { (id) -> source to id }
         }
     }
 
-    // ------------- Helpers and whatnot ---------------
-
-    private val volumeNotSpecifiedTerms = setOf("Uncategorized", "null", "")
-
-    private fun parseChapterList(series: SeriesDto, manga: SManga): List<SChapter> {
-        val chapterList = series.chapters.entries.flatMap { chapterEntry ->
-            val chapterNum = chapterEntry.key
-            val chapterObj = chapterEntry.value
-            val volumeText = chapterObj.volume.content.let {
-                if (volumeNotSpecifiedTerms.contains(it)) null else it
-            }
-            val title = chapterObj.title.orEmpty()
-
-            chapterObj.groups.entries.map { groupEntry ->
-                val groupNum = groupEntry.key
-                val releaseDate = chapterObj.releaseDate?.get(groupNum)
-
-                SChapter.create().apply {
-                    scanlators = listOfNotNull(series.groups[groupNum]?.ifEmpty { null })
-                    chapterNumber = chapterNum.toFloatOrNull() ?: -1f
-
-                    dateUpload = if (releaseDate != null) {
-                        releaseDate.double.toLong() * 1000
-                    } else {
-                        0L
-                    }
-
-                    name = buildString {
-                        if (!volumeText.isNullOrBlank()) append("Vol.$volumeText ")
-                        append("Ch.$chapterNum")
-                        if (title.isNotBlank()) append(" - $title")
-                    }
-
-                    url = if (groupEntry.value is JsonArray) {
-                        "${manga.url}/$chapterNum/$groupNum"
-                    } else {
-                        groupEntry.value.pageSrc()
-                    }
-                }
-            }
-        }
-
-        return chapterList.sortedByDescending { it.chapterNumber }
-    }
-
-    private fun parseMangaList(payload: List<HistoryEntryDto>, sortType: SortType): MangasPage {
-        val mangaList = payload.mapNotNull { entry ->
-            if (sortType == SortType.PINNED && entry.pinned) {
-                entry.toSManga()
-            } else if (sortType == SortType.UNPINNED && !entry.pinned) {
-                entry.toSManga()
-            } else if (sortType == SortType.ALL) {
-                entry.toSManga()
-            } else {
-                null
-            }
-        }
-
-        return MangasPage(mangaList, false)
-    }
-
-    companion object {
-        const val SEARCH_FALLBACK_MSG = "Please enter a valid Cubari URL"
-
-        enum class SortType {
-            PINNED,
-            UNPINNED,
-            ALL,
-        }
+    private fun gistSlug(url: HttpUrl): String {
+        val location = url.host.substringBefore(".")
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode("$location${url.encodedPath}".encodeToByteArray())
     }
 }
+
+private val WEBVIEW_TIMEOUT = 10.seconds
+
+// /read/<source>/<slug>, on the site and at the start of stored urls
+private val SERIES_PATH = Regex("""^/[^/]+/([^/]+)/([^/]+)""")
+
+// By Cubari's name for the source; each host also needs a deeplink in build.gradle.kts
+private val GALLERY_LINKS = mapOf(
+    "imgur" to Regex("""^(?:.+\.)?imgur\.com/(?:a|gallery)/([^/]+)"""),
+    "reddit" to Regex("""^(?:.+\.)?reddit\.com/gallery/([^/]+)"""),
+    "imgchest" to Regex("""^(?:.+\.)?imgchest\.com/p/([^/]+)"""),
+    "catbox" to Regex("""^(?:.+\.)?catbox\.moe/c/([^/]+)"""),
+)

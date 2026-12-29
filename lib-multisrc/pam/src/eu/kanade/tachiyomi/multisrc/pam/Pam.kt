@@ -35,6 +35,7 @@ import okio.buffer
 import okio.source
 import java.io.File
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -171,7 +172,7 @@ abstract class Pam :
 
         // Ages are rounded down to days, weeks, months or years, so a chapter keeps the date it was first stored with
         val stored = known.associate { it.url to it.dateUpload }
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val showPremium = preferences.getBoolean(SHOW_PREMIUM_PREF, false)
         val chapters = rows.values
             .filter { showPremium || !it.premium }

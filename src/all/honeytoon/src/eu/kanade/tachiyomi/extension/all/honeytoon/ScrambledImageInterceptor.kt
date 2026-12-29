@@ -6,8 +6,8 @@ import android.graphics.Canvas
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
 
 class ScrambledImageInterceptor : Interceptor {
 
@@ -25,11 +25,11 @@ class ScrambledImageInterceptor : Interceptor {
         val bitmaps = decodeImages(response.body.bytes(), sizes)
         val image = mergeImages(bitmaps)
 
-        val outputStream = ByteArrayOutputStream()
-        image.compress(Bitmap.CompressFormat.WEBP, 100, outputStream)
+        val output = Buffer()
+        image.compress(Bitmap.CompressFormat.WEBP, 100, output.outputStream())
 
         return response.newBuilder()
-            .body(outputStream.toByteArray().toResponseBody("image/webp".toMediaType()))
+            .body(output.asResponseBody("image/webp".toMediaType(), output.size))
             .build()
     }
 

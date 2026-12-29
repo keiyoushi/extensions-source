@@ -27,6 +27,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class PoseidonScans :
@@ -103,7 +104,7 @@ abstract class PoseidonScans :
             artist = mangaDto.artist
 
             genres = mangaDto.categories.mapNotNull { it.name.trim().takeIf { name -> name.isNotBlank() } }.map {
-                it.replaceFirstChar { char -> char.titlecase(Locale.FRENCH) }
+                it.replaceFirstChar { char -> char.titlecase() }
             }
 
             status = parseStatus(mangaDto.status)
@@ -114,7 +115,7 @@ abstract class PoseidonScans :
         }
     }
 
-    private fun parseStatus(statusString: String?): SManga.Status = when (statusString?.trim()?.lowercase(Locale.FRENCH)) {
+    private fun parseStatus(statusString: String?): SManga.Status = when (statusString?.trim()?.lowercase()) {
         "en cours" -> SManga.Status.ONGOING
         "terminé" -> SManga.Status.COMPLETED
         "en pause", "hiatus" -> SManga.Status.ON_HIATUS
@@ -132,7 +133,7 @@ abstract class PoseidonScans :
         if (chapters.isNotEmpty()) return chapters
 
         // RSC data can be partial on first load; retry with cache-busting
-        val retryUrl = url.newBuilder().addQueryParameter("_", System.currentTimeMillis().toString()).build()
+        val retryUrl = url.newBuilder().addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString()).build()
         val retryBody = client.get(retryUrl, rscHeaders, Fetch.XHR, CacheControl.Builder().noCache().build(), ensureSuccess = false)
             .use { it.body.string() }
         return chapterListRsc(retryBody)
@@ -233,7 +234,7 @@ abstract class PoseidonScans :
             val title = element.selectFirst("h2")?.text()!!
 
             val thumbnailUrlPath = element.selectFirst("img[alt]")?.attr("srcset")?.substringBefore(" ")?.let {
-                URLDecoder.decode(it, "UTF-8").substringAfter("url=").substringBefore("&")
+                URLDecoder.decode(it, Charsets.UTF_8.name()).substringAfter("url=").substringBefore("&")
             }
 
             SManga.create().apply {

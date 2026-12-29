@@ -1,22 +1,22 @@
 package eu.kanade.tachiyomi.multisrc.golgebahcesi
 
-import android.util.Base64
 import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.hmacSha256
+import keiyoushi.utils.readLongBigEndian
 import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.writeIntBigEndian
 import keiyoushi.utils.xor
 import kotlinx.serialization.json.JsonPrimitive
-import java.nio.ByteBuffer
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 
 internal class ReaderKey {
@@ -44,8 +44,7 @@ internal fun decryptManifest(manifestKey: ByteArray, nonce: ByteArray, data: Byt
 internal fun readManifestKey(wasm: ByteArray): ByteArray {
     val blocks = WasmMemory(wasm).run { Array(3) { read(0x100020 + 32 * it, 32) } }
     return ByteArray(32) { g ->
-        val mixed = (blocks[0][g].toInt() xor blocks[1][g].toInt()) and 0xff
-        val rotated = ((mixed shl (g % 7 + 1)) or (mixed ushr (8 - (g % 7 + 1)))) and 0xff
+        val rotated = (blocks[0][g] xor blocks[1][g]).rotateLeft(g % 7 + 1).toInt() and 0xff
         ((((blocks[2][g].toInt() and 0xff) xor rotated) + ((g * 27 and 0xff) xor 0xa5)) xor 90).toByte()
     }
 }
@@ -110,7 +109,7 @@ private class WasmMemory(private val wasm: ByteArray) {
 internal fun solveProof(nonce: String, bits: Int): String {
     if (bits <= 0) return ""
     var counter = 0L
-    while (ByteBuffer.wrap("$nonce:$counter".sha256()).long.countLeadingZeroBits() < bits) {
+    while ("$nonce:$counter".sha256().readLongBigEndian(0).countLeadingZeroBits() < bits) {
         counter++
     }
     return counter.toString()
@@ -207,8 +206,8 @@ private inline fun ByteArray.xorBlocks(keystream: (Int) -> ByteArray): ByteArray
     return this
 }
 
-internal fun String.decodeBase64Url(): ByteArray = Base64.decode(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+internal fun String.decodeBase64Url(): ByteArray = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this)
 
-internal fun ByteArray.toBase64Url(): String = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+internal fun ByteArray.toBase64Url(): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(this)
 
 internal val INTEGRITY_KEY = "a9852510fd84fd807a522038e8088930a01e1c9d77caf4ccb162bde7f815d948".decodeHex()

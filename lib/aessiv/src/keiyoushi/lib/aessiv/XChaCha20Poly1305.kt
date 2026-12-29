@@ -1,7 +1,8 @@
 package keiyoushi.lib.aessiv
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import keiyoushi.utils.readIntLittleEndian
+import keiyoushi.utils.writeIntLittleEndian
+import keiyoushi.utils.writeLongLittleEndian
 
 /**
  * XChaCha20 family for IMGX v4:
@@ -10,17 +11,15 @@ import java.nio.ByteOrder
  */
 object XChaCha20Poly1305 {
 
-    private fun rotl(x: Int, n: Int): Int = (x shl n) or (x ushr (32 - n))
-
     private fun quarterRound(s: IntArray, a: Int, b: Int, c: Int, d: Int) {
         s[a] += s[b]
-        s[d] = rotl(s[d] xor s[a], 16)
+        s[d] = (s[d] xor s[a]).rotateLeft(16)
         s[c] += s[d]
-        s[b] = rotl(s[b] xor s[c], 12)
+        s[b] = (s[b] xor s[c]).rotateLeft(12)
         s[a] += s[b]
-        s[d] = rotl(s[d] xor s[a], 8)
+        s[d] = (s[d] xor s[a]).rotateLeft(8)
         s[c] += s[d]
-        s[b] = rotl(s[b] xor s[c], 7)
+        s[b] = (s[b] xor s[c]).rotateLeft(7)
     }
 
     /** HChaCha20(key, nonce[0..16]) → 32-byte subkey. */
@@ -32,10 +31,8 @@ object XChaCha20Poly1305 {
         state[1] = 0x3320646e
         state[2] = 0x79622d32
         state[3] = 0x6b206574
-        val kb = ByteBuffer.wrap(key).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until 8) state[4 + i] = kb.getInt(i * 4)
-        val nb = ByteBuffer.wrap(nonce16).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until 4) state[12 + i] = nb.getInt(i * 4)
+        for (i in 0 until 8) state[4 + i] = key.readIntLittleEndian(i * 4)
+        for (i in 0 until 4) state[12 + i] = nonce16.readIntLittleEndian(i * 4)
         val x = state.copyOf()
         repeat(10) {
             quarterRound(x, 0, 4, 8, 12)
@@ -48,9 +45,8 @@ object XChaCha20Poly1305 {
             quarterRound(x, 3, 4, 9, 14)
         }
         val out = ByteArray(32)
-        val ob = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until 4) ob.putInt(i * 4, x[i])
-        for (i in 0 until 4) ob.putInt(16 + i * 4, x[12 + i])
+        for (i in 0 until 4) out.writeIntLittleEndian(i * 4, x[i])
+        for (i in 0 until 4) out.writeIntLittleEndian(16 + i * 4, x[12 + i])
         return out
     }
 
@@ -80,10 +76,7 @@ object XChaCha20Poly1305 {
 
     private fun streamNonce(counter: Int, inonce: ByteArray): ByteArray {
         val n = ByteArray(12)
-        n[0] = (counter and 0xFF).toByte()
-        n[1] = ((counter ushr 8) and 0xFF).toByte()
-        n[2] = ((counter ushr 16) and 0xFF).toByte()
-        n[3] = ((counter ushr 24) and 0xFF).toByte()
+        n.writeIntLittleEndian(0, counter)
         inonce.copyInto(n, 4)
         return n
     }
@@ -128,10 +121,8 @@ object XChaCha20Poly1305 {
             val cPadLen = mlen % 16
             val cPad = if (cPadLen > 0) ByteArray(cPadLen) else ByteArray(0)
             val slen = ByteArray(16)
-            ByteBuffer.wrap(slen).order(ByteOrder.LITTLE_ENDIAN).apply {
-                putLong(0, ad.size.toLong())
-                putLong(8, 64L + mlen)
-            }
+            slen.writeLongLittleEndian(0, ad.size.toLong())
+            slen.writeLongLittleEndian(8, 64L + mlen)
             val expected = Xsalsa20Poly1305.poly1305Mac(polyKey, ad + adPad + authBlock + c + cPad + slen)
             val stored = input.copyOfRange(1 + mlen, input.size)
             var diff = 0

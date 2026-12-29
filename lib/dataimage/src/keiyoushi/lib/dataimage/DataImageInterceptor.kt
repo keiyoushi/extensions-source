@@ -1,12 +1,12 @@
 package keiyoushi.lib.dataimage
 
-import android.util.Base64
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 // If a source provides images via a data:image string instead of a URL, use these functions and interceptor
 
@@ -41,9 +41,9 @@ class DataImageInterceptor : Interceptor {
         return if (url.startsWith("https://127.0.0.1/?image")) {
             val dataString = url.substringAfter("?")
             val byteArray = if (dataString.contains("base64")) {
-                Base64.decode(dataString.substringAfter("base64,"), Base64.DEFAULT)
+                Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataString.substringAfter("base64,"))
             } else {
-                dataString.substringAfter(",").toByteArray()
+                dataString.substringAfter(",").encodeToByteArray()
             }
             val mediaType = mediaTypePattern.find(dataString)!!.value.toMediaTypeOrNull()
             Response.Builder().body(byteArray.toResponseBody(mediaType))

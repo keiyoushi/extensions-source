@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Singmanga"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
     theme = "mangathemesia"
 

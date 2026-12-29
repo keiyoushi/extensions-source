@@ -198,7 +198,7 @@ internal object WebViewGlueBridge {
         return if (payload.getType() == 0) {
             payload.getAsString().orEmpty()
         } else {
-            String(payload.getAsArrayBuffer(), Charsets.UTF_8)
+            payload.getAsArrayBuffer().decodeToString()
         }
     }
 

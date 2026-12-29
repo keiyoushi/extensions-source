@@ -28,6 +28,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import kotlin.jvm.Synchronized
+import kotlin.time.Clock
 
 abstract class GreenShit :
     KeiSource(),
@@ -233,7 +234,7 @@ abstract class GreenShit :
 
     @Synchronized
     private fun getValidToken(): String? {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         if (cachedToken != null && now < tokenExpiryTime) {
             return cachedToken
         }
@@ -281,7 +282,7 @@ abstract class GreenShit :
             val auth = response.parseAs<GreenShitLoginResponseDto>()
             val token = auth.accessToken
             cachedToken = token
-            tokenExpiryTime = System.currentTimeMillis() + (auth.expiresIn * 1000)
+            tokenExpiryTime = Clock.System.now().toEpochMilliseconds() + (auth.expiresIn * 1000)
             return token
         } catch (e: Exception) {
             e.printStackTrace()

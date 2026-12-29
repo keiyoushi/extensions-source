@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.fr.scanmanga
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -34,6 +33,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.jsoup.nodes.Document
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -178,12 +178,12 @@ abstract class ScanManga : KeiSource() {
             error("Received error response from data API: $data")
         }
 
-        val inflated = String(Base64.decode(data, Base64.DEFAULT).inflate())
+        val inflated = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data).inflate().decodeToString()
 
         // Remove trailing hex string and reverse
         val reversed = inflated.removeSuffix(idc.toString(16)).reversed()
 
-        return String(Base64.decode(reversed, Base64.DEFAULT)).parseAs<UrlPayload>()
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(reversed).decodeToString().parseAs<UrlPayload>()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -12,11 +12,12 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -24,11 +25,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class Multporn : KeiSource() {
-
-    override fun Headers.Builder.configureHeaders() = apply {
-        set("User-Agent", HEADER_USER_AGENT)
-        set("Content-Type", HEADER_CONTENT_TYPE)
-    }
 
     // Popular
 
@@ -74,13 +70,13 @@ abstract class Multporn : KeiSource() {
 
     private suspend fun fetchSearchManga(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/search".toHttpUrl().newBuilder()
-            .addQueryParameter("page", (page - 1).toString())
-            .addQueryParameter("search_api_views_fulltext", query)
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("search", query)
+            .addQueryParameter("i_type", "2")
 
         filters.forEach {
             when (it) {
-                is SortBySelectFilter -> url.addQueryParameter("sort_by", it.selected.uri)
-                is SearchTypeSelectFilter -> url.addQueryParameter("type", it.selected.uri)
+                is SearchTypeSelectFilter -> url.addQueryParameter("node_type", it.selected.uri)
                 else -> { }
             }
         }
@@ -102,7 +98,7 @@ abstract class Multporn : KeiSource() {
                         val document = response.asJsoup()
                         val mangas = document.select("#content .col-1:contains(Views:),.col-2:contains(Views:)")
                             .map { element -> popularMangaFromElement(element) }
-                        val hasNextPage = document.select(popularMangaNextPageSelector).firstOrNull() != null
+                        val hasNextPage = document.selectFirst(popularMangaNextPageSelector) != null
 
                         MangasPage(mangas, hasNextPage)
                     }
@@ -131,7 +127,7 @@ abstract class Multporn : KeiSource() {
     private suspend fun fetchMangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector).map { popularMangaFromElement(it) }
-        val hasNextPage = document.select(popularMangaNextPageSelector).firstOrNull() != null
+        val hasNextPage = document.selectFirst(popularMangaNextPageSelector) != null
         return MangasPage(mangas, hasNextPage)
     }
 
@@ -166,7 +162,7 @@ abstract class Multporn : KeiSource() {
 
         status = infoMap["Section"]?.firstOrNull { it == "Ongoings" }?.let { SManga.Status.ONGOING } ?: SManga.Status.COMPLETED
 
-        val pageCount = document.select(".jb-image img").size
+        val pageCount = parsePages(document).size
 
         description = null
         extraInfo = listOf(
@@ -181,50 +177,53 @@ abstract class Multporn : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val updatedManga = if (fetchDetails) {
-            mangaDetailsParse(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
-        } else {
-            manga
-        }
-
-        val updatedChapters = listOf(
-            SChapter.create().apply {
-                url = manga.url
-                name = "Chapter"
-                number = 1.0
-            },
-        )
-
-        return SMangaUpdate(updatedManga, updatedChapters)
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                mangaDetailsParse(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            listOf(
+                SChapter(
+                    url = manga.url,
+                    name = "Chapter",
+                    number = 1.0,
+                ),
+            )
+        },
+    )
 
     // Pages
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        return document.select(".jb-image img").mapIndexed { i, image ->
-            Page(i, imageUrl = image.absUrl("src").replace("/styles/juicebox_2k/public", "").substringBefore("?"))
-        }
+        return parsePages(document).mapIndexed { i, image -> Page(i, imageUrl = image.original) }
     }
+
+    private fun parsePages(document: Document): List<GalleryPage> = document.selectFirst(".multread-gallery")!!
+        .attr("data-pages").parseAs()
 
     // Selectors
 
     private val popularMangaSelector = ".masonry-item"
     private val popularMangaNextPageSelector = ".pager-next a"
 
-    private fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
-        setUrlWithoutDomain(element.select(".views-field-title a").attr("abs:href"))
-        title = element.select(".views-field-title").text()
-        thumbnailUrl = element.select("img").attr("abs:src")
+    private fun popularMangaFromElement(element: Element): SManga {
+        val link = element.select(".views-field-title a, .views-field-item-label h3 a").first { it.text().isNotBlank() }
+        return SManga(
+            url = link.absUrl("href").toHttpUrl().encodedPath,
+            title = link.text(),
+            thumbnailUrl = element.selectFirst(".views-field-field-preview img")?.attr("abs:src"),
+        )
     }
 
     // Filters
 
     override fun getFilterList(data: JsonElement?) = getMultpornFilterList(POPULAR_DEFAULT_SORT_BY_FILTER_STATE)
-
-    companion object {
-        private const val HEADER_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/81.0.4044.122 Safari/537.36"
-        private const val HEADER_CONTENT_TYPE = "application/x-www-form-urlencoded; charset=UTF-8"
-    }
 }
+
+@Serializable
+private class GalleryPage(val original: String)

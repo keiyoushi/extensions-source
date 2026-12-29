@@ -47,7 +47,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -72,7 +73,7 @@ abstract class Comix :
     private val siteKeys = SiteKeys({ baseUrl }, ::fetchSitePage)
 
     private val captchaMutex = Mutex()
-    private val captchaSolves = AtomicInteger()
+    private val captchaSolves = AtomicInt(0)
 
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = client.get(HUB_URL, Fetch.DOCUMENT).asJsoup()
         .select("section[aria-labelledby=domains-title] a[href^=https://]")
@@ -152,7 +153,7 @@ abstract class Comix :
     private suspend fun callApi(url: HttpUrl, from: String, retried: Boolean = false): Pair<Response, SiteKey> {
         val key = siteKeys.current()
         val signed = url.newBuilder().addQueryParameter("_", key.sign(url)).build()
-        val solvesBefore = captchaSolves.get()
+        val solvesBefore = captchaSolves.load()
         val response = client.get(signed, apiHeaders, Fetch.XHR.from(from), ensureSuccess = false)
         if (response.isSuccessful) {
             siteKeys.noteBuild(response.header("x-build-id"))
@@ -180,7 +181,7 @@ abstract class Comix :
     }
 
     private suspend fun fetchSitePage(url: HttpUrl, fetch: Fetch, retried: Boolean = false): String {
-        val solvesBefore = captchaSolves.get()
+        val solvesBefore = captchaSolves.load()
         val response = client.get(url, fetch)
         if (response.request.url.encodedPath != WAF_CHALLENGE_PATH) return response.body.string()
         response.close()
@@ -190,7 +191,7 @@ abstract class Comix :
     }
 
     private suspend fun passSiteCheck(solvesBefore: Int) = captchaMutex.withLock {
-        if (captchaSolves.get() != solvesBefore) return@withLock
+        if (captchaSolves.load() != solvesBefore) return@withLock
         val challengeUrl = baseUrl.toHttpUrl().resolve(WAF_CHALLENGE_PATH)!!
         val page = client.get(challengeUrl, Fetch.DOCUMENT).body.string()
         val turnstileKey = TURNSTILE_SITE_KEY.find(page)?.groupValues?.get(1) ?: throw Exception(SITE_CHECK_ERROR)
@@ -202,7 +203,7 @@ abstract class Comix :
             ensureSuccess = false,
         ).use { it.isSuccessful && it.parseAs<WafVerifyResponse>().success }
         if (!verified) throw Exception(SITE_CHECK_ERROR)
-        captchaSolves.incrementAndGet()
+        captchaSolves.incrementAndFetch()
     }
 
     private fun mangaApi(mangaUrl: String) = apiUrl.newBuilder()

@@ -18,8 +18,10 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
@@ -27,6 +29,7 @@ import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -62,13 +65,15 @@ abstract class CuuTruyenMoe :
         .toString()
 
     private fun parseMangaPage(document: Document, page: Int): MangasPage {
-        val mangaList = document.select("div.manga-vertical").map { element ->
-            val linkElement = element.selectFirst("div.p-2 a")!!
-            SManga.create().apply {
-                setUrlWithoutDomain(linkElement.absUrl("href"))
-                title = linkElement.text()
-                thumbnailUrl = element.selectFirst("div.cover")?.extractBackgroundImage()
-            }
+        val mangaList = document.select("div.manga-vertical").mapNotNull { element ->
+            val linkElement = element.selectFirst("div.p-2 a") ?: return@mapNotNull null
+            val path = linkElement.absUrl("href").toHttpUrlOrNull()?.encodedPath
+                ?: return@mapNotNull null
+            SManga(
+                url = path,
+                title = linkElement.text(),
+                thumbnailUrl = element.selectFirst("div.cover")?.extractBackgroundImage(),
+            )
         }
 
         val hasNextPage = document.selectFirst("a[href*='page=${page + 1}']") != null
@@ -108,8 +113,7 @@ abstract class CuuTruyenMoe :
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        val mangaUrl = "/truyen/$slug"
-        return parseMangaDetails(getDocument("$baseUrl$mangaUrl"), mangaUrl).apply { initialized = true }
+        return parseMangaDetails(getDocument("$baseUrl/truyen/$slug"), "/truyen/$slug").apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -119,29 +123,81 @@ abstract class CuuTruyenMoe :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = getDocument(getMangaUrl(manga))
+        val team = parseTeam(document)
         return SMangaUpdate(
             manga = parseMangaDetails(document, manga.url),
-            chapters = parseChapterList(document),
+            chapters = parseChapterList(document, team),
         )
     }
 
-    private fun parseMangaDetails(document: Document, url: String): SManga = SManga(
-        url = url,
-        title = document.selectFirst("span.grow.text-lg")!!.text(),
-        author = document.infoRow("Tác giả:")?.select("a")?.joinTextOrNull(),
-        genres = document.infoRow("Thể loại:")?.select("a")?.eachText().orEmpty(),
-        thumbnailUrl = document.selectFirst("div.cover-frame div.cover, div.cover-frame")?.extractBackgroundImage(),
-        description = MarkdownDescription.Builder()
-            .description(document.selectFirst("div.mg-plot")?.apply { selectFirst("> p.font-semibold")?.remove() })
-            .build(),
-        altTitles = listOfNotNull(document.infoRow("Tên khác:")?.selectFirst("> span:not(.font-semibold)")?.text()),
-        extraInfo = listOf(SManga.ExtraInfo("Nhóm dịch", document.infoRow("Nhóm dịch:")?.select("a")?.joinTextOrNull())),
-        status = when (document.infoRow("Tình trạng:")?.selectFirst("a")?.text()) {
-            "Đã hoàn thành" -> SManga.Status.COMPLETED
-            "Đang tiến hành" -> SManga.Status.ONGOING
+    private fun parseMangaDetails(document: Document, url: String): SManga {
+        val title = document.selectFirst("span.grow.text-lg")!!.text()
+        val genres = document.infoRow("Thể loại:")?.select("a")
+            ?.map { it.text() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        val team = parseTeam(document)
+        val altTitles = document.infoRow("Tên khác:")?.selectFirst("> span:not(.font-semibold)")?.text()
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            ?.distinct()
+            .orEmpty()
+
+        return SManga(
+            url = url,
+            title = title,
+            altTitles = altTitles,
+            author = document.infoRow("Tác giả:")?.select("a")?.joinTextOrNull(),
+            genres = genres,
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = if (genres.any { it.lowercase() in ADULT_GENRES }) SManga.ContentRating.Adults else null,
+            thumbnailUrl = document.selectFirst("div.cover-frame div.cover, div.cover-frame")?.extractBackgroundImage(),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("div.mg-plot")?.apply { selectFirst("> p.font-semibold")?.remove() })
+                .build(),
+            stats = SManga.Stats(
+                views = document.infoRow("Lượt xem:")?.selectFirst(".abbreviation-number")
+                    ?.let { it.attr("abbreviation").toLongOrNull() ?: it.text().parseCount() },
+                followers = document.parseFollowers(),
+            ),
+            extraInfo = listOfNotNull(
+                team.takeIf { it.isNotEmpty() }?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+                document.infoRow("Code:")?.selectFirst("span.font-bold")?.text()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { SManga.ExtraInfo("Code", it) },
+                document.infoRow("Lần cuối:")?.selectFirst("span.timeago[datetime]")?.attr("datetime")
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { SManga.ExtraInfo("Lần cuối", it) },
+            ),
+            status = parseStatus(document.infoRow("Tình trạng:")?.selectFirst("a")?.text()),
+        )
+    }
+
+    private fun parseTeam(document: Document): List<String> = document.infoRow("Nhóm dịch:")
+        ?.select("a")
+        ?.map { it.text() }
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
+
+    private fun parseStatus(statusText: String?): SManga.Status {
+        val status = statusText?.lowercase().orEmpty()
+        return when {
+            "hoàn thành" in status -> SManga.Status.COMPLETED
+            "tiến hành" in status -> SManga.Status.ONGOING
+            "tạm ngưng" in status || "tạm dừng" in status -> SManga.Status.ON_HIATUS
+            "hủy" in status || "huỷ" in status -> SManga.Status.CANCELLED
+            "dừng" in status || "drop" in status -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
-        },
-    )
+        }
+    }
+
+    private fun Document.parseFollowers(): Long? = select("span")
+        .firstOrNull { it.text().startsWith("Theo dõi (") }
+        ?.text()
+        ?.substringAfter('(')
+        ?.substringBefore(')')
+        ?.parseCount()
 
     override val supportsRelatedMangas get() = true
 
@@ -154,25 +210,34 @@ abstract class CuuTruyenMoe :
 
         return relatedSection.select("div.flex.gap-2.w-full").mapNotNull { card ->
             val link = card.selectFirst("a[href*=/truyen/]") ?: return@mapNotNull null
+            val path = link.absUrl("href").toHttpUrlOrNull()?.encodedPath
+                ?: return@mapNotNull null
 
-            SManga.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                title = link.text()
-                thumbnailUrl = card.selectFirst("div.cover-sm")?.extractBackgroundImage()
-            }
+            SManga(
+                url = path,
+                title = link.text(),
+                thumbnailUrl = card.selectFirst("div.cover-sm")?.extractBackgroundImage(),
+            )
         }.distinctBy { it.url }
     }
 
-    private fun parseChapterList(document: Document): List<SChapter> = document.select("ul.overflow-y-auto a[href*=/truyen/]").mapNotNull { chapterElement ->
+    private fun parseChapterList(document: Document, scanlators: List<String>): List<SChapter> = document.select("ul.overflow-y-auto a[href*=/truyen/]").mapNotNull { chapterElement ->
         val chapterName = chapterElement.selectFirst("div.grow span.text-ellipsis, div.grow span.truncate")
             ?.textOrNull()
             ?: return@mapNotNull null
+        val path = chapterElement.absUrl("href").toHttpUrlOrNull()?.encodedPath
+            ?: return@mapNotNull null
 
-        SChapter.create().apply {
-            setUrlWithoutDomain(chapterElement.absUrl("href"))
-            name = chapterName
-            dateUpload = dateFormat.tryParseDateTime(chapterElement.selectFirst("span.timeago[datetime]")?.attr("datetime"), zone)
-        }
+        SChapter(
+            url = path,
+            name = chapterName,
+            scanlators = scanlators,
+            dateUpload = dateFormat.tryParseDateTime(chapterElement.selectFirst("span.timeago[datetime]")?.attr("datetime"), zone),
+            stats = SChapter.Stats(
+                views = chapterElement.selectFirst(".abbreviation-number")
+                    ?.let { it.attr("abbreviation").toLongOrNull() ?: it.text().parseCount() },
+            ),
+        )
     }.distinctBy { it.url }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = getDocument(getChapterUrl(chapter))
@@ -253,6 +318,7 @@ abstract class CuuTruyenMoe :
         private val backgroundImageRegex = Regex("""background-image:\s*url\(['"]?(.*?)['"]?\)""")
         private val genreIdRegex = Regex("""toggleGenre\('(\d+)'\)""")
         private val livewireTokenRegex = Regex("""livewire_token\s*=\s*'([^']+)'""")
+        private val ADULT_GENRES = setOf("nsfw", "adult", "18+", "smut", "hentai", "khỏa thân")
         private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
         private val zone = ZoneId.of("Asia/Ho_Chi_Minh")
     }

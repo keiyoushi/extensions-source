@@ -4,6 +4,7 @@ import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -19,13 +20,19 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.serialization.SerializationException
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
 import okhttp3.Response
+import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 @Source
 abstract class Tongli :
@@ -34,6 +41,16 @@ abstract class Tongli :
     private val apiUrl = "https://api.tongli.tw"
 
     private val preferences = getPreferences()
+
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor { chain ->
+        val request = chain.request()
+        val response = chain.proceed(request)
+        if (response.code != 403 || request.url.host != IMAGE_HOST) return@addInterceptor response
+        response.close()
+        val (_, chapterId) = request.url.pathSegments
+        val imageUrl = refreshedImages(chapterId).first { it.encodedPath == request.url.encodedPath }
+        chain.proceed(request.newBuilder().url(imageUrl).build())
+    }
 
     // Popular
 
@@ -106,9 +123,10 @@ abstract class Tongli :
                         "$apiUrl/Book/BookVol/$id?bookID=null&isSerial=$isSerial",
                         headersBuilder().addToken(getToken()),
                         Fetch.XHR,
-                    ).parseAs<List<ChapterDto>>().mapNotNull {
-                        it.toSChapter()
-                    }.reversed()
+                    ).parseAs<List<ChapterDto>>()
+                        .filterNot { it.isUpcoming }
+                        .map { it.toSChapter() }
+                        .reversed()
                 } else {
                     chapters
                 }
@@ -127,20 +145,52 @@ abstract class Tongli :
         return "$baseUrl/book?id=$bookGroupID&isGroup=true&isSerials=$isSerial"
     }
 
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/book?id=${chapter.url}&isGroup=false"
+
     // Pages
 
-    override suspend fun getPageList(chapter: SChapter) = client.get(
-        "$apiUrl/Comic/sas/${chapter.url}",
-        headersBuilder().addToken(getToken()),
-        Fetch.XHR,
-    ).parseAs<PageListResponseDto>().pages.mapIndexed { index, it ->
+    override suspend fun getPageList(chapter: SChapter) = fetchImages(chapter.url).mapIndexed { index, it ->
         Page(index, imageUrl = it.imageURL)
     }
+
+    private suspend fun fetchImages(chapterId: String): List<ImageDto> {
+        val response = client.get(
+            "$apiUrl/Comic/sas/$chapterId",
+            headersBuilder().addToken(getToken()),
+            Fetch.XHR,
+            ensureSuccess = false,
+        )
+        return when (response.code) {
+            200 -> response.parseAs<PageListResponseDto>().pages
+            // The series is closed to the reader's region
+            400 -> error(response.parseAs<ErrorDto>().error)
+            // The account has not bought the chapter
+            404 -> response.use { error("请在插件设置中登录已购买本章节的账号") }
+            else -> response.use { throw HttpException(it.code) }
+        }
+    }
+
+    // Last refreshed chapter, so its other expired pages need no further request
+    private var refreshed: RefreshedImages? = null
+
+    // Page links last five to ten minutes, while the app keeps them in its page list cache
+    @Synchronized
+    private fun refreshedImages(chapterId: String): List<HttpUrl> {
+        refreshed?.takeIf { it.chapterId == chapterId && Clock.System.now() - it.fetched < 4.minutes }?.let { return it.images }
+        val images = try {
+            runBlocking { fetchImages(chapterId) }.map { it.imageURL.toHttpUrl() }
+        } catch (e: Exception) {
+            throw e as? IOException ?: IOException(e.message, e)
+        }
+        refreshed = RefreshedImages(chapterId, Clock.System.now(), images)
+        return images
+    }
+
+    private class RefreshedImages(val chapterId: String, val fetched: Instant, val images: List<HttpUrl>)
 
     private suspend fun getToken(): String {
         val token = preferences.getString(PREF_TOKEN, "")!!
         val expires = preferences.getLong(PREF_EXPIRES, 0)
-        val currentTimeMillis = System.currentTimeMillis()
         if (token.isEmpty()) {
             val email = preferences.getString(PREF_EMAIL, "")!!
             val password = preferences.getString(PREF_PASSWORD, "")!!
@@ -149,7 +199,7 @@ abstract class Tongli :
             }
             return login(email, password)
         }
-        if (expires < currentTimeMillis) {
+        if (expires < Clock.System.now().toEpochMilliseconds()) {
             val refreshToken = preferences.getString(PREF_REFRESH_TOKEN, "")!!
             return refresh(refreshToken)
         }
@@ -158,14 +208,13 @@ abstract class Tongli :
 
     private suspend fun login(email: String, password: String): String {
         val requestBody = buildJsonObject {
-            put(PREF_EMAIL, email)
-            put(PREF_PASSWORD, password)
+            put("email", email)
+            put("password", password)
             put("returnSecureToken", true)
         }.toJsonRequestBody()
-        try {
-            val response = client.post(VERIFY_PASSWORD_URL, Fetch.XHR, requestBody)
-            return saveToPreferences(response)
-        } catch (e: SerializationException) {
+        val response = client.post(VERIFY_PASSWORD_URL, Fetch.XHR, requestBody, ensureSuccess = false)
+        if (response.code == 400) {
+            response.close()
             // Remove email/password after failed login
             preferences.edit()
                 .putString(PREF_EMAIL, "")
@@ -173,6 +222,7 @@ abstract class Tongli :
                 .apply()
             throw Exception("登录失败")
         }
+        return saveToPreferences(response)
     }
 
     private suspend fun loginAnonymous(): String {
@@ -196,12 +246,11 @@ abstract class Tongli :
 
     private fun saveToPreferences(response: Response): String {
         val dto = response.parseAs<TokenResponseDto>()
-        val currentTimeMillis = System.currentTimeMillis()
         preferences.edit()
             .putString(PREF_TOKEN, dto.idToken)
             .putString(PREF_REFRESH_TOKEN, dto.refreshToken)
             // Token expires after one hour
-            .putLong(PREF_EXPIRES, currentTimeMillis + TOKEN_EXPIRES_MS)
+            .putLong(PREF_EXPIRES, Clock.System.now().toEpochMilliseconds() + TOKEN_EXPIRES_MS)
             .apply()
 
         return dto.idToken
@@ -237,6 +286,8 @@ abstract class Tongli :
     }
 
     companion object {
+        private const val IMAGE_HOST = "tongli-ebook-cdn.azureedge.net"
+
         private const val PREF_TOKEN = "TOKEN"
         private const val PREF_REFRESH_TOKEN = "REFRESHTOKEN"
         private const val PREF_EXPIRES = "EXPIRES"

@@ -1,12 +1,11 @@
 package eu.kanade.tachiyomi.extension.zh.vomic
 
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
-import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 class SignInterceptor(private val apiHost: String) : Interceptor {
@@ -26,10 +25,7 @@ class SignInterceptor(private val apiHost: String) : Interceptor {
             .filterValues(String::isNotEmpty)
             .entries.joinToString("&") { (key, value) -> "$key=$value" }
 
-        val encoded = Base64.encodeToString(
-            "$payload$timestamp$SALT".encodeToByteArray(),
-            Base64.NO_WRAP,
-        )
+        val encoded = Base64.encode("$payload$timestamp$SALT".encodeToByteArray())
 
         val signature = hash(encoded, timestamp)
 
@@ -51,27 +47,21 @@ class SignInterceptor(private val apiHost: String) : Interceptor {
         var hash = INITIAL_HASH
 
         for (byte in key) {
-            hash = Integer.rotateLeft(hash xor (byte.toInt() and 0xFF), 7)
+            hash = (hash xor (byte.toInt() and 0xFF)).rotateLeft(7)
         }
 
         for ((i, byte) in "$data$timestamp$SALT".encodeToByteArray().withIndex()) {
             val k = key[i % key.size].toInt() and 0xFF
             val mix = if (i % 2 == 0) k * 8 else k shr 1
 
-            hash = Integer.rotateLeft(
-                hash xor (byte.toInt() and 0xFF),
-                5,
-            ) xor mix
+            hash = (hash xor (byte.toInt() and 0xFF)).rotateLeft(5) xor mix
         }
 
         for (byte in key) {
-            hash = Integer.rotateLeft(
-                hash xor ((byte.toInt() and 0xFF) * 16),
-                9,
-            )
+            hash = (hash xor ((byte.toInt() and 0xFF) * 16)).rotateLeft(9)
         }
 
-        return String.format(Locale.ROOT, "%08x", hash)
+        return hash.toHexString()
     }
 
     private companion object {

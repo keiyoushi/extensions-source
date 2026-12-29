@@ -5,8 +5,8 @@ import okhttp3.Interceptor
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import kotlin.math.abs
+import kotlin.time.Clock
 
 class Decryptor(private val apiUrlProvider: () -> String) {
 
@@ -48,7 +48,7 @@ class Decryptor(private val apiUrlProvider: () -> String) {
     }
 
     fun lU(): List<String> {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val t = now / HOUR_MS
         return listOf(wH(t.toInt()), wH((t - 1).toInt()), wH((t + 1).toInt()))
     }
@@ -71,7 +71,7 @@ class Decryptor(private val apiUrlProvider: () -> String) {
         for (key in lU()) {
             try {
                 val decoded = yre(encryptedHex, key)
-                return URLDecoder.decode(decoded, StandardCharsets.UTF_8.name())
+                return URLDecoder.decode(decoded, Charsets.UTF_8.name())
             } catch (_: Exception) {
             }
         }

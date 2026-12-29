@@ -38,7 +38,7 @@ class ScheduleFilter(intl: Intl) :
         private fun getDayNames(language: String): Array<String> {
             val locale = Locale.forLanguageTag(language)
             return DayOfWeek.entries
-                .map { day -> day.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) } }
+                .map { day -> day.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase() } }
                 .toTypedArray()
         }
     }

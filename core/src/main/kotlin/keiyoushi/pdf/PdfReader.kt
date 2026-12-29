@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import eu.kanade.tachiyomi.source.online.HttpSource
 import keiyoushi.source.model.Page
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.md5
@@ -31,26 +32,27 @@ import kotlin.time.Duration.Companion.hours
  * the pages are never sent: added to the client as an interceptor, the reader answers them.
  *
  * ```kotlin
- * private val pdfReader = PdfReader("mysource_pdf") { url -> client.get(url, Fetch.XHR, NO_STORE) }
+ * private val pdfReader = PdfReader(this) { url -> client.get(url, Fetch.XHR, NO_STORE) }
  *
  * override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(pdfReader)
  *
  * override suspend fun getPageList(chapter: SChapter): List<Page> = pdfReader.getPageList(chapter.url.toHttpUrl())
  * ```
  *
- * @param cacheName the folder of the app's cache that keeps the files, which must be the source's own.
+ * @param source the source the chapters are from, whose folder in the app's cache keeps the files.
  * @param maxWidth the widest a page is drawn, in pixels.
  * @param maxScale how much a page can be enlarged from its size in the file, given for 72 DPI.
  * @param download requests a file, with `CacheControl.Builder().noStore()` to keep it out of the client's own cache.
  */
 class PdfReader(
-    cacheName: String,
+    source: HttpSource,
     private val maxWidth: Float = 1500f,
     private val maxScale: Float = 2.5f,
     private val download: suspend (url: HttpUrl) -> Response,
 ) : Interceptor {
 
-    private val cache by lazy { File(applicationContext.cacheDir, cacheName) }
+    // A subfolder: KeiSource keeps the filters in the source's folder, and downloadTo deletes the old files of this one
+    private val cache by lazy { applicationContext.cacheDir.resolve("source_${source.id}/pdf") }
 
     private val downloadLock = Mutex()
 

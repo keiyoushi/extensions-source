@@ -2,10 +2,11 @@ package eu.kanade.tachiyomi.extension.zh.zaimanhua
 
 import keiyoushi.source.model.SManga
 import okhttp3.ResponseBody
-import java.util.zip.GZIPInputStream
+import okio.buffer
+import okio.gzip
 
 fun ResponseBody.stringCompat(contentEncoding: String?): String = if (contentEncoding == "gzip") {
-    GZIPInputStream(byteStream()).bufferedReader().use { it.readText() }
+    source().gzip().buffer().use { it.readUtf8() }
 } else {
     string()
 }

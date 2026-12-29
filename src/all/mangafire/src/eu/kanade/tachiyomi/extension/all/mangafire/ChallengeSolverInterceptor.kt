@@ -10,7 +10,8 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.locks.ReentrantReadWriteLock
-import kotlin.concurrent.withLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 class ChallengeSolverInterceptor(
     getCookieJar: () -> CookieJar,
@@ -34,7 +35,7 @@ class ChallengeSolverInterceptor(
         val request = chain.request()
         val url = request.url
 
-        val oldClearance = lock.readLock().withLock {
+        val oldClearance = lock.read {
             // We can't just check cookies first because we might need to bypass Cloudflare
             val response = chain.proceed(
                 request
@@ -69,14 +70,14 @@ class ChallengeSolverInterceptor(
         // as a Kotlin dependency. Also, the OpenCV binaries would be in the storage of the extension app, making them inaccessible to the
         // reader app.
         // Using a WebView instead makes it possible to dynamically request OpenCV.js, keeping the app size small.
-        val solved = lock.writeLock().withLock {
+        val solved = lock.write {
             if (call.isCanceled()) {
                 throw IOException("Canceled")
             }
 
             if (clearance(url).let { it != oldClearance && !it.isNullOrBlank() }) {
                 // Captcha solved in another call, skip
-                return@withLock true
+                return@write true
             }
 
             runWebViewBlocking(call) {

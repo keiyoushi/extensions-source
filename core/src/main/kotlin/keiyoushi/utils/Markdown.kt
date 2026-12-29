@@ -231,15 +231,15 @@ private fun StringBuilder.appendMarkdownEmphasis(element: Element, marker: Strin
     append(content.takeWhile { it.isWhitespace() })
     val after = (element.nextSibling() as? TextNode)?.text()?.firstOrNull()
     // Markers between a letter and punctuation aren't emphasis.
-    val opens = !(lastOrNull().isLetterOrDigit() && text.first().isPunctuation())
-    val closes = !(after.isLetterOrDigit() && text.last().isPunctuation())
+    val opens = !(lastOrNull().isWordCharacter() && text.first().isPunctuation())
+    val closes = !(after.isWordCharacter() && text.last().isPunctuation())
     if ('\n' !in text && opens && closes) append(marker, text, marker) else append(text)
     append(content.takeLastWhile { it.isWhitespace() })
 }
 
-private fun Char?.isLetterOrDigit() = this != null && Character.isLetterOrDigit(this)
+private fun Char?.isWordCharacter() = this != null && isLetterOrDigit()
 
-private fun Char.isPunctuation() = !Character.isLetterOrDigit(this) && !isWhitespace()
+private fun Char.isPunctuation() = !isLetterOrDigit() && !isWhitespace()
 
 private fun StringBuilder.appendMarkdownLink(link: Element, bold: Boolean, keepNewlines: Boolean) {
     val content = buildString { appendMarkdownChildren(link, bold, keepNewlines) }

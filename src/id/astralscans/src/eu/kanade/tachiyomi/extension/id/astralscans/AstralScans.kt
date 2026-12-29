@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.id.astralscans
 
-import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -18,6 +17,7 @@ import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class AstralScans : MangaThemesia() {
@@ -67,10 +67,10 @@ abstract class AstralScans : MangaThemesia() {
     }
 
     private fun parseChapters(responseText: String, token: String): List<SChapter> {
-        val raw = Base64.decode(responseText.removePrefix("V9X_"), Base64.DEFAULT)
+        val raw = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(responseText.removePrefix("V9X_"))
         val tokenBytes = token.toByteArray(Charsets.US_ASCII)
         val xored = ByteArray(raw.size) { (raw[it].toInt() xor tokenBytes[it % tokenBytes.size].toInt()).toByte() }
-        val payload = Base64.decode(xored, Base64.DEFAULT).decodeToString()
+        val payload = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(xored).decodeToString()
         val (html, attribute) = payload.split("|||")
 
         val document = html.asJsoup(baseUrl)
@@ -78,7 +78,7 @@ abstract class AstralScans : MangaThemesia() {
             .let { css -> orderRegex.findAll(css).associate { it.groupValues[1] to it.groupValues[2].toInt() } }
 
         return document.select("[$attribute]").map { element ->
-            val chapterUrl = Base64.decode(element.attr(attribute), Base64.DEFAULT).decodeToString()
+            val chapterUrl = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(element.attr(attribute)).decodeToString()
             val (name, date) = element.select("span").map { unscramble(it, orderMap) }
             SChapter(
                 url = chapterUrl.toHttpUrl().encodedPath,

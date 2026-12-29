@@ -86,7 +86,7 @@ abstract class MHScans : KeiSource() {
         document.select(".comic-credit-box").forEach { box ->
             val label = box.selectFirst(".comic-credit-box__label")?.text().orEmpty().lowercase()
             val value = box.selectFirst(".comic-credit-box__val")?.text().orEmpty()
-            if (value.isNotBlank() && value != "—") credits.putIfAbsent(label, value)
+            if (value.isNotBlank() && value != "—") credits.getOrPut(label) { value }
         }
         return SManga(
             url = manga.url,

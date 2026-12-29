@@ -28,6 +28,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class Mangack : KeiSource() {
@@ -220,7 +221,7 @@ abstract class Mangack : KeiSource() {
 
     // =============================== Helpers ===============================
 
-    private fun parseStatus(slug: String?): SManga.Status = when (slug?.lowercase(Locale.ROOT)) {
+    private fun parseStatus(slug: String?): SManga.Status = when (slug?.lowercase()) {
         "ongoing", "publishing", "updating" -> SManga.Status.ONGOING
         "completed", "complete", "finished" -> SManga.Status.COMPLETED
         "hiatus", "on-hiatus", "on-hold" -> SManga.Status.ON_HIATUS
@@ -232,12 +233,12 @@ abstract class Mangack : KeiSource() {
     private fun String.humanizeSlug(): String = split('-')
         .filter { it.isNotEmpty() }
         .joinToString(" ") { word ->
-            word.replaceFirstChar { c -> if (c.isLowerCase()) c.titlecase(Locale.ROOT) else c.toString() }
+            word.replaceFirstChar { c -> if (c.isLowerCase()) c.titlecase() else c.toString() }
         }
 
     private fun parseChapterDate(raw: String?): Long {
         if (raw.isNullOrEmpty()) return 0L
-        val text = raw.lowercase(Locale.ROOT)
+        val text = raw.lowercase()
         val number = RELATIVE_NUMBER_REGEX.find(text)?.groupValues?.get(1)?.toLongOrNull()
         if (number != null) {
             val msPerUnit = when {
@@ -250,7 +251,7 @@ abstract class Mangack : KeiSource() {
                 "year" in text -> 31_536_000_000L
                 else -> return 0L
             }
-            return System.currentTimeMillis() - number * msPerUnit
+            return Clock.System.now().toEpochMilliseconds() - number * msPerUnit
         }
         return absoluteDateFormat.tryParseDate(raw, ZoneOffset.UTC)
     }

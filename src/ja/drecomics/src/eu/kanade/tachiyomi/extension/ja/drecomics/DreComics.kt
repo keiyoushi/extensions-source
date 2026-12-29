@@ -32,6 +32,7 @@ import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 
 @Source
 abstract class DreComics :
@@ -211,7 +212,7 @@ abstract class DreComics :
 
     private suspend fun getToken(): String? = tokenMutex.withLock {
         if (loginFailed) return null
-        if (System.currentTimeMillis() < preferences.getLong(EXPIRES_PREF_KEY, 0L)) return preferences.getString(TOKEN_PREF_KEY, null)
+        if (Clock.System.now().toEpochMilliseconds() < preferences.getLong(EXPIRES_PREF_KEY, 0L)) return preferences.getString(TOKEN_PREF_KEY, null)
 
         val refreshToken = preferences.getString(REFRESH_PREF_KEY, "")!!
         val tokens = refreshToken.takeIf { it.isNotEmpty() }?.let { refresh(it) }
@@ -221,7 +222,7 @@ abstract class DreComics :
         preferences.edit().apply {
             putString(TOKEN_PREF_KEY, tokens.accessToken)
             putString(REFRESH_PREF_KEY, tokens.refreshToken)
-            putLong(EXPIRES_PREF_KEY, System.currentTimeMillis() + tokens.expiresIn * 1000)
+            putLong(EXPIRES_PREF_KEY, Clock.System.now().toEpochMilliseconds() + tokens.expiresIn * 1000)
             apply()
         }
         tokens.accessToken

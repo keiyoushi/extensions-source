@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.nihonkuni
 
-import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.fmreader.FMReader
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -16,6 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class NihonKuni : FMReader() {
@@ -30,7 +30,7 @@ abstract class NihonKuni : FMReader() {
     override fun parseMangaTitle(document: Document): String? = document.selectFirst(".breadcrumb-item.active")?.text()
         ?: document.selectFirst("h1.manga-main-title")
             ?.attr("data-enc")
-            ?.let { String(Base64.decode(it, Base64.DEFAULT)) }
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("smartlink_shown" to "1")
 

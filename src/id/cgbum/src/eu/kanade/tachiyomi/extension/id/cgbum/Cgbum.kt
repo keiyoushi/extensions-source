@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.id.cgbum
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -33,6 +32,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.security.SecureRandom
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Cgbum : KeiSource() {
@@ -188,7 +188,7 @@ abstract class Cgbum : KeiSource() {
         val key = pageToken.substringAfterLast('.')
         require(resources.startsWith("2."))
 
-        val array = Base64.decode(resources.drop(2), Base64.URL_SAFE or Base64.NO_WRAP)
+        val array = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(resources.drop(2))
             .xorInPlace(key.decodeHex())
             .decodeToString()
             .parseAs<JsonElement>()
@@ -205,7 +205,7 @@ abstract class Cgbum : KeiSource() {
     private fun ByteArray.leadingZeroBits(): Int {
         val index = indexOfFirst { it != 0.toByte() }
         if (index == -1) return size * 8
-        return index * 8 + Integer.numberOfLeadingZeros(this[index].toInt() and 0xFF) - 24
+        return index * 8 + (this[index].toInt() and 0xFF).countLeadingZeroBits() - 24
     }
 
     override val supportsFilterFetching: Boolean get() = true

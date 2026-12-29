@@ -169,7 +169,7 @@ internal class ErrorDto(
     val code: String? = null,
 )
 
-private fun String?.toStatus(): SManga.Status = when (this?.trim()?.lowercase(Locale.ROOT)) {
+private fun String?.toStatus(): SManga.Status = when (this?.trim()?.lowercase()) {
     "em lançamento", "lançando" -> SManga.Status.ONGOING
     "completo" -> SManga.Status.COMPLETED
     "hiatus", "hiato" -> SManga.Status.ON_HIATUS

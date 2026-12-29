@@ -178,7 +178,7 @@ abstract class ReaderStore :
                 it.trim('[', ']').split(",").map(String::trim) != IV_DIGITS
             }
             ?: throw Exception("missing keys")
-        return NUMBER.findAll(keyArray).joinToString("") { "%08x".format(it.value.toLong().toInt()) }
+        return NUMBER.findAll(keyArray).joinToString("") { it.value.toLong().toInt().toHexString() }
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {

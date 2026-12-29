@@ -51,7 +51,7 @@ class GridShuffleInterceptor : Interceptor {
             val bottom = minOf(top + gridSize, height)
             val order = IntArray(columns) { it }
             for (i in columns - 1 downTo 1) {
-                val j = Integer.remainderUnsigned(random.next(), i + 1)
+                val j = (random.next().toUInt() % (i + 1).toUInt()).toInt()
                 order[i] = order[j].also { order[j] = order[i] }
             }
             order.forEachIndexed { shuffled, original ->
@@ -74,14 +74,14 @@ class GridShuffleInterceptor : Interceptor {
         private val s = IntArray(4) { seed.readIntLittleEndian(it * 4) }
 
         fun next(): Int {
-            val result = Integer.rotateLeft(s[1] * 5, 7) * 9
+            val result = (s[1] * 5).rotateLeft(7) * 9
             val t = s[1] shl 9
             s[2] = s[2] xor s[0]
             s[3] = s[3] xor s[1]
             s[1] = s[1] xor s[2]
             s[0] = s[0] xor s[3]
             s[2] = s[2] xor t
-            s[3] = Integer.rotateLeft(s[3], 11)
+            s[3] = s[3].rotateLeft(11)
             return result
         }
     }
