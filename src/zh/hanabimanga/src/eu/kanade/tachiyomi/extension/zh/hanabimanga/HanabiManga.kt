@@ -36,7 +36,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
-import java.util.Locale
+import kotlin.time.Clock
 
 private const val ANONYMOUS_TOKEN =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVoa3ZxcnhtY2FwZ3Rwc3BnbHJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5NjgzMjksImV4cCI6MjA3OTU0NDMyOX0.uuHr888lp14ObW5eWowJrHPJGgQf3sF2l7NPmFN84g4"
@@ -239,7 +239,7 @@ abstract class HanabiManga :
 
         val comicId = chapter.memo["cid"]!!.int
         val ep = if (pref.getBoolean(PREF_AI_SR, false)) "hd" else "sd"
-        val pages = List(pageCount) { "%03d".format(Locale.ROOT, it + 1) }
+        val pages = List(pageCount) { (it + 1).toString().padStart(3, '0') }
 
         if (!signedClientDisabled) {
             try {
@@ -252,7 +252,7 @@ abstract class HanabiManga :
     }
 
     private suspend fun getSignedPageList(comicId: Int, chapterId: String, pages: List<String>, ep: String): List<Page> {
-        val timestamp = System.currentTimeMillis() / 1000
+        val timestamp = Clock.System.now().epochSeconds
         val canonical = "v2|scope=reader|ep=$ep|key_id=$KEY_ID|comic_id=$comicId|chapter_id=$chapterId|pages=${pages.joinToString(",")}|timestamp=$timestamp"
         val body = buildJsonObject {
             put("comic_id", comicId)

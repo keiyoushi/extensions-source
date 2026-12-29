@@ -56,8 +56,10 @@ import okio.source
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
@@ -276,7 +278,7 @@ abstract class KeiSource : HttpSource() {
     }
 
     private val filterFetchInFlight = AtomicBoolean(false)
-    private val filterFetchAttemptCount = AtomicInteger(0)
+    private val filterFetchAttemptCount = AtomicInt(0)
     private val maxFilterFetchAttempts = 3
     private val filterCacheDir: File get() =
         applicationContext.cacheDir.resolve("source_$id")
@@ -354,7 +356,7 @@ abstract class KeiSource : HttpSource() {
         val file = filterCacheFile
         if (!file.exists()) return FilterCacheState(data = null, isFresh = false)
 
-        val age = System.currentTimeMillis() - file.lastModified()
+        val age = Clock.System.now().toEpochMilliseconds() - file.lastModified()
         val isFresh = age <= 3.days.inWholeMilliseconds
 
         val data = try {
@@ -389,19 +391,19 @@ abstract class KeiSource : HttpSource() {
 
     @OptIn(DelicateCoroutinesApi::class)
     private fun triggerBackgroundFilterFetch() {
-        if (filterFetchAttemptCount.get() >= maxFilterFetchAttempts) return
+        if (filterFetchAttemptCount.load() >= maxFilterFetchAttempts) return
         if (!filterFetchInFlight.compareAndSet(false, true)) return
 
         GlobalScope.launch(Dispatchers.IO) {
             try {
                 val data = fetchFilterData()
                 writeFilterCache(data)
-                filterFetchAttemptCount.set(0)
+                filterFetchAttemptCount.store(0)
             } catch (e: Exception) {
                 Log.e(name, "Failed to fetch filter data", e)
-                filterFetchAttemptCount.incrementAndGet()
+                filterFetchAttemptCount.incrementAndFetch()
             } finally {
-                filterFetchInFlight.set(false)
+                filterFetchInFlight.store(false)
             }
         }
     }

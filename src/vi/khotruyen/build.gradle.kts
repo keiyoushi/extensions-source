@@ -6,11 +6,10 @@ plugins {
 
 keiyoushi {
     name = "KhoTruyen"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {
-        name = "KhoTruyen"
         lang = "vi"
         baseUrl {
             custom("https://khotruyen.site")

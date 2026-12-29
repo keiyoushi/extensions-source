@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.zh.kutoon
 
-import android.util.Base64
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.decodeHex
 import okhttp3.Interceptor
 import okhttp3.Response
+import kotlin.io.encoding.Base64
 
 // Covers use the static key, chapter pages the key in the url fragment
 class ImageDecryptInterceptor : Interceptor {
@@ -25,7 +25,7 @@ class ImageDecryptInterceptor : Interceptor {
 
         // A chapter's data-k: IV and the chapter's image key, encrypted with the wrap key
         fun unwrapPageKey(dataK: String): ByteArray {
-            val wrapped = Base64.decode(dataK, Base64.DEFAULT)
+            val wrapped = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataK)
             return wrapped.copyOfRange(16, wrapped.size).aesDecrypt(aesCbc(WRAP_KEY, wrapped.copyOfRange(0, 16)))
         }
     }

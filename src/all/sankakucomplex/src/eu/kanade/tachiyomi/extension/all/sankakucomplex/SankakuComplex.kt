@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.sankakucomplex
 
-import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -27,6 +26,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -191,7 +191,7 @@ abstract class SankakuComplex : KeiSource() {
 
     private fun String.isExpired(): Boolean {
         val payload = split('.').getOrNull(1) ?: return true
-        val jwt = String(Base64.decode(payload, Base64.URL_SAFE)).parseAs<JwtDto>()
+        val jwt = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload).decodeToString().parseAs<JwtDto>()
         return jwt.exp <= Clock.System.now().epochSeconds
     }
 }

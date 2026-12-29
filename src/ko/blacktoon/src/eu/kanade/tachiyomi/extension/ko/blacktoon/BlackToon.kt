@@ -10,94 +10,67 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.selectLast
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import kotlin.math.min
-import kotlin.random.Random
+import okhttp3.Response
 
 @Source
 abstract class BlackToon : KeiSource() {
-    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
-        client.get(ENTRY_URL, Fetch.DOCUMENT).use { it.request.url.toString() },
-    )
-
-    private var db: List<SeriesItem>? = null
-    private val dbMutex = Mutex()
-
-    private suspend fun getDb(): List<SeriesItem> = db ?: dbMutex.withLock {
-        db ?: fetchDb().also { db = it }
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
+        val url = client.get(HUB_URL, Fetch.DOCUMENT).asJsoup().selectFirst("a[href*=blacktoon]")!!.absUrl("href")
+        // A domain the site has just left redirects to the next one
+        return listOf(client.get(url, Fetch.DOCUMENT).use { it.request.url.toString() })
     }
 
     // Data scripts, chapter lists and images are served from separate hosts that the site
-    // declares in inline scripts (inc_url1/inc_url2) and /data/config.js (img_domain).
-    private class Hosts(val toonList: String, val webtoon: String, val image: String)
+    // declares in this script. The ones in the inline scripts of its pages are out of date.
+    private suspend fun getConfig(): Map<String, String> = VARIABLE_REGEX
+        .findAll(client.get("$baseUrl/data/config.js", Fetch.SCRIPT).body.string())
+        .associate { it.groupValues[1] to it.groupValues[2] }
 
-    private var hosts: Hosts? = null
-    private val hostsMutex = Mutex()
+    private val Map<String, String>.imageHost get() = getValue("img_domain").toHttpUrl()
 
-    private suspend fun getHosts(): Hosts = hosts ?: hostsMutex.withLock {
-        hosts ?: run {
-            val homeResponse = client.get(baseUrl, Fetch.DOCUMENT)
-            // Old hosts redirect every path to the home page of the current one
-            val configUrl = homeResponse.request.url.resolve("/data/config.js")!!
-            val home = homeResponse.body.string()
-            val config = client.get(configUrl, Fetch.SCRIPT).body.string()
-            Hosts(
-                toonList = INC_URL1_REGEX.find(home)!!.groupValues[1],
-                webtoon = INC_URL2_REGEX.find(home)!!.groupValues[1],
-                image = IMG_DOMAIN_REGEX.find(config)!!.groupValues[1].removeSuffix("/") + "/",
-            )
-        }.also { hosts = it }
+    // The site has no list pages: its script filters and sorts these two files of several megabytes. Their CDN keeps
+    // them for 4 hours, unless they are asked for with the time of the last update, as the site does.
+    private suspend fun getCatalogue(config: Map<String, String>): List<SeriesItem> = listOf(0, 1).flatMap { index ->
+        client.get("${config.getValue("inc_url2")}/webtoon_$index.js?s=${config.getValue("servtime")}", Fetch.SCRIPT)
+            .parseScript<List<SeriesItem>>()
+            .onEach { it.isCompleted = index == 0 }
     }
 
-    private suspend fun fetchDb(): List<SeriesItem> {
-        val hosts = getHosts()
-        return listOf(0, 1).flatMap { listIdx ->
-            client.get("${hosts.webtoon}/webtoon_$listIdx.js", Fetch.SCRIPT)
-                .body.string()
-                .substringAfter(" = ")
-                .removeSuffix(";")
-                .parseAs<List<SeriesItem>>()
-                .onEach { it.listIndex = listIdx }
-        }
-    }
+    private inline fun <reified T> Response.parseScript(): T = parseAs { it.substringAfter(" = ").removeSuffix(";") }
 
-    private suspend fun List<SeriesItem>.getPageChunk(page: Int): MangasPage = MangasPage(
-        mangas = subList((page - 1) * 24, min(page * 24, size))
-            .map { it.toSManga(getHosts().image) },
-        hasNextPage = (page + 1) * 24 <= size,
-    )
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(Order(Order.POPULAR)))
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getDb().sortedByDescending { it.hot }.getPageChunk(page)
-
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getDb().sortedByDescending { it.updatedAt }.getPageChunk(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(Order(Order.LATEST)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        var list = getDb()
-
-        if (query.isNotBlank()) {
-            val stdQuery = query.trim()
-            list = list.filter {
-                it.name.contains(stdQuery, true) ||
-                    it.author.contains(stdQuery, true)
-            }
-        }
-
-        filters.filterIsInstance<ListFilter>().forEach {
-            list = it.applyFilter(list)
-        }
-
-        return list.getPageChunk(page)
+        val config = getConfig()
+        val found = getCatalogue(config).filter { it.matches(query) }
+        val list = filters.filterIsInstance<ListFilter>().fold(found) { list, filter -> filter.applyFilter(list) }
+        return MangasPage(
+            mangas = list.drop((page - 1) * PAGE_SIZE).take(PAGE_SIZE).map { it.toSManga(config.imageHost) },
+            hasNextPage = page * PAGE_SIZE < list.size,
+        )
     }
 
     override fun getFilterList(data: JsonElement?) = getFilters()
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/webtoon/${manga.url}.html"
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        // The number in the domain changes every few days, but not in the links shared before
+        if ("blacktoon" !in url.host || url.pathSegments.size < 2) return null
+        val (section, id) = url.pathSegments
+        if (section != "webtoon" && section != "webtoons") return null
+        return getMangaUpdate(SManga(url = id.removeSuffix(".html"), title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -111,40 +84,61 @@ abstract class BlackToon : KeiSource() {
 
     private suspend fun fetchDetails(manga: SManga): SManga {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SManga.create().apply {
-            title = manga.title
-            description = document.selectLast("p.mt-2")?.text()
-            thumbnailUrl = document.selectFirst("img.thumb2[o_src]")?.let { getHosts().image + it.attr("o_src") }
-                ?: manga.thumbnailUrl
-            status = manga.status
+        val config = getConfig()
+        return getCatalogue(config).first { it.id == manga.url }.toSManga(config.imageHost).apply {
+            description = MarkdownDescription.Builder().description(document.selectLast("p.mt-2")?.text()).build()
         }
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        val url = "${getHosts().toonList}/data/toonlist/${manga.url}.js?v=${"%.17f".format(Random.nextDouble())}"
+        val config = getConfig()
+        val chapters = client.get("${config.getValue("inc_url1")}/data/toonlist/${manga.url}.js?v=${config.getValue("servtime")}", Fetch.SCRIPT)
+            .parseScript<List<Chapter>>()
+        // When a season or a side story starts over at 1, its numbers go on from the last one
+        var last = 0.0
+        var offset = 0.0
+        var started = false
+        return chapters.map { chapter ->
+            val number = chapter.number ?: return@map chapter.toSChapter(manga.url, Double.NaN)
+            if (number <= 1) {
+                if (started && last - offset > 1) offset = last
+                started = true
+            }
+            // Some series then go back to counting from their first chapter
+            last = if (number > last) number else number + offset
+            chapter.toSChapter(manga.url, last)
+        }.asReversed()
+    }
 
-        val data = client.get(url, Fetch.SCRIPT).parseAs<List<Chapter>> {
-            it.substringAfter(" = ").removeSuffix(";")
+    override val supportsRelatedMangas get() = true
+
+    // The author's other works
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val imageHost = getConfig().imageHost
+        return document.select("#exampleModal a.toon-link").map { element ->
+            SManga(
+                url = element.absUrl("href").toHttpUrl().pathSegments[1].removeSuffix(".html"),
+                title = element.selectFirst("h3")!!.text(),
+                thumbnailUrl = element.selectFirst("img[o_src~=.]")?.let { imageHost.resolve(it.attr("o_src"))!!.toString() },
+            )
         }
-
-        return data.map { it.toSChapter(manga.url) }.reversed()
     }
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/webtoons/${chapter.url}.html"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val imageHost = getHosts().image
-
-        return document.select("#toon_content_imgs img").mapIndexed { i, img ->
-            Page(i, imageUrl = imageHost + img.attr("o_src"))
+        val imageHost = getConfig().imageHost
+        return document.select("#toon_content_imgs img").mapIndexed { index, image ->
+            Page(index, imageUrl = imageHost.resolve(image.attr("o_src"))!!.toString())
         }
     }
 
     companion object {
-        private const val ENTRY_URL = "https://blacktoon.me"
-        private val INC_URL1_REGEX = Regex("""inc_url1\s*=\s*"([^"]+)"""")
-        private val INC_URL2_REGEX = Regex("""inc_url2\s*=\s*"([^"]+)"""")
-        private val IMG_DOMAIN_REGEX = Regex("""var img_domain\s*=\s*"([^"]+)"""")
+        // The site's own page of links, always up to date
+        private const val HUB_URL = "https://blackurls.com"
+        private const val PAGE_SIZE = 24
+        private val VARIABLE_REGEX = Regex("""(\w+)\s*=\s*["']([^"']*)""")
     }
 }

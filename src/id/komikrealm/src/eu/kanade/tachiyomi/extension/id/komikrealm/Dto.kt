@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.komikrealm
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -71,10 +72,11 @@ class Series(
         author = names["author"]?.joinToString()
         artist = names["artist"]?.joinToString()
         genres = (listOf(type) + names["genre"].orEmpty())
+        originalLanguage = comicTypeLanguage(type)
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .field("Alternative titles", alter)
             .build()
+        altTitles = listOfNotNull(alter)
         status = when (this@Series.status) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED
@@ -91,10 +93,10 @@ class Chapter(
     @SerialName("created_at") private val createdAt: String? = null,
 ) {
     fun toSChapter(seriesPath: String) = SChapter.create().apply {
-        val number = chapter.toString().removeSuffix(".0")
-        url = "${seriesPath}chapter-$number/"
-        name = "Chapter $number"
-        chapterNumber = chapter.toFloat()
+        val numberString = chapter.toString().removeSuffix(".0")
+        url = "${seriesPath}chapter-$numberString/"
+        name = "Chapter $numberString"
+        number = chapter
         dateUpload = Instant.tryParse(createdAt)
     }
 }

@@ -1,7 +1,6 @@
 package keiyoushi.lib.aessiv
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import keiyoushi.utils.writeLongLittleEndian
 
 /**
  * AEGIS-128L AEAD for IMGX v4 profile p10.
@@ -55,10 +54,8 @@ object Aegis128l {
 
     private fun finalize(s: Array<ByteArray>, adLenBits: Long, msgLenBits: Long): ByteArray {
         val lb = ByteArray(16)
-        ByteBuffer.wrap(lb).order(ByteOrder.LITTLE_ENDIAN).apply {
-            putLong(0, adLenBits)
-            putLong(8, msgLenBits)
-        }
+        lb.writeLongLittleEndian(0, adLenBits)
+        lb.writeLongLittleEndian(8, msgLenBits)
         val t = xor16(s[2], lb)
         repeat(7) { update(s, t, t) }
         val t0 = ByteArray(16)

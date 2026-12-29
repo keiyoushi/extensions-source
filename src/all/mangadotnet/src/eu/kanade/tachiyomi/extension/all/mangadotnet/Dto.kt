@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.all.mangadotnet
 
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.countryLanguage
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -73,10 +74,9 @@ class BrowseManga(
             else -> false
         }
 
-    fun toSManga(baseUrl: String, hideAdultCovers: Boolean = false) = SManga.create().apply {
-        url = id.toString()
-        title = this@BrowseManga.title
-
+    fun toSManga(baseUrl: String, hideAdultCovers: Boolean = false) = SManga(
+        url = id.toString(),
+        title = title,
         thumbnailUrl = if (isAdult && hideAdultCovers) {
             "https://fakeimg.cnbattle.com/400x600/?text=NSFW"
         } else {
@@ -89,8 +89,8 @@ class BrowseManga(
                     null
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Serializable
@@ -177,7 +177,6 @@ class Manga(
     private val animeNewsNetworkId: Long? = null,
     @SerialName("mangadex_id")
     private val mangadexID: String? = null,
-    @SerialName("year")
     private val year: Int? = null,
     @SerialName("chapter_count")
     private val chapterCount: Int? = null,
@@ -195,9 +194,10 @@ class Manga(
         private val listRegex = Regex("\n\n(-|•|\\d+\\.)")
     }
 
-    fun toSManga(baseUrl: String, showTags: Boolean = true, extraVolumeCount: Int? = null) = SManga.create().apply {
-        url = id.toString()
-        title = this@Manga.title
+    fun toSManga(baseUrl: String, showTags: Boolean = true, extraVolumeCount: Int? = null): SManga = SManga(
+        url = id.toString(),
+        title = title,
+        altTitles = altTitles,
         thumbnailUrl = photo?.let {
             if (it.startsWith("/")) {
                 baseUrl + it
@@ -206,68 +206,84 @@ class Manga(
             } else {
                 null
             }
-        }
-        author = authors?.let { it ->
-            runCatching { it.parseAs<List<String>>().joinToString() }.getOrNull()?.let { "\u200B$it" }
-        }
+        },
         artist = artists?.let { it ->
             runCatching { it.parseAs<List<String>>().joinToString() }.getOrNull()?.let { "\u200B\u200B$it" }
-        }
+        },
+        author = authors?.let { it ->
+            runCatching { it.parseAs<List<String>>().joinToString() }.getOrNull()?.let { "\u200B$it" }
+        },
+        status = when (status?.lowercase()) {
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
+        },
+        originalLanguage = when (origin) {
+            "EN" -> "en"
+            else -> countryLanguage(origin)
+        },
+        contentRating = when (contentRating?.lowercase()) {
+            "safe" -> SManga.ContentRating.Everyone
+            "suggestive" -> SManga.ContentRating.Teen
+            "erotica" -> SManga.ContentRating.Mature
+            "pornographic" -> SManga.ContentRating.Adults
+            else -> null
+        },
+        rating = SManga.Rating.of(rating, 10, ratingCount?.takeIf { it > 0 }),
+        description = MarkdownDescription.Builder().apply {
+            markdown(
+                description?.replace("\r\n", "\n")
+                    ?.replace(multipleNewlinesRegex, "\n\n")
+                    ?.replace(listRegex, "\n$1"),
+            )
+        }.build(),
         genres = buildList {
-            when (this@Manga.origin) {
+            when (origin) {
                 "JP" -> add("Manga")
                 "KR" -> add("Manhwa")
                 "CN" -> add("Manhua")
                 "EN" -> add("OEL")
             }
-            this@Manga.genres.forEach { add(it.trim()) }
+            genres.forEach { add(it.trim()) }
             if (showTags) {
-                this@Manga.tags.flatMap { it.tags }
+                tags.flatMap { it.tags }
                     .map { it.name.trim() }
                     .sortedBy { it.lowercase() }
                     .forEach { add(it) }
             }
-        }
-        status = when {
-            else -> when (this@Manga.status?.lowercase()) {
-                "ongoing" -> SManga.Status.ONGOING
-                "completed" -> SManga.Status.COMPLETED
-                "hiatus" -> SManga.Status.ON_HIATUS
-                "cancelled" -> SManga.Status.CANCELLED
-                else -> SManga.Status.UNKNOWN
-            }
-        }
-        description = MarkdownDescription.Builder().apply {
-            rating(this@Manga.rating, votes = ratingCount?.takeIf { it > 0 })
-            markdown(
-                this@Manga.description?.replace("\r\n", "\n")
-                    ?.replace(multipleNewlinesRegex, "\n\n")
-                    ?.replace(listRegex, "\n$1"),
-            )
-            separator()
-            field("Year", year?.toString())
-            field("Chapters", chapterCount?.toString())
-            field("Volumes", extraVolumeCount?.takeIf { it > 0 }?.toString())
-            field("Tracked", trackedCount?.toString())
-            field("Content Rating", this@Manga.contentRating?.replaceFirstChar { it.uppercase() })
-            links(
-                listOf(
-                    "AniList" to anilistID?.let { "https://anilist.co/manga/$it" },
-                    "MangaUpdates" to mangaupdatesID?.let { "https://www.mangaupdates.com/series/$it" },
-                    "MangaBaka" to mangabakaID?.let { "https://mangabaka.org/$it" },
-                    "MyAnimeList" to malID?.let { "https://myanimelist.net/manga/$it" },
-                    "Kitsu" to kitsuID?.let { "https://kitsu.app/manga/$it" },
-                    "AnimePlanet" to animePlanetId?.let { "https://www.anime-planet.com/manga/$it" },
-                    "Shikimori" to shikimoriId?.let { "https://shikimori.io/mangas/$it" },
-                    "AnimeNewsNetwork" to animeNewsNetworkId?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" },
-                    "MangaDex" to mangadexID?.let { "https://mangadex.org/title/$it" },
-                    "Source" to sourceUrl,
-                ),
-            )
-            altTitles(this@Manga.altTitles)
-        }.build()
-        initialized = true
-    }
+        },
+        externalLinks = listOf(
+            SManga.ExternalLink("AniList", anilistID?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MangaUpdates", mangaupdatesID?.let { "https://www.mangaupdates.com/series/$it" }),
+            SManga.ExternalLink("MangaBaka", mangabakaID?.let { "https://mangabaka.org/$it" }),
+            SManga.ExternalLink("MyAnimeList", malID?.let { "https://myanimelist.net/manga/$it" }),
+            SManga.ExternalLink("Kitsu", kitsuID?.let { "https://kitsu.app/manga/$it" }),
+            SManga.ExternalLink("AnimePlanet", animePlanetId?.let { "https://www.anime-planet.com/manga/$it" }),
+            SManga.ExternalLink("Shikimori", shikimoriId?.let { "https://shikimori.io/mangas/$it" }),
+            SManga.ExternalLink("AnimeNewsNetwork", animeNewsNetworkId?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" }),
+            SManga.ExternalLink("MangaDex", mangadexID?.let { "https://mangadex.org/title/$it" }),
+            SManga.ExternalLink("Source", sourceUrl),
+        ),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.toString()),
+            SManga.ExtraInfo("Chapters", chapterCount?.toString()),
+            SManga.ExtraInfo("Volumes", extraVolumeCount?.takeIf { it > 0 }?.toString()),
+            SManga.ExtraInfo("Content Rating", contentRating?.replaceFirstChar { it.uppercase() }),
+        ),
+        trackers = SManga.Trackers(
+            aniList = anilistID?.toString(),
+            kitsu = kitsuID?.toString(),
+            mangaBaka = mangabakaID?.toString(),
+            mangaUpdates = mangaupdatesID?.toLongOrNull(36)?.toString(),
+            myAnimeList = malID?.toString(),
+            shikimori = shikimoriId?.toString(),
+            animePlanet = animePlanetId,
+        ),
+        stats = SManga.Stats(followers = trackedCount?.toLong()),
+        initialized = true,
+    )
 }
 
 @Serializable
@@ -280,7 +296,7 @@ class Group(
 class Chapter(
     val id: Int,
     @SerialName("chapter_number")
-    val number: Float? = null,
+    val number: Double?,
     @SerialName("volume_number")
     val volume: Float? = null,
     @SerialName("chapter_title")

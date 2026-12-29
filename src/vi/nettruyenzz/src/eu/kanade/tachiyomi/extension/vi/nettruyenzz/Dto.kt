@@ -19,11 +19,12 @@ class ChapterDto(
     @SerialName("chapter_index") private val chapterIndex: String,
     @SerialName("updated_at_human") private val updatedAtHuman: String?,
 ) {
-    fun toSChapter(seriesSlug: String) = SChapter.create().apply {
-        url = "/$seriesSlug/$slug"
-        name = this@ChapterDto.name?.ifEmpty { null } ?: "Chapter ${chapterIndex.removeSuffix(".00")}"
-        dateUpload = parseRelativeDate(updatedAtHuman)
-    }
+    fun toSChapter(seriesSlug: String) = SChapter(
+        url = "/$seriesSlug/$slug",
+        name = name?.ifEmpty { null } ?: "Chapter ${chapterIndex.removeSuffix(".00")}",
+        number = chapterIndex.toDoubleOrNull() ?: Double.NaN,
+        dateUpload = parseRelativeDate(updatedAtHuman),
+    )
 }
 
 // The site only gives relative dates, such as "13 giờ trước"

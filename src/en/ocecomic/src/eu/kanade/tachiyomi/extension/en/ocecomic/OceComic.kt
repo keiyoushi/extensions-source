@@ -26,7 +26,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -131,8 +130,8 @@ abstract class OceComic : KeiSource() {
         genres = listOfNotNull(info["Theme"], info["Genre"]).flatMap { it.select("a") }.map { it.text() }.distinct()
         description = MarkdownDescription.Builder()
             .description(home.selectFirst(".about"))
-            .field("Publisher", info["Publisher"]?.text())
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", info["Publisher"]?.text()))
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/comic/${chapter.url}"
@@ -231,7 +230,7 @@ abstract class OceComic : KeiSource() {
         return chain.proceed(request)
     }
 
-    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
 
     private fun passCookie() = CookieManager.getInstance().getCookie(baseUrl)
         ?.split("; ")

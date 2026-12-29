@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.ono
 
 import android.content.SharedPreferences
-import android.util.Base64
 import androidx.preference.CheckBoxPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -31,8 +30,8 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.util.Locale
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 @Source
 abstract class Ono :
@@ -76,10 +75,10 @@ abstract class Ono :
 
     private fun isJwtExpired(jwt: String): Boolean = try {
         val payload = jwt.split('.')[1]
-        val json = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP))
+        val json = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload).decodeToString()
         val exp = Regex("\"exp\":(\\d+)").find(json)!!.groupValues[1].toLong()
         // Treat as expired slightly early to avoid mid-request expiry.
-        System.currentTimeMillis() / 1000 >= exp - 30
+        Clock.System.now().epochSeconds >= exp - 30
     } catch (_: Exception) {
         false
     }
@@ -184,7 +183,7 @@ abstract class Ono :
 
         // RSC payload can be partial on client-side navigation; retry cache-busted.
         val retryUrl = url.newBuilder()
-            .addQueryParameter("_", System.currentTimeMillis().toString())
+            .addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString())
             .build()
         return client.get(retryUrl, rscHeaders, Fetch.XHR, CacheControl.FORCE_NETWORK).extractNextJs<SeriesDetail>()!!
     }
@@ -209,7 +208,7 @@ abstract class Ono :
             ).joinToString("\n\n").ifBlank { null }
             genres = (series.genres.map { it.label } + series.tags.map { it.label })
                 .mapNotNull { it.trim().takeIf { g -> g.isNotEmpty() } }
-                .map { it.replaceFirstChar { c -> c.titlecase(Locale.FRENCH) } }
+                .map { it.replaceFirstChar { c -> c.titlecase() } }
             status = parseStatus(series.publicationStatus)
             setUrlWithoutDomain("/$path/${series.slug}")
         }
@@ -344,7 +343,7 @@ abstract class Ono :
     // Chapter slug/num is embedded as a URL fragment (never sent to server).
     private fun imageRetryInterceptor(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        if (response.code != HttpURLConnection.HTTP_FORBIDDEN) return response
+        if (response.code != 403) return response
 
         val fragment = chain.request().url.fragment ?: return response
         val parts = fragment.split('/')

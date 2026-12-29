@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "RawDEX"
-    versionCode = 57
+    versionCode = 58
     contentWarning = ContentWarning.NSFW
 
     source {

@@ -1,7 +1,6 @@
 package keiyoushi.lib.i18n
 
 import org.jetbrains.annotations.PropertyKey
-import java.io.InputStreamReader
 import java.text.Collator
 import java.util.Locale
 import java.util.PropertyResourceBundle
@@ -78,7 +77,7 @@ class Intl(
         val fileName = createMessageFileName(lang)
         val fileContent = classLoader.getResourceAsStream(fileName)
 
-        return PropertyResourceBundle(InputStreamReader(fileContent, "UTF-8"))
+        return PropertyResourceBundle(fileContent.reader())
     }
 
     companion object {

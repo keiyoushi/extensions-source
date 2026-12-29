@@ -12,6 +12,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getBooleanOrNull
 import keiyoushi.utils.parseAs
@@ -107,6 +108,7 @@ abstract class OmniscientScan : KeiSource() {
         title = selectFirst("h1.fx-title")!!.text()
         thumbnailUrl = selectFirst(".fx-cover img.cover")?.absUrl("src")
         genres = detail("Género")?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }.orEmpty()
+        originalLanguage = comicTypeLanguage(detail("Tipo"))
         status = selectFirst(".fx-dl div:has(dt:containsOwn(Estado)) .ok")?.let {
             when {
                 it.hasClass("end") -> SManga.Status.COMPLETED
@@ -115,12 +117,15 @@ abstract class OmniscientScan : KeiSource() {
             }
         } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
-            .rating(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
-            .info(detail("Tipo"), detail("Publicado"))
+            .info(detail("Tipo"))
             .description(selectFirst("#fxSynText")?.text())
-            .field("Scan", select(".scan-team-body strong").map { it.text() })
-            .altTitles(listOfNotNull(selectFirst("p.fx-alt")?.textOrNull()))
             .build()
+        rating = SManga.Rating.of(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publicado", detail("Publicado")),
+            SManga.ExtraInfo("Scan", select(".scan-team-body strong").map { it.text() }),
+        )
+        altTitles = listOfNotNull(selectFirst("p.fx-alt")?.textOrNull())
     }
 
     private fun Document.detail(label: String) = selectFirst(".fx-dl div:has(dt:containsOwn($label)) dd")?.textOrNull()
@@ -130,8 +135,9 @@ abstract class OmniscientScan : KeiSource() {
             setUrlWithoutDomain(element.absUrl("href"))
             val locked = element.hasClass("is-locked")
             val chapterName = element.selectFirst(".chapter-copy strong")!!.text()
-            name = if (locked) "🔒 $chapterName" else chapterName
-            chapterNumber = element.attr("data-number").toFloatOrNull() ?: -1f
+            name = chapterName
+            number = element.attr("data-number").toDoubleOrNull() ?: Double.NaN
+            contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
             dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst(".chapter-date")?.attr("title"))
             scanlators = listOfNotNull(element.selectFirst(".chapter-by")?.text()?.removePrefix("◈")?.trim()?.ifEmpty { null })
             if (locked) memo = buildJsonObject { put("locked", true) }

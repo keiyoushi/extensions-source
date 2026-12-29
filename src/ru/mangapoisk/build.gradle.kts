@@ -6,13 +6,13 @@ plugins {
 
 keiyoushi {
     name = "MangaPoisk"
-    versionCode = 18
+    versionCode = 19
     contentWarning = ContentWarning.MIXED
 
     source {
         lang = "ru"
         baseUrl {
-            custom("https://mangapoisk.me")
+            custom("https://mangapoisk.dev")
         }
     }
 

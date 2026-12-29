@@ -132,7 +132,7 @@ abstract class VyvyManga : KeiSource() {
             SChapter(
                 url = stored?.url ?: "$chapterDate:$name".md5().toHexString().takeLast(10),
                 name = name,
-                chapterNumber = element.id().removePrefix("chapter-").toFloatOrNull() ?: -1f,
+                number = element.id().removePrefix("chapter-").toDoubleOrNull() ?: Double.NaN,
                 scanlators = listOfNotNull(element.attrOrNull("title")?.removePrefix("Uploaded by ")),
                 dateUpload = if (stored != null && dateText?.endsWith("ago") == true) stored.dateUpload else chapterDate,
                 memo = buildJsonObject {
@@ -166,10 +166,10 @@ abstract class VyvyManga : KeiSource() {
                 }
             } ?: SManga.Status.UNKNOWN,
             description = MarkdownDescription.Builder()
-                .rating(rating?.groupValues?.get(1)?.toDoubleOrNull(), votes = rating?.groupValues?.get(2)?.replace(",", "")?.toIntOrNull())
                 .description(document.selectFirst(".summary > .content")?.wholeText())
-                .altTitles(document.selectFirst("h1.title + p")?.text()?.split(',', ';').orEmpty().filter { it.trim() != title })
                 .build(),
+            rating = SManga.Rating.of(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 10, votes = rating?.groupValues?.get(2)?.replace(",", "")?.toIntOrNull()),
+            altTitles = document.selectFirst("h1.title + p")?.text()?.split(',', ';').orEmpty().filter { it.trim() != title },
             genres = document.select("dt:contains(Genres) + dd a").eachText(),
         )
     }

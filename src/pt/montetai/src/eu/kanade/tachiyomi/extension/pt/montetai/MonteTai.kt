@@ -48,9 +48,9 @@ abstract class MonteTai : KeiSource() {
             .build()
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.mtv-card").map { card ->
-            val cover = card.selectFirst("img")!!.absUrl("src")
+            val cover = card.selectFirst("img")?.absUrl("src")
             SManga(
-                url = POST_ID_REGEX.find(cover)!!.groupValues[1],
+                url = storedUrl(cover, card.selectFirst("a")!!.absUrl("href")),
                 title = card.selectFirst("h3")!!.text(),
                 thumbnailUrl = cover,
                 status = card.selectFirst("p")?.text().toStatus(),
@@ -64,11 +64,14 @@ abstract class MonteTai : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val seriesUrl = baseUrl.toHttpUrl().newBuilder().addPathSegments("obra/$slug/").build()
         val document = client.get(seriesUrl, Fetch.DOCUMENT).asJsoup()
-        val id = POST_ID_REGEX.find(document.selectFirst("img.mtv-work-cover")!!.absUrl("src"))!!.groupValues[1]
-        return parseDetails(document, id).apply { initialized = true }
+        val storedUrl = storedUrl(document.selectFirst("img.mtv-work-cover")?.absUrl("src"), seriesUrl.toString())
+        return parseDetails(document, storedUrl).apply { initialized = true }
     }
 
-    // Library entries store the post id, or the series path from before the site used ids
+    // The post id, which only the cover's address holds; the path for a series without a cover
+    private fun storedUrl(cover: String?, seriesUrl: String): String = cover?.let { POST_ID_REGEX.find(it) }?.groupValues?.get(1) ?: seriesUrl.toHttpUrl().encodedPath
+
+    // Library entries store the post id, or the series path
     override fun getMangaUrl(manga: SManga): String {
         val url = baseUrl.toHttpUrl()
         return if (manga.url.toLongOrNull() != null) {
@@ -97,12 +100,13 @@ abstract class MonteTai : KeiSource() {
         thumbnailUrl = document.selectFirst("img.mtv-work-cover")?.absUrl("src"),
         status = document.selectFirst(".mtv-work-copy .mtv-status")?.text().toStatus(),
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("[data-work-rating-average]")?.text()?.substringBefore('/')?.replace(',', '.')?.toDoubleOrNull(),
-                votes = document.selectFirst("[data-work-rating-count]")?.text()?.substringBefore(' ')?.toIntOrNull(),
-            )
             .description(document.selectFirst(".mtv-work-synopsis-copy"))
             .build(),
+        rating = SManga.Rating.of(
+            document.selectFirst("[data-work-rating-average]")?.text()?.substringBefore('/')?.replace(',', '.')?.toDoubleOrNull(),
+            max = 10,
+            votes = document.selectFirst("[data-work-rating-count]")?.text()?.substringBefore(' ')?.toIntOrNull(),
+        ),
     )
 
     private suspend fun getChapterList(seriesPage: Document): List<SChapter> {

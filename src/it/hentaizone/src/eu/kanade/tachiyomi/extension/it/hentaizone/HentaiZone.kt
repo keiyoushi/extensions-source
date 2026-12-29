@@ -25,7 +25,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.io.IOException
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -331,7 +330,7 @@ abstract class HentaiZone : KeiSource() {
 
     private fun List<TermDto>.toOptions(skip: Set<String>): List<TermOption> = this
         .filter { it.slug !in skip && !BLOCKED_TEXT.containsMatchIn(it.slug) }
-        .sortedBy { it.plainName.lowercase(Locale.ITALIAN) }
+        .sortedBy { it.plainName.lowercase() }
         .map { TermOption(it.plainName, it.id, it.slug) }
 
     private fun isAllowed(classes: Collection<String>, title: String): Boolean = classes.none { it in BLOCKED_CLASSES } && !BLOCKED_TEXT.containsMatchIn(title)

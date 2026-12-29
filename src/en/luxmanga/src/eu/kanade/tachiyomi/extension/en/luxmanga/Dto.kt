@@ -57,8 +57,8 @@ class Work(
         val altTitles = metadata?.alternativeTitles.orEmpty().filterNot { it.equals(this@Work.title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
             .description(this@Work.description)
-            .altTitles(altTitles, "Also known as")
             .build()
+        this.altTitles = altTitles
     }
 }
 
@@ -89,7 +89,7 @@ class ChapterList(
 @Serializable
 class Chapter(
     private val id: String,
-    @SerialName("chapter_number") private val chapterNumber: Float,
+    @SerialName("chapter_number") private val chapterNumber: Double,
     private val title: String?,
     val coins: Int,
     @SerialName("created_at") private val createdAt: String?,
@@ -97,13 +97,13 @@ class Chapter(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = id
-        chapterNumber = this@Chapter.chapterNumber
+        number = this@Chapter.chapterNumber
         dateUpload = Instant.tryParse(createdAt)
-        val number = this@Chapter.chapterNumber.toString().removeSuffix(".0")
+        val numberString = this@Chapter.chapterNumber.toString().removeSuffix(".0")
+        if (coins > 0) contentAccess = SChapter.ContentAccess.Locked
         name = buildString {
-            if (coins > 0) append("🔒 ")
-            append("Chapter ", number)
-            if (!title.isNullOrBlank() && title.trim().lowercase() !in setOf(number, "chapter $number")) {
+            append("Chapter ", numberString)
+            if (!title.isNullOrBlank() && title.trim().lowercase() !in setOf(numberString, "chapter $numberString")) {
                 append(" — ", title.trim())
             }
         }

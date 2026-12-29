@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Plumics"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     listOf("fr", "en", "es").forEach {

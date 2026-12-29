@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.mangalix
 
 import eu.kanade.tachiyomi.source.model.Filter
-import java.util.Locale
 
 internal class StatusFilter :
     Filter.Select<String>(
@@ -134,5 +133,5 @@ private fun String.normalizedGenre(): String = when (val value = normalizedKey()
     else -> value
 }
 
-private fun String.normalizedKey(): String = lowercase(Locale.ROOT)
+private fun String.normalizedKey(): String = lowercase()
     .filter(Char::isLetterOrDigit)

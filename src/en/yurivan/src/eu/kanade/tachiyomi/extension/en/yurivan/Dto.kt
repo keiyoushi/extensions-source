@@ -61,10 +61,10 @@ class ComicSeriesDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(aggregateRating?.ratingValue, max = 5, votes = aggregateRating?.ratingCount)
             .separator()
             .description(this@ComicSeriesDto.description)
             .build()
+        rating = SManga.Rating.of(aggregateRating?.ratingValue, max = 5, votes = aggregateRating?.ratingCount)
     }
 }
 

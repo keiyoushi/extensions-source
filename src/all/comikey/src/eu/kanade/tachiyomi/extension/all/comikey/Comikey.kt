@@ -36,6 +36,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import uy.kohesive.injekt.api.get
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -198,7 +199,7 @@ abstract class Comikey :
         }.build()
 
         val data = client.get(chapterUrl, Fetch.XHR).parseAs<ComikeyEpisodeListResponse>()
-        val currentTime = System.currentTimeMillis()
+        val currentTime = Clock.System.now().toEpochMilliseconds()
 
         return data.episodes
             .filter { it.readable || !hideLockedChapters }

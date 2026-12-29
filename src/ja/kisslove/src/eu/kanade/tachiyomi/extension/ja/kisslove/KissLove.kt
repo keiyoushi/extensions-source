@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class KissLove : KeiSource() {
@@ -142,7 +143,7 @@ abstract class KissLove : KeiSource() {
     }
 
     private fun sigAppend(): Headers = headersBuilder().apply {
-        val timestamp = (System.currentTimeMillis() / 1000).toString()
+        val timestamp = Clock.System.now().epochSeconds.toString()
         val payload = "$timestamp.$CLIENT_ID"
         val signature = payload.sha256().toHexString()
         add("X-Client-Sig", signature)

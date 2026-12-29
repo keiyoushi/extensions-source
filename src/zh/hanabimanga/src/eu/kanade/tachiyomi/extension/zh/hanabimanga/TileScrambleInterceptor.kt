@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.zh.hanabimanga
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.decodeHex
@@ -13,8 +12,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
-import java.io.ByteArrayOutputStream
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 class TileScrambleInterceptor : Interceptor {
 
@@ -42,8 +41,8 @@ private object TicketDecoder {
     private val STATIC_KEY = "bbbd0365d81d8dafda24f7f8d0c16974eaad26faf3610152af92f4571f6dcf45".decodeHex()
 
     fun decrypt(ticketB64: String, nonceB64: String): String {
-        val ticket = Base64.decode(ticketB64, Base64.DEFAULT)
-        val nonce = Base64.decode(nonceB64, Base64.DEFAULT)
+        val ticket = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(ticketB64)
+        val nonce = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(nonceB64)
 
         require(nonce.size == 12) { "nonce must be 12 bytes, got ${nonce.size}" }
         require(ticket.size >= 17) { "ticket too short: ${ticket.size}" }
@@ -94,13 +93,13 @@ private class ChaCha8Rng(key: ByteArray) {
 
     private fun quarterRound(s: IntArray, a: Int, b: Int, c: Int, d: Int) {
         s[a] += s[b]
-        s[d] = Integer.rotateLeft(s[d] xor s[a], 16)
+        s[d] = (s[d] xor s[a]).rotateLeft(16)
         s[c] += s[d]
-        s[b] = Integer.rotateLeft(s[b] xor s[c], 12)
+        s[b] = (s[b] xor s[c]).rotateLeft(12)
         s[a] += s[b]
-        s[d] = Integer.rotateLeft(s[d] xor s[a], 8)
+        s[d] = (s[d] xor s[a]).rotateLeft(8)
         s[c] += s[d]
-        s[b] = Integer.rotateLeft(s[b] xor s[c], 7)
+        s[b] = (s[b] xor s[c]).rotateLeft(7)
     }
 }
 
@@ -156,11 +155,11 @@ private object TileRestorer {
             }
         }
 
-        val out = ByteArrayOutputStream()
+        val out = Buffer()
         try {
             bitmap.setPixels(dst, 0, w, 0, 0, w, h)
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            return out.toByteArray()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out.outputStream())
+            return out.readByteArray()
         } finally {
             bitmap.recycle()
         }

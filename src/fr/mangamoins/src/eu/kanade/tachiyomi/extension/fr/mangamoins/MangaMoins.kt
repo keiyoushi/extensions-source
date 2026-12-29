@@ -16,7 +16,7 @@ import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class MangaMoins : KeiSource() {
@@ -99,8 +99,8 @@ abstract class MangaMoins : KeiSource() {
             artist = info.author.unescapeHtml()
             description = info.description.unescapeHtml().ifBlank { null }
             status = when {
-                info.status.lowercase(Locale.FRENCH).contains("en cours") -> SManga.Status.ONGOING
-                info.status.lowercase(Locale.FRENCH).contains("termin") -> SManga.Status.COMPLETED
+                info.status.lowercase().contains("en cours") -> SManga.Status.ONGOING
+                info.status.lowercase().contains("termin") -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = info.cover
@@ -140,7 +140,7 @@ abstract class MangaMoins : KeiSource() {
     private var lastSaltFetch: Long = 0
 
     private suspend fun getSalts(pagesBaseUrl: String): List<String> {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         if (cachedSalts.isNotEmpty() && now - lastSaltFetch < SALT_EXPIRY) {
             return cachedSalts
         }

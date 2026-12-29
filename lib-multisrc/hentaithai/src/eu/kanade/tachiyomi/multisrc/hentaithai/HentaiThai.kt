@@ -125,8 +125,8 @@ abstract class HentaiThai : KeiSource() {
             thumbnailUrl = document.selectFirst(pageSelector)?.imageUrl(),
             description = MarkdownDescription.Builder()
                 .description(details.selectFirst("p.card-text"))
-                .altTitles(listOfNotNull(detailsAltTitle(document, title)))
                 .build(),
+            altTitles = listOfNotNull(detailsAltTitle(document, title)),
             genres = (byCategory - ARTIST - GROUP).values.flatten(),
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )

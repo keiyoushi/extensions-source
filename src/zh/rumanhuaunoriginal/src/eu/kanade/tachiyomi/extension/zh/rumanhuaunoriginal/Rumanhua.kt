@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.rumanhuaunoriginal
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -26,6 +25,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.io.encoding.Base64
 
 // The name and logo of 如漫画 (rumanhua.com, now rumanhua2.com) on another site with its own catalogue
 @Source
@@ -118,7 +118,7 @@ abstract class Rumanhua : KeiSource() {
     // The reader's script decrypts its parameters: base64 of a 16-byte IV followed by AES-CBC data
     private fun Document.params(): Params {
         val script = selectFirst("script:containsData(params)")!!.data()
-        val bytes = Base64.decode(PARAMS_REGEX.find(script)!!.groupValues[1], Base64.DEFAULT)
+        val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(PARAMS_REGEX.find(script)!!.groupValues[1])
         val cipher = aesCbc(KEY.encodeToByteArray(), bytes.copyOfRange(0, 16))
         return bytes.copyOfRange(16, bytes.size).aesDecrypt(cipher).decodeToString().parseAs()
     }

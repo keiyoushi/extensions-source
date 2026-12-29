@@ -8,6 +8,8 @@ import keiyoushi.source.model.MangasPage
 abstract class SyosetuUnoriginal : Zing() {
     override val mangaSubString = "manga"
 
+    override val chapterListSelector = ".chapter-box h3 a"
+
     override val supportsLatest = false
 
     // The home page's latest updates grid, the site's only paginated list

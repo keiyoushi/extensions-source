@@ -61,7 +61,7 @@ object Canva2Descrambler {
         val position = HashMap<Pair<Int, Int>, Int>()
         tiles.forEach { dst ->
             val size = dst.w to dst.h
-            val pos = position.getOrDefault(size, 0).also { position[size] = it + 1 }
+            val pos = (position[size] ?: 0).also { position[size] = it + 1 }
             val src = tiles[sources.getValue(size)[pos]]
             draw(pixels, width, src, out, dst, rotations.getValue(size)[pos])
         }

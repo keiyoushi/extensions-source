@@ -53,13 +53,13 @@ class ImageInterceptor : Interceptor {
     // 001100010110001011000111
     // WASM bitmask 0x3162C7 = 3236551
     private fun String.dd(): String {
-        val bytes = this.toByteArray(Charsets.UTF_8)
+        val bytes = this.encodeToByteArray()
         for (i in bytes.indices) {
             if ((BITMASK shr i) and 1 == 1) {
                 bytes[i] = (bytes[i].toInt() xor 1).toByte()
             }
         }
-        return String(bytes, Charsets.UTF_8)
+        return bytes.decodeToString()
     }
 
     private class Point(val x: Int, val y: Int)

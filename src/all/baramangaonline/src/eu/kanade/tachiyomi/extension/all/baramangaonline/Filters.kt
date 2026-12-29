@@ -35,6 +35,25 @@ private val LANGUAGES = listOf(
     "Vietnamese" to 127,
 )
 
+// The language categories' ids, as BCP 47 tags
+val LANGUAGE_TAGS = mapOf(
+    36 to "zh",
+    3 to "en",
+    716 to "fil",
+    63 to "fr",
+    786 to "hu",
+    471 to "id",
+    502 to "it",
+    4 to "ja",
+    71 to "ko",
+    188 to "pt",
+    400 to "ru",
+    61 to "es",
+    493 to "sv",
+    73 to "th",
+    127 to "vi",
+)
+
 val TYPES = listOf(
     "3D" to 151,
     "AI" to 929,

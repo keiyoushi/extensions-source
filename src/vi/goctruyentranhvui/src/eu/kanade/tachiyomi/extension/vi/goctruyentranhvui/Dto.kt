@@ -6,17 +6,17 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 class ResultDto<T>(
-    val result: T? = null,
-    val status: Boolean? = null,
-    val errorCode: Int? = null,
-    private val messages: ErrorMessagesDto? = null,
+    val result: T?,
+    val status: Boolean?,
+    val errorCode: Int?,
+    private val messages: ErrorMessagesDto?,
 ) {
     val errorMessage: String? get() = messages?.messages?.firstOrNull()
 }
 
 @Serializable
 class ErrorMessagesDto(
-    val messages: List<String>? = null,
+    val messages: List<String>?,
 )
 
 @Serializable
@@ -32,12 +32,21 @@ class ChapterDto(
     private val comicId: String,
     private val numberChapter: String,
     private val updateTime: Long,
+    private val viewCount: Long?,
+    private val translationTeam: String?,
 ) {
     fun toSChapter(slug: String): SChapter = SChapter(
         url = "/truyen/$slug/chuong-$numberChapter#$comicId",
         name = numberChapter,
         dateUpload = updateTime,
-    )
+    ).apply {
+        number = this@ChapterDto.numberChapter.toDoubleOrNull() ?: Double.NaN
+        scanlators = translationTeam?.split(",", "/")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        stats = SChapter.Stats(views = viewCount)
+    }
 }
 
 @Serializable
@@ -60,7 +69,7 @@ class MangaDto(
     private val photo: String,
     private val nameEn: String,
     private val author: String,
-    private val category: List<String>? = null,
+    private val category: List<String>?,
 ) {
     fun toSManga(baseUrl: String): SManga = SManga(
         url = "$id:$nameEn",

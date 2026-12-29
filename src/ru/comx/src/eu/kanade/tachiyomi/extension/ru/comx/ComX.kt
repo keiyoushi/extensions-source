@@ -22,6 +22,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.selectLast
@@ -41,6 +42,7 @@ import org.jsoup.parser.Parser
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.round
 
 @Source
 abstract class ComX :
@@ -198,17 +200,18 @@ abstract class ComX :
         title = document.selectFirst("header.page__header h1")!!.text()
         thumbnailUrl = document.selectFirst("div.page__poster img")?.imgAttr()
 
+        rating = SManga.Rating.of(
+            document.selectFirst(".page__activity-votes")?.ownText()?.toFloatOrNull()?.times(2),
+            max = 10,
+            votes = document.selectFirst(".page__activity-votes span > span")?.text()?.toIntOrNull(),
+        )
+        altTitles = listOfNotNull(document.selectFirst(".page__title-original")?.textOrNull())
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst(".page__activity-votes")?.ownText()?.toFloatOrNull()?.times(2),
-                votes = document.selectFirst(".page__activity-votes span > span")?.text()?.toIntOrNull(),
-            )
             .info(document.getPageListItem("Год"), document.getPageListItem("Издатель"))
             .separator()
             .description(document.selectFirst("div.page__text"))
-            .field("Тип выпуска", document.getPageListItem("Тип выпуска"))
-            .altTitles(listOfNotNull(document.selectFirst(".page__title-original")?.textOrNull()), "Оригинальное название")
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Тип выпуска", document.getPageListItem("Тип выпуска")))
 
         author = document.getPageListItem("Автор")
         artist = document.getPageListItem("Художник")
@@ -217,6 +220,7 @@ abstract class ComX :
             add(parseCategory(document.selectLast(".speedbar a")?.text().orEmpty()))
             addAll(document.select("div.page__tags a").eachText())
         }
+        originalLanguage = comicTypeLanguage(document.selectLast(".speedbar a")?.text())
 
         status = parseStatus(document.getPageListItem("Статус"))
 
@@ -261,7 +265,7 @@ abstract class ComX :
             .trim()
             .parseAs<Chapters>()
 
-        var counter = 0f
+        var counter = 0.0
         var firstChapter = true
 
         return data.chapters.asReversed().map { chap ->
@@ -269,22 +273,22 @@ abstract class ComX :
                 url = "/reader/${data.comicId}/${chap.id}"
                 dateUpload = dateFormat.tryParseDate(chap.date)
 
-                val matchNumber = chapterNumberRegex.find(chap.title)?.groupValues[1]?.toFloatOrNull()
-                val anyNumber = chapterAnyNumberRegex.find(chap.title)?.groupValues[1]?.toFloatOrNull()
-                chapterNumber = if (!firstChapter) {
-                    if (chap.number != 0f) {
+                val matchNumber = chapterNumberRegex.find(chap.title)?.groupValues[1]?.toDoubleOrNull()
+                val anyNumber = chapterAnyNumberRegex.find(chap.title)?.groupValues[1]?.toDoubleOrNull()
+                val chapterNumber = if (!firstChapter) {
+                    if (chap.number != 0.0) {
                         // Номер не надежен. Он может быть неверным, например:
                         // https://com-x.life/11082-chelovek-benzopila-2-2026.html#chapters
                         // Глава 158. Или Экстра 17
-                        if (matchNumber != null && (matchNumber - counter) in 0f..1f) {
+                        if (matchNumber != null && (matchNumber - counter) in 0.0..1.0) {
                             matchNumber
                         } else {
                             // Extra have a certain word in title or contains exactly `# 1` in title.
                             // Regex should exclude any #1.0, #12 but match `#1-`, `#1:` or `# 1 `.
                             if (isExtraChapter(chap.title) || noInfoExtra.containsMatchIn(chap.title)) {
-                                counter + 0.1f
+                                counter.nextExtra()
                             } else {
-                                if (anyNumber != null && (anyNumber - counter) in 0f..1f) {
+                                if (anyNumber != null && (anyNumber - counter) in 0.0..1.0) {
                                     anyNumber
                                 } else {
                                     chap.number
@@ -292,21 +296,25 @@ abstract class ComX :
                             }
                         }
                     } else {
-                        if (anyNumber != null && (anyNumber - counter) in 0f..1f) {
+                        if (anyNumber != null && (anyNumber - counter) in 0.0..1.0) {
                             anyNumber
                         } else {
-                            counter + 0.1f
+                            counter.nextExtra()
                         }
                     }
                 } else {
                     firstChapter = false
                     chap.number
                 }
+                number = chapterNumber
                 name = whitespacesRegex.replace(Parser.unescapeEntities(chap.title, false), " ").trim()
                 counter = chapterNumber
             }
         }.asReversed()
     }
+
+    // rounded because 0.1 steps drift as a Double (1.2000000000000002)
+    private fun Double.nextExtra(): Double = round((this + 0.1) * 10) / 10
 
     private fun isExtraChapter(title: String): Boolean {
         val lower = title.lowercase()

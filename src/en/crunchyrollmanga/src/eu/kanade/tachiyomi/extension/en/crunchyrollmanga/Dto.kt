@@ -99,9 +99,11 @@ class TitleInfo(
         },
         description = MarkdownDescription.Builder()
             .description(introduction)
-            .field("Publisher", publisher)
-            .field("Next release", nextReleaseSchedule)
             .build(),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Next release", nextReleaseSchedule),
+        ),
     )
 
     fun toSChapters(locked: Boolean) = contentsList.map { it.toSChapter(titleId, locked) }
@@ -127,7 +129,7 @@ class Content(
     fun toSChapter(titleId: String, locked: Boolean) = SChapter(
         url = contentId,
         name = if (locked) "🔒 $contentName" else contentName,
-        chapterNumber = chapterNo?.toFloatOrNull() ?: -1f,
+        number = chapterNo?.toDoubleOrNull() ?: Double.NaN,
         dateUpload = dateFormat.tryParseDate(openDate),
         memo = buildJsonObject {
             put("title_id", titleId)

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.catmanhwas
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -29,6 +28,7 @@ import kotlinx.serialization.json.jsonArray
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -230,7 +230,7 @@ abstract class Catoons : KeiSource() {
         }
     }
 
-    private fun String.toBase64() = Base64.encodeToString(this.toByteArray(), Base64.DEFAULT)
+    private fun String.toBase64() = Base64.encode(encodeToByteArray())
 
     private fun decodeSvelte(data: JsonArray): JsonElement = resolve(data, data[0])
 

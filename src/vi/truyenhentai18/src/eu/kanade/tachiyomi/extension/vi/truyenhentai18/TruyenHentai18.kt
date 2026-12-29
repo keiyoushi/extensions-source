@@ -11,11 +11,14 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -33,22 +36,25 @@ import kotlin.time.Duration.Companion.seconds
 abstract class TruyenHentai18 : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
-    // ============================== Popular ===============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
 
     private fun parseMangaPage(response: Response): MangasPage {
         val document = response.asJsoup()
         val mangas = document.select("div.col-6.col-md-4.col-lg-2.mb-3").map { element ->
             val link = element.selectFirst("a")!!
-            SManga.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                title = element.selectFirst("h2")!!.text()
-                thumbnailUrl = element.selectFirst("img")?.let(::imageUrl)
-            }
+            SManga(
+                url = link.absUrl("href").toStoredPath(),
+                title = element.selectFirst("h2")!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.let(::imageUrl),
+            )
         }
 
         return MangasPage(mangas, document.selectFirst("ul.pagination li a:contains(»)") != null)
+    }
+
+    private fun imageUrl(element: Element): String? = when {
+        element.hasAttr("data-src") -> element.attr("abs:data-src")
+        else -> element.attr("abs:src")
     }
 
     private fun buildPagedUrl(path: String, page: Int): String = if (page > 1) {
@@ -57,11 +63,9 @@ abstract class TruyenHentai18 : KeiSource() {
         "$baseUrl$path"
     }
 
-    // ============================== Latest ================================
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
-
-    // ============================== Search ================================
 
     override suspend fun getSearchMangaList(
         page: Int,
@@ -93,11 +97,9 @@ abstract class TruyenHentai18 : KeiSource() {
             else -> return null
         }
 
-        val manga = SManga.create().apply { setUrlWithoutDomain(mangaPath) }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true).manga()
+        val document = client.get("$baseUrl$mangaPath", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, mangaPath).apply { initialized = true }
     }
-
-    // ============================== Details ===============================
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -107,19 +109,37 @@ abstract class TruyenHentai18 : KeiSource() {
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = parseMangaDetails(document, manga),
+            manga = parseMangaDetails(document, manga.url, manga.memo),
             chapters = parseChapterList(document),
         )
     }
 
-    private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
-        setUrlWithoutDomain(manga.url)
-        title = document.selectFirst("h1")!!.text()
-        thumbnailUrl = document.selectFirst("img.manga-cover")?.absUrl("src")
-            ?: document.selectFirst(".card img.img-fluid")?.absUrl("src")
-        genres = document.select("a.badge.bg-primary")
+    private fun parseMangaDetails(
+        document: Document,
+        mangaUrl: String,
+        memo: JsonObject = JsonObject(emptyMap()),
+    ): SManga {
+        val title = document.selectFirst("h1")!!.text()
+        val genres = document.select("a.badge.bg-primary")
             .map(Element::text)
-
+            .filter { it.isNotEmpty() }
+            .distinct()
+        val altTitles = document.selectFirst("h1.manga-title + p")?.text().orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            .distinct()
+        val rating = ratingRegex.find(document.html())?.groupValues?.let { values ->
+            val score = values[1].replace(',', '.').toDoubleOrNull()
+            val votes = values[2].parseCount()
+            if (score != null && score > 0 && (votes ?: 0) > 0) {
+                SManga.Rating.of(score, 5, votes)
+            } else {
+                null
+            }
+        }
+        var status = SManga.Status.UNKNOWN
+        var author: String? = null
         document.select(".list-group-item, div").forEach { element ->
             val text = element.text()
             val normalizedText = text.lowercase()
@@ -134,20 +154,53 @@ abstract class TruyenHentai18 : KeiSource() {
                 "tác giả:" in normalizedText -> author = text.substringAfter(":").trim()
             }
         }
+        val descriptionText = document.select(".description")
+            .map { desc ->
+                desc.clone().apply { select("h5, .section-title").remove() }
+                    .wholeText()
+                    .trim()
+            }
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
 
-        description = document.select(".description")
-            .map { it.wholeText().trim() }
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString("\n")
+        return SManga(
+            url = mangaUrl,
+            title = title,
+            altTitles = altTitles,
+            thumbnailUrl = document.selectFirst("img.manga-cover")?.absUrl("src")
+                ?: document.selectFirst(".card img.img-fluid")?.absUrl("src"),
+            author = author,
+            status = status,
+            originalLanguage = when (document.selectFirst("a[href*=/country/]")?.text()) {
+                "Nhật Bản" -> "ja"
+                "Hàn Quốc" -> "ko"
+                "Trung Quốc" -> "zh"
+                else -> null
+            },
+            contentRating = SManga.ContentRating.Adults,
+            description = MarkdownDescription.Builder()
+                .description(descriptionText)
+                .build(),
+            genres = genres,
+            rating = rating,
+            stats = SManga.Stats(
+                views = document.select(".meta-item span:contains(Lượt xem:)")?.text()?.parseCount(),
+                likes = document.select("em:contains(người đã yêu thích)")?.text()?.parseCount(),
+            ),
+            memo = memo,
+        )
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select("div.chapter-item").map { element ->
         val link = element.selectFirst("a.fw-bold")!!
-        SChapter.create().apply {
-            setUrlWithoutDomain(link.absUrl("href"))
-            name = link.text()
-            dateUpload = parseRelativeDate(element.selectFirst("div.chapter-date")?.text())
-        }
+        val chapterName = link.text()
+        val dateText = element.selectFirst("div.chapter-date")?.text()
+        SChapter(
+            url = link.absUrl("href").toStoredPath(),
+            name = chapterName,
+            dateUpload = parseRelativeDate(dateText),
+            stats = SChapter.Stats(views = dateText?.substringBefore("•")?.parseCount()),
+        )
     }
 
     private fun parseRelativeDate(value: String?): Long {
@@ -169,20 +222,11 @@ abstract class TruyenHentai18 : KeiSource() {
         return (Clock.System.now() - duration).toEpochMilliseconds()
     }
 
-    // ============================== Pages =================================
-
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         .select("div#viewer.chapter-container img")
         .mapIndexed { index, element ->
             Page(index, imageUrl = imageUrl(element))
         }
-
-    private fun imageUrl(element: Element): String? = when {
-        element.hasAttr("data-src") -> element.attr("abs:data-src")
-        else -> element.attr("abs:src")
-    }
-
-    // ============================== Filters ===============================
 
     override val supportsFilterFetching get() = true
 
@@ -215,5 +259,6 @@ abstract class TruyenHentai18 : KeiSource() {
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<List<GenreOption>>())
 
-    private val dateNumberRegex = Regex("\\d+")
+    private val ratingRegex = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*/\s*5\s*-\s*\(\s*([0-9.,]+)\s*bình chọn\)""")
+    private val dateNumberRegex = Regex("""\d+""")
 }

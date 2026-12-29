@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.mangotheme
 
-import java.security.MessageDigest
+import keiyoushi.utils.decodeHex
+import keiyoushi.utils.sha256
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -21,24 +22,15 @@ object MangoThemeDecrypt {
         val parts = trimmedPayload.split(":", limit = 2)
         require(parts.size == 2) { "Invalid encrypted payload" }
 
-        val keyBytes = MessageDigest.getInstance("SHA-256")
-            .digest((keyString + SALT).toByteArray(Charsets.UTF_8))
+        val keyBytes = (keyString + SALT).sha256()
 
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(
             Cipher.DECRYPT_MODE,
             SecretKeySpec(keyBytes, ALGORITHM),
-            IvParameterSpec(parts[0].hexToBytes()),
+            IvParameterSpec(parts[0].decodeHex()),
         )
 
-        return String(cipher.doFinal(parts[1].hexToBytes()), Charsets.UTF_8)
-    }
-
-    private fun String.hexToBytes(): ByteArray {
-        require(length % 2 == 0) { "Invalid hex string length" }
-
-        return ByteArray(length / 2) { index ->
-            substring(index * 2, index * 2 + 2).toInt(16).toByte()
-        }
+        return cipher.doFinal(parts[1].decodeHex()).decodeToString()
     }
 }

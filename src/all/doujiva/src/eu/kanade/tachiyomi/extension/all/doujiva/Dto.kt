@@ -51,7 +51,7 @@ class TagDto(
 @Serializable
 class ChapterDto(
     val id: String,
-    val number: Float,
+    val number: Double,
     val title: String? = null,
     val createdAt: String? = null,
 )

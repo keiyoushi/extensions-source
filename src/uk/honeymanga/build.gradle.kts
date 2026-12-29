@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "HoneyManga"
-    versionCode = 13
+    versionCode = 14
     contentWarning = ContentWarning.MIXED
 
     source {

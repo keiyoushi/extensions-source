@@ -43,7 +43,7 @@ abstract class Ikiru : KeiSource() {
             .apply(configure)
             .build()
         val result = client.get(url, Fetch.XHR).parseAs<IkiruResponseDto<List<IkiruSeriesItemDto>>>()
-        return MangasPage(result.requireData().map { it.toSManga() }, result.pagination?.hasNextPage == true)
+        return MangasPage(result.requireData().filterNot { it.isNovel }.map { it.toSManga() }, result.pagination?.hasNextPage == true)
     }
 
     // library entries saved by older versions stored "/manga/<slug>", the absolute url, or a JSON blob
@@ -65,7 +65,8 @@ abstract class Ikiru : KeiSource() {
         // links from earlier numbered domains still resolve
         if (url.host != baseUrl.toHttpUrl().host && !url.host.endsWith(".$DOMAIN")) return null
         val segments = url.pathSegments.filter { it.isNotEmpty() }
-        if (segments.size != 2 || segments[0] !in listOf("series", "manga")) return null
+        // chapter links are /series/<slug>/chapter/<number>
+        if (segments.size < 2 || segments[0] !in listOf("series", "manga")) return null
         val manga = SManga.create().apply { this.url = segments[1] }
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
@@ -140,7 +141,7 @@ abstract class Ikiru : KeiSource() {
     private inline fun <reified T> Response.parseData(): T = parseAs<IkiruResponseDto<T>>().requireData()
 
     companion object {
-        private const val DOMAIN = "ikiru.wtf"
+        private const val DOMAIN = "ikiru.ws"
 
         // anchored so a suffixed older key like "chapter-12-5" fails instead of opening chapter 12
         private val chapterKeyRegex = Regex("""/manga/([^/]+)/chapter-([\d.]+)/?$""")

@@ -29,8 +29,8 @@ class ManhwaDto(
         title = this@ManhwaDto.title
         description = MarkdownDescription.Builder()
             .description(this@ManhwaDto.description)
-            .field("Título original", originalTitle?.takeUnless { it.equals(title, ignoreCase = true) })
             .build()
+        altTitles = listOfNotNull(originalTitle?.takeUnless { it.equals(title, ignoreCase = true) })
         status = when (this@ManhwaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

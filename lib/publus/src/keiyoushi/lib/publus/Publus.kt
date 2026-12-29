@@ -3,8 +3,8 @@ package keiyoushi.lib.publus
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import keiyoushi.utils.rc4
+import kotlin.io.encoding.Base64
 import kotlin.math.floor
 
 class PublusPageAttributes(
@@ -20,7 +20,7 @@ class PublusPageAttributes(
 
 class Decoder(private val data: String, private val filename: String = "configuration_pack.json") {
     fun decode(): DecodedResult {
-        val filenameBytes = filename.toByteArray()
+        val filenameBytes = filename.encodeToByteArray()
         val filenameKey = IntArray(filenameBytes.size) { filenameBytes[it].toInt() and 0xFF }
 
         val state = mod9Base64Decode(data)
@@ -89,7 +89,7 @@ class Decoder(private val data: String, private val filename: String = "configur
         }
 
         // Body Parsing
-        val payloadBytes = Base64.decode(dataStr.substring(128), Base64.DEFAULT)
+        val payloadBytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataStr.substring(128))
         val payloadInts = IntArray(payloadBytes.size) { payloadBytes[it].toInt() and 0xFF }
 
         return State(payloadInts, payloadInts.size, key1, key2, key3)
@@ -448,7 +448,7 @@ object PublusImage {
             pval(vMef, idx, value)
         }
 
-        val hash = String(vMef.map { it.toChar() }.toCharArray())
+        val hash = vMef.map { it.toChar() }.toCharArray().concatToString()
         return "$parentFolder$jdf$hash.jpeg"
     }
 
@@ -974,8 +974,8 @@ class B2y {
         do {
             vUgh = vOgh(vUgh, vLgh, vMgh, vNgh)
             vTgh = vUgh - 1
-            vSgh = Integer.remainderUnsigned(vTgh, p1)
-        } while (Integer.compareUnsigned(vVgh, vTgh - vSgh) < 0)
+            vSgh = (vTgh.toUInt() % p1.toUInt()).toInt()
+        } while (vVgh.toUInt() < (vTgh - vSgh).toUInt())
 
         vJgh = vUgh
         return vSgh

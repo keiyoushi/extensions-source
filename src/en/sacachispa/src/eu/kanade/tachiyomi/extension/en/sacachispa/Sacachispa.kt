@@ -134,7 +134,7 @@ abstract class Sacachispa :
             chapters += response.data.mapNotNull { it.toSChapter(hideLocked) }
         } while (page++ < response.pagination.pages)
 
-        return chapters.sortedByDescending { it.chapterNumber }
+        return chapters.sortedByDescending { it.number?.takeUnless(Double::isNaN) ?: Double.NEGATIVE_INFINITY }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -172,7 +172,7 @@ abstract class Sacachispa :
             key = HIDE_LOCKED_CHAPTERS
             title = "Hide Patreon-exclusive chapters"
             summaryOn = "Chapters will be hidden"
-            summaryOff = "Chapters will be marked with an icon: 🔒"
+            summaryOff = "Locked chapters will be shown as locked"
             setDefaultValue(true)
         }.let(screen::addPreference)
     }

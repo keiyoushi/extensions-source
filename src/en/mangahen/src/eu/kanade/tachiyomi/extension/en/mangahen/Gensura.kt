@@ -15,8 +15,10 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SManga.Status.COMPLETED
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.parseCount
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
@@ -122,16 +124,15 @@ abstract class Gensura :
         val availableChapters = document.selectFirst("div.gap-1 > ul")
         val details = if (fetchDetails) mangaDetails(manga) else manga
 
-        fun createChapter(chapNum: Float = -1f, chapUrl: String = "", chapTitle: String = ""): SChapter = SChapter.create().apply {
+        fun createChapter(chapNum: Double = -1.0, chapUrl: String = "", chapTitle: String = ""): SChapter {
             val titles = document.selectFirst("h1.font-semibold")!!.text().split(" | ")
             val titleText = chapTitle.ifEmpty { titles[0] }
-            chapterNumber = if (chapNum == -1f) 1f else chapNum
-            if (showAllChapters()) {
-                name = "${if (chapterNumber % 1f == 0f) chapterNumber.toInt() else chapterNumber} - $titleText"
-            } else {
-                name = "Chapter"
-            }
-            setUrlWithoutDomain(chapUrl.ifEmpty { manga.url })
+            val numberValue = if (chapNum == -1.0) 1.0 else chapNum
+            return SChapter(
+                url = getUrlWithoutDomain(chapUrl.ifEmpty { manga.url }),
+                name = if (showAllChapters()) "${if (numberValue % 1.0 == 0.0) numberValue.toInt() else numberValue} - $titleText" else "Chapter",
+                number = numberValue,
+            )
         }
 
         val allChapters = mutableListOf<SChapter>()
@@ -142,7 +143,7 @@ abstract class Gensura :
             for (element: Element in availableChapters.select("li")) {
                 val chapInfo = element.selectFirst("a")!!
                 val regexInfo = chap_info_regex.find(chapInfo.text())!!
-                val chapNum = regexInfo.groupValues[1].toFloat()
+                val chapNum = regexInfo.groupValues[1].toDouble()
                 val chapTitle = regexInfo.groupValues[2]
                 val chapUrl = chapInfo.absUrl("href")
                 allChapters.add(createChapter(chapNum, chapUrl, chapTitle))
@@ -151,7 +152,7 @@ abstract class Gensura :
             return SMangaUpdate(details, chapters)
         }
 
-        allChapters.sortByDescending { it.chapterNumber }
+        allChapters.sortByDescending { it.number!! }
 
         return SMangaUpdate(details, allChapters)
     }
@@ -168,19 +169,15 @@ abstract class Gensura :
             author = authors.ifEmpty { artists }
             artist = artists
             genres = document.select("a[href*=/tags/]").eachText()
-            description = buildString {
-                titles.getOrNull(1)?.let {
-                    append("Alternative Titles: ", "\n", "- $it", "\n")
-                    if (altit.isNotBlank()) append("- $altit", "\n")
-                    append("\n")
-                }
-                append("Categories: ", document.select("a[href*=/categories/]").text(), "\n")
-                append("Parodies: ", document.select("a[href*=/parodies/]").text(), "\n")
-                append("Circles: ", document.select("a[href*=/circles/]").text(), "\n\n")
-                append(document.select("tr:contains(page)").text(), "\n")
-                append(document.select("tr:contains(view)").text(), "\n")
-                if (mainSeries.isNotBlank() && showAllChapters()) append("\nMain Series: ", mainSeries, "\n")
-            }
+            altTitles = listOfNotNull(titles.getOrNull(1), altit)
+            extraInfo = listOf(
+                SManga.ExtraInfo("Categories", document.select("a[href*=/categories/]").eachText()),
+                SManga.ExtraInfo("Parodies", document.select("a[href*=/parodies/]").eachText()),
+                SManga.ExtraInfo("Circles", document.select("a[href*=/circles/]").eachText()),
+                SManga.ExtraInfo("Main Series", mainSeries.takeIf { showAllChapters() }),
+            )
+            description = document.select("tr:contains(page)").text()
+            stats = SManga.Stats(views = document.select("tr:contains(view)").text().substringAfterLast(' ').parseCount())
             thumbnailUrl = document.selectFirst("img[src*=thumbnail].w-96")?.absUrl("src")
             status = COMPLETED
         }

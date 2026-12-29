@@ -5,13 +5,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
-import android.util.Base64
 import keiyoushi.utils.readIntLittleEndian
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import kotlin.io.encoding.Base64
 import kotlin.math.ceil
 
 class ImageInterceptor : Interceptor {
@@ -38,7 +38,7 @@ class ImageInterceptor : Interceptor {
 
     // "createData" wasm export
     private fun unscramble(image: Bitmap, keyBase64: String): Bitmap {
-        val key = Base64.decode(keyBase64, Base64.DEFAULT)
+        val key = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(keyBase64)
         if (key.size < 8) return image
 
         val v0 = key.readIntLittleEndian(0)

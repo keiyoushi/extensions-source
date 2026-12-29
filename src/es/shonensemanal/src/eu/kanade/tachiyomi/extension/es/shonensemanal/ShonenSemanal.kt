@@ -76,7 +76,7 @@ abstract class ShonenSemanal : KeiSource() {
             SChapter(
                 url = card.absUrl("href").toHttpUrl().encodedPath,
                 name = "${card.attr("data-chapter")} ${card.attr("data-title")}",
-                chapterNumber = card.attr("data-sort-order").toFloat(),
+                number = card.attr("data-sort-order").toDouble(),
             )
         }.reversed()
     }

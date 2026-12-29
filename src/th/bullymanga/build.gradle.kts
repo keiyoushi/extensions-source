@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Bully Manga"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.MIXED
 
     source {

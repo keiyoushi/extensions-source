@@ -86,7 +86,7 @@ abstract class MHScans : KeiSource() {
         document.select(".comic-credit-box").forEach { box ->
             val label = box.selectFirst(".comic-credit-box__label")?.text().orEmpty().lowercase()
             val value = box.selectFirst(".comic-credit-box__val")?.text().orEmpty()
-            if (value.isNotBlank() && value != "—") credits.putIfAbsent(label, value)
+            if (value.isNotBlank() && value != "—") credits.getOrPut(label) { value }
         }
         return SManga(
             url = manga.url,
@@ -126,7 +126,7 @@ abstract class MHScans : KeiSource() {
         SChapter(
             url = element.absUrl("href").toHttpUrl().pathSegments[1],
             name = element.attr("data-chapter-label"),
-            chapterNumber = element.attr("data-chapter-num").toFloatOrNull() ?: -1f,
+            number = element.attr("data-chapter-num").toDoubleOrNull() ?: Double.NaN,
             dateUpload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate(),
         )
     }

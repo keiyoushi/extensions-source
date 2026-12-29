@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.hi.readhindimanga
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -32,15 +33,16 @@ class MangaDto(
         author = authors.cleanNames()
         artist = artists.cleanNames()
         genres = this@MangaDto.genres?.withoutTypeTags().orEmpty()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@MangaDto.status?.lowercase()) {
             "completed" -> SManga.Status.COMPLETED
             "ongoing" -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = altTitles()
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
             .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
-            .altTitles(altTitles())
             .build()
     }
 
@@ -76,7 +78,7 @@ class ApiChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "/manga/$slug/chapter/$id"
         name = title
-        chapterNumber = this@ApiChapterDto.number?.toFloat() ?: -1f
+        number = this@ApiChapterDto.number ?: Double.NaN
         dateUpload = Instant.tryParse(updatedAt)
     }
 }

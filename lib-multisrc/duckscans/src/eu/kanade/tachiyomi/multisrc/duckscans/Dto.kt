@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.duckscans
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -51,17 +52,18 @@ class SeriesDto(
         author = this@SeriesDto.author.toPerson()
         artist = this@SeriesDto.artist.toPerson()
         genres = (listOfNotNull(type) + this@SeriesDto.genre).distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor", "güncel", "ongoing" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
             "durduruldu" -> SManga.Status.ON_HIATUS
-            "bırakıldı" -> SManga.Status.CANCELLED
+            "bırakıldı" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(about)
-            .altTitles(alternativeNames.filterNot { it.equals(title, ignoreCase = true) })
             .build()
+        altTitles = alternativeNames.filterNot { it.equals(title, ignoreCase = true) }
     }
 
     // "Bilinmiyor" and "Güncellenecek..." stand for an unknown author ("unknown", "to be updated")
@@ -78,7 +80,7 @@ class ChapterListDto(val data: List<ChapterDto>)
 class ChapterDto(
     private val seriesId: ChapterSeriesDto,
     @SerialName("series_slug") private val seriesSlug: String,
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val title: String? = null,
     private val coinUnlockRequired: Boolean = false,
     private val coinPrice: Int = 0,
@@ -98,12 +100,16 @@ class ChapterDto(
         (earlyAccessDays <= 0 || now < Instant.tryParse(releaseDate) + earlyAccessDays * DAY_MILLIS)
 
     fun toSChapter(now: Long) = SChapter.create().apply {
-        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
-        val lock = if (isPaid(now) || !seriesId.allowUnauthenticated) "🔒 " else ""
+        val numberString = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
 
-        url = "/seri/$seriesSlug/bolum/$number"
-        name = lock + (title ?: "Bölüm $number")
-        chapterNumber = this@ChapterDto.chapterNumber
+        url = "/seri/$seriesSlug/bolum/$numberString"
+        name = title ?: "Bölüm $numberString"
+        number = this@ChapterDto.chapterNumber
+        contentAccess = if (isPaid(now) || !seriesId.allowUnauthenticated) {
+            SChapter.ContentAccess.Locked
+        } else {
+            SChapter.ContentAccess.Open
+        }
         dateUpload = Instant.tryParse(releaseDate)
     }
 }

@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.vi.minotruyen
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -71,13 +73,13 @@ class ChaptersResponse(
 class Book(
     private val bookId: Int,
     private val info: BookInfo,
-    private val cover: Cover? = null,
+    private val cover: Cover?,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = "/books/$bookId"
-        title = info.title.trim()
-        thumbnailUrl = resolveThumbnailUrl(cover?.imageUrl, baseUrl)
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = "/books/$bookId",
+        title = info.title.trim(),
+        thumbnailUrl = resolveThumbnailUrl(cover?.imageUrl, baseUrl),
+    )
 }
 
 @Serializable
@@ -87,35 +89,103 @@ class BookDetailData(val book: BookDetail)
 class BookDetail(
     private val bookId: Int,
     private val info: BookInfo,
-    private val description: String? = null,
-    private val cover: Cover? = null,
+    private val description: String?,
+    private val cover: Cover?,
     private val authors: List<Author> = emptyList(),
     private val tags: List<Tag> = emptyList(),
+    private val altInfo: List<AltInfo> = emptyList(),
+    @SerialName("_count") private val count: CountDto?,
+    private val postedBy: PostedByDto?,
+    private val isAdult: Boolean = false,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = "/books/$bookId"
-        title = info.title.trim()
-        thumbnailUrl = resolveThumbnailUrl(cover?.imageUrl, baseUrl)
-        author = authors.mapNotNull { it.author?.name }.joinToString()
-        description = this@BookDetail.description
-        genres = tags.map { it.name }
+    fun teamNames(): List<String> = listOfNotNull(
+        postedBy?.team?.team?.name ?: postedBy?.name,
+    ).map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
+    fun toSManga(baseUrl: String): SManga {
+        val genreNames = tags.map { it.name }
+        val mangaTitle = info.title.trim()
+        return SManga(
+            url = "/books/$bookId",
+            title = mangaTitle,
+            altTitles = altInfo.mapNotNull { it.title?.trim() }
+                .filter { it.isNotEmpty() && !it.equals(mangaTitle, ignoreCase = true) }
+                .distinct(),
+            thumbnailUrl = resolveThumbnailUrl(cover?.imageUrl, baseUrl),
+            author = authors.mapNotNull { it.author?.name }.joinToString(),
+            description = MarkdownDescription.Builder()
+                .description(description)
+                .build(),
+            genres = genreNames,
+            originalLanguage = genreNames.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            contentRating = if (isAdult) SManga.ContentRating.Adults else null,
+            stats = SManga.Stats(views = count?.views, followers = count?.followers),
+            extraInfo = listOfNotNull(
+                count?.chapters?.let { SManga.ExtraInfo("Số chương", it.toString()) },
+                teamNames().takeIf { it.isNotEmpty() }?.let { SManga.ExtraInfo("Nhóm dịch", it) },
+            ),
+        )
     }
 }
 
 @Serializable
+class AltInfo(
+    val title: String?,
+)
+
+@Serializable
+class CountDto(
+    val views: Long?,
+    val followers: Long?,
+    val chapters: Int?,
+)
+
+@Serializable
+class PostedByDto(
+    val name: String?,
+    val team: TeamWrapperDto?,
+)
+
+@Serializable
+class TeamWrapperDto(
+    val team: TeamIdDto?,
+)
+
+@Serializable
+class TeamIdDto(
+    val name: String?,
+)
+
+@Serializable
 class Chapter(
-    private val title: String? = null,
+    private val title: String?,
     private val chapterId: Int,
     private val chapterNumber: String,
-    private val createdAt: String? = null,
+    private val createdAt: String?,
+    private val postedBy: PostedByNameDto?,
+    @SerialName("_count") private val count: ChapterCountDto?,
 ) {
-    fun toSChapter(bookId: String) = SChapter.create().apply {
-        url = "/books/$bookId/$chapterId"
-        name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${this@Chapter.chapterNumber}"
-        chapterNumber = this@Chapter.chapterNumber.toFloatOrNull() ?: -1F
-        dateUpload = parseDate(createdAt)
-    }
+    fun toSChapter(bookId: String) = SChapter(
+        url = "/books/$bookId/$chapterId",
+        name = title?.takeIf { it.isNotBlank() } ?: "Chapter $chapterNumber",
+        number = chapterNumber.toDoubleOrNull() ?: Double.NaN,
+        scanlators = listOfNotNull(postedBy?.name?.takeIf { it.isNotBlank() }),
+        dateUpload = parseDate(createdAt),
+        stats = SChapter.Stats(views = count?.views),
+    )
 }
+
+@Serializable
+class PostedByNameDto(
+    val name: String?,
+)
+
+@Serializable
+class ChapterCountDto(
+    val views: Long?,
+)
 
 @Serializable
 class ChaptersData(val chapters: List<Chapter>)
@@ -127,10 +197,10 @@ class BookInfo(val title: String)
 class Cover(val imageUrl: String)
 
 @Serializable
-class Author(val author: AuthorInfo? = null)
+class Author(val author: AuthorInfo?)
 
 @Serializable
-class AuthorInfo(val name: String? = null)
+class AuthorInfo(val name: String?)
 
 @Serializable
 class Tag(val name: String)
@@ -158,7 +228,7 @@ class ChapterServer(
 class ChapterPage(
     val imageUrl: String,
     @SerialName("drm_data")
-    val drmData: String? = null,
+    val drmData: String?,
 )
 
 @Serializable
@@ -176,5 +246,5 @@ class ReaderImage(
 @Serializable
 class ReaderPage(
     val imageUrl: String,
-    val drmData: String? = null,
+    val drmData: String?,
 )

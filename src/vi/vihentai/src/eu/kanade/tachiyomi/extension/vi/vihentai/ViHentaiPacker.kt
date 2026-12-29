@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.vihentai
 
+import kotlin.math.pow
+
 /**
  * Decodes viHentai's packed JavaScript to extract chapter image URLs.
  *
@@ -24,29 +26,31 @@ object ViHentaiPacker {
         val e = args.groupValues[5].toInt()
         val delimiter = n[e]
 
-        val result = StringBuilder()
-        var i = 0
-        while (i < h.length) {
-            val s = StringBuilder()
-            while (i < h.length && h[i] != delimiter) {
-                s.append(h[i])
+        val result = buildString {
+            var i = 0
+            while (i < h.length) {
+                val s = buildString {
+                    while (i < h.length && h[i] != delimiter) {
+                        append(h[i])
+                        i++
+                    }
+                }
                 i++
+                var segment = s
+                for (j in n.indices) {
+                    segment = segment.replace(n[j].toString(), j.toString())
+                }
+                append((baseConvert(segment, e) - t).toChar())
             }
-            i++
-            var segment = s.toString()
-            for (j in n.indices) {
-                segment = segment.replace(n[j].toString(), j.toString())
-            }
-            result.append((baseConvert(segment, e) - t).toChar())
         }
-        return result.toString()
+        return result
     }
 
     private fun baseConvert(d: String, fromBase: Int): Int {
         val chars = BASE_CHARSET.substring(0, fromBase)
         return d.reversed().foldIndexed(0) { idx, acc, c ->
             val pos = chars.indexOf(c)
-            if (pos != -1) acc + pos * Math.pow(fromBase.toDouble(), idx.toDouble()).toInt() else acc
+            if (pos != -1) acc + pos * fromBase.toDouble().pow(idx).toInt() else acc
         }
     }
 

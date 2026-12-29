@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.en.magusmanga
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -59,12 +60,13 @@ class SeriesDetailsDto(
         artist = artist,
         status = statusOf(status),
         genres = (listOf(type.lowercase().replaceFirstChar(Char::titlecase)) + genres.map { it.name }).distinct(),
+        originalLanguage = comicTypeLanguage(type),
         description = MarkdownDescription.Builder()
-            .rating(stats.averageRating, max = 5, votes = stats.reviewCount)
-            .field("Released", releaseDate)
             .description(description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles(alternativeTitles?.lines().orEmpty())
             .build(),
+        altTitles = alternativeTitles?.lines().orEmpty(),
+        rating = SManga.Rating.of(stats.averageRating, max = 5, votes = stats.reviewCount),
+        extraInfo = listOf(SManga.ExtraInfo("Released", releaseDate)),
     )
 }
 
@@ -90,20 +92,20 @@ class ChapterPageDto(
 class ChapterDto(
     private val id: Int,
     private val slug: String,
-    private val number: Float,
+    private val number: Double,
     private val title: String?,
     private val createdAt: String,
     val requiresPurchase: Boolean,
 ) {
     fun toSChapter(seriesSlug: String): SChapter {
         val numberText = number.toString().removeSuffix(".0")
-        val prefix = if (requiresPurchase) "🔒 " else ""
         val suffix = title?.takeIf { it.isNotEmpty() }?.let { " - $it" }.orEmpty()
         return SChapter(
             url = "/series/$seriesSlug/$slug#$id",
-            name = "${prefix}Chapter $numberText$suffix",
-            chapterNumber = number,
+            name = "Chapter $numberText$suffix",
+            number = number,
             dateUpload = Instant.tryParse(createdAt),
+            contentAccess = if (requiresPurchase) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
         )
     }
 }
@@ -120,9 +122,11 @@ class ImageDto(
 )
 
 private fun statusOf(status: String) = when (status) {
-    "ONGOING", "MASS_RELEASED", "COMING_SOON" -> SManga.Status.ONGOING
+    "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
+    "COMING_SOON" -> SManga.Status.UPCOMING
     "COMPLETED" -> SManga.Status.COMPLETED
     "HIATUS" -> SManga.Status.ON_HIATUS
-    "CANCELLED", "DROPPED" -> SManga.Status.CANCELLED
+    "CANCELLED" -> SManga.Status.CANCELLED
+    "DROPPED" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }

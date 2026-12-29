@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.webtoons
 
-import android.util.Base64
 import android.util.LruCache
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -26,8 +25,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
-import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -38,10 +37,11 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.net.SocketException
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.io.encoding.Base64
+import kotlin.math.round
+import kotlin.math.roundToLong
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -56,6 +56,7 @@ abstract class Webtoons :
 
     private val mobileUrl get() = "https://m.${baseUrl.toHttpUrl().host.removePrefix("www.")}"
 
+    override val supportsRelatedMangas = true
     override val supportRelatedMangasBySearch = true
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -243,28 +244,68 @@ abstract class Webtoons :
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val detailElement = document.selectFirst(".detail_header .info")
         val infoElement = document.selectFirst("#_asideDetail")
-        val authorAreaText = detailElement?.selectFirst(".author_area")?.ownTextOrNull()
-        val author = detailElement?.selectFirst(".author:nth-of-type(1)")?.ownTextOrNull() ?: authorAreaText
+        // Originals name every creator below a role, "Art by"; Canvas pages only have the header's names
+        val creators = document.select(".ly_creator_in > p.by").mapNotNull { role -> role.nextElementSibling()?.let { role.text() to it.text() } }
+            .ifEmpty { detailElement?.select(".author_area .author").orEmpty().map { null to it.text() } }
+        val (artists, authors) = creators.partition { (role) -> role in ART_ROLES }
         val bannerFile = document.selectFirst(".detail_header .thmb img")?.absUrl("src")?.toHttpUrl()?.pathSegments?.last()
-        val dayInfo = infoElement?.selectFirst("p.day_info")?.text().orEmpty()
+        val state = document.selectFirst("script:containsData(episodeListParam)")?.data().orEmpty()
+        val regionalRatings = REGIONAL_RATINGS_REGEX.find(state)?.groupValues?.get(1)?.parseAs<Map<String, String>>().orEmpty().values
 
         return SManga(
-            url = getUrlWithoutDomain(document.location()),
+            url = getUrlWithoutDomain(document.location().toHttpUrl().newBuilder().removeAllQueryParameters("readingLanguageCode").build().toString()),
             title = document.selectFirst("h1.subj, h3.subj")!!.text(),
             thumbnailUrl = thumbnailUrl?.takeIf { it.toHttpUrl().pathSegments.last() != bannerFile }
                 ?: document.selectFirst("head meta[property=\"og:image\"]")?.attr("content"),
-            author = author,
-            artist = detailElement?.selectFirst(".author:nth-of-type(2)")?.ownTextOrNull() ?: authorAreaText ?: author,
+            banner = document.selectFirst(".detail_bg")?.attr("style")?.substringAfter("url('", "")?.substringBefore("')")?.ifEmpty { null },
+            author = authors.ifEmpty { artists }.names(),
+            artist = artists.ifEmpty { authors }.names(),
             genres = detailElement?.select(".genre").orEmpty().map { it.text() },
             description = MarkdownDescription.Builder()
                 .description(infoElement?.selectFirst("p.summary"))
                 .build(),
             status = when {
-                "UP" in dayInfo || "EVERY" in dayInfo || "NOUVEAU" in dayInfo -> SManga.Status.ONGOING
-                "END" in dayInfo || "COMPLETED" in dayInfo || "TERMINÉ" in dayInfo -> SManga.Status.COMPLETED
+                infoElement?.selectFirst(".txt_ico_up") != null -> SManga.Status.ONGOING
+                infoElement?.selectFirst(".txt_ico_completed") != null -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             },
+            // Only Canvas pages have it
+            originalLanguage = SOURCE_LANGUAGE_REGEX.find(state)?.groupValues?.get(1)?.let { Locale.forLanguageTag(it).toLanguageTag() },
+            // The site shows the rating of the reader's region, this is the strictest one
+            contentRating = when {
+                "isMatureTitle: true" in state || "MATURE" in regionalRatings -> SManga.ContentRating.Mature
+                "YOUNG_ADULT" in regionalRatings || "TEEN" in regionalRatings -> SManga.ContentRating.Teen
+                "ALL_AGES" in regionalRatings -> SManga.ContentRating.Everyone
+                else -> null
+            },
+            stats = SManga.Stats(
+                views = infoElement?.selectFirst(".ico_view + .cnt")?.text()?.parseSiteCount(),
+                followers = infoElement?.selectFirst(".ico_subscribe + .cnt")?.text()?.parseSiteCount(),
+            ),
         )
+    }
+
+    private fun List<Pair<String?, String>>.names() = map { it.second }.distinct().joinToString().ifEmpty { null }
+
+    // "1.3B", "154 960" (French), "31JT" and "1,2M" (Indonesian million and billion), "3,279.1萬" and "1.5億" (Chinese)
+    private fun String.parseSiteCount(): Long? {
+        val multiplier = when (last()) {
+            '萬' -> 10_000
+            '億' -> 100_000_000
+            else -> {
+                val count = if (lang == "id") replace("M", "B").replace("JT", "M") else this
+                return count.replace(" ", "").parseCount()
+            }
+        }
+        return (dropLast(1).replace(",", "").toDouble() * multiplier).roundToLong()
+    }
+
+    // "You may also like", which Canvas pages don't have
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        if ("/canvas/" in manga.url) return emptyList()
+        return client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+            .select(".detail_other a")
+            .map { element -> mangaFromElement(element).apply { thumbnailUrl = thumbnailUrl?.replace("?type=a92", "?type=q90") } }
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
@@ -319,10 +360,10 @@ abstract class Webtoons :
                 ?.groupValues
                 ?.takeIf { it[6].isEmpty() } // skip mini/bonus episodes
 
-            episode.chapterNumber = match?.get(11)?.toFloat() ?: -1f
+            episode.chapterNumber = match?.get(11)?.toDouble() ?: -1.0
             episode.seasonNumber = match?.get(4)?.takeIf(String::isNotBlank)?.toInt() ?: 1
 
-            if (episode.chapterNumber == -1f) {
+            if (episode.chapterNumber == -1.0) {
                 unrecognized++
             } else {
                 recognized++
@@ -331,15 +372,15 @@ abstract class Webtoons :
 
         if (useSequentialNumberingPref() || unrecognized > recognized) {
             chapters.forEachIndexed { index, chapter ->
-                chapter.chapterNumber = (index + 1).toFloat()
+                chapter.chapterNumber = (index + 1).toDouble()
             }
         } else {
-            var maxChapterNumber = 0f
+            var maxChapterNumber = 0.0
             var currentSeason = 1
-            var seasonOffset = 0f
+            var seasonOffset = 0.0
 
             chapters.forEachIndexed { idx, chapter ->
-                if (chapter.chapterNumber != -1f) {
+                if (chapter.chapterNumber != -1.0) {
                     val originalNumber = chapter.chapterNumber
 
                     // Check if we've moved to a new season
@@ -353,18 +394,19 @@ abstract class Webtoons :
                     chapter.chapterNumber = seasonOffset + originalNumber
                     maxChapterNumber = maxOf(maxChapterNumber, chapter.chapterNumber)
                 } else {
-                    chapter.chapterNumber = chapters.getOrNull(idx - 1)?.chapterNumber?.plus(0.01f) ?: 0f
+                    // rounded because 0.01 steps drift as a Double (3.0299999999999994)
+                    chapter.chapterNumber = chapters.getOrNull(idx - 1)?.let { round((it.chapterNumber + 0.01) * 100) / 100 } ?: 0.0
                 }
             }
         }
 
-        // Rounds the +0.01 steps, which toString() would print as 3.0300002
-        val numberFormatter = DecimalFormat("#.##", DecimalFormatSymbols.getInstance(Locale.ROOT))
         return chapters.map { episode ->
+            // Adding a season's offset can drift as a Double (3.3000000000000003)
+            val number = (round(episode.chapterNumber * 100) / 100).toString().removeSuffix(".0")
             SChapter(
                 url = episode.viewerLink,
-                name = "${Parser.unescapeEntities(episode.episodeTitle, false)} (ch. ${numberFormatter.format(episode.chapterNumber)})",
-                chapterNumber = episode.chapterNumber,
+                name = "${Parser.unescapeEntities(episode.episodeTitle, false)} (ch. $number)",
+                number = episode.chapterNumber,
                 dateUpload = episode.exposureDateMillis,
                 thumbnail = episode.thumbnail?.let { SChapter.Thumbnail("$THUMBNAIL_HOST$it?type=f160_151", 160.0 / 151) },
                 hasMusic = episode.hasBgm,
@@ -429,7 +471,7 @@ abstract class Webtoons :
                     .addQueryParameter("acceptCodecs", "AAC,MP3")
                     .build()
                 val playToken = client.get(tokenUrl, Fetch.XHR.from("$mobileUrl/")).parseAs<ResultDto<AudioToken>>().result.playToken
-                Base64.decode(playToken, Base64.URL_SAFE).decodeToString().parseAs<PlayToken>().audioInfo
+                Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(playToken).decodeToString().parseAs<PlayToken>().audioInfo
                     .also { audioUrls.put(audioId, it) }
             }
         return Request.Builder().url(audio.url).headers(headers).fetch(Fetch.MEDIA.from("$mobileUrl/")).build()
@@ -482,6 +524,12 @@ private const val USE_SEQUENTIAL_NUMBERING_KEY = "useSequentialNumbering"
 
 // Episode thumbnails as the site's own episode list loads them: 160x151, cropped to fill
 private const val THUMBNAIL_HOST = "https://webtoon-phinf.pstatic.net"
+
+// The author info roles that mean drawing, in the site's languages
+private val ART_ROLES = setOf("Art by", "Zeichnungen von", "Dessin par", "Digambar oleh", "Arte por", "ภาพโดย", "繪圖")
+
+private val REGIONAL_RATINGS_REGEX = Regex("""regionalContentRatingMap:\s*(\{.*?\})""")
+private val SOURCE_LANGUAGE_REGEX = Regex("""sourceLanguageCode:\s*"([^"]+)"""")
 
 private val BGM_LIST_REGEX = Regex("""episodeBgmList:\s*(\[(?:\{.*?\})?\])""")
 

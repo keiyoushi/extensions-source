@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.all.comicomoe
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import keiyoushi.utils.xor
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 // CuuTruyen pages arrive as full-width strips in shuffled order; drmData lists where each belongs
 object CuuTruyenDescrambler {
 
-    private val KEY = "3141592653589793".toByteArray()
+    private val KEY = "3141592653589793".encodeToByteArray()
 
     fun unscramble(source: Bitmap, drmData: String): Bitmap {
-        val mapping = Base64.decode(drmData, Base64.DEFAULT).xor(KEY).decodeToString()
+        val mapping = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(drmData).xor(KEY).decodeToString()
         if (!mapping.startsWith("#v4|")) throw IOException("Unsupported CuuTruyen page data")
 
         val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)

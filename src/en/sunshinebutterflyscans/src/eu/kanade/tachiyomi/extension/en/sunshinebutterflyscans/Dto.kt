@@ -25,14 +25,8 @@ class EntryDto(
         title = series
         thumbnailUrl = cdnUrl + projectThumb
         url = "/projects?n=$projectName"
-        description = buildString {
-            projectDesc.nonEmpty()?.let { append(it) }
-            if (altName.isNotEmpty()) {
-                append("\n\n")
-                append("Alternative name: ")
-                append(altName)
-            }
-        }
+        description = projectDesc.nonEmpty()
+        altTitles = listOf(altName)
         genres = projectTags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         status = projectStatus.toStatus()
         author = projectAuthor.nonEmpty()
@@ -43,14 +37,14 @@ class EntryDto(
     private fun String.toStatus(): SManga.Status = when (this) {
         "current" -> SManga.Status.ONGOING
         "complete" -> SManga.Status.COMPLETED
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         "licensed" -> SManga.Status.LICENSED
         else -> SManga.Status.UNKNOWN
     }
 
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = chapterName
-        chapterNumber = num.toFloat()
+        number = num.toDouble()
         dateUpload = timestamp.nonEmpty()?.toLong()?.times(1000) ?: 0L
         url = "/read?series=$projectName&num=$num"
     }

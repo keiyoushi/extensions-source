@@ -39,6 +39,10 @@ jobs:
         run: |
           python ./.github/scripts/audit-packages.py
 
+      - name: Annotate version bumps
+        run: |
+          python ./.github/scripts/annotate-bumps.py HEAD^1
+
       - id: generate-matrices
         name: Generate build matrices
         run: |

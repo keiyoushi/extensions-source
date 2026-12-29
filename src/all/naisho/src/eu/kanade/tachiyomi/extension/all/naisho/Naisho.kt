@@ -13,11 +13,12 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -162,12 +163,13 @@ abstract class Naisho : KeiSource() {
             // Named like the site's tag filter, so that a tapped genre searches by its tag
             genres = tags.filterKeys { it != "Category" && it != "Language" }
                 .flatMap { (namespace, names) -> names.map { "${namespace.lowercase()}:$it" } }
-            description = MarkdownDescription.Builder()
-                .field("Category", tags["Category"].orEmpty())
-                .field("Language", tags["Language"].orEmpty())
-                .field("Pages", article.selectFirst("section span:containsOwn(Pages) + span")?.text())
-                .altTitles(listOfNotNull(article.selectFirst("header span")?.text()).filter { it != galleryTitle })
-                .build()
+            language = tags["Language"].orEmpty().mapNotNull { languageTag(it) }.toMangaLanguage()
+            extraInfo = listOf(
+                SManga.ExtraInfo("Pages", article.selectFirst("section span:containsOwn(Pages) + span")?.text()),
+                SManga.ExtraInfo("Category", tags["Category"].orEmpty()),
+                SManga.ExtraInfo("Language", tags["Language"].orEmpty()),
+            )
+            altTitles = listOfNotNull(article.selectFirst("header span")?.text()).filter { it != galleryTitle }
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

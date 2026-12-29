@@ -16,6 +16,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -160,7 +161,10 @@ abstract class WebOfComics :
                 "Заморожен" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             },
-            originalLanguage = ORIGINAL_LANGUAGES[field("type").firstOrNull()],
+            originalLanguage = when (val type = field("type").firstOrNull()) {
+                "Индонезийский" -> "id"
+                else -> comicTypeLanguage(type)
+            },
             contentRating = when (field("age").firstOrNull()) {
                 "G", "PG" -> SManga.ContentRating.Everyone
                 "PG-13" -> SManga.ContentRating.Teen
@@ -277,8 +281,6 @@ abstract class WebOfComics :
 
         private val CHAPTER_REGEX = Regex("""^(\d+)\. гл\. ((\d+(?:\.\d+)?).*)$""")
         private val CREATOR_REGEX = Regex("""([^,(]+)(?:\(([^)]*)\))?""")
-
-        private val ORIGINAL_LANGUAGES = mapOf("Манга" to "ja", "Манхва" to "ko", "Маньхуа" to "zh", "Индонезийский" to "id")
 
         // What the site's filter form always leaves out; these titles answer 403
         private val EXCLUDED = mapOf(
