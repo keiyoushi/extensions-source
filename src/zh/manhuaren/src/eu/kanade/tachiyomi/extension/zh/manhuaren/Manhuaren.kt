@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.manhuaren
 
 import android.os.Build
-import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -38,11 +37,12 @@ import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Date
-import java.util.UUID
 import javax.crypto.Cipher
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.uuid.Uuid
 
 @Source
 abstract class Manhuaren :
@@ -81,7 +81,7 @@ abstract class Manhuaren :
     private fun addLuhnCheckDigit(str: String): String {
         var sum = 0
         str.toCharArray().forEachIndexed { i, it ->
-            var v = Character.getNumericValue(it)
+            var v = it.digitToInt()
             sum += if (i % 2 == 0) {
                 v
             } else {
@@ -122,15 +122,15 @@ abstract class Manhuaren :
         return token
     }
 
-    private fun generateLastUsedTime(): String = ((Date().time / 1000) * 1000).toString()
+    private fun generateLastUsedTime(): String = (Clock.System.now().epochSeconds * 1000).toString()
 
     private fun encrypt(message: String): String {
-        val x509EncodedKeySpec = X509EncodedKeySpec(Base64.decode(encodedPublicKey, Base64.DEFAULT))
+        val x509EncodedKeySpec = X509EncodedKeySpec(Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encodedPublicKey))
         val publicKey = KeyFactory.getInstance("RSA").generatePublic(x509EncodedKeySpec)
         val cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding")
         cipher.init(Cipher.ENCRYPT_MODE, publicKey)
 
-        return Base64.encodeToString(cipher.doFinal(message.toByteArray()), Base64.NO_WRAP)
+        return Base64.encode(cipher.doFinal(message.encodeToByteArray()))
     }
 
     private suspend fun getAnonyUser(): Response {
@@ -146,7 +146,7 @@ abstract class Manhuaren :
             listOf(
                 AnonyUserKey(encrypt(imei), "0"),
                 AnonyUserKey(encrypt(androidId), "2"),
-                AnonyUserKey(encrypt(UUID.randomUUID().toString()), "-1"),
+                AnonyUserKey(encrypt(Uuid.random().toString()), "-1"),
             ),
         )
 
@@ -164,7 +164,7 @@ abstract class Manhuaren :
         }
 
         var str = gsnSalt + request.method
-        params.toSortedSet().forEach {
+        params.sorted().forEach {
             if (it != "gsn") {
                 val value = if (isPost && it == "body") bodyBuffer.readUtf8() else request.url.queryParameter(it)
                 str += "$it${urlEncode(value)}"
@@ -288,11 +288,11 @@ abstract class Manhuaren :
         add("X-Yq-Yqci", yqci.toString())
         add("X-Yq-Key", userId)
         add("yq_is_anonymous", "1")
-        add("x-request-id", UUID.randomUUID().toString())
+        add("x-request-id", Uuid.random().toString())
         add("X-Yq-Yqpp", yqpp.toString())
     }
 
-    private fun urlEncode(str: String?): String = URLEncoder.encode(str ?: "", "UTF-8")
+    private fun urlEncode(str: String?): String = URLEncoder.encode(str ?: "", Charsets.UTF_8.name())
         .replace("+", "%20")
         .replace("%7E", "~")
         .replace("*", "%2A")

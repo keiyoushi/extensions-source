@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.vi.cotruyenday
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -22,17 +21,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class CoTruyenDay : KeiSource() {
     private val bootstrapApi = "https://api.truyenday3.work/api.php"
 
-    private val aesKey = Base64.decode("SGVsbG8gQUVTIDI1NiBTYW1wbGUgS2V5IEZvciBZb3U=", Base64.DEFAULT)
+    private val aesKey = Base64.decode("SGVsbG8gQUVTIDI1NiBTYW1wbGUgS2V5IEZvciBZb3U=")
 
     private var cachedApiBase: String? = null
 
@@ -105,11 +103,9 @@ abstract class CoTruyenDay : KeiSource() {
             ?.let { url.pathSegments[url.pathSegments.indexOf(it) - 1] }
             ?: url.pathSegments.last()
         val id = slug.substringAfterLast("-").toLongOrNull() ?: return null
-        val manga = SManga.create().apply {
-            this.url = id.toString()
-            memo = buildJsonObject { put("mangaSlug", slug) }
-        }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val detail = client.get("${apiBase()}/manga/$id", Fetch.XHR)
+            .use { it.parseAs<DetailResponse>() }.data
+        return detail.toSManga(id.toString()).apply { initialized = true }
     }
 
     // =========================== Manga Details ============================
@@ -121,19 +117,17 @@ abstract class CoTruyenDay : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val base = apiBase()
+        val detail = client.get("$base/manga/${manga.url}", Fetch.XHR)
+            .use { it.parseAs<DetailResponse>() }.data
         return SMangaUpdate(
-            manga = {
-                if (fetchDetails) {
-                    client.get("$base/manga/${manga.url}", Fetch.XHR)
-                        .use { it.parseAs<DetailResponse>() }.data.toSManga(manga.url)
-                } else {
-                    manga
-                }
-            },
+            manga = detail.toSManga(manga.url),
             chapters = {
                 if (fetchChapters) {
                     val mangaSlug = manga.memo["mangaSlug"]?.stringOrNull ?: "x-${manga.url}"
-                    fetchAllChapters(base, manga.url).map { it.toSChapter(mangaSlug) }.sortedByDescending { it.chapterNumber }
+                    val scanlators = listOfNotNull(detail.partner?.name?.takeUnless { it.isBlank() })
+                    fetchAllChapters(base, manga.url)
+                        .map { it.toSChapter(mangaSlug, scanlators) }
+                        .sortedByDescending { it.number?.takeIf { n -> n.isFinite() } ?: -1.0 }
                 } else {
                     chapters
                 }
@@ -165,8 +159,8 @@ abstract class CoTruyenDay : KeiSource() {
     }
 
     private fun decryptImageUrls(encrypted: EncryptedDto): List<String> {
-        val cipher = aesCbc(aesKey, Base64.decode(encrypted.iv, Base64.DEFAULT))
-        val plain = Base64.decode(encrypted.encryptedData, Base64.DEFAULT).aesDecrypt(cipher)
+        val cipher = aesCbc(aesKey, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encrypted.iv))
+        val plain = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encrypted.encryptedData).aesDecrypt(cipher)
         return plain.decodeToString().parseAs<List<String>>()
     }
 

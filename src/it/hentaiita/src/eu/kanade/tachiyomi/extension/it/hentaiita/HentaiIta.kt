@@ -27,7 +27,6 @@ import org.jsoup.nodes.Document
 import java.io.IOException
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -202,7 +201,7 @@ abstract class HentaiIta : KeiSource() {
                             terms.categories
                                 .filter { it.count >= MIN_CATEGORY_COUNT && it.id !in CATEGORY_SKIP }
                                 .filter { !BLOCKED_TEXT.containsMatchIn(it.slug) }
-                                .sortedBy { it.plainName.lowercase(Locale.ITALIAN) }
+                                .sortedBy { it.plainName.lowercase() }
                                 .map { CategoryOption(it.plainName, it.id) },
                         ),
                     )

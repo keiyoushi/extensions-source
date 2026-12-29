@@ -12,6 +12,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import kotlin.time.Clock
 
 /**
  * Fetches the page list of a SpeedBinb reader.
@@ -98,7 +99,7 @@ suspend fun OkHttpClient.fetchPages(
     val url = contentInfoUrl.newBuilder()
         .setQueryParameter("cid", cid)
         .setQueryParameter("k", sharedKey)
-        .setQueryParameter("dmytime", System.currentTimeMillis().toString())
+        .setQueryParameter("dmytime", Clock.System.now().toEpochMilliseconds().toString())
         .build()
 
     val contentInfo = get(url, headers, Fetch.XHR).parseAs<BibContentInfo>()

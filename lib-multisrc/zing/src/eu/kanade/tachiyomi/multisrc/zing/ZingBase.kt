@@ -104,8 +104,9 @@ abstract class ZingBase : KeiSource() {
                     .build()
                 val result = client.post(ajaxUrl, fetch, body).parseAs<DecodeImagesDto>()
                 content += result.html
-                val batch = Jsoup.parseBodyFragment(result.html, baseUrl).select("img").map { it.absUrl("src") }
-                addAll(batch)
+                val batch = Jsoup.parseBodyFragment(result.html, baseUrl).select("img")
+                // Chapters copied from a sister site can start with its reader's loading image
+                addAll(batch.not(".h-loading").map { it.absUrl("src") })
                 val advanced = result.imgIndex > imgIndex
                 imgIndex = result.imgIndex
                 // Past the last page the site keeps answering going = 1 with no images; a cursor that doesn't move would never end
@@ -121,6 +122,6 @@ abstract class ZingBase : KeiSource() {
         private val POST_ID_REGEX = Regex("""\bp:\s*(\d+)""")
 
         // Lists write the suffix with an en dash, some series pages with a hyphen
-        private val TITLE_SUFFIX_REGEX = Regex("""\s*\(Raw\s*[-–]\s*Free\)""")
+        private val TITLE_SUFFIX_REGEX = Regex("""\s*\(Raw\s*[-\u2013]\s*Free\)""", RegexOption.IGNORE_CASE)
     }
 }

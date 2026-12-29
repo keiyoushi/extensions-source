@@ -5,6 +5,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -61,6 +62,7 @@ class InfoDto(
         artist = artists.joinToString().ifEmpty { null }
         genres = (listOfNotNull(type) + this@InfoDto.genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
             .distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@InfoDto.status) {
             "releasing", "ongoing" -> SManga.Status.ONGOING
             "finished", "completed" -> SManga.Status.COMPLETED
@@ -69,11 +71,11 @@ class InfoDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(this@InfoDto.rating, votes = ratingCount)
             .info(year?.toString())
             .description(this@InfoDto.description)
-            .altTitles(this@InfoDto.altTitles.filter { it != this@InfoDto.title })
             .build()
+        rating = SManga.Rating.of(this@InfoDto.rating, max = 10, votes = ratingCount)
+        altTitles = this@InfoDto.altTitles.filter { it != this@InfoDto.title }
     }
 
     // Each chapter comes from one of the sources the site reads, with the same chapter from the others as versions
@@ -87,7 +89,7 @@ class InfoDto(
 class ChapterDto(
     val id: String,
     private val title: String? = null,
-    private val chapterNumber: Float? = null,
+    private val chapterNumber: Double?,
     private val releaseDate: String? = null,
     private val scanGroup: ScanGroupDto? = null,
     val versions: List<ChapterDto> = emptyList(),
@@ -95,7 +97,7 @@ class ChapterDto(
     fun toSChapter(mangaId: String) = SChapter.create().apply {
         url = "$mangaId/$id"
         name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
-        chapterNumber = this@ChapterDto.chapterNumber ?: -1f
+        number = this@ChapterDto.chapterNumber ?: Double.NaN
         dateUpload = Instant.tryParse(releaseDate)
         scanlators = listOfNotNull(scanGroup?.name)
     }

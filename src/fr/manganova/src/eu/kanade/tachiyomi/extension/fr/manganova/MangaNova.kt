@@ -15,6 +15,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import kotlin.time.Clock
 
 @Source
 abstract class MangaNova : KeiSource() {
@@ -118,7 +119,7 @@ abstract class MangaNova : KeiSource() {
         val categories = serie.chapitres
         val chapterList = mutableListOf<SChapter>()
 
-        val currentEpoch = System.currentTimeMillis()
+        val currentEpoch = Clock.System.now().toEpochMilliseconds()
         for (category in categories) {
             for (chapter in category.chapitres) {
                 if (chapter.amount != 0) continue

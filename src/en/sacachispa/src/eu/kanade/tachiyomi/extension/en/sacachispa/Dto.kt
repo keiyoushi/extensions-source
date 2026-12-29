@@ -18,7 +18,7 @@ private fun String?.toStatus() = when (this) {
     "ONGOING" -> SManga.Status.ONGOING
     "COMPLETED" -> SManga.Status.COMPLETED
     "HIATUS" -> SManga.Status.ON_HIATUS
-    "DROPPED" -> SManga.Status.CANCELLED
+    "DROPPED" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 
@@ -83,13 +83,8 @@ class MangaDetailDto(
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
         genres = genreList(demographic, this@MangaDetailDto.genres.map { it.name })
-        description = buildList {
-            synopses.firstOrNull()?.let { add(it.synopsis) }
-            val altTitles = titles.map { it.title }.distinct() - this@MangaDetailDto.title
-            if (altTitles.isNotEmpty()) {
-                add(altTitles.joinToString("\n", "**Alternative titles:**\n") { "- $it" })
-            }
-        }.joinToString("\n\n").ifEmpty { null }
+        description = synopses.firstOrNull()?.synopsis
+        altTitles = titles.map { it.title }
         status = this@MangaDetailDto.status.toStatus()
     }
 }
@@ -131,11 +126,11 @@ class ReleaseDto(
         return SChapter.create().apply {
             url = id
             name = buildString {
-                if (isLocked) append("🔒 ")
                 append("Chapter ", chapter.chapter)
                 chapter.title?.takeIf { it.isNotBlank() }?.let { append(" - ", it) }
             }
-            chapterNumber = chapter.chapter.toFloatOrNull() ?: -1f
+            if (isLocked) contentAccess = SChapter.ContentAccess.Locked
+            number = chapter.chapter.toDoubleOrNull() ?: Double.NaN
             dateUpload = Instant.tryParse(publishedAt)
         }
     }

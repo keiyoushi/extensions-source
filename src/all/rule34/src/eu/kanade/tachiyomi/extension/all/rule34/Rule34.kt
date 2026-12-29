@@ -133,13 +133,24 @@ abstract class Rule34 :
                 artist = document.select("#tag-sidebar .tag-type-artist a[href*=page=post]").joinToString { it.text() }.ifEmpty { null }
                 genres = document.select("#tag-sidebar .tag a[href*=page=post]").map { it.text() }
                 thumbnailUrl = document.selectFirst("a:containsOwn(Original image)")?.absUrl("href")
+                val ageRating = document.selectFirst("#stats li:contains(Rating:)")?.textOrNull()
                 description = MarkdownDescription.Builder()
-                    .info(document.selectFirst("#stats li:contains(Rating:)")?.textOrNull())
-                    .field("Score", document.selectFirst("#stats span[id^=psc]")?.textOrNull())
-                    .field("Size", document.selectFirst("#stats li:contains(Size:)")?.textOrNull()?.removePrefix("Size: "))
-                    .field("Uploader", document.selectFirst("#stats li:contains(Posted:) a")?.textOrNull())
-                    .field("Title", document.selectFirst("input#title")?.attrOrNull("value"))
-                    .links(document.select("#stats li:contains(Source:) a").map { "Source" to it.absUrl("href") }).build()
+                    .info(ageRating)
+                    .build()
+                contentRating = when (ageRating?.substringAfter(": ")) {
+                    "General", "Safe" -> SManga.ContentRating.Everyone
+                    "Sensitive" -> SManga.ContentRating.Teen
+                    "Questionable" -> SManga.ContentRating.Mature
+                    "Explicit" -> SManga.ContentRating.Adults
+                    else -> null
+                }
+                stats = SManga.Stats(likes = document.selectFirst("#stats span[id^=psc]")?.text()?.toLongOrNull())
+                extraInfo = listOf(
+                    SManga.ExtraInfo("Size", document.selectFirst("#stats li:contains(Size:)")?.textOrNull()?.removePrefix("Size: ")),
+                    SManga.ExtraInfo("Uploader", document.selectFirst("#stats li:contains(Posted:) a")?.textOrNull()),
+                    SManga.ExtraInfo("Title", document.selectFirst("input#title")?.attrOrNull("value")),
+                )
+                externalLinks = document.select("#stats li:contains(Source:) a").map { SManga.ExternalLink("Source", it.absUrl("href")) }
                 status = SManga.Status.COMPLETED
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }

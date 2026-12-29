@@ -70,10 +70,10 @@ class SeriesDto(
         this.author = author
         this.status = status
         genres = this@SeriesDto.genres.map { it.name }
+        rating = SManga.Rating.of(this@SeriesDto.rating, max = 10)
+        altTitles = listOfNotNull(altTitle)
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDto.rating)
             .description(this@SeriesDto.description)
-            .altTitles(listOfNotNull(altTitle))
             .build()
     }
 }

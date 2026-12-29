@@ -118,6 +118,7 @@ abstract class HDPornComics : KeiSource() {
         title = document.selectFirst("h1")!!.text().cleanTitle()
         author = document.select("a[href*='/manhwa_author/']").eachText().joinToString()
         artist = document.select("a[href*='/manhwa_artist/']").eachText().joinToString()
+        originalLanguage = "ko"
         description = document.selectFirst("#summary")?.text()
         thumbnailUrl = document.selectFirst("img[src*='/cover/']")?.absUrl("src")
     }

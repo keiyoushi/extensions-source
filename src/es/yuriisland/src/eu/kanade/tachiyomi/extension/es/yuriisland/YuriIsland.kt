@@ -62,7 +62,7 @@ abstract class YuriIsland : KeiSource() {
 
         val chaptersByWork = catalog.chapters
             .groupBy { it.workId }
-            .mapValues { (_, chapters) -> chapters.maxOfOrNull { it.number } ?: 0f }
+            .mapValues { (_, chapters) -> chapters.maxOfOrNull { it.number } ?: 0.0 }
 
         val mangaList = catalog.works
             .asSequence()
@@ -91,7 +91,7 @@ abstract class YuriIsland : KeiSource() {
 
         val sortedList = when (orderFilter?.state) {
             1 -> mangaList.sortedBy { it.title }
-            2 -> mangaList.sortedByDescending { chaptersByWork[it.id] ?: 0f }
+            2 -> mangaList.sortedByDescending { chaptersByWork[it.id] ?: 0.0 }
             else -> mangaList
         }
 

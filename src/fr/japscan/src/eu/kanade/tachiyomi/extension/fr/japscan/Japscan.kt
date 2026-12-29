@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.fr.japscan
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
@@ -44,7 +43,6 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
@@ -52,9 +50,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -261,7 +260,7 @@ abstract class Japscan :
     private var lastCapture: Job? = null
 
     // Captures still running, by session tag, with the number of pages saved or skipped so far
-    private val runningCaptures = ConcurrentHashMap<String, AtomicInteger>()
+    private val runningCaptures = ConcurrentHashMap<String, AtomicInt>()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         // Must be read before the first suspension point, while the caller's frames are on the
@@ -349,7 +348,7 @@ abstract class Japscan :
         listEarly: Boolean,
     ): List<String>? {
         val sessionTag = "$CACHE_FILE_PREFIX${Clock.System.now().toEpochMilliseconds()}"
-        val handled = AtomicInteger()
+        val handled = AtomicInt(0)
         val listed = CompletableDeferred<List<String>?>()
         runningCaptures[sessionTag] = handled
         val capture = captureScope.launch {
@@ -378,7 +377,7 @@ abstract class Japscan :
         val sessionTag = file.name.substringBeforeLast('-')
         while (!file.exists()) {
             val handled = runningCaptures[sessionTag] ?: return
-            if (index < handled.get()) return
+            if (index < handled.load()) return
             if (call.isCanceled()) throw IOException("Canceled")
             Thread.sleep(100)
         }
@@ -391,7 +390,7 @@ abstract class Japscan :
         isWebtoon: Boolean,
         urlSegment: String,
         sessionTag: String,
-        handled: AtomicInteger,
+        handled: AtomicInt,
         onPageCount: (Int) -> Unit,
     ): List<String>? {
         val interfaceName = randomString()
@@ -420,10 +419,10 @@ abstract class Japscan :
                 var pageIndex = 0
                 webMessageBridge("${interfaceName}_savePage", origins) { dataUri ->
                     val index = pageIndex++
-                    if (dataUri.isNotEmpty()) lastPage.set(TimeSource.Monotonic.markNow())
+                    if (dataUri.isNotEmpty()) lastPage.store(TimeSource.Monotonic.markNow())
                     saver.execute {
                         if (dataUri.isNotEmpty()) savePage(dataUri, sessionTag, index)?.let(savedPaths::add)
-                        handled.set(index + 1)
+                        handled.store(index + 1)
                     }
                 }
 
@@ -434,7 +433,7 @@ abstract class Japscan :
                 // Volumes run to 200 pages, past the 3 minutes a chapter fits in: from then on,
                 // the capture goes on as long as pages keep coming
                 poll(1.seconds) {
-                    if (started.elapsedNow() > 3.minutes && lastPage.get().elapsedNow() > 1.minutes) {
+                    if (started.elapsedNow() > 3.minutes && lastPage.load().elapsedNow() > 1.minutes) {
                         reject(Exception("No page captured for a minute"))
                     }
                 }
@@ -455,7 +454,7 @@ abstract class Japscan :
                         null
                     } else {
                         // A null body keeps some WebView builds pending, stalling the capture
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
 
@@ -486,7 +485,7 @@ abstract class Japscan :
         val commaIdx = dataUri.indexOf(',')
         if (commaIdx <= 0) return null
         return runCatching {
-            val bytes = Base64.decode(dataUri.substring(commaIdx + 1), Base64.DEFAULT)
+            val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(dataUri.substring(commaIdx + 1))
             // Written aside, then renamed: the interceptor may be waiting for this file
             val file = pageFile(sessionTag, index)
             val part = File(file.path + ".part")
@@ -499,7 +498,7 @@ abstract class Japscan :
     // Spooled pages must outlive the chapter being read (the reader may re-request them or
     // preload the next chapter), so only files older than a day are reaped.
     private fun sweepPageCache(cacheDir: File) {
-        val cutoff = System.currentTimeMillis() - 24.hours.inWholeMilliseconds
+        val cutoff = Clock.System.now().toEpochMilliseconds() - 24.hours.inWholeMilliseconds
         cacheDir.listFiles()?.forEach {
             if (it.name.startsWith(CACHE_FILE_PREFIX) && it.lastModified() < cutoff) it.delete()
         }

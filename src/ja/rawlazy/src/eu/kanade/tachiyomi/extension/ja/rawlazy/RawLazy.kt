@@ -16,6 +16,7 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -85,9 +86,9 @@ abstract class RawLazy : ZingBase() {
         thumbnailUrl = document.selectFirst("img.thumb")?.absUrl("src")
         genres = document.select(".genres-wrap a").map { it.text() }
         description = MarkdownDescription.Builder()
-            .field("Views", document.selectFirst("div:has(> strong:containsOwn(Views:))")?.ownText())
             .description(document.selectFirst(".content-text"))
             .build()
+        stats = SManga.Stats(views = document.selectFirst("div:has(> strong:containsOwn(Views:))")?.ownText()?.parseCount())
     }
 
     override fun parseChapters(document: Document) = document.select(".chapters-list a").map { link ->

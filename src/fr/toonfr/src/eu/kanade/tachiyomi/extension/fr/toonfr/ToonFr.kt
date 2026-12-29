@@ -6,7 +6,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 @Source
 abstract class ToonFr : Madara() {
@@ -20,7 +19,7 @@ abstract class ToonFr : Madara() {
 
     override fun parseChapterDate(date: String?): Long {
         val value = date?.trim() ?: return 0L
-        val normalized = value.lowercase(Locale.ROOT)
+        val normalized = value.lowercase()
         val today = LocalDate.now(TIME_ZONE)
 
         if (arrayOf("today", "aujourd'hui").any(normalized::startsWith)) {
@@ -57,7 +56,7 @@ abstract class ToonFr : Madara() {
         val m1 = MONTH_FIRST_REGEX.matchEntire(value)
         if (m1 != null) {
             val (monthStr, dayStr, yearStr) = m1.destructured
-            val month = MONTHS[monthStr.lowercase(Locale.ROOT).trimEnd('.')]
+            val month = MONTHS[monthStr.lowercase().trimEnd('.')]
             val day = dayStr.toIntOrNull()
             if (month != null && day != null) {
                 return toEpochMilli(day, month, yearStr.takeIf(String::isNotBlank)?.toIntOrNull(), today)
@@ -67,7 +66,7 @@ abstract class ToonFr : Madara() {
         val m2 = DAY_FIRST_REGEX.matchEntire(value)
         if (m2 != null) {
             val (dayStr, monthStr, yearStr) = m2.destructured
-            val month = MONTHS[monthStr.lowercase(Locale.ROOT).trimEnd('.')]
+            val month = MONTHS[monthStr.lowercase().trimEnd('.')]
             val day = dayStr.toIntOrNull()
             if (month != null && day != null) {
                 return toEpochMilli(day, month, yearStr.takeIf(String::isNotBlank)?.toIntOrNull(), today)

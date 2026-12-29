@@ -29,6 +29,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.io.IOException
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Source
@@ -140,7 +141,7 @@ abstract class Azuki :
         }
 
         result.await().chapters.map {
-            val now = System.currentTimeMillis()
+            val now = Clock.System.now().toEpochMilliseconds()
             val isFree = it.freePublishedDate != null &&
                 Instant.tryParse(it.freePublishedDate) <= now &&
                 (it.freeUnpublishedDate == null || Instant.tryParse(it.freeUnpublishedDate) > now)

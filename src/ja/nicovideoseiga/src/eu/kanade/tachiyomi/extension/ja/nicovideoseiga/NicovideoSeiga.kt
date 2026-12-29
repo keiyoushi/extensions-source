@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -186,12 +187,9 @@ abstract class NicovideoSeiga : KeiSource() {
      * There are additional checks to determine the image type, defaults to webp
      */
     private fun decryptImage(key: String, image: ByteArray): ByteArray {
-        val keySet = IntArray(8)
-        for (i in 0..7) {
-            keySet[i] = key.substring(2 * i).take(2).toInt(16)
-        }
+        val keySet = key.take(16).decodeHex()
         for (i in image.indices) {
-            image[i] = image[i] xor keySet[i % 8].toByte()
+            image[i] = image[i] xor keySet[i % 8]
         }
         return image
     }

@@ -11,6 +11,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -105,7 +106,7 @@ abstract class MangaThNet : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.name.startsWith("🔒")) return emptyList()
+        if (chapter.memo["locked"]?.booleanOrNull == true) return emptyList()
         return getChapterData(chapter.url.substringAfterLast('/')).toPages()
     }
 

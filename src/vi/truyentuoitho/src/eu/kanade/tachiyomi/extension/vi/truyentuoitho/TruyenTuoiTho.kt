@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.vi.truyentuoitho
 
-import android.util.Base64
 import android.util.LruCache
 import eu.kanade.tachiyomi.multisrc.madara.Madara
 import keiyoushi.annotation.Source
@@ -22,6 +21,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class TruyenTuoiTho : Madara() {
@@ -59,14 +59,14 @@ abstract class TruyenTuoiTho : Madara() {
         return match.groupValues[2].reversed().decodeBase64().xorWithKey(key)
     }
 
-    private fun String.decodeBase64(): String = String(Base64.decode(this, Base64.DEFAULT), Charsets.UTF_8)
+    private fun String.decodeBase64(): String = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this).decodeToString()
 
     private fun String.xorWithKey(key: String): String {
         val output = CharArray(length)
         forEachIndexed { index, ch ->
             output[index] = (ch.code xor key[index % key.length].code).toChar()
         }
-        return String(output)
+        return output.concatToString()
     }
 
     // Drive's preview of a PDF serves each page as an image through a viewer session; the fragment holds the file id

@@ -43,8 +43,8 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.File
 import java.io.IOException
-import java.util.UUID
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 @Source
 abstract class Jellyfin :
@@ -65,7 +65,7 @@ abstract class Jellyfin :
 
     // The server lists its sessions and devices by this id
     private val deviceId: String
-        get() = preferences.getString(PREF_DEVICE_ID, null) ?: UUID.randomUUID().toString().also {
+        get() = preferences.getString(PREF_DEVICE_ID, null) ?: Uuid.random().toString().also {
             preferences.edit().putString(PREF_DEVICE_ID, it).apply()
         }
 

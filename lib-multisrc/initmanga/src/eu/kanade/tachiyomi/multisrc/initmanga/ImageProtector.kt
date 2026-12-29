@@ -4,13 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import kotlin.io.encoding.Base64
 
 // Port of the site's Init Manga Image Protector reader (imip-reader.js 2.5.0)
 internal object ImageProtector {
@@ -21,9 +21,9 @@ internal object ImageProtector {
     fun unlock(gate: ImageKeyDto, token: String, chapterId: String): Pair<String, List<String>> {
         val seed = if (gate.salt.isNullOrEmpty()) "${token}_$chapterId" else "${token}_${chapterId}_${gate.salt}"
         val random = random(hash(seed, 32))
-        val maskedKey = Base64.decode(gate.maskedKey, Base64.DEFAULT)
+        val maskedKey = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(gate.maskedKey)
         val key = CharArray(32) { i -> ((maskedKey[i].toInt() and 0xFF) xor (random.next() and 0xFF)).toChar() }.concatToString()
-        val urls = Base64.decode(gate.maskedUrls, Base64.DEFAULT).mapIndexed { i, byte ->
+        val urls = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(gate.maskedUrls).mapIndexed { i, byte ->
             ((byte.toInt() and 0xFF) xor (random.next() and 0xFF) xor key[i % 32].code).toByte()
         }.toByteArray().decodeToString()
         return key to urls.parseAs<List<String>>()
@@ -56,7 +56,7 @@ internal object ImageProtector {
         val scrambled = data.readByteArray(scrambleLen.toLong())
         for (i in 0 until scrambleLen) {
             val byte = (scrambled[i].toInt() and 0xFF) xor key[(i * 7 + 11) % key.length].code xor bodyMask[i]
-            scrambled[i] = ((byte shl 4) or (byte ushr 4)).toByte()
+            scrambled[i] = byte.toByte().rotateLeft(4)
         }
         val image = Buffer().apply {
             write(header)

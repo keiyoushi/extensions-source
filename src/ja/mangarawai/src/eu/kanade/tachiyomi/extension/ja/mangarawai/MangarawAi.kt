@@ -95,8 +95,8 @@ abstract class MangarawAi : KeiSource() {
         description = MarkdownDescription.Builder()
             // Opens with an SEO line, "<romanized title> Raw"
             .description(document.selectFirst(".post-des")?.apply { selectFirst("strong")?.remove() })
-            .altTitles(listOfNotNull(document.selectFirst(".post-table tr:contains(代替名) > td:last-child")?.textOrNull()))
             .build(),
+        altTitles = listOfNotNull(document.selectFirst(".post-table tr:contains(代替名) > td:last-child")?.textOrNull()),
         genres = document.select(".post-table a.category").eachText().distinct(),
     )
 

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.musicbookjp
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -34,6 +33,7 @@ import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MusicBookJp :
@@ -114,9 +114,11 @@ abstract class MusicBookJp :
         status = if (selectFirst("article.main span.completed-flag") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(selectFirst("section.series-outline-section p.text"))
-            .field("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull())
-            .field("Magazine", selectFirst("section.series-additional-section a[href*=magazineDetails]")?.textOrNull())
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull()),
+            SManga.ExtraInfo("Magazine", selectFirst("section.series-additional-section a[href*=magazineDetails]")?.textOrNull()),
+        )
     }
 
     override suspend fun getMangaUpdate(
@@ -140,9 +142,9 @@ abstract class MusicBookJp :
                 if (locked && hideLocked) return@mapNotNull null
 
                 SChapter.create().apply {
-                    val lock = if (locked) "🔒 " else ""
                     this.url = readContents?.absUrl("href")?.toHttpUrl()?.queryParameter("itemId") ?: it.selectFirst("img")!!.absUrl("src").toHttpUrl().pathSegments[1]
-                    name = lock + it.selectFirst("span.title")!!.text()
+                    name = it.selectFirst("span.title")!!.text()
+                    contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 }
             }
 
@@ -183,7 +185,7 @@ abstract class MusicBookJp :
 
     private fun String.decrypt(key: String): String {
         val md5Key = key.md5()
-        return Base64.decode(this, Base64.DEFAULT).aesDecrypt(aesCbc(md5Key, IV)).decodeToString()
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this).aesDecrypt(aesCbc(md5Key, IV)).decodeToString()
     }
 
     private fun Element.coverUrl() = absUrl("src").toHttpUrlOrNull()?.newBuilder()?.query(null)?.build()?.toString()

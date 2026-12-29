@@ -25,7 +25,8 @@ import org.jsoup.select.Evaluator
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class PepperCarrot :
@@ -114,8 +115,8 @@ abstract class PepperCarrot :
         val cache = if (lastUpdated == 0L) {
             DEFAULT_CACHE_CONTROL
         } else {
-            val seconds = System.currentTimeMillis() / 1000 - lastUpdated
-            CacheControl.Builder().maxStale(seconds.toInt(), TimeUnit.SECONDS).build()
+            val seconds = Clock.System.now().epochSeconds - lastUpdated
+            CacheControl.Builder().maxStale(seconds.seconds).build()
         }
         val response = client.get(listUrl, Fetch.DOCUMENT, cache)
 

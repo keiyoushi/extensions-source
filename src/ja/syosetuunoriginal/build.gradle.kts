@@ -13,7 +13,7 @@ keiyoushi {
     source {
         lang = "ja"
         baseUrl {
-            custom("https://syosetu.toys")
+            custom("https://syosetu.pink")
         }
     }
 

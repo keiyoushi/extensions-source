@@ -26,8 +26,6 @@ abstract class MgreadIo : InitManga() {
 
     override val chapterPrefix = "Chapter"
 
-    override val altTitleLabel = "Alternate Title"
-
     override val siteZone: ZoneId = ZoneOffset.ofHours(7)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = super.getPopularMangaList(page).withoutAnime()

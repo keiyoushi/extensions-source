@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.fmreader
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
@@ -20,10 +19,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
-import java.nio.charset.Charset
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 /**
  * For sites based on the Flat-Manga CMS
@@ -181,7 +180,6 @@ abstract class FMReader : KeiSource() {
     open val mangaDetailsSelectorThumbnail = "img.thumbnail"
 
     open val altNameSelector = "li:contains(Other names)"
-    open val altName = "Alternative Name" // the alt name already contains ": " eg. ": alt name1, alt name2"
 
     open fun mangaDetailsParse(document: Document): SManga {
         val infoElement = document.select(infoElementSelector).first()!!
@@ -194,16 +192,11 @@ abstract class FMReader : KeiSource() {
             status = parseStatus(infoElement.select(mangaDetailsSelectorStatus).first()?.text())
             description = document.select(mangaDetailsSelectorDescription).text().trim()
             thumbnailUrl = infoElement.select(mangaDetailsSelectorThumbnail).imgAttr()
-
-            // add alternative name to manga description
-            infoElement.select(altNameSelector).firstOrNull()?.ownText()?.let {
-                if (it.isBlank().not() && it.contains("Updating", true).not()) {
-                    description = when {
-                        description.isNullOrBlank() -> altName + it
-                        else -> description + "\n\n$altName" + it
-                    }
-                }
-            }
+            altTitles = infoElement.selectFirst(altNameSelector)?.ownText()
+                ?.takeUnless { it.contains("Updating", true) }
+                ?.removePrefix(":")
+                ?.split(",")
+                .orEmpty()
         }
     }
 
@@ -219,12 +212,13 @@ abstract class FMReader : KeiSource() {
         val ongoingWords = setOf(
             "ongoing", "on going", "updating", "incomplete",
             "chưa hoàn thành", "đang cập nhật", "Đang tiến hành",
-            "devam ediyor", "Çevirisi Bırakıldı", "Çevirisi Yok",
+            "devam ediyor", "Çevirisi Yok",
         )
         return when {
             status == null -> SManga.Status.UNKNOWN
             completedWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.COMPLETED
             ongoingWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.ONGOING
+            status.equals("Çevirisi Bırakıldı", ignoreCase = true) -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -353,7 +347,7 @@ abstract class FMReader : KeiSource() {
                     else -> "src"
                 }
             return if (!this.attr(attr).contains(".")) {
-                Base64.decode(this.attr(attr), Base64.DEFAULT).toString(Charset.defaultCharset())
+                Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this.attr(attr)).decodeToString()
             } else {
                 this.attr("abs:$attr")
             }

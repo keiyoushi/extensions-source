@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.mangahotweb
 
-import android.util.Base64
 import keiyoushi.utils.obj
 import keiyoushi.utils.string
 import kotlinx.serialization.Serializable
@@ -8,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import org.jsoup.Jsoup
 import org.jsoup.select.Elements
+import kotlin.io.encoding.Base64
 
 @Serializable
 class StoriesDto(
@@ -27,6 +27,8 @@ class PageFilesDto(
         } else {
             result.obj.entries.associate { (index, file) -> index.toInt() to file.string }
         }
-        return files.mapValues { (_, file) -> Base64.decode(file, Base64.DEFAULT).decodeToString() }
+        return files.mapValues { (_, file) ->
+            Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(file).decodeToString()
+        }
     }
 }

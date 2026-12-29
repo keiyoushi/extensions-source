@@ -124,7 +124,7 @@ abstract class KuroMangas :
                         }
                         (firstPage.chapters + extra.awaitAll().flatten())
                             .map { it.toSChapter(mangaId) }
-                            .sortedByDescending { it.chapterNumber }
+                            .sortedByDescending { it.number!! }
                     }
                 } else {
                     chapters

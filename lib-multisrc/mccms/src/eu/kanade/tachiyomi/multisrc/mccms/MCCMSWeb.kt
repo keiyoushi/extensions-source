@@ -25,6 +25,7 @@ import okio.IOException
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Evaluator
+import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.milliseconds
 
 abstract class MCCMSWeb : KeiSource() {
@@ -50,24 +51,25 @@ abstract class MCCMSWeb : KeiSource() {
         .removeAll("Referer")
 
     open fun parseListing(document: Document): MangasPage {
+        // A search without results shows recommended series and no pagination
+        val pagination = document.selectFirst("#Pagination, .NewPages") ?: return MangasPage(emptyList(), false)
         val mangas = document.select(simpleMangaSelector()).map(::simpleMangaFromElement)
-        val hasNextPage = run {
-            // default pagination
-            val buttons = document.selectFirst("#Pagination, .NewPages")!!.select(Evaluator.Tag("a"))
-            val count = buttons.size
-            // Next page != Last page
-            buttons[count - 1].attr("href") != buttons[count - 2].attr("href")
-        }
+        val buttons = pagination.select(Evaluator.Tag("a"))
+        val count = buttons.size
+        // Next page != Last page
+        val hasNextPage = buttons[count - 1].attr("href") != buttons[count - 2].attr("href")
         return MangasPage(mangas, hasNextPage)
     }
 
     open fun simpleMangaSelector() = ".common-comic-item"
 
-    open fun simpleMangaFromElement(element: Element) = SManga.create().apply {
+    open fun simpleMangaFromElement(element: Element): SManga {
         val titleElement = element.selectFirst(Evaluator.Class("comic__title"))!!.child(0)
-        url = titleElement.attr("href").removePathPrefix()
-        title = titleElement.ownText()
-        thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("data-original")
+        return SManga(
+            url = titleElement.attr("href").removePathPrefix(),
+            title = titleElement.ownText(),
+            thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("data-original"),
+        )
     }
 
     override suspend fun getPopularMangaList(page: Int) = parseListing(client.get("$baseUrl/category/order/hits/page/$page", pcHeaders, Fetch.DOCUMENT).asJsoup())
@@ -101,12 +103,12 @@ abstract class MCCMSWeb : KeiSource() {
 
     protected open fun searchMangaParse(document: Document): MangasPage {
         if (document.selectFirst(Evaluator.Id("code-div")) != null) {
-            val manga = SManga.create().apply {
-                url = "/search"
-                title = "验证码"
-                description = MarkdownDescription.Builder().description("请点击 WebView 按钮输入验证码，完成后返回重新搜索").build()
-                initialized = true
-            }
+            val manga = SManga(
+                url = "/search",
+                title = "验证码",
+                description = MarkdownDescription.Builder().description("请点击 WebView 按钮输入验证码，完成后返回重新搜索").build(),
+                initialized = true,
+            )
             return MangasPage(listOf(manga), false)
         }
         val result = parseListing(document)
@@ -130,24 +132,35 @@ abstract class MCCMSWeb : KeiSource() {
         return SMangaUpdate(mangaDetailsParse(document), chapterListParse(document))
     }
 
-    protected open suspend fun fetchMangaPage(manga: SManga): Document = client.get(baseUrl + manga.url, pcHeaders, Fetch.DOCUMENT).asJsoup()
+    protected open suspend fun fetchMangaPage(manga: SManga): Document = client.get(baseUrl.toHttpUrl().resolve(manga.url)!!, pcHeaders, Fetch.DOCUMENT).asJsoup()
 
-    protected open fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
+    protected open fun mangaDetailsParse(document: Document): SManga {
         val element = document.selectFirst(Evaluator.Class("de-info__box"))!!
-        title = element.selectFirst(Evaluator.Class("comic-title"))!!.ownText()
-        thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("src")
-        author = element.selectFirst(Evaluator.Class("name"))?.textOrNull()
-        genres = element.selectFirst(Evaluator.Class("comic-status"))?.select(Evaluator.Tag("a"))?.map { it.ownText() }.orEmpty()
-        description = MarkdownDescription.Builder().description(element.selectFirst(Evaluator.Class("intro-total"))).build()
+        val info = element.selectFirst(Evaluator.Class("comic-status"))
+        return SManga(
+            url = document.location().toHttpUrl().encodedPath.removePathPrefix(),
+            title = element.selectFirst(Evaluator.Class("comic-title"))!!.ownText(),
+            thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("src"),
+            author = element.selectFirst(Evaluator.Class("name"))?.textOrNull(),
+            description = MarkdownDescription.Builder().description(element.selectFirst(Evaluator.Class("intro-total"))).build(),
+            genres = info?.select(Evaluator.Tag("a"))?.map { it.ownText() }.orEmpty(),
+            stats = SManga.Stats(
+                views = info?.selectFirst(".text:contains(人气) b")?.text()?.parseChineseCount(),
+                followers = info?.selectFirst(".text:contains(收藏) b")?.text()?.parseChineseCount(),
+            ),
+        )
+    }
+
+    // "455 万"
+    private fun String.parseChineseCount(): Long? {
+        val number = removeSuffix("万").trim().toDoubleOrNull() ?: return null
+        return (if (endsWith("万")) number * 10_000 else number).roundToLong()
     }
 
     protected open fun chapterListParse(document: Document): List<SChapter> = getDescendingChapters(
         document.select(chapterListSelector()).map {
             val link = it.child(0)
-            SChapter.create().apply {
-                url = link.attr("href").removePathPrefix()
-                name = link.text()
-            }
+            SChapter(url = link.attr("href").removePathPrefix(), name = link.text())
         },
     )
 
@@ -157,7 +170,7 @@ abstract class MCCMSWeb : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = baseUrl.mobileUrl() + chapter.url
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = pageListParse(client.get(baseUrl + chapter.url, if (config.useMobilePageList) headers else pcHeaders, Fetch.DOCUMENT))
+    override suspend fun getPageList(chapter: SChapter): List<Page> = pageListParse(client.get(baseUrl.toHttpUrl().resolve(chapter.url)!!, if (config.useMobilePageList) headers else pcHeaders, Fetch.DOCUMENT))
 
     protected open fun pageListParse(response: Response): List<Page> = config.pageListParse(response)
 

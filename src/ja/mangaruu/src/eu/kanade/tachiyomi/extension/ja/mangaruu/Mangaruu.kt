@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.ja.mangaruu
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -36,6 +35,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.IOException
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 // Another frontend of the SoraRaw backend: same catalog files, image manifests and reader scrambling
@@ -153,7 +153,7 @@ abstract class Mangaruu :
             .build()
         val manifest = client.get(manifestUrl, Fetch.XHR).parseAs<ManifestDto>().d
             .decodeBase64()
-            .xorInPlace(MANIFEST_KEY.toByteArray())
+            .xorInPlace(MANIFEST_KEY.encodeToByteArray())
             .decodeToString()
             .trimEnd('\u0000')
             .parseAs<List<ManifestEntryDto>>()
@@ -162,7 +162,7 @@ abstract class Mangaruu :
         val key = data.uuid.decodeHex()
         val imageHost = data.imageHost.toHttpUrl()
         return manifest.sortedBy { it.order }.mapIndexed { i, entry ->
-            val path = entry.b.decodeBase64().xorInPlace(IMAGE_KEY.toByteArray()).let {
+            val path = entry.b.decodeBase64().xorInPlace(IMAGE_KEY.encodeToByteArray()).let {
                 it.copyOfRange(16, it.size).aesDecrypt(aesCtr(key, it.copyOfRange(0, 16))).decodeToString()
             }
             val imageUrl = imageHost.newBuilder().addPathSegments(path).fragment(fragment).build()
@@ -234,7 +234,7 @@ abstract class Mangaruu :
         }.let(screen::addPreference)
     }
 
-    private fun String.decodeBase64(): ByteArray = Base64.decode(replace('-', '+').replace('_', '/'), Base64.DEFAULT)
+    private fun String.decodeBase64(): ByteArray = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(replace('-', '+').replace('_', '/'))
 
     companion object {
         private const val PREF_ADULT = "show_adult"

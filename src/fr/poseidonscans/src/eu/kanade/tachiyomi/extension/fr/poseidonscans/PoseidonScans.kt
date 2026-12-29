@@ -27,6 +27,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class PoseidonScans :
@@ -103,7 +104,7 @@ abstract class PoseidonScans :
             artist = mangaDto.artist
 
             genres = mangaDto.categories.mapNotNull { it.name.trim().takeIf { name -> name.isNotBlank() } }.map {
-                it.replaceFirstChar { char -> char.titlecase(Locale.FRENCH) }
+                it.replaceFirstChar { char -> char.titlecase() }
             }
 
             status = parseStatus(mangaDto.status)
@@ -114,11 +115,12 @@ abstract class PoseidonScans :
         }
     }
 
-    private fun parseStatus(statusString: String?): SManga.Status = when (statusString?.trim()?.lowercase(Locale.FRENCH)) {
+    private fun parseStatus(statusString: String?): SManga.Status = when (statusString?.trim()?.lowercase()) {
         "en cours" -> SManga.Status.ONGOING
         "terminé" -> SManga.Status.COMPLETED
         "en pause", "hiatus" -> SManga.Status.ON_HIATUS
-        "annulé", "abandonné" -> SManga.Status.CANCELLED
+        "annulé" -> SManga.Status.CANCELLED
+        "abandonné" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -131,7 +133,7 @@ abstract class PoseidonScans :
         if (chapters.isNotEmpty()) return chapters
 
         // RSC data can be partial on first load; retry with cache-busting
-        val retryUrl = url.newBuilder().addQueryParameter("_", System.currentTimeMillis().toString()).build()
+        val retryUrl = url.newBuilder().addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString()).build()
         val retryBody = client.get(retryUrl, rscHeaders, Fetch.XHR, CacheControl.Builder().noCache().build(), ensureSuccess = false)
             .use { it.body.string() }
         return chapterListRsc(retryBody)
@@ -150,7 +152,7 @@ abstract class PoseidonScans :
             if (isLocked && !showPremium) return@mapNotNull null
             SChapter.create().apply {
                 val chapterNumberString = ch.number.toString().removeSuffix(".0")
-                val isVolume = ch.isVolume == true || (ch.number % 1 == 0f && ch.title?.contains("volume", ignoreCase = true) == true)
+                val isVolume = ch.isVolume == true || (ch.number % 1 == 0.0 && ch.title?.contains("volume", ignoreCase = true) == true)
 
                 val baseName = if (isVolume) {
                     "Volume $chapterNumberString"
@@ -159,9 +161,9 @@ abstract class PoseidonScans :
                 }
                 val title = ch.title?.trim()?.takeIf { it.isNotBlank() }
 
+                if (isVolume) volume = ch.number.toInt()
+                contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 name = buildString {
-                    if (isLocked) append("🔒 ")
-
                     append(
                         if (title != null) {
                             "$baseName - $title"
@@ -184,9 +186,9 @@ abstract class PoseidonScans :
                     "/serie/${mangaPageDto.manga.slug}/chapter/$chapterNumberString",
                 )
                 dateUpload = ch.createdAt.toEpochMilliseconds()
-                chapterNumber = ch.number
+                number = ch.number
             }
-        }.sortedByDescending { it.chapterNumber }
+        }.sortedByDescending { it.number!! }
     }
 
     fun formatTimestamp(timestamp: Long): String = DateTimeFormatter.ofPattern("dd MMMM HH:mm", Locale.getDefault())
@@ -232,7 +234,7 @@ abstract class PoseidonScans :
             val title = element.selectFirst("h2")?.text()!!
 
             val thumbnailUrlPath = element.selectFirst("img[alt]")?.attr("srcset")?.substringBefore(" ")?.let {
-                URLDecoder.decode(it, "UTF-8").substringAfter("url=").substringBefore("&")
+                URLDecoder.decode(it, Charsets.UTF_8.name()).substringAfter("url=").substringBefore("&")
             }
 
             SManga.create().apply {
@@ -253,7 +255,7 @@ abstract class PoseidonScans :
         CheckBoxPreference(screen.context).apply {
             key = SHOW_PREMIUM_KEY
             title = "Show premium chapters"
-            summary = "Show paid chapters (identified by 🔒) in the list."
+            summary = "Show paid chapters in the list."
             setDefaultValue(SHOW_PREMIUM_DEFAULT)
         }.also(screen::addPreference)
     }

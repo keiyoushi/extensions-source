@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.es.mangamx
 
 import android.content.SharedPreferences
 import android.net.Uri
-import android.util.Base64
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -20,9 +19,9 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
-import java.nio.charset.Charset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class MangaOni :
@@ -165,7 +164,7 @@ abstract class MangaOni :
             ?.data()?.substringAfter("'")?.substringBefore("'")
             ?: throw Exception("unicap not found")
         val drop = encoded.length % 4
-        val decoded = Base64.decode(encoded.dropLast(drop), Base64.DEFAULT).toString(Charset.defaultCharset())
+        val decoded = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded.dropLast(drop)).decodeToString()
         val path = decoded.substringBefore("||")
 
         return decoded.substringAfter("[").substringBefore("]").split(",").mapIndexed { i, file ->

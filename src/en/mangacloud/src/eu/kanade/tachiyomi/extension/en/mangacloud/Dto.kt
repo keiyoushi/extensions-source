@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.en.mangacloud
 
 import android.app.Application
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,11 +29,11 @@ class BrowseManga(
     private val title: String,
     private val cover: Image,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = id
-        title = this@BrowseManga.title
-        thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}"
-    }
+    fun toSManga() = SManga(
+        url = id,
+        title = title,
+        thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}",
+    )
 }
 
 @Serializable
@@ -77,72 +79,25 @@ class Manga(
         val app = runCatching { Injekt.get<Application>().packageName }.getOrNull()
         val groupTags = listOf("eu.kanade.tachiyomi.sy", "app.komikku")
             .any { app?.startsWith(it) == true }
-        val markdownDescription = listOf("app.mihon", "eu.kanade.tachiyomi.sy", "app.komikku")
-            .any { app?.startsWith(it) == true }
 
-        return SManga.create().apply {
-            url = id
-            title = this@Manga.title
+        return SManga(
+            url = id,
+            title = title,
+            altTitles = altTitles?.split("•").orEmpty() + nativeTitles?.split("、").orEmpty(),
+            thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}",
             artist = artists?.split("•")
-                ?.joinToString(transform = String::trim)
+                ?.joinToString(transform = String::trim),
             author = authors?.split("•")
-                ?.joinToString(transform = String::trim)
-            description = buildString {
-                this@Manga.description?.also { append(it.trim(), "\n\n") }
-
-                startYear?.also { start ->
-                    append("Year: ", start)
-                    endYear?.also { end ->
-                        append(" - ", end)
-                    }
-                    append("\n\n")
-                }
-
-                buildList {
-                    this@Manga.altTitles?.split("•")
-                        ?.mapTo(this, String::trim)
-                    nativeTitles?.split("、")
-                        ?.mapTo(this, String::trim)
-                }.also {
-                    if (it.isNotEmpty()) {
-                        append("Alternative Name(s):\n")
-                        it.forEach { name ->
-                            append("- ", name, "\n")
-                        }
-                        append("\n")
-                    }
-                }
-
-                if (markdownDescription) {
-                    buildList {
-                        officialRaw?.also { add("Official Raw" to it) }
-                        officialEnglish?.also { add("Official English" to it) }
-                        links.al?.also {
-                            val url = "https://anilist.co/manga/$it"
-                            add("Anilist" to url)
-                        }
-                        links.mal?.also {
-                            val url = "https://myanimelist.net/manga/$it"
-                            add("MyAnimeList" to url)
-                        }
-                        links.mu?.also {
-                            val url = "https://www.mangaupdates.com/series/$it"
-                            add("MangaUpdates" to url)
-                        }
-                        links.md?.also {
-                            val url = "https://mangadex.org/title/$it"
-                            add("MangaDex" to url)
-                        }
-                    }.also {
-                        if (it.isNotEmpty()) {
-                            append("Links:\n")
-                            it.forEach { (name, link) ->
-                                append("- [$name]($link)\n")
-                            }
-                        }
-                    }
-                }
-            }.trim()
+                ?.joinToString(transform = String::trim),
+            status = when (status) {
+                "Ongoing" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                "Cancelled" -> SManga.Status.CANCELLED
+                "Hiatus" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = comicTypeLanguage(type),
+            description = MarkdownDescription.Builder().description(description).build(),
             genres = buildList {
                 type?.also {
                     if (groupTags) {
@@ -156,7 +111,7 @@ class Manga(
                         if (groupTags) {
                             val group = tag.type.replaceFirstChar {
                                 if (it.isLowerCase()) {
-                                    it.titlecase(Locale.ROOT)
+                                    it.titlecase()
                                 } else {
                                     it.toString()
                                 }
@@ -166,17 +121,23 @@ class Manga(
                             tag.name
                         }
                     }
-            }
-            status = when (this@Manga.status) {
-                "Ongoing" -> SManga.Status.ONGOING
-                "Completed" -> SManga.Status.COMPLETED
-                "Cancelled" -> SManga.Status.CANCELLED
-                "Hiatus" -> SManga.Status.ON_HIATUS
-                else -> SManga.Status.UNKNOWN
-            }
-            thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}"
-            initialized = true
-        }
+            },
+            externalLinks = listOfNotNull(
+                officialRaw?.let { SManga.ExternalLink("Official Raw", it) },
+                officialEnglish?.let { SManga.ExternalLink("Official English", it) },
+                links.al?.let { SManga.ExternalLink("Anilist", "https://anilist.co/manga/$it") },
+                links.mal?.let { SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it") },
+                links.mu?.let { SManga.ExternalLink("MangaUpdates", "https://www.mangaupdates.com/series/$it") },
+                links.md?.let { SManga.ExternalLink("MangaDex", "https://mangadex.org/title/$it") },
+            ),
+            extraInfo = listOf(SManga.ExtraInfo("Year", startYear?.let { start -> listOfNotNull(start, endYear).joinToString(" - ") })),
+            trackers = SManga.Trackers(
+                aniList = links.al?.toString(),
+                mangaUpdates = links.mu?.toLongOrNull(36)?.toString(),
+                myAnimeList = links.mal?.toString(),
+            ),
+            initialized = true,
+        )
     }
 }
 
@@ -191,7 +152,7 @@ class Links(
 @Serializable
 class Chapter(
     val id: String,
-    val number: Float,
+    val number: Double,
     val name: String? = null,
     @SerialName("created_date")
     private val createdDate: String,
@@ -199,7 +160,7 @@ class Chapter(
     val date get() = dateFormat.tryParseDateTime(createdDate.take(19), ZoneOffset.UTC)
 }
 
-private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ENGLISH)
+private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
 
 @Serializable
 class ChapterUrl(

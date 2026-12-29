@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Manga Ball"
-    versionCode = 8
+    versionCode = 9
     contentWarning = ContentWarning.MIXED
 
     listOf(

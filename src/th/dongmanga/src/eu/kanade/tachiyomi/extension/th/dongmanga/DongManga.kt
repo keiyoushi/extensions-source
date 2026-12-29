@@ -117,11 +117,11 @@ abstract class DongManga : KeiSource() {
             "จบแล้ว" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        val altTitles = header.selectFirst(".dz8-sh-alt")?.text()?.substringAfter(": ")
+        altTitles = header.selectFirst(".dz8-sh-alt")?.text()?.substringAfter(": ")
             ?.split(ALT_TITLE_SEPARATOR)?.map { it.trim() }?.filter { it.isNotEmpty() && it != title }
+            .orEmpty()
         description = MarkdownDescription.Builder()
             .description(header.selectFirst("#dz8desc"))
-            .altTitles(altTitles.orEmpty())
             .build()
     }
 
@@ -134,7 +134,7 @@ abstract class DongManga : KeiSource() {
                 SChapter.create().apply {
                     url = entry[1].long.toString()
                     name = entry[2].string
-                    chapterNumber = entry[0].string.toFloatOrNull() ?: -1f
+                    number = entry[0].string.toDoubleOrNull() ?: Double.NaN
                     dateUpload = entry[5].long * 1000
                     scanlators = listOfNotNull(translator)
                 }

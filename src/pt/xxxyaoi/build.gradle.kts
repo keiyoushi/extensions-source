@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "XXX Yaoi"
-    versionCode = 81
+    versionCode = 82
     contentWarning = ContentWarning.NSFW
 
     source {

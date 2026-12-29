@@ -106,7 +106,7 @@ abstract class NinkoComics :
             "Ongoing" in badges -> SManga.Status.ONGOING
             "Completed" in badges -> SManga.Status.COMPLETED
             "Hiatus" in badges -> SManga.Status.ON_HIATUS
-            "Dropped" in badges -> SManga.Status.CANCELLED
+            "Dropped" in badges -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         val details = series.toSManga(
@@ -124,7 +124,8 @@ abstract class NinkoComics :
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 val title = link.selectFirst("span.min-w-0 > span")!!.text()
-                name = if (locked) "🔒 $title" else title
+                name = title
+                contentAccess = if (locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
                 dateUpload = DATE_FORMAT.tryParseDate(link.selectFirst("[data-percent-label]")?.attr("title"))
             }
         }

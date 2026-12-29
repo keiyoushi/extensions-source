@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.hattoriscans
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
@@ -20,6 +19,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
+import keiyoushi.utils.writeIntBigEndian
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
@@ -30,10 +30,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.nio.ByteBuffer
 import java.text.Collator
 import java.util.Locale
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -155,17 +155,16 @@ abstract class HattoriScans : KeiSource() {
 
     private fun decryptPages(cipher: String, version: Int, chapterId: String): List<String> {
         val key = "$SALT:$version:$chapterId".sha256()
-        val data = Base64.decode(cipher, Base64.URL_SAFE or Base64.NO_WRAP)
+        val data = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(cipher)
 
         val salt = data.copyOfRange(0, 8)
         val encrypted = data.copyOfRange(16, data.size)
 
         val block = key + salt + ByteArray(4)
-        val counter = ByteBuffer.wrap(block)
         val decrypted = ByteArray(encrypted.size)
 
         for (offset in encrypted.indices step 32) {
-            counter.putInt(block.size - 4, offset / 32)
+            block.writeIntBigEndian(block.size - 4, offset / 32)
             val stream = block.sha256()
 
             for (i in 0 until minOf(32, encrypted.size - offset)) {

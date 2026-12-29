@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 import org.jsoup.Jsoup
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
 @Serializable
@@ -66,7 +67,7 @@ class Product(
     val isAvailable: Boolean
         get() {
             val endTime = dateFormat.tryParseDate(endDate)
-            return endTime == 0L || endTime + 1.days.inWholeMilliseconds > System.currentTimeMillis()
+            return endTime == 0L || endTime + 1.days.inWholeMilliseconds > Clock.System.now().toEpochMilliseconds()
         }
 
     fun toSChapter(seriesId: String): SChapter = SChapter.create().apply {

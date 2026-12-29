@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.codearc
 
-import android.util.Base64
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
@@ -20,6 +19,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -181,7 +181,7 @@ private fun HttpUrl.accessExpiry(): Instant? = queryParameter("access")?.let(::t
 
 private fun tokenExpiry(token: String): Instant? = runCatching {
     val payload = token.substringBefore('.').takeIf { it != token } ?: return null
-    val decoded = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP))
+    val decoded = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(payload).decodeToString()
     val expirySeconds = decoded.parseAs<AccessPayload>().exp
     Instant.fromEpochSeconds(expirySeconds)
 }.getOrNull()

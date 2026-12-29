@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.en.multporn
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import java.util.Locale
 
 const val LATEST_DEFAULT_SORT_BY_FILTER_STATE = 3
 const val POPULAR_DEFAULT_SORT_BY_FILTER_STATE = 0
@@ -13,7 +12,7 @@ const val POPULAR_REQUEST_TYPE = "Popular"
 const val SEARCH_REQUEST_TYPE = "Search"
 
 private val nonAlphanumericRegex = Regex("[^A-Za-z0-9]")
-private val whitespaceRegex = Regex("\\s+")
+private val whitespaceRegex = Regex("""\s+""")
 
 open class URIFilter(open val name: String, open val uri: String)
 
@@ -41,7 +40,7 @@ open class TextSearchFilter(name: String, val uri: String) : Filter.Text(name) {
         get() = state.split(",").filter { it.isNotEmpty() }.map {
             nonAlphanumericRegex.replace(it, " ").trim()
                 .replace(whitespaceRegex, "_")
-                .lowercase(Locale.ROOT)
+                .lowercase()
         }.distinct()
 }
 
@@ -63,7 +62,6 @@ class SortBySelectFilter(override val filters: List<RequestTypeURIFilter>, state
 class SortOrderSelectFilter(filters: List<URIFilter>) : URISelectFilter("Order By", filters)
 
 fun getMultpornFilterList(sortByFilterState: Int) = FilterList(
-    Filter.Header("Text search only works with Relevance and Author"),
     SortBySelectFilter(getSortByFilters(), sortByFilterState),
     Filter.Header("Order By only works with Popular and Latest"),
     SortOrderSelectFilter(getSortOrderFilters()),
@@ -92,29 +90,28 @@ fun getMultpornFilterList(sortByFilterState: Int) = FilterList(
 
 private fun getPopularTypeFilters() = listOf(
     URIFilter("Comics", "1"),
-    URIFilter("Hentai Manga", "2"),
-    URIFilter("Cartoon Pictures", "3"),
-    URIFilter("Hentai Pictures", "4"),
-    URIFilter("Rule 63", "10"),
-    URIFilter("Author Albums", "11"),
+    URIFilter("Hentai Manga", "3"),
+    URIFilter("Cartoon Pictures", "4"),
+    URIFilter("Hentai Pictures", "6"),
+    URIFilter("Rule 63", "12"),
+    URIFilter("Author Albums", "13"),
 )
 
 private fun getLatestTypeFilters() = listOf(
     URIFilter("Comics", "1"),
-    URIFilter("Hentai Manga", "2"),
-    URIFilter("Cartoon Pictures", "3"),
-    URIFilter("Hentai Pictures", "4"),
-    URIFilter("Author Albums", "10"),
+    URIFilter("Hentai Manga", "3"),
+    URIFilter("Cartoon Pictures", "4"),
+    URIFilter("Hentai Pictures", "6"),
+    URIFilter("Author Albums", "12"),
 )
 
 private fun getSearchTypeFilters() = listOf(
-    URIFilter("Comics", "1"),
-    URIFilter("Hentai Manga", "2"),
-    URIFilter("Gay Comics", "3"),
-    URIFilter("Cartoon Pictures", "4"),
-    URIFilter("Hentai Pictures", "5"),
-    URIFilter("Rule 63", "11"),
-    URIFilter("Humor", "13"),
+    URIFilter("Comics", "2"),
+    URIFilter("Hentai", "9"),
+    URIFilter("Gay Comics", "8"),
+    URIFilter("Pictures", "12"),
+    URIFilter("Rule 63", "13"),
+    URIFilter("Humor", "10"),
 )
 
 private fun getSortByFilters() = listOf(
@@ -123,8 +120,7 @@ private fun getSortByFilters() = listOf(
     RequestTypeURIFilter(POPULAR_REQUEST_TYPE, "Last Viewed", "timestamp"),
     RequestTypeURIFilter(LATEST_REQUEST_TYPE, "Date Posted", "created"),
     RequestTypeURIFilter(LATEST_REQUEST_TYPE, "Date Updated", "changed"),
-    RequestTypeURIFilter(SEARCH_REQUEST_TYPE, "Relevance", "search_api_relevance"),
-    RequestTypeURIFilter(SEARCH_REQUEST_TYPE, "Author", "author"),
+    RequestTypeURIFilter(SEARCH_REQUEST_TYPE, "Search", ""),
 )
 
 private fun getSortOrderFilters() = listOf(

@@ -75,7 +75,7 @@ class CompleteMangaDto(
         status = when (titleStatus.orEmpty()) {
             "Онґоїнґ" -> SManga.Status.ONGOING
             "Завершено" -> SManga.Status.COMPLETED
-            "Покинуто" -> SManga.Status.CANCELLED
+            "Покинуто" -> SManga.Status.DROPPED
             "Призупинено" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
@@ -103,16 +103,21 @@ class ChapterResponseList(
     private val invalidTitles = setOf("", "-", "--", "title", "Title")
     fun toSChapter(hideLocked: Boolean): SChapter? {
         if (hideLocked && isMonetized) return null
-        val prefix = if (isMonetized) "\uD83D\uDD12 " else ""
         val suffix = if (subChapterNum == 0) "" else ".$subChapterNum"
         val titleCheck = if (title in invalidTitles || title.contains("Розділ", ignoreCase = true)) "" else " $title"
         return SChapter.create().apply {
             url = id // old format: "$baseUrl/read/$id/$mangaId"
-            name = "${prefix}Том ${this@ChapterResponseList.volume} - Розділ $chapterNum$suffix$titleCheck"
-            chapterNumber = if (subChapterNum == 0) {
-                chapterNum.toFloat()
+            name = "Том ${this@ChapterResponseList.volume} - Розділ $chapterNum$suffix$titleCheck"
+            volume = this@ChapterResponseList.volume
+            number = if (subChapterNum == 0) {
+                chapterNum.toDouble()
             } else {
-                chapterNum.toFloat() + (subChapterNum.toFloat() / 10f)
+                chapterNum.toDouble() + (subChapterNum.toDouble() / 10)
+            }
+            contentAccess = if (isMonetized) {
+                SChapter.ContentAccess.Locked
+            } else {
+                SChapter.ContentAccess.Open
             }
             dateUpload = Instant.parseOrNull(lastUpdated)?.toEpochMilliseconds() ?: 0L
             memo = buildJsonObject {

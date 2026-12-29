@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.kumaraw
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -24,6 +23,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class Kumaraw : KeiSource() {
@@ -224,7 +224,7 @@ abstract class Kumaraw : KeiSource() {
             .parseAs<List<String>>(json)
 
         return encodedImageUrls.mapIndexed { i, encodedImageUrl ->
-            val imageUrl = Base64.decode(encodedImageUrl, Base64.DEFAULT).toString(Charsets.UTF_8)
+            val imageUrl = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encodedImageUrl).decodeToString()
             Page(i, imageUrl = imageUrl)
         }
     }

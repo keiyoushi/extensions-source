@@ -134,7 +134,7 @@ abstract class OnlyHaven :
         }
 
         // Unique numbers stop "Skip duplicate chapters" merging posts
-        chapters.forEachIndexed { index, chapter -> chapter.chapterNumber = (chapters.size - index).toFloat() }
+        chapters.forEachIndexed { index, chapter -> chapter.number = (chapters.size - index).toDouble() }
         return chapters
     }
 

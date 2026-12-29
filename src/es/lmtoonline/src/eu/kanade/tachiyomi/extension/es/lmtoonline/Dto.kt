@@ -4,6 +4,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -21,6 +22,30 @@ class CatalogDto(
     private val pageSize: Int,
 ) {
     val hasNextPage get() = page * pageSize < total
+}
+
+@Serializable
+class ScanDto(
+    val slug: String,
+    val name: String,
+)
+
+@Serializable
+class ScanPageDto(
+    val projects: List<ProjectDto>,
+)
+
+@Serializable
+class ProjectDto(
+    private val slug: String,
+    private val title: String,
+    private val coverImage: String?,
+) {
+    fun toSManga() = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverImage,
+    )
 }
 
 @Serializable
@@ -57,11 +82,7 @@ class MangaDto(
             "paused" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
-        originalLanguage = when (type) {
-            "manga" -> "ja"
-            "manhua" -> "zh"
-            else -> null
-        },
+        originalLanguage = comicTypeLanguage(type),
         contentRating = if (isAdult) SManga.ContentRating.Adults else null,
         rating = SManga.Rating.of(rating, max = 10),
         description = MarkdownDescription.Builder().description(description?.takeIf { it != "Sin descripción." }).build(),

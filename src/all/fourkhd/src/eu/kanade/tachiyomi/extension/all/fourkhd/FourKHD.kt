@@ -25,7 +25,6 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Locale
 
 @Source
 abstract class FourKHD : KeiSource() {
@@ -253,7 +252,7 @@ abstract class FourKHD : KeiSource() {
         if (query.isBlank()) return null
 
         val url = query.toHttpUrlOrNull() ?: return null
-        if (url.host.lowercase(Locale.ENGLISH) !in DEEPLINK_HOSTS) return null
+        if (url.host.lowercase() !in DEEPLINK_HOSTS) return null
 
         val segments = url.pathSegments.filter { it.isNotBlank() }
         if (segments.size < 3 || segments.first() != "content") return null

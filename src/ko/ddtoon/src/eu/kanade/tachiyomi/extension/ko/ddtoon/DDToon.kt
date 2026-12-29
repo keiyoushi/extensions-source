@@ -1,122 +1,69 @@
 package eu.kanade.tachiyomi.extension.ko.ddtoon
 
+import eu.kanade.tachiyomi.multisrc.ddtoon.GenreFilter
+import eu.kanade.tachiyomi.multisrc.ddtoon.StatusFilter
+import eu.kanade.tachiyomi.multisrc.ddtoon.UriPartFilter
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.network.Fetch
-import keiyoushi.network.get
-import keiyoushi.source.KeiSource
-import keiyoushi.source.model.MangasPage
-import keiyoushi.source.model.Page
-import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
-import keiyoushi.utils.asJsoup
-import keiyoushi.utils.tryParseDate
-import kotlinx.serialization.json.JsonElement
-import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import org.jsoup.nodes.Element
+import eu.kanade.tachiyomi.multisrc.ddtoon.DDToon as DDToonTheme
 
 @Source
-abstract class DDToon : KeiSource() {
+abstract class DDToon : DDToonTheme() {
 
-    // Old domains redirect to the current one
-    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
-        client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() },
-    )
+    override val mangaListSelector = ".fmans_webtoon-list li a[href*=mview1.php]"
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(popular = true)))
-
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
-
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = if (query.isNotBlank()) {
-            "$baseUrl/search.php".toHttpUrl().newBuilder()
-                .addQueryParameter("keyword", query.trim())
-                .build()
-        } else {
-            "$baseUrl/mlist.php".toHttpUrl().newBuilder().apply {
-                filters.filterIsInstance<UriPartFilter>().forEach { addQueryParameter(it.param, it.value) }
-            }.build()
-        }
-        // Lists hold at most a few hundred entries, on one page
-        val mangas = client.get(url, Fetch.DOCUMENT).asJsoup()
-            .select(".fmans_webtoon-list li a[href*=mview1.php]")
-            .map { link ->
-                SManga.create().apply {
-                    this.url = link.absUrl("href").toHttpUrl().queryParameter("id")!!
-                    // Titles carry a hidden suffix in a span
-                    title = link.selectFirst(".fmans_subject")!!.ownText()
-                    thumbnailUrl = link.selectFirst("img")?.absUrl("data-original")
-                }
-            }
-        return MangasPage(mangas, false)
+    override fun mangaFromElement(element: Element): SManga {
+        val genres = element.selectFirst(".fmans_subject + p").toGenres()
+        return SManga(
+            url = element.absUrl("href").toHttpUrl().queryParameter("id")!!,
+            // Titles carry a hidden suffix in a span
+            title = element.selectFirst(".fmans_subject")!!.ownText(),
+            thumbnailUrl = element.selectFirst("img")?.absUrl("data-original"),
+            status = if (element.selectFirst(".fmans_badge")?.text() == "완결") SManga.Status.COMPLETED else SManga.Status.ONGOING,
+            contentRating = genres.toContentRating(),
+            genres = genres,
+        )
     }
 
-    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host) return null
-        val id = url.queryParameter("id")?.takeIf { it.all(Char::isDigit) } ?: return null
-        val seriesId = when (url.pathSegments.lastOrNull()) {
-            "mview1.php" -> id
-            "mview2.php" -> client.get(url, Fetch.DOCUMENT).asJsoup().selectFirst("#cookies_toonnum")?.attr("value") ?: return null
-            else -> return null
-        }
-        val manga = SManga.create().apply { this.url = seriesId }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
-    }
-
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/mview1.php?id=${manga.url}"
-
-    override suspend fun getMangaUpdate(
-        manga: SManga,
-        chapters: List<SChapter>,
-        fetchDetails: Boolean,
-        fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(parseDetails(manga.url, document), parseChapters(document))
-    }
-
-    private fun parseDetails(id: String, document: Document): SManga = SManga.create().apply {
+    override fun parseDetails(manga: SManga, document: Document): SManga {
         val info = document.selectFirst(".fmans_text-box")!!
-        url = id
-        title = info.selectFirst("h1")!!.ownText()
-        thumbnailUrl = document.selectFirst(".fmans_img-box img")?.absUrl("src")
-        description = MarkdownDescription.Builder()
-            .description(info.selectFirst(".fmans_txt")?.text()?.takeIf { it != title })
-            .build()
-        genres = info.selectFirst(".fmans_sub")?.ownText()
-            ?.split('/')
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }.orEmpty()
+        val title = info.selectFirst("h1")!!.ownText()
+        val genres = info.selectFirst(".fmans_sub").toGenres()
+        return SManga(
+            url = manga.url,
+            title = title,
+            thumbnailUrl = document.selectFirst(".fmans_img-box img")?.absUrl("src"),
+            // Only the lists tell a completed series
+            status = manga.status,
+            contentRating = genres.toContentRating(),
+            description = MarkdownDescription.Builder()
+                .description(info.selectFirst(".fmans_txt")?.text()?.takeIf { it != title })
+                .build(),
+            genres = genres,
+        )
     }
 
-    private fun parseChapters(document: Document): List<SChapter> = document.select(".fmans_webtoon-bbs-list li a[href*=mview2.php]").map { link ->
-        SChapter.create().apply {
-            url = link.absUrl("href").toHttpUrl().queryParameter("id")!!
-            name = link.selectFirst(".fmans_subject")!!.ownText()
-            dateUpload = dateFormat.tryParseDate(link.selectFirst(".fmans_date")?.text(), KOREA_ZONE)
-        }
-    }
+    private fun Element?.toGenres() = this?.ownText()?.split('/')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/mview2.php?id=${chapter.url}"
+    override val chapterListSelector = ".fmans_webtoon-bbs-list li a[href*=mview2.php]"
+    override val chapterNameSelector = ".fmans_subject"
+    override val chapterDateSelector = ".fmans_date"
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        return document.select(".fmans_image-view img[data-original]").mapIndexed { i, img ->
-            Page(i, imageUrl = img.absUrl("data-original"))
-        }
-    }
+    override fun popularSortFilter(): UriPartFilter = SortFilter(popular = true)
 
-    override fun getFilterList(data: JsonElement?): FilterList = getFilters()
-
-    companion object {
-        private val KOREA_ZONE = ZoneId.of("Asia/Seoul")
-        private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
-    }
+    override fun getFilters(): FilterList = FilterList(
+        Filter.Header("검색어 입력 시 필터는 무시됩니다"),
+        Filter.Header("완결 목록에서는 요일과 초성이 무시됩니다"),
+        SortFilter(popular = true),
+        StatusFilter(),
+        GenreFilter(),
+        DayFilter(),
+        InitialFilter(),
+    )
 }

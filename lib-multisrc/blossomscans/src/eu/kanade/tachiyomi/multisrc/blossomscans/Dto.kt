@@ -70,8 +70,8 @@ class SeriesDetailsDto(
         thumbnailUrl = cover?.let { baseUrl.resolveImage(it) },
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(altTitles, "Titres alternatifs")
             .build(),
+        altTitles = altTitles,
         author = author,
         artist = artist,
         genres = genres.map { it.name },
@@ -93,7 +93,7 @@ class GenreDto(
 
 @Serializable
 class ChapterDto(
-    private val number: Float,
+    private val number: Double,
     val chapterId: String,
     private val title: String?,
     private val pages: String,
@@ -115,9 +115,6 @@ class ChapterDto(
         return SChapter(
             url = chapterId,
             name = buildString {
-                if (isLocked) {
-                    append("🔒 ")
-                }
                 append("Chapitre ")
                 append(chapterNumber)
                 if (title != null) {
@@ -125,7 +122,8 @@ class ChapterDto(
                     append(title)
                 }
             },
-            chapterNumber = number,
+            number = number,
+            contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
             scanlators = scanlators,
             dateUpload = Instant.tryParse(publishedAt),
             memo = buildJsonObject {

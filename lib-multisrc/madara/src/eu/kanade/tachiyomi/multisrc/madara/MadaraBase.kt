@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.madara
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.lib.i18n.Intl
@@ -19,6 +18,7 @@ import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.evpBytesToKey
 import keiyoushi.utils.getStringOrNull
@@ -42,7 +42,6 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -53,6 +52,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.io.encoding.Base64
 
 abstract class MadaraBase : KeiSource() {
 
@@ -243,6 +243,7 @@ abstract class MadaraBase : KeiSource() {
             val slug = path.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return@mapNotNull null
             GenreRoute(element.text(), slug, path)
         }
+        val type = document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)
         return SManga(
             url = if (supportsPostId) preserveUrl?.takeIf { !it.all(Char::isDigit) } ?: id else mangaPath,
             title = title,
@@ -250,15 +251,16 @@ abstract class MadaraBase : KeiSource() {
             artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null },
             description = MarkdownDescription.Builder()
                 .apply { descriptionParagraphs(document).forEach(::markdown) }
-                .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
                 .build(),
+            altTitles = listOfNotNull(alternative),
             thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) },
             status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN,
             genres = buildList {
                 addAll(genres.map(GenreRoute::name))
                 addAll(document.select(mangaDetailsSelectorTag).eachText())
-                document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
+                type?.let(::add)
             }.distinctBy(String::lowercase),
+            originalLanguage = comicTypeLanguage(type),
             memo = mangaMemo(
                 path = mangaPath,
                 genres = genres,
@@ -444,7 +446,7 @@ abstract class MadaraBase : KeiSource() {
         val rendered = try {
             runWebView<String> {
                 interceptRequest { request ->
-                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                 }
                 var lastCount = 0
                 poll {
@@ -519,7 +521,9 @@ abstract class MadaraBase : KeiSource() {
             return pages
         }
         val script = protector.attr("src").takeIf { it.startsWith("data:text/javascript;base64,") }
-            ?.substringAfter(',')?.let { Base64.decode(it, Base64.DEFAULT).decodeToString() } ?: protector.html()
+            ?.substringAfter(',')
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
+            ?: protector.html()
         val password = script.substringAfter("wpmangaprotectornonce='").substringBefore("';")
         val encrypted = script.substringAfter("chapter_data='").substringBefore("';").replace("\\/", "/")
         val objectData = encrypted.parseAs<ChapterProtectorData>()
@@ -531,7 +535,7 @@ abstract class MadaraBase : KeiSource() {
 
     private fun decryptChapterData(data: ChapterProtectorData, password: String): String {
         val (key, iv) = evpBytesToKey(password.encodeToByteArray(), data.salt.decodeHex())
-        return Base64.decode(data.ciphertext, Base64.DEFAULT).aesDecrypt(aesCbc(key, iv)).decodeToString()
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.ciphertext).aesDecrypt(aesCbc(key, iv)).decodeToString()
     }
 
     override fun getImageRequest(page: Page) = super.getImageRequest(page).newBuilder().header("Referer", page.url).build()
@@ -547,11 +551,6 @@ abstract class MadaraBase : KeiSource() {
     }
 
     protected open fun processThumbnail(url: String?, fromSearch: Boolean = false): String? = url
-
-    // Imunify360 WebShield, which some hosts show to some IPs instead of the site
-    protected fun OkHttpClient.Builder.answerWebShield(): OkHttpClient.Builder = addInterceptor(
-        WebShieldInterceptor(intl["webshield_error"]) { client },
-    )
 
     // The reader's own checks in front of series and chapter pages
     protected fun OkHttpClient.Builder.answerReaderChecks(): OkHttpClient.Builder = addInterceptor(ReaderCheckInterceptor(intl["webshield_error"]))
@@ -653,15 +652,22 @@ abstract class MadaraBase : KeiSource() {
         "đang chờ", "متوقف", "en pause", "заморожено", "en attente", "tạm dừng",
     )
     protected open val cancelledStatus = arrayOf(
-        "canceled", "cancelled", "cancelado", "iptal edildi", "đã hủy", "ملغي",
-        "abandonné", "заброшено", "annulé",
+        "canceled",
+        "cancelled",
+        "cancelado",
+        "iptal edildi",
+        "đã hủy",
+        "ملغي",
+        "annulé",
     )
+    protected open val droppedStatus = arrayOf("abandonné", "заброшено")
 
     protected fun String.toStatus(): SManga.Status = when {
         completedStatus.any { contains(it, true) } -> SManga.Status.COMPLETED
         ongoingStatus.any { contains(it, true) } -> SManga.Status.ONGOING
         hiatusStatus.any { contains(it, true) } -> SManga.Status.ON_HIATUS
         cancelledStatus.any { contains(it, true) } -> SManga.Status.CANCELLED
+        droppedStatus.any { contains(it, true) } -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -680,7 +686,7 @@ abstract class MadaraBase : KeiSource() {
             }
         }
 
-        val normalized = value.lowercase(Locale.ROOT)
+        val normalized = value.lowercase()
         val today = LocalDate.now(ZoneOffset.UTC)
         if (arrayOf("today", "hoje", "hoy").any(normalized::startsWith)) {
             return today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()

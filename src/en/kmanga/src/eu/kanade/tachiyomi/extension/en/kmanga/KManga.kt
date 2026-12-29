@@ -29,6 +29,7 @@ import okhttp3.Response
 import okio.ByteString.Companion.encodeUtf8
 import java.io.IOException
 import java.net.URLDecoder
+import kotlin.time.Clock
 
 @Source
 abstract class KManga :
@@ -196,16 +197,16 @@ abstract class KManga :
 
         return if (birthdayCookie != null) {
             try {
-                val decoded = URLDecoder.decode(birthdayCookie, "UTF-8")
+                val decoded = URLDecoder.decode(birthdayCookie, Charsets.UTF_8.name())
                 val cookieData = decoded.parseAs<BirthdayCookie>()
                 cookieData.value to cookieData.expires.toString()
             } catch (_: Exception) {
                 // Fallback to default if cookie is malformed
-                "2000-01" to (System.currentTimeMillis() / 1000 + 315360000).toString()
+                "2000-01" to (Clock.System.now().epochSeconds + 315360000).toString()
             }
         } else {
             // Default for logged-out users or users without the cookie to bypass age restrictions
-            "2000-01" to (System.currentTimeMillis() / 1000 + 315360000).toString()
+            "2000-01" to (Clock.System.now().epochSeconds + 315360000).toString()
         }
     }
 

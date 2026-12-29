@@ -17,6 +17,7 @@ abstract class NovelCrow : MadaraNoAjax() {
     override val genreDirectory = "comic-genre"
     override val chapterMode = ChapterMode.MangaAjax
     override val mangaDetailsSelectorAuthor = "div.artist-content > a"
+    override fun processThumbnail(url: String?, fromSearch: Boolean) = url?.withoutWordPressSize()
 
     // /comic/ archive 404s, the search page lists everything instead
     override fun archiveUrlBuilder(page: Int, order: String, path: String, query: String) = if (path == "/$mangaSubString/") {

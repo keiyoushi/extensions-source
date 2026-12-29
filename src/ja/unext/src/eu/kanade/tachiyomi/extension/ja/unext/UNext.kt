@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ja.unext
 
-import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -44,6 +43,7 @@ import java.security.spec.MGF1ParameterSpec
 import javax.crypto.Cipher
 import javax.crypto.spec.OAEPParameterSpec
 import javax.crypto.spec.PSource
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 
 @Source
@@ -236,7 +236,7 @@ abstract class UNext :
             nonce = Random.nextBytes(16).toBase64(),
             kek = keyPair.public.encoded.toBase64(),
             profile = "ubook",
-        ).toJsonString().toByteArray().toBase64()
+        ).toJsonString().encodeToByteArray().toBase64()
 
         val signature = challenge.hmacSha256(SIGNING_KEY).toHexString()
 
@@ -247,8 +247,8 @@ abstract class UNext :
         val license = client.post(url, Fetch.XHR, LicenseRequest(challenge, signature).toJsonRequestBody()).parseAs<LicenseResponse>().license
         val licenseKey = (userId + bookFileCode).sha256().copyOf(AES_KEY_SIZE)
 
-        val data = Base64.decode(license.data, Base64.DEFAULT)
-        val decrypt = aesCbc(licenseKey, Base64.decode(license.iv, Base64.DEFAULT))
+        val data = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(license.data)
+        val decrypt = aesCbc(licenseKey, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(license.iv))
         val records = decrypt.doFinal(data, HEADER_SIZE, data.size - HEADER_SIZE - DIGEST_SIZE)
         val unwrap = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
         unwrap.init(Cipher.DECRYPT_MODE, keyPair.private, OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT))
@@ -319,4 +319,4 @@ abstract class UNext :
     }
 }
 
-private fun ByteArray.toBase64() = Base64.encodeToString(this, Base64.NO_WRAP)
+private fun ByteArray.toBase64() = Base64.encode(this)

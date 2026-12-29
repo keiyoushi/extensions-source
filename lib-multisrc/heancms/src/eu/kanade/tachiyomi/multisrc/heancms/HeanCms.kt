@@ -27,6 +27,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
+import kotlin.time.Clock
 
 abstract class HeanCms :
     KeiSource(),
@@ -55,6 +56,9 @@ abstract class HeanCms :
     protected open val mangaSubDirectory: String = "series"
 
     protected open val latestSortBy = "desc"
+
+    /** The top of the site's series rating scale. */
+    protected open val ratingMax = 5
 
     private suspend fun authHeaders(): Headers {
         if (!enableLogin || preferences.user.isEmpty() || preferences.password.isEmpty()) {
@@ -156,7 +160,7 @@ abstract class HeanCms :
     private fun parseSearchMangaList(response: Response): MangasPage {
         val result = response.parseAs<HeanCmsQuerySearchDto>()
         val mangaList = result.data.map {
-            it.toSManga(cdnUrl, coverPath, mangaSubDirectory, it.format())
+            it.toSManga(cdnUrl, coverPath, mangaSubDirectory, it.format(), ratingMax)
         }
 
         return MangasPage(mangaList, result.meta?.hasNextPage() ?: false)
@@ -239,7 +243,7 @@ abstract class HeanCms :
                 null
             }
 
-        return series.toSManga(cdnUrl, coverPath, mangaSubDirectory, format ?: series.format())
+        return series.toSManga(cdnUrl, coverPath, mangaSubDirectory, format ?: series.format(), ratingMax)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -276,7 +280,7 @@ abstract class HeanCms :
 
     private suspend fun fetchChapters(seriesId: String, seriesSlug: String): List<SChapter> {
         val showPaidChapters = preferences.showPaidChapters
-        val currentTimestamp = System.currentTimeMillis()
+        val currentTimestamp = Clock.System.now().toEpochMilliseconds()
         val apiHeaders = headers.newBuilder().add("Accept", ACCEPT_JSON).build()
 
         val chapterList = mutableListOf<HeanCmsChapterDto>()

@@ -32,6 +32,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class Xkcd :
@@ -187,7 +188,7 @@ abstract class Xkcd :
     // some translations don't provide dates for their comics, but we can look up the dates
     // (of english publication) given the comic number which is shared across translations
     private suspend fun getComicDateMappingFromEnglishArchive(): Map<Int, String> {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         if (comicDateMapping == null || now - comicDateMappingTime > CACHE_EXPIRY_MS) {
             comicDateMapping = try {
                 client.get("$ENGLISH_BASE_URL/archive/", Fetch.DOCUMENT).asJsoup().select("#middleContainer > a").associate { element ->
@@ -204,7 +205,7 @@ abstract class Xkcd :
     }
 
     private suspend fun getAllComicsAsChapters(): List<SChapter> {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         if (allChaptersCache == null || now - allChaptersCacheTime > CACHE_EXPIRY_MS) {
             allChaptersCache = chapterListParse(client.get(baseUrl + archive, if (lang == "zh") Fetch.XHR else Fetch.DOCUMENT))
             allChaptersCacheTime = now

@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ThriveMoe : KeiSource() {
-
     private val cdnUrl get() = "https://cdn.${baseUrl.toHttpUrl().host}"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getHome().terpopuler.toMangasPage()

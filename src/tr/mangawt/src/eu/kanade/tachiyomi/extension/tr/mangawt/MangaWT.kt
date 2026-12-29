@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.time.Clock
 
 @Source
 abstract class MangaWT : KeiSource() {
@@ -103,7 +104,7 @@ abstract class MangaWT : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         // Locked chapters answer 403, which the app's Cloudflare interceptor turns into a misleading error.
         val lockedUntil = chapter.memo.getLongOrNull("lockedUntil")
-        if (lockedUntil != null && lockedUntil > System.currentTimeMillis()) {
+        if (lockedUntil != null && lockedUntil > Clock.System.now().toEpochMilliseconds()) {
             throw Exception("Bölüm kilitli, henüz yayınlanmadı")
         }
         val url = "$apiUrl/mangas/${chapter.memo.getString("mangaId")}/chapters/${chapter.memo.getString("number")}/pages"

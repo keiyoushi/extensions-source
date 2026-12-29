@@ -64,7 +64,7 @@ class ProjectDetailsDto(
             "ACTIVE", "UP_TO_DATE" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED
             "HIATUS" -> SManga.Status.ON_HIATUS
-            "DROPPED" -> SManga.Status.CANCELLED
+            "DROPPED" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -85,9 +85,11 @@ class ChapterDto(
 
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         url = "$mangaUrl/capitulo/${title.content}"
-        name = buildString {
-            if (accessType == "VIP_ONLY" || accessType == "COINS") append("🔒 ")
-            append("Capítulo ${title.content}")
+        name = "Capítulo ${title.content}"
+        contentAccess = if (accessType == "VIP_ONLY" || accessType == "COINS") {
+            SChapter.ContentAccess.Locked
+        } else {
+            SChapter.ContentAccess.Open
         }
         dateUpload = Instant.tryParse(createdAt)
     }

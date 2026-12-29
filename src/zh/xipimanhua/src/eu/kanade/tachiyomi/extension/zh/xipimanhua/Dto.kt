@@ -71,8 +71,8 @@ class MangaDto(
         title = title.trim(),
         description = MarkdownDescription.Builder()
             .description(description)
-            .altTitles(altTitles.filter { it.trim() != title.trim() }, "別名")
             .build(),
+        altTitles = altTitles.filter { it.trim() != title.trim() },
         author = authors.joinToString { it.name.trim() }.ifEmpty { null },
         genres = (categories + genres + tags).map { it.name.trim() }.distinct(),
         status = when (status) {
@@ -104,8 +104,8 @@ class ChapterDto(
     fun toSChapter() = SChapter(
         url = hid,
         name = title,
-        chapterNumber = (SUFFIX_REGEX.find(title) ?: PREFIX_REGEX.find(title) ?: CHINESE_REGEX.find(title))
-            ?.groupValues?.get(1)?.let(::parseNumber) ?: -1f,
+        number = (SUFFIX_REGEX.find(title) ?: PREFIX_REGEX.find(title) ?: CHINESE_REGEX.find(title))
+            ?.groupValues?.get(1)?.let(::parseNumber) ?: Double.NaN,
         dateUpload = Instant.tryParse(updatedAt),
     )
 }
@@ -120,12 +120,12 @@ private val CHINESE_REGEX = Regex("""^(?=\[?($CHINESE++))(?:(?:\[$CHINESE++\])|(
 private const val CHINESE_DIGITS = "零一二三四五六七八九"
 private val CHINESE_UNITS = mapOf('十' to 10, '百' to 100, '千' to 1000)
 
-private fun parseNumber(text: String): Float {
-    text.toFloatOrNull()?.let { return it }
+private fun parseNumber(text: String): Double {
+    text.toDoubleOrNull()?.let { return it }
     val normalized = text.replace('〇', '零').replace('两', '二').replace('兩', '二')
     // No units (e.g. 二〇二四) reads digit by digit
     if (normalized.none { it in CHINESE_UNITS }) {
-        return normalized.map { CHINESE_DIGITS.indexOf(it) }.joinToString("").toFloat()
+        return normalized.map { CHINESE_DIGITS.indexOf(it) }.joinToString("").toDouble()
     }
     var total = 0
     var digit = 0
@@ -139,7 +139,7 @@ private fun parseNumber(text: String): Float {
             digit = 0
         }
     }
-    return (total + digit).toFloat()
+    return (total + digit).toDouble()
 }
 
 @Serializable

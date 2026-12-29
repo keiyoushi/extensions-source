@@ -6,11 +6,15 @@ plugins {
 
 keiyoushi {
     name = "Rocks Manga"
-    versionCode = 61
+    versionCode = 64
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "ar"
         baseUrl = "https://rocksmanga.com"
+    }
+
+    deeplink {
+        path("/manga/..*")
     }
 }

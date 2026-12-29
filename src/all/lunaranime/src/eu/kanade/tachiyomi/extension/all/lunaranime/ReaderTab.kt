@@ -16,7 +16,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -81,7 +80,7 @@ class ReaderTab(
         val response = proxyRequest(request, client) { header("X-Requested-With", "com.android.chrome") } ?: return null
         val body = response.data?.readBytes() ?: return response
         visit.answers.trySend(Answer(url, response.statusCode, body.decodeToString()))
-        return response.apply { data = ByteArrayInputStream(body) }
+        return response.apply { data = body.inputStream() }
     }
 
     suspend fun <T> visit(url: String, block: suspend Visit.() -> T): T {

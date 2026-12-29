@@ -17,7 +17,7 @@ private fun capPrng(seed: String, length: Int): String {
             state = state xor (state shl 13)
             state = state xor (state ushr 17)
             state = state xor (state shl 5)
-            append(state.toUInt().toString(16).padStart(8, '0'))
+            append(state.toHexString())
         }
     }.take(length)
 }

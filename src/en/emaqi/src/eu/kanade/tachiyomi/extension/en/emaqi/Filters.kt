@@ -21,7 +21,7 @@ class GenreFilter :
             "Adventure" to "adventure",
             "Drama" to "drama",
             "Slice of Life" to "slice-of-life",
-            "Girls Love" to "girls-love",
+            "Yuri" to "yuri",
             "Sports" to "sports",
             "Dark Drama" to "dark-drama",
             "Sci-Fi" to "sci-fi",

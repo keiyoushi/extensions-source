@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class ManGeek : KeiSource() {
@@ -45,7 +45,7 @@ abstract class ManGeek : KeiSource() {
     )
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val normalizedQuery = query.trim().lowercase(Locale.ROOT)
+        val normalizedQuery = query.trim().lowercase()
         val includedTags = filters.includedTags()
 
         if (normalizedQuery.isBlank() && includedTags.isEmpty()) {
@@ -130,7 +130,7 @@ abstract class ManGeek : KeiSource() {
     private suspend fun fetchChapterPages(route: String, chapterId: String): List<Page> = client.get(signedUrl(route, chapterId), Fetch.XHR).parseAs<ChapterPagesDto>().toPageList()
 
     private fun signedUrl(route: String, input: String? = null): HttpUrl {
-        val nonce = System.currentTimeMillis().toString(16).uppercase(Locale.ROOT)
+        val nonce = Clock.System.now().toEpochMilliseconds().toString(16).uppercase()
         val signatureInput = input ?: nonce
         val key = "M<$signatureInput#MANG33K>D".md5().toHexString()
 

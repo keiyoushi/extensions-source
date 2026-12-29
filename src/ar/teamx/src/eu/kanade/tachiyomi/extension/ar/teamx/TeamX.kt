@@ -269,7 +269,8 @@ abstract class TeamX : KeiSource() {
     // ============================= Utilities =============================
 
     private fun String?.toStatus() = when (this) {
-        "مستمرة", "قادم قريبًا" -> SManga.Status.ONGOING // "coming soon"
+        "مستمرة" -> SManga.Status.ONGOING
+        "قادم قريبًا" -> SManga.Status.UPCOMING // "coming soon"
         "مكتمل" -> SManga.Status.COMPLETED
         "متوقف" -> SManga.Status.ON_HIATUS
         else -> SManga.Status.UNKNOWN

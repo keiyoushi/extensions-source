@@ -25,7 +25,6 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.parser.Parser
 import java.io.IOException
-import java.util.LinkedHashMap
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource

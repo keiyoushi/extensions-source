@@ -1,6 +1,5 @@
 package keiyoushi.utils
 
-import android.util.Base64
 import keiyoushi.utils.protobuf.ProtobufSinkEncoder
 import keiyoushi.utils.protobuf.ProtobufSinkWriter
 import keiyoushi.utils.protobuf.ProtobufSourceDecoder
@@ -22,6 +21,7 @@ import okio.Source
 import okio.buffer
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import kotlin.io.encoding.Base64
 
 /**
  * The app's shared [ProtoBuf]. Default for the `ByteArray` and Base64 helpers in this file; the streaming helpers
@@ -126,18 +126,18 @@ inline fun <reified T : Any> T.toRequestBodyProto(mediaType: MediaType = PROTOBU
 /**
  * Decodes a Base64-encoded string into an object of type [T] using Protobuf deserialization.
  *
- * The string is expected to be encoded with [Base64.NO_WRAP] (standard alphabet, not URL-safe).
+ * The string uses the standard alphabet, not the URL-safe one. Padding is optional and line breaks are ignored.
  *
  * @param proto The [ProtoBuf] instance to use for deserialization.
  * @throws IllegalArgumentException if this is not valid Base64
  */
-inline fun <reified T> String.decodeProtoBase64(proto: ProtoBuf = protoInstance): T = Base64.decode(this, Base64.NO_WRAP).decodeProto(proto)
+inline fun <reified T> String.decodeProtoBase64(proto: ProtoBuf = protoInstance): T = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(this).decodeProto(proto)
 
 /**
  * Encodes the object to a Protobuf [ByteArray] and returns it as a Base64-encoded string.
  *
- * The resulting string is encoded with [Base64.NO_WRAP].
+ * The resulting string uses the standard alphabet, with padding and without line breaks.
  *
  * @param proto The [ProtoBuf] instance to use for serialization.
  */
-inline fun <reified T : Any> T.encodeProtoBase64(proto: ProtoBuf = protoInstance): String = Base64.encodeToString(encodeProto(proto), Base64.NO_WRAP)
+inline fun <reified T : Any> T.encodeProtoBase64(proto: ProtoBuf = protoInstance): String = Base64.encode(encodeProto(proto))

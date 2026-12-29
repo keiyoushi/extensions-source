@@ -34,7 +34,7 @@ internal class MAPage(
 internal class Chapter(
     val id: Int,
     val title: String,
-    val number: Float,
+    val number: Double,
     val volume: Int?,
     val published: String,
     val final: Boolean,
