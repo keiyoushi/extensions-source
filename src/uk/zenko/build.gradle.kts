@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Zenko"
-    versionCode = 11
+    versionCode = 12
     contentWarning = ContentWarning.MIXED
 
     source {
