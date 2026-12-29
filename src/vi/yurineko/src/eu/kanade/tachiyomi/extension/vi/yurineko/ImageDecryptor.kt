@@ -14,6 +14,8 @@ object ImageDecryptor {
     private const val CONTENT_TYPE_HEADER = "X-Ct"
     private const val DEFAULT_CONTENT_TYPE = "image/webp"
 
+    private val base64 = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
+
     fun interceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val response = chain.proceed(request)
@@ -32,11 +34,11 @@ object ImageDecryptor {
         val url = imageUrl.toHttpUrlOrNull() ?: return null
         val encoded = url.queryParameter("d") ?: return null
         if (encoded.isBlank()) return null
-        val decoded = runCatching {
-            val normalized = encoded.replace('-', '+').replace('_', '/')
-            val padded = normalized.padEnd((normalized.length + 3) / 4 * 4, '=')
-            Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded).decodeToString()
-        }.getOrNull() ?: return null
+        val decoded = try {
+            base64.decode(encoded.replace('-', '+').replace('_', '/')).decodeToString()
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
         return decoded.substringAfter('|', "").takeIf { it.isNotBlank() }
     }
 }
