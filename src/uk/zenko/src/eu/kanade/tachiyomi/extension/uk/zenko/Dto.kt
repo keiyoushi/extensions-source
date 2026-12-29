@@ -53,6 +53,7 @@ class SearchDetailsResponse(
 class MangaDetailsResponse(
     private val id: Int,
     private val coverImg: String,
+    private val bgImg: String,
     private val description: String,
     private val translationStatus: String,
     private val status: String,
@@ -67,7 +68,6 @@ class MangaDetailsResponse(
     private val writers: List<NameList>?,
     private val painters: List<NameList>?,
     private val ageLimit: Int?,
-    private val trendingScore: Float?,
     private val chaptersCount: Int? = 0,
     private val totalChapterCount: Int?,
     private val originalUrl: String?,
@@ -91,7 +91,7 @@ class MangaDetailsResponse(
         author = writers?.joinToString { it.name },
         artist = painters?.joinToString { it.name },
         status = translationStatus.toStatus(),
-        rating = SManga.Rating.of(trendingScore, max = 10),
+        banner = bgImg.takeIf { it.isNotEmpty() }?.let { "$imgUrl/$it" },
         extraInfo = listOf(
             SManga.ExtraInfo(
                 "Статус тайтлу",
