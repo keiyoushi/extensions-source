@@ -17,14 +17,12 @@ internal const val COVER_HOST = "127.0.0.1"
  */
 internal class CoverInterceptor : Interceptor {
 
-    private val coverBytes: ByteArray by lazy {
-        javaClass.getResourceAsStream("/assets/cover.jpg")?.readBytes()
-            ?: throw IOException("Cover-Asset nicht gefunden: /assets/cover.jpg")
-    }
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.url.host != COVER_HOST) return chain.proceed(request)
+
+        val coverBytes = javaClass.getResourceAsStream("/assets/cover.jpg")?.readBytes()
+            ?: throw IOException("Cover-Asset nicht gefunden: /assets/cover.jpg")
 
         return Response.Builder()
             .request(request)
