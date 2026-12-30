@@ -69,7 +69,7 @@ abstract class BoliBlog : KeiSource() {
         }
 
         newChapters.forEachIndexed { index, chapter ->
-            chapter.chapterNumber = (chapters.size + newChapters.size - index).toFloat()
+            chapter.number = (chapters.size + newChapters.size - index).toDouble()
         }
 
         return SMangaUpdate(
