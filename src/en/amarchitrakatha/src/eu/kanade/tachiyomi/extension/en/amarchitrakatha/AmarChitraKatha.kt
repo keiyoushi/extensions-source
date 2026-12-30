@@ -1,55 +1,35 @@
 package eu.kanade.tachiyomi.extension.en.amarchitrakatha
 
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.Rect
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
-import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.pdf.PdfReader
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.md5
 import keiyoushi.utils.tryParse
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okio.Buffer
-import java.io.File
 import java.io.IOException
-import kotlin.math.ceil
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 @Source
 abstract class AmarChitraKatha : KeiSource() {
 
-    private val pdfCache by lazy {
-        File(applicationContext.cacheDir, "source_$id/pdf").apply { mkdirs() }
+    private val pdfReader = PdfReader(this) { url ->
+        client.get(url, Fetch.XHR, NO_STORE)
     }
-    private val pdfLock = Any()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
-        .addInterceptor(::renderPdfPage)
+        .addInterceptor(pdfReader)
 
     override fun getHomeUrl(): String = "$baseUrl/webcomic/"
 
@@ -84,7 +64,7 @@ abstract class AmarChitraKatha : KeiSource() {
     }
 
     private suspend fun fetchComicOfTheMonth(): ComicEntry? {
-        val doc = client.get("$baseUrl/mythology/", headers, Fetch.DOCUMENT).asJsoup()
+        val doc = client.get("$baseUrl/mythology/", Fetch.DOCUMENT).asJsoup()
         val content = doc.selectFirst(".book_content") ?: return null
         val title = content.selectFirst(".book_Title, .title")?.text()?.takeIf(String::isNotBlank) ?: return null
         val thumb = content.selectFirst("._df_button")?.attr("thumb")
@@ -105,7 +85,7 @@ abstract class AmarChitraKatha : KeiSource() {
     }
 
     private suspend fun fetchSitemapEntries(): List<ComicEntry> {
-        val doc = client.get("$baseUrl/webcomic-sitemap.xml", headers, Fetch.XHR).asJsoup()
+        val doc = client.get("$baseUrl/webcomic-sitemap.xml", Fetch.XHR).asJsoup()
         val rootPath = "$baseUrl/webcomic/"
         return doc.select("url").mapNotNull { el ->
             val loc = el.selectFirst("loc")?.text() ?: return@mapNotNull null
@@ -136,7 +116,7 @@ abstract class AmarChitraKatha : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         if (manga.url == COTM_KEY) {
-            val doc = client.get("$baseUrl/mythology/", headers, Fetch.DOCUMENT).asJsoup()
+            val doc = client.get("$baseUrl/mythology/", Fetch.DOCUMENT).asJsoup()
             val content = doc.selectFirst(".book_content")
             val title = content?.selectFirst(".book_Title, .title")?.text()?.takeIf(String::isNotBlank) ?: manga.title
             val description = content?.selectFirst(".subtitle")?.text()?.takeIf(String::isNotBlank)
@@ -170,7 +150,7 @@ abstract class AmarChitraKatha : KeiSource() {
             )
         }
 
-        val doc = client.get("$baseUrl/webcomic/${manga.url}/", headers, Fetch.DOCUMENT).asJsoup()
+        val doc = client.get("$baseUrl/webcomic/${manga.url}/", Fetch.DOCUMENT).asJsoup()
         val title = doc.selectFirst("meta[property=og:title]")?.attr("content")
             ?.substringBefore(" - Amar Chitra Katha")
             ?.substringBefore(" | Amar Chitra Katha")
@@ -233,125 +213,11 @@ abstract class AmarChitraKatha : KeiSource() {
             fetchComicOfTheMonth()?.pdfUrl?.toHttpUrl()
                 ?: throw IOException("No Comic of the Month PDF found.")
         } else {
-            val html = client.get("$baseUrl/webcomic/${chapter.url}/", headers, Fetch.DOCUMENT).body.string()
+            val html = client.get("$baseUrl/webcomic/${chapter.url}/", Fetch.DOCUMENT).body.string()
             PDF_REGEX.find(html)?.value?.toHttpUrl()
                 ?: throw IOException("No PDF found for ${chapter.url}.")
         }
-
-        val file = ensurePdfDownloaded(pdfUrl)
-        val pages = mutableListOf<Page>()
-        file.openPdf { renderer ->
-            for (pageIdx in 0 until renderer.pageCount) {
-                renderer.openPage(pageIdx).use { page ->
-                    val ratio = page.height.toFloat() / page.width.coerceAtLeast(1)
-                    if (ratio > TALL_PAGE_RATIO) {
-                        val sliceHeight = (page.width * SLICE_ASPECT).toInt().coerceAtLeast(1)
-                        val slices = ceil(page.height.toFloat() / sliceHeight).toInt()
-                        for (s in 0 until slices) {
-                            pages.add(Page(index = pages.size, imageUrl = "$pdfUrl#$pageIdx:$s/$slices"))
-                        }
-                    } else {
-                        pages.add(Page(index = pages.size, imageUrl = "$pdfUrl#$pageIdx"))
-                    }
-                }
-            }
-        }
-        return pages
-    }
-
-    private fun cachedPdf(url: HttpUrl): File = File(pdfCache, "${url.toString().md5().toHexString()}.pdf")
-
-    private fun ensurePdfDownloaded(url: HttpUrl, chain: Interceptor.Chain? = null): File {
-        val file = cachedPdf(url)
-        if (!file.exists()) {
-            synchronized(pdfLock) {
-                if (!file.exists()) {
-                    downloadPdf(url, file, chain)
-                }
-            }
-        }
-        file.setLastModified(Clock.System.now().toEpochMilliseconds())
-        return file
-    }
-
-    private fun downloadPdf(url: HttpUrl, file: File, chain: Interceptor.Chain?) {
-        val expired = (Clock.System.now() - PDF_LIFETIME).toEpochMilliseconds()
-        pdfCache.listFiles()?.filter { it.lastModified() < expired }?.forEach(File::delete)
-
-        val part = File(pdfCache, "${file.name}.part")
-        val request = Request.Builder()
-            .url(url)
-            .headers(headers)
-            .cacheControl(NO_STORE)
-            .build()
-        val response = if (chain != null) {
-            chain.proceed(request)
-        } else {
-            client.newCall(request).execute()
-        }
-        response.use { resp ->
-            if (!resp.isSuccessful) throw HttpException(resp.code)
-            part.outputStream().use { output -> resp.body.byteStream().copyTo(output) }
-        }
-        part.renameTo(file)
-    }
-
-    private fun renderPdfPage(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        val fragment = request.url.fragment ?: return chain.proceed(request)
-        val isPdf = request.url.encodedPath.endsWith(".pdf", ignoreCase = true)
-        if (!isPdf) return chain.proceed(request)
-
-        val pagePart = fragment.substringBefore(":")
-        val index = pagePart.toIntOrNull() ?: return chain.proceed(request)
-        val slicePart = if (":" in fragment) fragment.substringAfter(":") else null
-        val sliceIndex = slicePart?.substringBefore("/")?.toIntOrNull()
-        val sliceCount = slicePart?.substringAfter("/")?.toIntOrNull()
-
-        val pdfUrl = request.url.newBuilder().fragment(null).build()
-        val pdf = ensurePdfDownloaded(pdfUrl, chain)
-        val image = Buffer()
-        pdf.openPdf { renderer ->
-            renderer.openPage(index).use { page ->
-                if (sliceIndex != null && sliceCount != null && sliceCount > 1) {
-                    val scale = minOf(MAX_SCALE, MAX_WIDTH / page.width)
-                    val outW = (page.width * scale).toInt().coerceAtLeast(1)
-                    val sliceH = (page.width * SLICE_ASPECT).toInt().coerceAtLeast(1)
-                    val startY = sliceIndex * sliceH
-                    val endY = minOf(page.height, startY + sliceH)
-                    val outH = ((endY - startY) * scale).toInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-                    bitmap.eraseColor(Color.WHITE)
-                    val matrix = Matrix().apply {
-                        setScale(scale, scale)
-                        postTranslate(0f, -startY * scale)
-                    }
-                    page.render(bitmap, Rect(0, 0, outW, outH), matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, image.outputStream())
-                    bitmap.recycle()
-                } else {
-                    val scale = minOf(MAX_SCALE, MAX_WIDTH / page.width)
-                    val width = (page.width * scale).toInt().coerceAtLeast(1)
-                    val height = (page.height * scale).toInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                    bitmap.eraseColor(Color.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, image.outputStream())
-                    bitmap.recycle()
-                }
-            }
-        }
-        return Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(200)
-            .message("OK")
-            .body(image.asResponseBody(JPEG, image.size))
-            .build()
-    }
-
-    private fun <T> File.openPdf(block: (PdfRenderer) -> T): T = ParcelFileDescriptor.open(this, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-        PdfRenderer(descriptor).use(block)
+        return pdfReader.getPageList(pdfUrl)
     }
 
     private class ComicEntry(
@@ -370,13 +236,7 @@ abstract class AmarChitraKatha : KeiSource() {
 
     private companion object {
         const val COTM_KEY = "comic-of-the-month"
-        const val MAX_WIDTH = 1500f
-        const val MAX_SCALE = 2.5f
-        const val TALL_PAGE_RATIO = 2.2f
-        const val SLICE_ASPECT = 1.5f
-        val PDF_LIFETIME = 1.hours
         val NO_STORE = CacheControl.Builder().noStore().build()
-        val JPEG = "image/jpeg".toMediaType()
         val PDF_REGEX = Regex("""https://www\.amarchitrakatha\.com/wp-content/uploads/[^"'\s>#]+\.pdf""")
         val DFLIP_SOURCE_REGEX = Regex(""""source"\s*:\s*"([^"]+\.pdf)""")
     }
