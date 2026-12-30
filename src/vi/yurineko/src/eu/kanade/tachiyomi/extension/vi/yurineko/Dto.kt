@@ -12,8 +12,8 @@ class MangaListDto(
 @Serializable
 class ChapterListDto(
     val data: List<ChapterDto>,
-    val totalPages: Int? = null,
-    val lastPage: Int? = null,
+    val totalPages: Int?,
+    val lastPage: Int?,
 ) {
     val pageCount: Int
         get() = totalPages ?: lastPage ?: 1
@@ -24,18 +24,32 @@ class MangaDto(
     val id: String,
     val title: String,
     val type: String,
-    val thumbnailUrl: String? = null,
+    val thumbnailUrl: String?,
 )
 
 @Serializable
 class MangaDetailsDto(
     val title: String,
-    val description: String? = null,
-    val thumbnailUrl: String? = null,
-    val status: String? = null,
+    val description: String?,
+    val thumbnailUrl: String?,
+    val bgImage: String?,
+    val status: String?,
+    val type: String?,
+    val isR18: Boolean?,
+    val views: Long?,
+    val favoritesCount: Long?,
+    val averageRating: Double?,
+    val ratingCount: Int?,
+    val alternativeTitles: List<String>?,
+    val group: GroupDto?,
     val tags: List<TagDto> = emptyList(),
     val linkedAuthors: List<LinkedPersonDto> = emptyList(),
     val linkedArtists: List<LinkedPersonDto> = emptyList(),
+)
+
+@Serializable
+class GroupDto(
+    val name: String,
 )
 
 @Serializable
@@ -51,12 +65,15 @@ class LinkedPersonDto(
 @Serializable
 class ChapterDto(
     val id: String,
-    val title: String? = null,
-    val name: String? = null,
-    val chapterNumber: String? = null,
-    val order: Double? = null,
-    val publishedAt: String? = null,
-    val createdAt: String? = null,
+    val title: String?,
+    val name: String?,
+    val chapterNumber: String?,
+    val order: Double?,
+    val publishedAt: String?,
+    val createdAt: String?,
+    val views: Long?,
+    val group: GroupDto?,
+    val collabGroups: List<GroupDto>?,
 )
 
 @Serializable
@@ -84,8 +101,8 @@ class NamedCategoryItemDto(
 @Serializable
 class DoujinItemDto(
     val id: String,
-    val name: String? = null,
-    val title: String? = null,
+    val name: String?,
+    val title: String?,
 ) {
     val displayName: String
         get() = name ?: requireNotNull(title)
@@ -106,8 +123,8 @@ class CategoryMetaDto(
 @Serializable
 class DoujinListDto(
     val data: List<DoujinItemDto>,
-    val lastPage: Int? = null,
-    val meta: CategoryMetaDto? = null,
+    val lastPage: Int?,
+    val meta: CategoryMetaDto?,
 ) {
     val pageCount: Int
         get() = meta?.totalPages ?: lastPage ?: 1

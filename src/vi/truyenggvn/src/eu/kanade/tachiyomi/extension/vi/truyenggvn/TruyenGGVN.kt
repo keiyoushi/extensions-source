@@ -12,14 +12,19 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
@@ -33,21 +38,15 @@ abstract class TruyenGGVN : KeiSource() {
         rateLimit(3)
     }
 
-    // ============================== Popular ===============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/tim-kiem-nang-cao/trang-$page.html?status=-1&country=0&sort=4&category=&notcategory=&minchapter=0"
         return parseMangaPage(client.get(url, Fetch.DOCUMENT))
     }
 
-    // =============================== Latest ===============================
-
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/tim-kiem-nang-cao/trang-$page.html?status=-1&country=0&sort=2&category=&notcategory=&minchapter=0"
         return parseMangaPage(client.get(url, Fetch.DOCUMENT))
     }
-
-    // =============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotBlank()) {
@@ -101,18 +100,20 @@ abstract class TruyenGGVN : KeiSource() {
             val anchor = element.selectFirst(".book_info h3 a") ?: return@mapNotNull null
             val img = element.selectFirst(".book_avatar img")
 
-            SManga.create().apply {
-                setUrlWithoutDomain(anchor.absUrl("href"))
-                title = anchor.text().trim()
+            SManga(
+                url = anchor.absUrl("href").toStoredPath(),
+                title = anchor.text(),
                 thumbnailUrl = img?.let {
                     it.absUrl("src").ifEmpty { it.absUrl("data-original") }
-                }
-            }
+                },
+            )
         }
 
         val hasNextPage = document.select(".page_redirect a").any { it.text().contains("›") }
         return MangasPage(mangas, hasNextPage)
     }
+
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
@@ -124,12 +125,8 @@ abstract class TruyenGGVN : KeiSource() {
         val mangaPath = "/truyen-tranh/$mangaSlug"
 
         val document = client.get("$baseUrl$mangaPath", Fetch.DOCUMENT).asJsoup()
-        return parseMangaDetails(document).apply {
-            setUrlWithoutDomain(mangaPath)
-        }
+        return parseMangaDetails(document, mangaPath).apply { initialized = true }
     }
-
-    // =========================== Manga Details ============================
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -139,30 +136,60 @@ abstract class TruyenGGVN : KeiSource() {
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            parseMangaDetails(document),
-            parseChapterList(document),
+            manga = parseMangaDetails(document, manga.url, manga.memo),
+            chapters = parseChapterList(document),
         )
     }
 
-    private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
-        title = document.selectFirst("h1[itemprop=name]")!!.text().trim()
-        thumbnailUrl = document.selectFirst(".book_avatar img, img[itemprop=image]")?.let {
-            it.absUrl("src").ifEmpty { it.absUrl("data-original") }
-        }
-        author = document.select(".book-counts li").firstOrNull {
-            it.selectFirst(".book-counts__label")?.text()?.contains("Tác giả") == true
-        }?.selectFirst(".book-counts__value")?.text()?.trim()
+    private fun parseMangaDetails(
+        document: Document,
+        mangaUrl: String,
+        memo: JsonObject = JsonObject(emptyMap()),
+    ): SManga {
+        val title = document.selectFirst("h1[itemprop=name]")!!.text()
+        val genres = document.select(".book-genres a, .list01 a").map { it.text() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        fun countValue(label: String): Long? = document.select(".book-counts li")
+            .firstOrNull { it.selectFirst(".book-counts__label")?.text()?.contains(label) == true }
+            ?.selectFirst(".book-counts__value")
+            ?.text()
+            ?.parseCount()
 
-        genres = document.select(".book-genres a, .list01 a").map { it.text() }
-
-        description = document.select(".story-detail-info.detail-content, .story-detail-info")
-            .joinToString("\n\n") { it.wholeText().trim() }
-            .ifEmpty { null }
-
-        status = parseStatus(
-            document.select(".book-counts li").firstOrNull {
-                it.selectFirst(".book-counts__label")?.text()?.contains("Tình trạng") == true
-            }?.selectFirst(".book-counts__value")?.text()?.trim(),
+        return SManga(
+            url = mangaUrl,
+            title = title,
+            altTitles = document.selectFirst(".book-othername")?.text().orEmpty()
+                .split(" - ")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+                .distinct(),
+            thumbnailUrl = document.selectFirst(".book_avatar img, img[itemprop=image]")?.let {
+                it.absUrl("src").ifEmpty { it.absUrl("data-original") }
+            },
+            author = document.select(".book-counts li").firstOrNull {
+                it.selectFirst(".book-counts__label")?.text()?.contains("Tác giả") == true
+            }?.selectFirst(".book-counts__value")?.text(),
+            status = parseStatus(
+                document.select(".book-counts li").firstOrNull {
+                    it.selectFirst(".book-counts__label")?.text()?.contains("Tình trạng") == true
+                }?.selectFirst(".book-counts__value")?.text(),
+            ),
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+            description = MarkdownDescription.Builder()
+                .description(
+                    document.select(".story-detail-info.detail-content, .story-detail-info")
+                        .joinToString("\n\n") { it.wholeText().trim() }
+                        .ifEmpty { null },
+                )
+                .build(),
+            genres = genres,
+            stats = SManga.Stats(
+                views = countValue("Lượt xem"),
+                likes = countValue("Lượt thích"),
+                followers = countValue("Theo dõi"),
+            ),
+            memo = memo,
         )
     }
 
@@ -178,14 +205,12 @@ abstract class TruyenGGVN : KeiSource() {
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select(".works-chapter-list .works-chapter-item").mapNotNull { element ->
         val anchor = element.selectFirst("a") ?: return@mapNotNull null
-        SChapter.create().apply {
-            setUrlWithoutDomain(anchor.absUrl("href"))
-            name = anchor.text().trim()
-            dateUpload = dateFormat.tryParseDate(element.selectFirst(".time-chap")?.text()?.trim(), dateZone)
-        }
+        SChapter(
+            url = anchor.absUrl("href").toStoredPath(),
+            name = anchor.text(),
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".time-chap")?.text(), dateZone),
+        )
     }
-
-    // =============================== Pages ================================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT, CacheControl.FORCE_NETWORK).asJsoup()
@@ -199,15 +224,13 @@ abstract class TruyenGGVN : KeiSource() {
         }
     }
 
-    // ============================== Filters ===============================
-
     override val supportsFilterFetching get() = true
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/tim-kiem-nang-cao.html", Fetch.DOCUMENT).asJsoup()
         .select(".advsearch-form .genre-list .genre-item")
         .mapNotNull { element ->
             val id = element.selectFirst("span[data-id]")?.attr("data-id") ?: return@mapNotNull null
-            val name = element.text().trim()
+            val name = element.text()
             GenreDto(name, id)
         }
         .toJsonElement()

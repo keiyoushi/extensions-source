@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Truyen Hentai 18+"
-    versionCode = 13
+    versionCode = 14
     contentWarning = ContentWarning.NSFW
 
     source {

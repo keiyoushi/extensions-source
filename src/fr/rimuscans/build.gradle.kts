@@ -5,12 +5,19 @@ plugins {
 }
 
 keiyoushi {
-    name = "Rimu Scans"
-    versionCode = 5
+    name = "Devil Scan"
+    versionCode = 6
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "fr"
-        baseUrl = "https://rimucomics.com"
+        baseUrl = "https://devilscan.com"
+        // Kept from "Rimu Scans"
+        id = 203984087587807085L
+    }
+
+    deeplink {
+        path("/manga/..*")
+        path("/read/..*")
     }
 }

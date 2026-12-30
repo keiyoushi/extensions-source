@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.extension.uk.zenko
 
-import android.util.Log
-
 object StringProcessor {
     private const val SEPARATOR = "@#%&;№%#&**#!@"
 
@@ -73,8 +71,7 @@ object StringProcessor {
 
         return try {
             idString.toDouble()
-        } catch (e: NumberFormatException) {
-            Log.d("ZENKO", "Invalid ID format: $idString")
+        } catch (_: NumberFormatException) {
             -1.0
         }
     }
@@ -94,7 +91,7 @@ object StringProcessor {
     }
 
     fun number(input: String?): Double {
-        val (part, chapter, name) = parse(input)
+        val (_, chapter, _) = parse(input)
         return if (chapter.isNotEmpty()) chapter.toDouble() else Double.NaN
     }
 }

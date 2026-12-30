@@ -186,6 +186,7 @@ abstract class Shinigami : KeiSource() {
         while (true) {
             val url = "$apiUrl/v1/chapter/${manga.url}/list".toHttpUrl().newBuilder()
                 .apply { cursor?.let { addQueryParameter("cursor", it) } }
+                .addQueryParameter("limit", "100")
                 .build()
 
             val result = client.get(url, apiHeaders, Fetch.XHR).parseAs<ShinigamiChapterListDto>()

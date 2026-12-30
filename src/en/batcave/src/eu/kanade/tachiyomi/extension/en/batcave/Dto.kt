@@ -44,7 +44,7 @@ class Chapter(
 @Serializable
 class ReaderData(
     val images: List<String>,
-    val pages: Int,
+    val placeholder: Boolean,
 )
 
 @Serializable

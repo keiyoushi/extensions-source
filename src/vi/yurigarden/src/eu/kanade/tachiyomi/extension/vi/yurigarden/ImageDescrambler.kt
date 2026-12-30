@@ -26,7 +26,11 @@ class ImageDescrambler : Interceptor {
         val bitmap = BitmapFactory.decodeStream(source.peek().inputStream())
             ?: return response.newBuilder().body(source.asResponseBody(mediaType, source.size)).build()
 
-        val descrambled = runCatching { unscrambleImage(bitmap, key) }.getOrNull()
+        val descrambled = try {
+            unscrambleImage(bitmap, key)
+        } catch (_: Exception) {
+            null
+        }
         bitmap.recycle()
         if (descrambled == null) {
             return response.newBuilder().body(source.asResponseBody(mediaType, source.size)).build()

@@ -26,22 +26,24 @@ object ViHentaiPacker {
         val e = args.groupValues[5].toInt()
         val delimiter = n[e]
 
-        val result = StringBuilder()
-        var i = 0
-        while (i < h.length) {
-            val s = StringBuilder()
-            while (i < h.length && h[i] != delimiter) {
-                s.append(h[i])
+        val result = buildString {
+            var i = 0
+            while (i < h.length) {
+                val s = buildString {
+                    while (i < h.length && h[i] != delimiter) {
+                        append(h[i])
+                        i++
+                    }
+                }
                 i++
+                var segment = s
+                for (j in n.indices) {
+                    segment = segment.replace(n[j].toString(), j.toString())
+                }
+                append((baseConvert(segment, e) - t).toChar())
             }
-            i++
-            var segment = s.toString()
-            for (j in n.indices) {
-                segment = segment.replace(n[j].toString(), j.toString())
-            }
-            result.append((baseConvert(segment, e) - t).toChar())
         }
-        return result.toString()
+        return result
     }
 
     private fun baseConvert(d: String, fromBase: Int): Int {

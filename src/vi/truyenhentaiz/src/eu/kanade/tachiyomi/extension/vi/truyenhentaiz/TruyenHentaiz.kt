@@ -11,10 +11,14 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.tryParseDate
+import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -23,8 +27,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -39,15 +41,45 @@ abstract class TruyenHentaiz : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
-    // ============================== Popular ===============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
 
-    // ============================== Latest ================================
+    private fun buildPagedUrl(path: String, page: Int): String = if (page > 1) {
+        "$baseUrl$path/page/$page"
+    } else {
+        "$baseUrl$path"
+    }
+
+    private fun parseMangaPage(response: Response): MangasPage {
+        val currentPage = parseCurrentPage(response.request.url)
+        val document = response.asJsoup()
+        val mangas = document.select("section.container-box-manga .card.card-manga")
+            .map(::mangaFromElement)
+        val hasNextPage = document.selectFirst(".pagination a.page-link[data-page=${currentPage + 1}]") != null
+
+        return MangasPage(mangas, hasNextPage)
+    }
+
+    private fun parseCurrentPage(url: HttpUrl): Int {
+        val pageIndex = url.pathSegments.indexOf("page")
+        return url.pathSegments.getOrNull(pageIndex + 1)?.toIntOrNull() ?: 1
+    }
+
+    private fun mangaFromElement(element: Element): SManga {
+        val linkElement = element.selectFirst("div.card-manga-body > a[href]")!!
+        return SManga(
+            url = linkElement.absUrl("href").toStoredPath(),
+            title = linkElement.selectFirst("h2.card-manga-title")!!.text(),
+            thumbnailUrl = element.selectFirst("img.card-img-top")?.extractImageUrl(),
+        )
+    }
+
+    private fun Element.extractImageUrl(): String? = absUrl("src")
+        .ifEmpty { absUrl("data-src") }
+        .ifEmpty { null }
+
+    private fun String.toStoredPath(): String = toHttpUrlOrNull()?.let { it.pathSegments.joinToString("/", prefix = "/") } ?: this
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
-
-    // ============================== Search ================================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotBlank()) {
@@ -78,41 +110,9 @@ abstract class TruyenHentaiz : KeiSource() {
             else -> return null
         }
 
-        val manga = SManga.create().apply {
-            setUrlWithoutDomain(detailPath)
-        }
-        return getMangaUpdate(manga, emptyList(), true, false).manga()
+        val document = client.get("$baseUrl$detailPath", Fetch.DOCUMENT).asJsoup()
+        return parseMangaDetails(document, detailPath).apply { initialized = true }
     }
-
-    private fun parseMangaPage(response: Response): MangasPage {
-        val currentPage = parseCurrentPage(response.request.url)
-        val document = response.asJsoup()
-        val mangas = document.select("section.container-box-manga .card.card-manga")
-            .map(::mangaFromElement)
-        val hasNextPage = document.selectFirst(".pagination a.page-link[data-page=${currentPage + 1}]") != null
-
-        return MangasPage(mangas, hasNextPage)
-    }
-
-    private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
-        val linkElement = element.selectFirst("div.card-manga-body > a[href]")!!
-        title = linkElement.selectFirst("h2.card-manga-title")!!.text()
-        setUrlWithoutDomain(linkElement.absUrl("href"))
-        thumbnailUrl = element.selectFirst("img.card-img-top")?.extractImageUrl()
-    }
-
-    private fun buildPagedUrl(path: String, page: Int): String = if (page > 1) {
-        "$baseUrl$path/page/$page"
-    } else {
-        "$baseUrl$path"
-    }
-
-    private fun parseCurrentPage(url: HttpUrl): Int {
-        val pageIndex = url.pathSegments.indexOf("page")
-        return url.pathSegments.getOrNull(pageIndex + 1)?.toIntOrNull() ?: 1
-    }
-
-    // ============================== Details ===============================
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -122,30 +122,60 @@ abstract class TruyenHentaiz : KeiSource() {
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = parseMangaDetails(document, manga),
+            manga = parseMangaDetails(document, manga.url),
             chapters = parseChapterList(document),
         )
     }
 
-    private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
-        setUrlWithoutDomain(manga.url)
+    private fun parseMangaDetails(document: Document, mangaUrl: String): SManga {
         val mangaInfo = document.selectFirst(".card.mb-3 .manga-info")
-        title = document.selectFirst(".card.mb-3 h3.card-title, .pagetitle h1")!!.text()
-        thumbnailUrl = document.selectFirst(".card.mb-3 img.single-thumbnail, .card.mb-3 img")?.extractImageUrl()
-        status = parseStatus(mangaInfo?.selectFirst("span:contains(Status:) strong")?.text())
-        genres = mangaInfo?.select(".categories a")
-            ?.map { it.text() }.orEmpty()
-        description = document.selectFirst(".card.mb-3 p.desc")
-            ?.text()
-            ?.ifEmpty { null }
+        val country = document.selectFirst("a[href*=/country/]")?.text()
+        val rating = ratingRegex.find(document.html())?.groupValues?.let { values ->
+            val score = values[1].replace(',', '.').toDoubleOrNull()
+            val votes = values[2].parseCount()
+            if (score != null && score > 0 && (votes ?: 0) > 0) {
+                SManga.Rating.of(score, 5, votes)
+            } else {
+                null
+            }
+        }
+
+        return SManga(
+            url = mangaUrl,
+            title = document.selectFirst(".card.mb-3 h3.card-title, .pagetitle h1")!!.text(),
+            thumbnailUrl = document.selectFirst(".card.mb-3 img.single-thumbnail, .card.mb-3 img")?.extractImageUrl(),
+            status = parseStatus(mangaInfo?.selectFirst("span:contains(Status:) strong")?.text()),
+            originalLanguage = when (country) {
+                "Nhật Bản" -> "ja"
+                "Hàn Quốc" -> "ko"
+                "Trung Quốc" -> "zh"
+                else -> null
+            },
+            contentRating = SManga.ContentRating.Adults,
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst(".card.mb-3 p.desc")?.text()?.ifEmpty { null })
+                .build(),
+            genres = mangaInfo?.select(".categories a")
+                ?.map { it.text() }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                .orEmpty(),
+            rating = rating,
+            stats = SManga.Stats(
+                views = mangaInfo?.selectFirst("span:has(i.bi-eye) strong")?.text()?.parseCount(),
+            ),
+            extraInfo = listOfNotNull(
+                country?.let { SManga.ExtraInfo("Quốc gia", it) },
+            ),
+        )
     }
 
     private fun parseStatus(statusText: String?): SManga.Status {
         val normalizedStatus = statusText?.lowercase()
         return when {
             normalizedStatus == null -> SManga.Status.UNKNOWN
-            "đang tiến hành" in normalizedStatus || "đang cập nhật" in normalizedStatus -> SManga.Status.ONGOING
-            "hoàn thành" in normalizedStatus -> SManga.Status.COMPLETED
+            "đang tiến hành" in normalizedStatus || "đang cập nhật" in normalizedStatus || "ongoing" in normalizedStatus -> SManga.Status.ONGOING
+            "hoàn thành" in normalizedStatus || "full" in normalizedStatus || "completed" in normalizedStatus -> SManga.Status.COMPLETED
             "tạm ngưng" in normalizedStatus || "tạm dừng" in normalizedStatus -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
@@ -156,11 +186,13 @@ abstract class TruyenHentaiz : KeiSource() {
         .ifEmpty { document.select("li.list-group-item:has(a[href*=/chapter-])") }
         .map { element ->
             val chapterLink = element.selectFirst("a[href]")!!
-            SChapter.create().apply {
-                name = chapterLink.selectFirst("span.fw-bold")?.text() ?: chapterLink.text()
-                setUrlWithoutDomain(chapterLink.absUrl("href"))
-                dateUpload = parseChapterDate(element.selectFirst("em")?.text())
-            }
+            val chapterName = chapterLink.selectFirst("span.fw-bold")?.text() ?: chapterLink.text()
+            SChapter(
+                url = chapterLink.absUrl("href").toStoredPath(),
+                name = chapterName,
+                dateUpload = parseChapterDate(element.selectFirst("em")?.text()),
+                stats = SChapter.Stats(views = element.selectFirst("span.badge")?.text()?.parseCount()),
+            )
         }
 
     private fun parseChapterDate(dateText: String?): Long {
@@ -170,17 +202,9 @@ abstract class TruyenHentaiz : KeiSource() {
         val relativeDate = parseRelativeDate(normalizedDate.lowercase())
         if (relativeDate != 0L) return relativeDate
 
-        return runCatching {
-            LocalDateTime.parse(normalizedDate, chapterDateTimeFormat)
-                .atZone(vietnamZone)
-                .toInstant()
-                .toEpochMilli()
-        }.recoverCatching {
-            LocalDate.parse(normalizedDate, chapterDateFormat)
-                .atStartOfDay(vietnamZone)
-                .toInstant()
-                .toEpochMilli()
-        }.getOrDefault(0L)
+        val dateTime = chapterDateTimeFormat.tryParseDateTime(normalizedDate, vietnamZone)
+        if (dateTime != 0L) return dateTime
+        return chapterDateFormat.tryParseDate(normalizedDate, vietnamZone)
     }
 
     private fun parseRelativeDate(dateText: String): Long {
@@ -200,8 +224,6 @@ abstract class TruyenHentaiz : KeiSource() {
 
         return (Clock.System.now() - duration).toEpochMilliseconds()
     }
-
-    // ============================== Pages =================================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -224,8 +246,6 @@ abstract class TruyenHentaiz : KeiSource() {
 
     private fun isChapterBanner(imageUrl: String): Boolean = imageUrl.toHttpUrlOrNull()?.pathSegments?.lastOrNull() == "bn.png"
 
-    // ============================== Filters ===============================
-
     override val supportsFilterFetching get() = true
 
     override suspend fun fetchFilterData(): JsonElement = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
@@ -241,8 +261,6 @@ abstract class TruyenHentaiz : KeiSource() {
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<List<GenreOption>>())
 
-    // =============================== Related ==============================
-
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
@@ -257,14 +275,9 @@ abstract class TruyenHentaiz : KeiSource() {
             .distinctBy { it.url }
     }
 
-    // ============================= Utilities =============================
-
-    private fun Element.extractImageUrl(): String? = absUrl("src")
-        .ifEmpty { absUrl("data-src") }
-        .ifEmpty { null }
-
-    private val multipleSpacesRegex = Regex("\\s+")
-    private val relativeDateNumberRegex = Regex("\\d+")
+    private val ratingRegex = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*/\s*5\s*-\s*\(\s*([0-9.,]+)\s*bình chọn\)""")
+    private val multipleSpacesRegex = Regex("""\s+""")
+    private val relativeDateNumberRegex = Regex("""\d+""")
     private val chapterDateTimeFormat = DateTimeFormatter.ofPattern("HH:mm dd-MM-yyyy", Locale.ROOT)
     private val chapterDateFormat = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ROOT)
     private val vietnamZone = ZoneId.of("Asia/Ho_Chi_Minh")

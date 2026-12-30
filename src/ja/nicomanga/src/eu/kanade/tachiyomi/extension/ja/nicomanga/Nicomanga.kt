@@ -15,9 +15,11 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -133,10 +135,14 @@ abstract class Nicomanga : KeiSource() {
     // ============================= Utilities =============================
 
     private suspend fun fetchMangaListPage(url: HttpUrl): MangasPage {
-        val response = fetchDeferredData<ListResponse>(url)
-        val mangas = parseListItems(response.items).map { it.toSManga() }
+        val response = fetchListResponse(url)
+        val mangas = parseListItems(response.items).map { it.toSManga(baseUrl) }
 
         return MangasPage(mangas, response.pagination?.hasNextPage == true)
+    }
+
+    private suspend fun fetchListResponse(url: HttpUrl): ListResponse = fetchPageData(url) {
+        it is JsonObject && "pagination" in it && "items" in it
     }
 
     private fun parseListItems(items: JsonElement?): List<NListManga> = when (items) {
@@ -152,24 +158,35 @@ abstract class Nicomanga : KeiSource() {
     }
 
     private suspend fun fetchChaoticPayload(url: HttpUrl): Payload {
-        val response = fetchDeferredData<Payload>(url)
+        val response = fetchPageData<Payload>(url) {
+            it is JsonObject && "chaotic_payload" in it
+        }
         return response.chaoticPayload
             ?.takeIf { it.isNotEmpty() }
             ?.let { decodeXorStream(it, DETAIL_PAYLOAD_KEY).parseAs<Payload>() }
             ?: response
     }
 
-    private suspend inline fun <reified T> fetchDeferredData(url: HttpUrl): T {
-        val payloadKey = client.get(url, Fetch.DOCUMENT)
-            .extractNextJs<DeferredPayload>()
-            ?.payloadKey
-            ?: throw Exception("Deferred payload key not found")
+    private suspend inline fun <reified T> fetchPageData(
+        url: HttpUrl,
+        noinline predicate: (JsonElement) -> Boolean,
+    ): T {
+        // The site toggles between inline Next.js flight data (_deferred: false) and a deferred
+        // /ad-frame/data?k=<payloadKey> endpoint (_deferred: true).
+        val data = client.get(url, Fetch.DOCUMENT).extractNextJs<JsonObject> {
+            it is JsonObject && (!it["payloadKey"]?.stringOrNull.isNullOrEmpty() || predicate(it))
+        } ?: throw Exception("Page data not found")
 
-        val dataUrl = "$baseUrl/ad-frame/data".toHttpUrl().newBuilder()
-            .addQueryParameter("k", payloadKey)
-            .build()
+        val payloadKey = data["payloadKey"]?.stringOrNull?.takeIf { it.isNotEmpty() }
+        if (payloadKey != null) {
+            val dataUrl = "$baseUrl/ad-frame/data".toHttpUrl().newBuilder()
+                .addQueryParameter("k", payloadKey)
+                .build()
 
-        return client.get(dataUrl, Fetch.XHR.from(url)).parseAs()
+            return client.get(dataUrl, Fetch.XHR.from(url)).parseAs()
+        }
+
+        return data.parseAs()
     }
 
     /**
@@ -189,7 +206,7 @@ abstract class Nicomanga : KeiSource() {
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement {
-        val response = fetchDeferredData<ListResponse>("$baseUrl/manga-list.html".toHttpUrl())
+        val response = fetchListResponse("$baseUrl/manga-list.html".toHttpUrl())
         return GenresPayload(response.genresList).toJsonElement()
     }
 

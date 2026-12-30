@@ -8,21 +8,26 @@ class GenreFilter :
     Filter.Group<CheckBoxFilter>(
         "Géneros",
         listOf(
+            CheckBoxFilter("+18", "+18"),
             CheckBoxFilter("Acción", "Acción"),
             CheckBoxFilter("Artes marciales", "Artes marciales"),
             CheckBoxFilter("Aventura", "Aventura"),
             CheckBoxFilter("Comedia", "Comedia"),
             CheckBoxFilter("Drama", "Drama"),
             CheckBoxFilter("Fantasía", "Fantasía"),
-            CheckBoxFilter("Josie", "Josie"),
+            CheckBoxFilter("Horror", "Horror"),
+            CheckBoxFilter("Josei", "josei"),
             CheckBoxFilter("Magia", "Magia"),
+            CheckBoxFilter("Misterio", "Misterio"),
             CheckBoxFilter("Recuentos de la vida", "Recuentos de la vida"),
             CheckBoxFilter("Romance", "Romance"),
             CheckBoxFilter("Seinen", "Seinen"),
             CheckBoxFilter("Shonen", "Shonen"),
             CheckBoxFilter("Supervivencia", "Supervivencia"),
+            CheckBoxFilter("Thriller", "Thriller"),
             CheckBoxFilter("Venganza", "Venganza"),
             CheckBoxFilter("Vida escolar", "Vida escolar"),
+            CheckBoxFilter("Yuri", "Yuri"),
         ),
     )
 
@@ -56,8 +61,8 @@ class SortFilter :
             "Más recientes",
             "Más populares",
             "Mejor valorados",
-            "A — Z",
-            "Z — A",
+            "A-Z",
+            "Z-A",
             "Recién agregados",
         ),
         1, // Default is "Más populares" (vistas)
