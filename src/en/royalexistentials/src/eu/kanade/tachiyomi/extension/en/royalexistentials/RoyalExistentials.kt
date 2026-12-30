@@ -127,7 +127,7 @@ abstract class RoyalExistentials : KeiSource() {
     }
 
     private suspend fun fetchTumblrJson(url: String): TumblrApiResponseDto {
-        val raw = client.get(url, headers, Fetch.XHR).body.string()
+        val raw = client.get(url, Fetch.XHR).body.string()
         val json = raw
             .removePrefix(JSONP_PREFIX)
             .trim()
