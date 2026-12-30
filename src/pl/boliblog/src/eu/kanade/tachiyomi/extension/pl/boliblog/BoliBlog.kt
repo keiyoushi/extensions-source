@@ -24,20 +24,22 @@ abstract class BoliBlog : KeiSource() {
 
     private val zonedDateTimeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
-        mangas = listOf(
-            SManga(
-                url = "",
-                title = "Boli Blog - Blog o cycuszkach",
-                thumbnailUrl = "https://2.bp.blogspot.com/-3CAtxKVS5SQ/U-luSVUbLkI/AAAAAAAAA0s/QQUn74smth0/s1600/apples.png",
-                author = "AU",
-                status = SManga.Status.ONGOING,
-                description = "Blog o cycuszkach",
-                initialized = true,
-            ),
-        ),
-        hasNextPage = false,
+    private val mangaEntry = SManga(
+        url = "",
+        title = "Boli Blog - Blog o cycuszkach",
+        thumbnailUrl = "https://2.bp.blogspot.com/-3CAtxKVS5SQ/U-luSVUbLkI/AAAAAAAAA0s/QQUn74smth0/s1600/apples.png",
+        author = "AU",
+        status = SManga.Status.ONGOING,
+        description = "Blog o cycuszkach",
+        initialized = true,
     )
+
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(mangaEntry), hasNextPage = false)
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val result = if (mangaEntry.title.contains(query, true)) listOf(mangaEntry) else emptyList()
+        return MangasPage(result, false)
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -96,7 +98,7 @@ abstract class BoliBlog : KeiSource() {
             val url = title.absUrl("href").toHttpUrl()
 
             SChapter(
-                url = url.pathSegments.joinToString("/"),
+                url = url.encodedPath,
                 name = title.text(),
                 dateUpload = article.selectFirst("time")
                     ?.attr("datetime")
@@ -106,7 +108,7 @@ abstract class BoliBlog : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get("$baseUrl/${chapter.url}", Fetch.DOCUMENT).asJsoup()
+        val document = client.get(baseUrl + chapter.url, Fetch.DOCUMENT).asJsoup()
         val pages = mutableListOf<Page>()
 
         val images = document.select("div.entry-content img")
@@ -137,5 +139,4 @@ abstract class BoliBlog : KeiSource() {
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 }
