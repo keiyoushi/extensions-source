@@ -12,10 +12,12 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @Source
 abstract class Rawkuma : KeiSource() {
@@ -74,15 +76,15 @@ abstract class Rawkuma : KeiSource() {
             .toSManga(baseUrl)
     }
 
-    private suspend fun getChapterList(slug: String): List<SChapter> {
+    private suspend fun getChapterList(slug: String): List<SChapter> = coroutineScope {
         val firstResponse = fetchChaptersPage(slug, 1)
-        val chapters = firstResponse.requireData().mapTo(mutableListOf()) { it.toSChapter(slug) }
+        val firstChapters = firstResponse.requireData()
         val totalPages = firstResponse.pagination?.totalPages ?: 1
+        val otherChapters = (2..totalPages).map { page ->
+            async { fetchChaptersPage(slug, page).requireData() }
+        }.awaitAll().flatten()
 
-        for (page in 2..totalPages) {
-            fetchChaptersPage(slug, page).requireData().mapTo(chapters) { it.toSChapter(slug) }
-        }
-        return chapters
+        (firstChapters + otherChapters).map { it.toSChapter(slug) }
     }
 
     private suspend fun fetchChaptersPage(slug: String, page: Int): ApiResponse<List<ChapterDto>> {
@@ -153,14 +155,11 @@ abstract class Rawkuma : KeiSource() {
         )
     }
 
-    // Older versions stored "/manga/<slug>", an absolute URL, or a natsuid JSON blob.
-    private fun SManga.slug(): String {
-        val raw = url.trim()
-        return when {
-            raw.startsWith("{") -> raw.parseAs<LegacyMangaUrlDto>().slug
-            raw.startsWith("http") -> raw.toHttpUrlOrNull()?.pathSegments?.getOrNull(1) ?: raw
-            else -> raw.removePrefix("/manga/").removePrefix("/series/").removePrefix("/")
-        }.trim('/')
+    // Previous natsuid versions stored manga URLs as JSON blobs holding the slug.
+    private fun SManga.slug(): String = if (url.startsWith("{")) {
+        url.parseAs<LegacyMangaUrlDto>().slug
+    } else {
+        url
     }
 
     private fun SChapter.parseKey(): Pair<String, String> {
