@@ -56,7 +56,7 @@ class SeriesItem(
 
 @Serializable
 class SeriesData(
-    val slug: String?,
+    val slug: String? = null,
     val title: String,
     val author: String? = null,
     val status: String? = null,
