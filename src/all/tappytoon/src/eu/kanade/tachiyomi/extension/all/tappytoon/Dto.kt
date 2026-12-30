@@ -44,8 +44,8 @@ class Comic(
         }
         status = when {
             isCompleted -> SManga.Status.COMPLETED
-            !isHiatus -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
+            isHiatus -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.ONGOING
         }
     }
 }
