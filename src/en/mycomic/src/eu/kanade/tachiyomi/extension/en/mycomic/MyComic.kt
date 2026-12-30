@@ -32,7 +32,7 @@ abstract class MyComic : KeiSource() {
                 .build()
                 .toString()
 
-            val response = client.get(url, headers, Fetch.XHR).parseAs<CatalogueResponseDto>()
+            val response = client.get(url, Fetch.XHR).parseAs<CatalogueResponseDto>()
             result.addAll(response.items)
             cursor = response.nextCursor?.takeIf(String::isNotBlank) ?: break
         }
@@ -85,7 +85,7 @@ abstract class MyComic : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val detail = client.get("$baseUrl/api/comics/slug/${manga.url}", headers, Fetch.XHR)
+        val detail = client.get("$baseUrl/api/comics/slug/${manga.url}", Fetch.XHR)
             .parseAs<ComicDetailDto>()
 
         return SMangaUpdate(
@@ -142,7 +142,7 @@ abstract class MyComic : KeiSource() {
                 .build()
                 .toString()
 
-            val response = client.get(url, headers, Fetch.XHR).parseAs<PagesResponseDto>()
+            val response = client.get(url, Fetch.XHR).parseAs<PagesResponseDto>()
             items.addAll(response.items)
             cursor = response.nextCursor?.takeIf(String::isNotBlank) ?: break
         }
