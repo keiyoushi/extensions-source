@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "JabraScan"
-    versionCode = 2
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
 
     source {

@@ -195,13 +195,13 @@ abstract class HentaiHand :
             // details and the single chapter come from the same endpoint
             val comic = client.get("$baseUrl/api/comics/$slug", Fetch.XHR).body.string()
             return SMangaUpdate(
-                comic.parseAs<MangaDetailsResponseDto>().toSMangaDetails(),
+                comic.parseAs<MangaDetailsResponseDto>().toSMangaDetails(lang),
                 listOf(comic.parseAs<ChapterResponseDto>().toSChapter()),
             )
         }
 
         return SMangaUpdate(
-            manga = { if (fetchDetails) client.get("$baseUrl/api/comics/$slug", Fetch.XHR).parseAs<MangaDetailsResponseDto>().toSMangaDetails() else manga },
+            manga = { if (fetchDetails) client.get("$baseUrl/api/comics/$slug", Fetch.XHR).parseAs<MangaDetailsResponseDto>().toSMangaDetails(lang) else manga },
             chapters = { if (fetchChapters) client.get("$baseUrl/api/comics/$slug/chapters", Fetch.XHR).parseAs<ChapterListResponseDto>().map { it.toSChapter(slug) } else chapters },
         )
     }

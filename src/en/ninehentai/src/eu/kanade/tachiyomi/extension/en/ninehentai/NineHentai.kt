@@ -89,13 +89,13 @@ abstract class NineHentai : KeiSource() {
                 author = info.selectTextOrNull("div.field-name:contains(Group:) a.tag") ?: "Unknown circle"
                 genres = info.select("div.field-name:contains(Tag:) a.tag").eachText()
 
-                description = buildString {
-                    info.selectTextOrNull("h2")?.let { append("Alternative Title: ", it, "\n\n") }
-                    info.selectTextOrNull("div#info > div:contains(pages)")?.let { append("Pages: ", it, "\n\n") }
-                    info.selectTextOrNull("div.field-name:contains(Parody:) a.tag")?.let { append("Parody: ", it, "\n\n") }
-                    info.selectTextOrNull("div.field-name:contains(Category:) a.tag")?.let { append("Category: ", it, "\n\n") }
-                    info.selectTextOrNull("div.field-name:contains(Language:) a.tag")?.let { append("Language: ", it) }
-                }.trim()
+                altTitles = listOfNotNull(info.selectTextOrNull("h2"))
+                extraInfo = listOf(
+                    SManga.ExtraInfo("Pages", info.selectTextOrNull("div#info > div:contains(pages)")),
+                    SManga.ExtraInfo("Parody", info.selectTextOrNull("div.field-name:contains(Parody:) a.tag")),
+                    SManga.ExtraInfo("Category", info.selectTextOrNull("div.field-name:contains(Category:) a.tag")),
+                )
+                description = info.selectTextOrNull("div.field-name:contains(Language:) a.tag")?.let { "Language: $it" }
             }
         }
 

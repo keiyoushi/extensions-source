@@ -49,7 +49,7 @@ class WorkDto(
 class ChapterDto(
     private val id: String,
     val workId: String,
-    val number: Float,
+    val number: Double,
     private val title: String,
     private val updated: Long,
     val pages: List<String>,
@@ -57,7 +57,7 @@ class ChapterDto(
     fun toSChapter() = SChapter(
         url = id,
         name = title,
-        chapterNumber = number,
+        number = number,
         dateUpload = updated,
         memo = buildJsonObject {
             put("pages", pages.toJsonElement())

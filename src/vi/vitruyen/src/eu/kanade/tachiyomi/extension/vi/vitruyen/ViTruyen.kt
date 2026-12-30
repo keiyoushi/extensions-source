@@ -21,7 +21,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import kotlin.time.Instant
 
 @Source
 abstract class ViTruyen : KeiSource() {
@@ -30,8 +29,6 @@ abstract class ViTruyen : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(authInterceptor())
         .rateLimit(3)
-
-    // ================================ Auth ================================
 
     private var cachedAuthToken: String? = null
     private var authChecked = false
@@ -62,11 +59,7 @@ abstract class ViTruyen : KeiSource() {
         chain.proceed(request)
     }
 
-    // ============================== Popular ===============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getListing(page, sort = "view")
-
-    // =============================== Latest ===============================
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getListing(page, sort = "latest")
 
@@ -97,8 +90,6 @@ abstract class ViTruyen : KeiSource() {
         )
     }
 
-    // =============================== Search ===============================
-
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
             val url = "$apiUrl/search".toHttpUrl().newBuilder()
@@ -124,8 +115,6 @@ abstract class ViTruyen : KeiSource() {
         )
     }
 
-    // =============================== Details ==============================
-
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/${chapter.url}"
@@ -137,7 +126,7 @@ abstract class ViTruyen : KeiSource() {
             ?.takeIf { it.isNotEmpty() && it !in RESERVED_PATHS }
             ?: return null
 
-        return getMangaDetails(slug).toSManga()
+        return getMangaDetails(slug).toSManga(baseUrl).apply { initialized = true }
     }
 
     private suspend fun getMangaDetails(slug: String): MangaDetails = client.get("$apiUrl/manga/$slug", Fetch.XHR).parseAs()
@@ -149,20 +138,13 @@ abstract class ViTruyen : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val details = getMangaDetails(manga.url)
+        val scanlators = details.translatorNames()
 
         return SMangaUpdate(
-            manga = details.toSManga(),
-            chapters = details.chapters.map { chapter ->
-                SChapter.create().apply {
-                    url = chapter.readUrl.trim('/')
-                    name = chapter.name
-                    dateUpload = chapter.publishedAt?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
-                }
-            },
+            manga = details.toSManga(baseUrl),
+            chapters = details.chapters.map { it.toSChapter(scanlators) },
         )
     }
-
-    // ================================ Pages ===============================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         loadAuthToken()
@@ -205,8 +187,6 @@ abstract class ViTruyen : KeiSource() {
         .select("img.v2-reader-page-image[src]")
         .map { it.absUrl("src") }
 
-    // =============================== Filters ==============================
-
     override val supportsFilterFetching get() = true
 
     override suspend fun fetchFilterData(): JsonElement {
@@ -220,15 +200,11 @@ abstract class ViTruyen : KeiSource() {
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<FilterOptions>() ?: FilterOptions())
 
-    // =============================== Related ==============================
-
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getMangaDetails(manga.url)
         .related
         .map { it.toSManga() }
-
-    // ============================== Utilities =============================
 
     companion object {
         private const val LOCKED_CHAPTER_MESSAGE =

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlin.time.Clock
 
 private val COORD_REGEX = Regex("""^i:(\d+),(\d+)\+(\d+),(\d+)>(\d+),(\d+)$""")
 
@@ -36,7 +37,7 @@ class BibContentItem(
                 requestToken?.let { setQueryParameter("p", it) }
                 setQueryParameter("q", "1")
                 setQueryParameter("vm", viewMode.toString())
-                setQueryParameter("dmytime", contentDate ?: System.currentTimeMillis().toString())
+                setQueryParameter("dmytime", contentDate ?: Clock.System.now().toEpochMilliseconds().toString())
                 copyKeyParametersFrom(contentInfoUrl)
             }
             else -> throw UnsupportedOperationException("Unsupported ServerType value $serverType")

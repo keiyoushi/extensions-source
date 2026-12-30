@@ -38,14 +38,16 @@ internal class SeriesDto(
             .distinct()
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(listOf(altTitle).filter { it.isNotBlank() && it != title })
-            .field("Año", releaseYear?.toString())
-            .field("Editorial", editorial?.profile?.publisher?.takeIf(String::isNotBlank))
-            .field("Advertencia", warningText.takeIf(String::isNotBlank))
             .build()
+        altTitles = listOf(altTitle).filter { it.isNotBlank() && it != title }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Año", releaseYear?.toString()),
+            SManga.ExtraInfo("Editorial", editorial?.profile?.publisher?.takeIf(String::isNotBlank)),
+            SManga.ExtraInfo("Advertencia", warningText.takeIf(String::isNotBlank)),
+        )
         status = when (this@SeriesDto.status) {
             "Finalizado" -> SManga.Status.COMPLETED
-            "Próximamente" -> SManga.Status.UNKNOWN
+            "Próximamente" -> SManga.Status.UPCOMING
             else -> SManga.Status.ONGOING
         }
         if (type == "oneshot") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
@@ -63,15 +65,16 @@ internal class ChapterDto(
 ) {
     val date get() = Instant.tryParse(publishAt ?: createdAt)
 
-    fun toSChapter(volume: Int?) = SChapter.create().apply {
+    fun toSChapter(volumeNo: Int?) = SChapter.create().apply {
         val displayNumber = this@ChapterDto.number.toString().removeSuffix(".0")
         url = id
         memo = buildJsonObject { put("path", "/leer/$seriesId/$displayNumber") }
         name = buildString {
-            if (volume != null) append("Vol. $volume · ")
+            if (volumeNo != null) append("Vol. $volumeNo · ")
             append(title.ifBlank { "Capítulo $displayNumber" })
         }
-        chapterNumber = this@ChapterDto.number.toFloat()
+        number = this@ChapterDto.number
+        volume = volumeNo
         dateUpload = date
     }
 }

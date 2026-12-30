@@ -143,6 +143,7 @@ internal fun Response.throwIfError(): Response {
  *
  * @throws FirestoreException when Firestore answered with an error.
  * @throws HttpException on another non-2xx response.
+ * @throws kotlinx.serialization.SerializationException when an error body is malformed.
  */
 fun Response.parseAsFirestoreDocument(): FirestoreDocument = throwIfError().parseAs<DocumentDto>().toDocument()
 

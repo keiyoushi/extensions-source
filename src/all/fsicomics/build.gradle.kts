@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "FSI Comics"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.NSFW
 
     source {
@@ -32,6 +32,11 @@ keiyoushi {
     source {
         lang = "it"
         baseUrl = "https://it.fsicomics.com"
+    }
+
+    source {
+        lang = "pt-BR"
+        baseUrl = "https://pt.fsicomics.com"
     }
 
     deeplink {

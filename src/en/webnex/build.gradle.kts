@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Webnex"
-    versionCode = 13
+    versionCode = 15
     contentWarning = ContentWarning.MIXED
 
     source {

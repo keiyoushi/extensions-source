@@ -75,10 +75,10 @@ class MangaPage(
             title = this@MangaDetails.title
             thumbnailUrl = cover ?: "$baseUrl/covers/$id/thumbnail.png"
             description = MarkdownDescription.Builder()
-                .rating(this@MangaDetails.rating.takeIf { it > 0.0 })
                 .description(aiDescription ?: this@MangaDetails.description)
-                .altTitles(altTitle?.split(",", ";", " / ").orEmpty(), label = "Alternative Titles")
                 .build()
+            rating = SManga.Rating.of(this@MangaDetails.rating.takeIf { it > 0.0 }, max = 10)
+            altTitles = altTitle?.split(",", ";", " / ").orEmpty()
             status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
             author = authors.joinToString { it.name.trim().removeSuffix(",").trim() }.ifEmpty { null }
             genres = buildList {

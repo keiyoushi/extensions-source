@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.bfang
 
-import android.util.Base64
 import keiyoushi.lib.aessiv.Aegis128l
 import keiyoushi.lib.aessiv.Aegis256
 import keiyoushi.lib.aessiv.AesCbcHmac
@@ -13,15 +12,15 @@ import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.readIntBigEndian
+import keiyoushi.utils.readIntLittleEndian
 import keiyoushi.utils.sha256
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.security.KeyPairGenerator
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import kotlin.io.encoding.Base64
 
 internal object ImgxCrypto {
     private val secureRandom = SecureRandom()
@@ -29,12 +28,12 @@ internal object ImgxCrypto {
 
     fun randomBytes(size: Int): ByteArray = ByteArray(size).also(secureRandom::nextBytes)
 
-    fun base64UrlEncode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    fun base64UrlEncode(bytes: ByteArray): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
 
     fun base64UrlDecode(value: String): ByteArray {
         val normalized = value.replace('-', '+').replace('_', '/')
         val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
-        return Base64.decode(padded, Base64.DEFAULT)
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(padded)
     }
 
     fun aesGcmDecrypt(key: ByteArray, iv: ByteArray, aad: ByteArray, ciphertext: ByteArray): ByteArray = aesGcm(key, iv).run {
@@ -309,8 +308,7 @@ internal object ImgxCrypto {
 
     private fun extractImx4FromWebp(bytes: ByteArray): ByteArray? {
         if (bytes.size < 12 || fourCc(bytes, 0) != "RIFF" || fourCc(bytes, 8) != "WEBP") return null
-        val view = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        if (view.getInt(4).toLong() + 8 != bytes.size.toLong()) {
+        if (bytes.readIntLittleEndian(4).toLong() + 8 != bytes.size.toLong()) {
             throw IllegalStateException("IMGX WebP container invalid")
         }
         var payload: ByteArray? = null
@@ -320,7 +318,7 @@ internal object ImgxCrypto {
             if (++chunks > 1024 || offset + 8 > bytes.size) {
                 throw IllegalStateException("IMGX WebP chunks invalid")
             }
-            val size = view.getInt(offset + 4)
+            val size = bytes.readIntLittleEndian(offset + 4)
             val dataEnd = offset + 8 + size
             val paddedEnd = dataEnd + (size and 1)
             if (paddedEnd > bytes.size) {
@@ -391,7 +389,7 @@ internal object ImgxCrypto {
                 5 -> {
                     // secretstream xchacha20poly1305: header(24)+chunks of +17
                     val plainBytes = if (envelope.size >= 5) {
-                        ByteBuffer.wrap(envelope).order(ByteOrder.BIG_ENDIAN).getInt(1)
+                        envelope.readIntBigEndian(1)
                     } else {
                         body.size
                     }

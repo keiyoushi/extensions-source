@@ -11,6 +11,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
@@ -163,22 +164,21 @@ abstract class YiiMadara : KeiSource() {
         thumbnailUrl = document.selectFirst(".summary_image img")?.imgUrl()
         author = document.info("Author")?.names()
         artist = document.info("Artist")?.names()
-        genres = document.info("Genre")?.nameList().orEmpty() + listOfNotNull(document.info("Type")?.value())
+        val type = document.info("Type")?.value()
+        genres = document.info("Genre")?.nameList().orEmpty() + listOfNotNull(type)
+        originalLanguage = comicTypeLanguage(type)
         status = when (document.info("Status")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        val synopsis = document.selectFirst(".dsct, .ss-manga, .post-content_item .entry-content")?.let { block ->
+        description = document.selectFirst(".dsct, .ss-manga, .post-content_item .entry-content")?.let { block ->
             block.select("p").ifEmpty { listOf(block) }
                 .mapNotNull { it.textOrNull() }
                 .joinToString("\n\n")
                 .ifEmpty { null }
         }
-        val altNames = document.info("Alternative")?.value()
-        description = listOfNotNull(synopsis, altNames?.let { "Alternative names: $it" })
-            .joinToString("\n\n")
-            .ifEmpty { null }
+        altTitles = listOfNotNull(document.info("Alternative")?.value())
     }
 
     // Rows are either a .summary-heading/.summary-content pair or a <b> label followed by the value,

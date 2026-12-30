@@ -11,7 +11,10 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
@@ -24,11 +27,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Instant
 
 abstract class ZeistManga : KeiSource() {
 
-    protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
     open fun apiUrl(feed: String = ""): HttpUrl.Builder {
         val url = "$baseUrl/feeds/posts/default/".toHttpUrl().newBuilder()
@@ -62,11 +66,11 @@ abstract class ZeistManga : KeiSource() {
 
     open fun parsePopularManga(response: Response): MangasPage {
         val mangas = response.asJsoup().select(popularMangaSelector).map { element ->
-            SManga.create().apply {
-                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
-                title = element.selectFirst(popularMangaSelectorTitle)!!.text()
-                setUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.attr("href"))
-            }
+            SManga(
+                url = element.selectFirst(popularMangaSelectorUrl)!!.absUrl("href").toHttpUrl().encodedPath,
+                title = element.selectFirst(popularMangaSelectorTitle)!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src"),
+            )
         }
         return MangasPage(mangas, false)
     }
@@ -263,26 +267,24 @@ abstract class ZeistManga : KeiSource() {
 
     open fun mangaDetailsParse(document: Document): SManga {
         val profileManga = document.selectFirst(mangaDetailsSelector)!!
-        return SManga.create().apply {
+        return SManga(url = "", title = "").apply {
             thumbnailUrl = profileManga.selectFirst(mangaDetailsSelectorThumbnail)!!.attr("abs:src")
-            description = buildString {
-                append(profileManga.select(mangaDetailsSelectorDescription).text())
-                append("\n\n")
-                profileManga.selectFirst(mangaDetailsSelectorAltName)?.text()?.takeIf { it.isNotBlank() }?.let {
-                    append(intl["alternative_names"])
-                    append(it)
-                }
-            }.trim()
+            description = MarkdownDescription.Builder()
+                .description(profileManga.select(mangaDetailsSelectorDescription).text())
+                .build()
+            altTitles = listOfNotNull(profileManga.selectFirst(mangaDetailsSelectorAltName)?.text())
             genres = profileManga.select(mangaDetailsSelectorGenres)
                 .map { it.text() }
+            // The type filter's labels
+            originalLanguage = genres.firstNotNullOfOrNull(::comicTypeLanguage)
             author = profileManga.selectFirst(mangaDetailsSelectorAuthor)?.text()
             artist = profileManga.selectFirst(mangaDetailsSelectorArtist)?.text()
             status = parseStatus(profileManga.selectFirst(mangaDetailsSelectorStatus)?.text() ?: "")
 
             val infoElement = profileManga.select(mangaDetailsSelectorInfo)
             infoElement.forEach { element ->
-                val infoText = element.ownText().trim().ifEmpty { element.selectFirst(mangaDetailsSelectorInfoTitle)?.text()?.trim() ?: "" }
-                val descText = element.select(mangaDetailsSelectorInfoDescription).text().trim()
+                val infoText = element.ownTextOrNull() ?: element.selectFirst(mangaDetailsSelectorInfoTitle)?.text().orEmpty()
+                val descText = element.select(mangaDetailsSelectorInfoDescription).text()
                 when {
                     status == SManga.Status.UNKNOWN && statusSelectorList.any { infoText.contains(it) } -> {
                         status = parseStatus(descText)
@@ -353,16 +355,12 @@ abstract class ZeistManga : KeiSource() {
         if (useNewChapterFeed) return newChapterFeedUrl(doc)
         if (useOldChapterFeed) return oldChapterFeedUrl(doc)
 
-        val feed = runCatching {
-            val script = doc.selectFirst(scriptSelector)
-                ?: return runCatching { oldChapterFeedUrl(doc) }
-                    .getOrElse { newChapterFeedUrl(doc) }
+        val script = doc.selectFirst(scriptSelector)
+        if (script == null) {
+            (findOldChapterFeedUrl(doc) ?: findNewChapterFeedUrl(doc))?.let { return it }
+        }
 
-            chapterFeedRegex
-                .find(script.html())
-                ?.groupValues?.get(1)
-                ?: throw Exception("Failed to find chapter feed")
-        }.getOrElse { mangaTitle }
+        val feed = script?.let { chapterFeedRegex.find(it.html()) }?.groupValues?.get(1) ?: mangaTitle
 
         return apiUrl(chapterCategory)
             .addPathSegments(feed)
@@ -372,32 +370,25 @@ abstract class ZeistManga : KeiSource() {
     private val oldChapterFeedRegex = """([^']+)\?""".toRegex()
     private val oldScriptSelector = "#myUL > script"
 
-    open fun oldChapterFeedUrl(doc: Document): String {
-        val script = doc.selectFirst(oldScriptSelector)!!.attr("src")
-        val feed = oldChapterFeedRegex
-            .find(script)
-            ?.groupValues?.get(1)
-            ?: throw Exception("Failed to find chapter feed")
+    open fun oldChapterFeedUrl(doc: Document): String = findOldChapterFeedUrl(doc) ?: throw Exception("Failed to find chapter feed")
 
-        return "$baseUrl$feed?alt=json"
-    }
+    private fun findOldChapterFeedUrl(doc: Document): String? = doc.selectFirst(oldScriptSelector)
+        ?.let { oldChapterFeedRegex.find(it.attr("src")) }
+        ?.let { "$baseUrl${it.groupValues[1]}?alt=json" }
 
     private val newChapterFeedRegex = """label\s*=\s*'([^']+)'""".toRegex()
     private val newScriptSelector = "#latest > script"
 
-    private fun newChapterFeedUrl(doc: Document): String {
-        var chapterRegex = chapterFeedRegex
-        var script = doc.selectFirst(scriptSelector)
+    private fun newChapterFeedUrl(doc: Document): String = findNewChapterFeedUrl(doc) ?: throw Exception("Failed to find chapter feed")
 
-        if (script == null) {
-            script = doc.selectFirst(newScriptSelector)!!
-            chapterRegex = newChapterFeedRegex
+    private fun findNewChapterFeedUrl(doc: Document): String? {
+        val script = doc.selectFirst(scriptSelector)
+        val match = if (script != null) {
+            chapterFeedRegex.find(script.html())
+        } else {
+            doc.selectFirst(newScriptSelector)?.let { newChapterFeedRegex.find(it.html()) }
         }
-
-        val feed = chapterRegex
-            .find(script.html())
-            ?.groupValues?.get(1)
-            ?: throw Exception("Failed to find chapter feed")
+        val feed = match?.groupValues?.get(1) ?: return null
 
         val url = apiUrl(feed)
             .addQueryParameter("start-index", "1")
@@ -415,7 +406,7 @@ abstract class ZeistManga : KeiSource() {
     open fun pageListParse(document: Document): List<Page> {
         val images = document.select(pageListSelector)
         return images.select("img[src]").mapIndexed { i, img ->
-            Page(i, "", img.attr("abs:src"))
+            Page(i, imageUrl = img.attr("abs:src").toOriginalSize())
         }
     }
 
@@ -512,13 +503,23 @@ abstract class ZeistManga : KeiSource() {
 
     protected open val statusCancelledList = listOf(
         "cancelled",
-        "dropped",
-        "dropado",
-        "abandonado",
         "cancelado",
     )
 
+    protected open val statusDroppedList = listOf(
+        "dropped",
+        "dropado",
+        "abandonado",
+    )
+
     // Utils
+
+    // Blogger serves an image at the size its address names, and at 1600 px when it names none
+    protected fun String.toOriginalSize(): String = when {
+        !BLOGGER_IMAGE_REGEX.containsMatchIn(this) -> this
+        NO_SIZE_REGEX.containsMatchIn(this) -> "$this=s0"
+        else -> replace(SIZE_REGEX, "s0")
+    }
 
     private fun FeedUrl.isValid() = old == useOldChapterFeed &&
         new == useNewChapterFeed &&
@@ -531,20 +532,15 @@ abstract class ZeistManga : KeiSource() {
         in statusCompletedList -> SManga.Status.COMPLETED
         in statusHiatusList -> SManga.Status.ON_HIATUS
         in statusCancelledList -> SManga.Status.CANCELLED
+        in statusDroppedList -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
-    }
-
-    private fun String.replaceLast(oldValue: String, newValue: String): String {
-        val lastIndexOf = lastIndexOf(oldValue)
-        return if (lastIndexOf == -1) {
-            this
-        } else {
-            substring(0, lastIndexOf) + newValue + substring(lastIndexOf + oldValue.length)
-        }
     }
 
     companion object {
         private val POST_PATH_REGEX = Regex("""/\d{4}/\d{2}/[^/]+\.html""")
+        private val BLOGGER_IMAGE_REGEX = Regex("""^https?://[^/]+\.(?:blogspot|googleusercontent)\.com/""")
+        private val NO_SIZE_REGEX = Regex("""/img/a/[^/=]+$""")
+        private val SIZE_REGEX = Regex("""(?<=[/=])[swh]\d+(?:-[a-z]+\d*)*(?=/[^/]*$|$)""")
         private const val MAX_MANGA_RESULTS = 20
         private const val MAX_CHAPTER_RESULTS = 150
     }

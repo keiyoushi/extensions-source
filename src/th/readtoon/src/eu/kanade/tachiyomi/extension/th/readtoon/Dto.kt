@@ -9,7 +9,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.jsoup.Jsoup
 import kotlin.time.Instant
 
@@ -102,9 +104,9 @@ class ContentPageDto(
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = attribute("alternative_title")?.split(", ")?.filter { it != "-" }.orEmpty()
         description = MarkdownDescription.Builder()
             .description(this@ContentPageDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(attribute("alternative_title")?.split(", ")?.filter { it != "-" }.orEmpty())
             .build()
     }
 
@@ -126,11 +128,14 @@ class ChapterDto(
     private val user: UserDto? = null,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val number = no.toString().removeSuffix(".0")
-        url = "$slug/$number"
-        val title = this@ChapterDto.name?.takeIf { it.isNotBlank() } ?: "ตอนที่ $number"
-        name = if (isPaid) "🔒 $title" else title
-        chapterNumber = no.toFloat()
+        val numberString = no.toString().removeSuffix(".0")
+        url = "$slug/$numberString"
+        val title = this@ChapterDto.name?.takeIf { it.isNotBlank() } ?: "ตอนที่ $numberString"
+        name = title
+        if (isPaid) contentAccess = SChapter.ContentAccess.Locked
+        // Apps without tachiyomix 1.7 don't give contentAccess back in getPageList, memo always survives
+        memo = buildJsonObject { put("locked", isPaid) }
+        number = no
         dateUpload = Instant.tryParse(publishedAt)
         scanlators = listOfNotNull(user?.nickname)
     }

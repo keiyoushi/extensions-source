@@ -18,14 +18,14 @@ class StatusFilter :
     SelectFilter(
         "Content Rating",
         arrayOf(
-            "All" to "",
+            "All" to null,
             "All Ages" to "is_mature:0",
             "Mature (18+)" to "is_mature:1",
             "Uncensored" to "is_uncensored:1",
         ),
     )
 
-open class SelectFilter(displayName: String, private val vals: Array<Pair<String, String>>) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray()) {
-    val value: String
+open class SelectFilter(displayName: String, private val vals: Array<Pair<String, String?>>) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray()) {
+    val value: String?
         get() = vals[state].second
 }

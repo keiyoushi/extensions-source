@@ -39,3 +39,18 @@ class ChapterPagesDto(
 class ChapterPageDto(
     val url: String,
 )
+
+@Serializable
+class ChapterPagesRequestDto(
+    private val chapterId: String,
+)
+
+@Serializable
+class AdultConsentRequestDto(
+    private val adult: Boolean,
+)
+
+@Serializable
+class ChapterPagesErrorDto(
+    val error: String?,
+)

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.th.readtoon
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -15,6 +14,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesEncrypt
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.evpBytesToKey
 import keiyoushi.utils.extractNextJs
@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.security.SecureRandom
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 @Source
@@ -83,7 +84,7 @@ abstract class ReadToon : KeiSource() {
 
     // As in the site's reader, the image list is CryptoJS-encrypted with keys that come with it
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.name.startsWith("🔒")) return emptyList()
+        if (chapter.memo["locked"]?.booleanOrNull == true) return emptyList()
         val chapterUrl = getChapterUrl(chapter)
         val slug = chapter.url.substringBefore("/")
         val number = chapter.url.substringAfter("/").toDouble()
@@ -121,7 +122,7 @@ abstract class ReadToon : KeiSource() {
         val salt = ByteArray(8).also { SecureRandom().nextBytes(it) }
         val (key, iv) = evpBytesToKey(passphrase.encodeToByteArray(), salt)
         val encrypted = encodeToByteArray().aesEncrypt(aesCbc(key, iv, encrypt = true))
-        return Base64.encodeToString(SALTED + salt + encrypted, Base64.NO_WRAP)
+        return Base64.encode(SALTED + salt + encrypted)
     }
 
     companion object {

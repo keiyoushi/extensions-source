@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.pt.randomscan
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.util.Base64
 import keiyoushi.lib.imagedecoder.ImageDecoder
 import keiyoushi.utils.aesCtr
 import keiyoushi.utils.aesDecryptWithPrependedIv
@@ -13,6 +12,7 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.IOException
 import java.util.zip.ZipInputStream
+import kotlin.io.encoding.Base64
 
 private val svgImageRegex = Regex("""base64,([0-9a-zA-Z/+=\s]+)""")
 private val jpegMediaType = "image/jpeg".toMediaType()
@@ -57,5 +57,5 @@ internal fun Response.decodePage(key: String): Response {
 private fun ByteArray.svgImage(): ByteArray {
     val base64 = svgImageRegex.find(decodeToString())?.groupValues?.get(1)
         ?: throw IOException("Imagem SVG sem dados")
-    return Base64.decode(base64, Base64.DEFAULT)
+    return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(base64)
 }

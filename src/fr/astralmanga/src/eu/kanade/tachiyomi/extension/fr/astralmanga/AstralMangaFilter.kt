@@ -2,54 +2,70 @@ package eu.kanade.tachiyomi.extension.fr.astralmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
+import okhttp3.HttpUrl
 
-class SortFilter(displayName: String, vals: Array<Pair<String, String>>, state: Int = 0) : UriPartFilter(displayName, vals, state)
-class StatusFilter(displayName: String, vals: Array<Pair<String, String>>) : UriPartFilter(displayName, vals)
-class TypeFilter(displayName: String, vals: Array<Pair<String, String>>) : UriPartFilter(displayName, vals)
-
-class Genre(name: String) : Filter.CheckBox(name)
-class GenreFilter(displayName: String, genres: List<Genre>) : Filter.Group<Genre>(displayName, genres)
-
-open class UriPartFilter(displayName: String, val vals: Array<Pair<String, String>>, state: Int = 0) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray(), state) {
-    fun toUriPart() = vals[state].second
+interface UrlFilter {
+    fun addToUrl(url: HttpUrl.Builder)
 }
 
-fun getFilters(genres: List<String>) = FilterList(
+private val SORTS = listOf(
+    "Titre" to "title",
+    "Popularité" to "note",
+    "Année de publication" to "publishDate",
+)
+
+class SortFilter :
+    Filter.Sort("Trier par", SORTS.map { it.first }.toTypedArray(), Selection(0, true)),
+    UrlFilter {
+    override fun addToUrl(url: HttpUrl.Builder) {
+        val selection = state!!
+        url.addQueryParameter("sortBy", SORTS[selection.index].second)
+        url.addQueryParameter("sortOrder", if (selection.ascending) "asc" else "desc")
+    }
+}
+
+class Option(name: String, val value: String) : Filter.TriState(name)
+
+class OptionsFilter(name: String, private val parameter: String, options: List<Option>) :
+    Filter.Group<Option>(name, options),
+    UrlFilter {
+    override fun addToUrl(url: HttpUrl.Builder) {
+        url.addOptions("included$parameter", state.filter { it.isIncluded() })
+        url.addOptions("excluded$parameter", state.filter { it.isExcluded() })
+    }
+
+    private fun HttpUrl.Builder.addOptions(name: String, options: List<Option>) {
+        if (options.isNotEmpty()) addQueryParameter(name, options.joinToString(",") { it.value })
+    }
+}
+
+private fun statusFilter() = OptionsFilter(
+    "Statut",
+    "Statuses",
     listOf(
-        SortFilter("Trier par", getSortList()),
-        Filter.Separator(),
-        StatusFilter("Statut", getStatusList()),
-        Filter.Separator(),
-        TypeFilter("Type", getTypeList()),
-        Filter.Separator(),
-    ) + buildList {
-        if (genres.isNotEmpty()) add(GenreFilter("Genres", genres.map(::Genre)))
-    },
+        Option("En cours", "ON_GOING"),
+        Option("Terminé", "COMPLETED"),
+        Option("En pause", "PAUSED"),
+        Option("Annulé", "ABORTED"),
+    ),
 )
 
-val LATEST = SortFilter("", getSortList(), 2)
-val POPULAR = SortFilter("", getSortList(), 4)
-
-private fun getSortList() = arrayOf(
-    Pair("Popularité", "popularity"),
-    Pair("Titre", "title"),
-    Pair("Note", "note"),
-    Pair("Date de création", "createdAt"),
-    Pair("Date de publication", "publishDate"),
+private fun typeFilter() = OptionsFilter(
+    "Type",
+    "Types",
+    listOf(
+        Option("Manga", "MANGA"),
+        Option("Manhwa", "MANHWA"),
+        Option("Manhua", "MANHUA"),
+        Option("Novel", "NOVEL"),
+    ),
 )
 
-private fun getStatusList() = arrayOf(
-    Pair("Tout", ""),
-    Pair("En cours", "ON_GOING"),
-    Pair("Terminé", "COMPLETED"),
-    Pair("En pause", "HIATUS"),
-    Pair("Annulé", "CANCELLED"),
-)
-
-private fun getTypeList() = arrayOf(
-    Pair("Tout", ""),
-    Pair("Manga", "MANGA"),
-    Pair("Manhwa", "MANHWA"),
-    Pair("Manhua", "MANHUA"),
-    Pair("Novel", "NOVEL"),
+fun getFilters(genres: List<String>?) = FilterList(
+    listOfNotNull(
+        SortFilter(),
+        statusFilter(),
+        typeFilter(),
+        genres?.let { names -> OptionsFilter("Genres", "Genres", names.map { Option(it, it) }) },
+    ),
 )

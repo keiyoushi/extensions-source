@@ -49,7 +49,9 @@ private class PersistedQueryExtension(
 }
 
 /**
- * Intercepts HTTP responses and throws [GraphQLException] if the body contains GraphQL errors.
+ * Throws [GraphQLException] for a non-2xx response whose body has GraphQL `errors`; 2xx responses pass unchanged.
+ * The source gets it wrapped in an `IOException`. To catch a [GraphQLException] for a non-2xx reply, leave this
+ * interceptor out, pass `ensureSuccess = false` and call [parseGraphQLAs].
  *
  * Runs before the `ensureSuccess` check of the suspend [graphQLGet] and `client.post`.
  */
@@ -66,8 +68,10 @@ class GraphQLErrorInterceptor : Interceptor {
 
 /**
  * Builds a GraphQL POST [RequestBody].
+ * The body is `application/json; charset=utf-8`; null arguments are left out under the default [json]. Send it with `client.post` and
+ * read the reply with [parseGraphQLAs].
  *
- * @param query The GraphQL query string.
+ * @param query The GraphQL query string. Omit it for an Automatic Persisted Query, see [persistedQueryExtension].
  * @param operationName The GraphQL operation name.
  * @param variables Variables pre-encoded as a [JsonElement].
  * @param extensions Optional protocol extensions.
@@ -116,7 +120,7 @@ inline fun <reified V : Any> graphQLBody(
 /**
  * Appends GraphQL parameters (`operationName`, `query`, `variables`, `extensions`) as URL
  * query parameters. Use for sources that send GraphQL over GET rather than POST.
- * Null parameters are not appended.
+ * Null parameters are not appended; `variables` and `extensions` are JSON-encoded with [json].
  *
  * @param query The GraphQL query string.
  * @param operationName The GraphQL operation name.
@@ -143,11 +147,11 @@ fun Builder.appendGraphQLParams(
  *
  * Appends GraphQL parameters (`operationName`, `query`, `variables`, `extensions`) as URL
  * query parameters. Use for sources that send GraphQL over GET rather than POST.
- * Null parameters are not appended.
+ * Null parameters are not appended; `variables` and `extensions` are JSON-encoded with [json].
  *
  * @param query The GraphQL query string.
  * @param operationName The GraphQL operation name.
- * @param variables Variables to serialize as [JsonElement] and embed in the request body.
+ * @param variables Variables to serialize as [JsonElement] and embed in the URL.
  * @param extensions Optional protocol extensions.
  * @param json [Json] instance for serialization. Defaults to [jsonInstance].
  * @see persistedQueryExtension
@@ -176,10 +180,14 @@ inline fun <reified V : Any> Builder.appendGraphQLParams(
  * @param operationName The GraphQL operation name.
  * @param variables Variables pre-encoded as a [JsonElement].
  * @param extensions Optional protocol extensions.
- * @param cacheControl The cache control settings for the request.
- * @param ensureSuccess If true, throws an exception if the response code is not 2xx.
+ * @param cacheControl The cache control settings for the request. Defaults to a 10-minute max-age
+ * ([DEFAULT_CACHE_CONTROL]).
+ * @param ensureSuccess If true, closes the response and throws [eu.kanade.tachiyomi.network.HttpException] if the
+ * response code is not 2xx.
  * @param json [Json] instance for serialization. Defaults to [jsonInstance].
  * @param fetch How a browser would make the request, see [Fetch].
+ * @return The [Response]. The caller closes it, e.g. via [parseGraphQLAs].
+ * @throws IllegalArgumentException if [url] is not a valid HTTP or HTTPS URL.
  * @see persistedQueryExtension
  */
 suspend fun OkHttpClient.graphQLGet(
@@ -213,10 +221,14 @@ suspend fun OkHttpClient.graphQLGet(
  * @param operationName The GraphQL operation name.
  * @param variables Variables to serialize as [JsonElement] and embed in the request URL.
  * @param extensions Optional protocol extensions.
- * @param cacheControl The cache control settings for the request.
- * @param ensureSuccess If true, throws an exception if the response code is not 2xx.
+ * @param cacheControl The cache control settings for the request. Defaults to a 10-minute max-age
+ * ([DEFAULT_CACHE_CONTROL]).
+ * @param ensureSuccess If true, closes the response and throws [eu.kanade.tachiyomi.network.HttpException] if the
+ * response code is not 2xx.
  * @param json [Json] instance for serialization. Defaults to [jsonInstance].
  * @param fetch How a browser would make the request, see [Fetch].
+ * @return The [Response]. The caller closes it, e.g. via [parseGraphQLAs].
+ * @throws IllegalArgumentException if [url] is not a valid HTTP or HTTPS URL.
  * @see persistedQueryExtension
  */
 suspend inline fun <reified V : Any> OkHttpClient.graphQLGet(
@@ -242,10 +254,14 @@ suspend inline fun <reified V : Any> OkHttpClient.graphQLGet(
  * @param operationName The GraphQL operation name.
  * @param variables Variables pre-encoded as a [JsonElement].
  * @param extensions Optional protocol extensions.
- * @param cacheControl The cache control settings for the request.
- * @param ensureSuccess If true, throws an exception if the response code is not 2xx.
+ * @param cacheControl The cache control settings for the request. Defaults to a 10-minute max-age
+ * ([DEFAULT_CACHE_CONTROL]).
+ * @param ensureSuccess If true, closes the response and throws [eu.kanade.tachiyomi.network.HttpException] if the
+ * response code is not 2xx.
  * @param json [Json] instance for serialization. Defaults to [jsonInstance].
  * @param fetch How a browser would make the request, see [Fetch].
+ * @return The [Response]. The caller closes it, e.g. via [parseGraphQLAs].
+ * @throws IllegalArgumentException if [url] is not a valid HTTP or HTTPS URL.
  * @see persistedQueryExtension
  */
 context(source: HttpSource)
@@ -273,10 +289,14 @@ suspend fun OkHttpClient.graphQLGet(
  * @param operationName The GraphQL operation name.
  * @param variables Variables to serialize as [JsonElement] and embed in the request URL.
  * @param extensions Optional protocol extensions.
- * @param cacheControl The cache control settings for the request.
- * @param ensureSuccess If true, throws an exception if the response code is not 2xx.
+ * @param cacheControl The cache control settings for the request. Defaults to a 10-minute max-age
+ * ([DEFAULT_CACHE_CONTROL]).
+ * @param ensureSuccess If true, closes the response and throws [eu.kanade.tachiyomi.network.HttpException] if the
+ * response code is not 2xx.
  * @param json [Json] instance for serialization. Defaults to [jsonInstance].
  * @param fetch How a browser would make the request, see [Fetch].
+ * @return The [Response]. The caller closes it, e.g. via [parseGraphQLAs].
+ * @throws IllegalArgumentException if [url] is not a valid HTTP or HTTPS URL.
  * @see persistedQueryExtension
  */
 context(source: HttpSource)
@@ -293,7 +313,9 @@ suspend inline fun <reified V : Any> OkHttpClient.graphQLGet(
 ): Response = graphQLGet(url, source.headers, query, operationName, variables.toJsonElement(json), extensions, cacheControl, ensureSuccess, json, fetch)
 
 /**
- * Pass the result to the `extensions` parameter of [graphQLBody] or [graphQLGet].
+ * Returns the [Automatic Persisted Query](https://www.apollographql.com/docs/kotlin/advanced/persisted-queries/) extension
+ * `{"persistedQuery": {"version": version, "sha256Hash": hash}}`.
+ * Pass the result to the `extensions` parameter of [graphQLBody] or [graphQLGet] (or [appendGraphQLParams]), and omit `query`.
  *
  * @param hash SHA-256 hash of the query string.
  * @param version APQ protocol version. Defaults to `1`.
@@ -303,9 +325,11 @@ fun persistedQueryExtension(hash: String, version: Int = 1): JsonElement = Persi
 /**
  * Parses a GraphQL HTTP [Response] into [T], unwrapping `"data"` and throwing
  * [GraphQLException] if `"errors"` is non-empty.
+ * Stream-decodes the body and closes the response; does not check the status code.
  *
  * @throws GraphQLException If the response contains a non-empty `"errors"` array.
  * @throws IllegalStateException If `"data"` is absent or null.
+ * @throws kotlinx.serialization.SerializationException On malformed JSON or a `"data"` that doesn't match [T].
  */
 inline fun <reified T> Response.parseGraphQLAs(json: Json = jsonInstance): T {
     val envelope = parseAs<GraphQLResponse<T>>(json)
@@ -320,6 +344,7 @@ inline fun <reified T> Response.parseGraphQLAs(json: Json = jsonInstance): T {
  *
  * @throws GraphQLException If the JSON contains a non-empty `"errors"` array.
  * @throws IllegalStateException If `"data"` is absent or null.
+ * @throws kotlinx.serialization.SerializationException On malformed JSON or a `"data"` that doesn't match [T].
  */
 inline fun <reified T> String.parseGraphQLAs(json: Json = jsonInstance): T {
     val envelope = parseAs<GraphQLResponse<T>>(json)

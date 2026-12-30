@@ -4,13 +4,14 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import java.text.Normalizer
 
-fun getFilters() = FilterList(
+/** [ratings] are the content ratings of the popular list, or `null` for all of them. */
+fun getFilters(ratings: List<String>?) = FilterList(
     SortFilter(),
     TypeFilter(),
     FormatFilter(),
     StatusFilter(),
     DemographicFilter(),
-    RatingFilter(),
+    RatingFilter(ratings),
     GenreFilter(),
     Filter.Separator(),
     Filter.Header("Themes and tags: names separated by commas, with - before a name to exclude it"),
@@ -30,30 +31,12 @@ open class OptionsFilter(name: String, options: List<Pair<String, String>>) : Fi
     val checked get() = state.filter { it.state }.map { it.value }.ifEmpty { null }
 }
 
-class TypeFilter :
-    OptionsFilter(
-        "Type",
-        listOf(
-            "Manga" to "manga",
-            "Manhwa" to "manhwa",
-            "Manhua" to "manhua",
-            "Comic" to "comic",
-            "Other Asian" to "other_asian",
-            "OEL" to "oel",
-            "Other" to "other",
-        ),
-    )
+class TypeFilter : OptionsFilter("Type", ORIGINS)
 
 class FormatFilter :
     OptionsFilter(
         "Format",
-        listOf(
-            "Serial" to "serial",
-            "Oneshot" to "oneshot",
-            "Anthology" to "anthology",
-            "Doujinshi" to "doujinshi",
-            "Artbook" to "artbook",
-        ),
+        listOf("Serial" to "serial") + SPECIAL_FORMATS,
     )
 
 class StatusFilter :
@@ -81,7 +64,7 @@ class DemographicFilter :
         ),
     )
 
-class RatingFilter :
+class RatingFilter(checked: List<String>?) :
     OptionsFilter(
         "Content rating",
         listOf(
@@ -90,7 +73,11 @@ class RatingFilter :
             "Mature" to "mature",
             "Explicit" to "explicit",
         ),
-    )
+    ) {
+    init {
+        state.forEach { it.state = checked != null && it.value in checked }
+    }
+}
 
 class Genre(name: String, val slug: String) : Filter.TriState(name)
 
@@ -127,8 +114,26 @@ private fun String.toSlug() = Normalizer.normalize(this, Normalizer.Form.NFD)
     .replace(NON_SLUG_REGEX, "-")
     .trim('-')
 
-private val DIACRITICS_REGEX = Regex("\\p{Mn}+")
+private val DIACRITICS_REGEX = Regex("""\p{Mn}+""")
 private val NON_SLUG_REGEX = Regex("[^a-z0-9]+")
+
+val ORIGINS = listOf(
+    "Manga" to "manga",
+    "Manhwa" to "manhwa",
+    "Manhua" to "manhua",
+    "Comic" to "comic",
+    "Other Asian" to "other_asian",
+    "OEL" to "oel",
+    "Other" to "other",
+)
+
+// Serial is the usual one, and no genre
+val SPECIAL_FORMATS = listOf(
+    "Oneshot" to "oneshot",
+    "Anthology" to "anthology",
+    "Doujinshi" to "doujinshi",
+    "Artbook" to "artbook",
+)
 
 private val SORTS = listOf(
     "Relevance" to "relevance",

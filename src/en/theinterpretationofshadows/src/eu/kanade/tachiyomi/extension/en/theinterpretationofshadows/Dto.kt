@@ -15,10 +15,10 @@ class ComicDto(
     private val link: String,
     private val title: RenderedDto,
 ) {
-    fun toSChapter(number: Int) = SChapter.create().apply {
+    fun toSChapter(chapterNo: Int) = SChapter.create().apply {
         url = link.toHttpUrl().encodedPath
         name = Parser.unescapeEntities(title.rendered, false)
-        chapterNumber = number.toFloat()
+        number = chapterNo.toDouble()
         dateUpload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(dateGmt, ZoneOffset.UTC)
     }
 }

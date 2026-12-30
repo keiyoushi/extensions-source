@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Ahri Gallery"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
 
     listOf(

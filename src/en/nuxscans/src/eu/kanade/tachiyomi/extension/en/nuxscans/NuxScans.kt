@@ -116,7 +116,7 @@ abstract class NuxScans : KeiSource() {
                 when {
                     it.contains("Ongoing", ignoreCase = true) -> SManga.Status.ONGOING
                     it.contains("Completed", ignoreCase = true) -> SManga.Status.COMPLETED
-                    it.contains("Dropped", ignoreCase = true) -> SManga.Status.CANCELLED
+                    it.contains("Dropped", ignoreCase = true) -> SManga.Status.DROPPED
                     else -> SManga.Status.UNKNOWN
                 }
             } ?: SManga.Status.UNKNOWN

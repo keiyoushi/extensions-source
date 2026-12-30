@@ -205,7 +205,10 @@ abstract class MangaKSource :
             it is JsonObject && "pageProps" in it
         }
 
-        val images = dto?.pageProps?.initialChapter?.images ?: throw Exception("Could not find pages")
+        val initialChapter = dto?.pageProps?.initialChapter
+        val images = initialChapter?.images?.ifEmpty { null }
+            ?: initialChapter?.pages?.map { it.url }?.ifEmpty { null }
+            ?: throw Exception("Could not find pages")
 
         return images.mapIndexed { index, url ->
             Page(index, imageUrl = url)

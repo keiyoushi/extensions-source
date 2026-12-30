@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.madara
 
-import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.lib.i18n.Intl
@@ -15,8 +14,13 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
+import keiyoushi.utils.aesCbc
+import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.comicTypeLanguage
+import keiyoushi.utils.decodeHex
+import keiyoushi.utils.evpBytesToKey
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
@@ -38,9 +42,7 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.MonthDay
@@ -49,10 +51,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.io.encoding.Base64
 
 abstract class MadaraBase : KeiSource() {
 
@@ -70,7 +70,7 @@ abstract class MadaraBase : KeiSource() {
     protected open val chapterMode get() = ChapterMode.MangaPage
     protected open val mangaSubString get() = "manga"
 
-    // Series pages and archives under the path the home page links to, chapters under mangaSubString
+    // Archives, series and chapters under the path the home page links to
     protected open val archivePathFromHome get() = false
 
     protected open val genreDirectory get() = "manga-genre"
@@ -174,9 +174,8 @@ abstract class MadaraBase : KeiSource() {
         return parseDetails(document, id, preserveUrl = null).apply { initialized = true }
     }
 
-    override fun getMangaUrl(manga: SManga): String = memoPath(manga)
+    override fun getMangaUrl(manga: SManga): String = storedPath(manga)
         ?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
-        ?: manga.url.takeIf { !it.all(Char::isDigit) }?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         ?: postUrl(mangaId(manga) ?: manga.url).toString()
 
     override suspend fun getMangaUpdate(
@@ -185,6 +184,7 @@ abstract class MadaraBase : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
+        if (archivePathFromHome) archivePath()
         val id = if (supportsPostId) mangaId(manga) else ""
         val path = memoPath(manga)
         val endpointCanUseMemo = chapterMode != ChapterMode.MangaPage && id != null && path != null
@@ -213,7 +213,7 @@ abstract class MadaraBase : KeiSource() {
 
     private suspend fun getDetailsResponse(manga: SManga): Response {
         var id = mangaId(manga)
-        val path = memoPath(manga) ?: manga.url.takeIf { !it.all(Char::isDigit) }
+        val path = storedPath(manga)
         if (path != null) {
             val requestedUrl = baseUrl.toHttpUrl().resolve(path) ?: error("Invalid manga path")
             val response = client.get(requestedUrl, Fetch.DOCUMENT, ensureSuccess = false)
@@ -223,6 +223,7 @@ abstract class MadaraBase : KeiSource() {
             ) {
                 return response
             }
+            homeArchivePath = null
             val redirectedId = response.use { fallback ->
                 if (id == null) fallback.asJsoup().mangaId() else null
             }
@@ -242,6 +243,7 @@ abstract class MadaraBase : KeiSource() {
             val slug = path.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return@mapNotNull null
             GenreRoute(element.text(), slug, path)
         }
+        val type = document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)
         return SManga(
             url = if (supportsPostId) preserveUrl?.takeIf { !it.all(Char::isDigit) } ?: id else mangaPath,
             title = title,
@@ -249,15 +251,16 @@ abstract class MadaraBase : KeiSource() {
             artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null },
             description = MarkdownDescription.Builder()
                 .apply { descriptionParagraphs(document).forEach(::markdown) }
-                .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
                 .build(),
+            altTitles = listOfNotNull(alternative),
             thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) },
             status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN,
             genres = buildList {
                 addAll(genres.map(GenreRoute::name))
                 addAll(document.select(mangaDetailsSelectorTag).eachText())
-                document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
+                type?.let(::add)
             }.distinctBy(String::lowercase),
+            originalLanguage = comicTypeLanguage(type),
             memo = mangaMemo(
                 path = mangaPath,
                 genres = genres,
@@ -419,12 +422,11 @@ abstract class MadaraBase : KeiSource() {
         if (chapter.url.contains('/')) error("Refresh the chapter list.")
         val mangaPath = chapter.memo.getStringOrNull("mangaPath")
             ?: error("Refresh the chapter list.")
-        val chapterUrl = "$baseUrl${mangaPath.trimEnd('/')}/${chapter.url}/"
-        if (!archivePathFromHome) return chapterUrl
-        return chapterUrl.toHttpUrl().newBuilder().setPathSegment(0, mangaSubString).build().toString()
+        return "$baseUrl${mangaPath.underHomeArchivePath().trimEnd('/')}/${chapter.url}/"
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
+        if (archivePathFromHome) archivePath()
         val chapterUrl = getChapterUrl(chapter)
         val first = fetchChapterDocument(chapterUrl)
         val document = if (first.selectFirst("#single-pager") != null) {
@@ -444,7 +446,7 @@ abstract class MadaraBase : KeiSource() {
         val rendered = try {
             runWebView<String> {
                 interceptRequest { request ->
-                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                 }
                 var lastCount = 0
                 poll {
@@ -492,9 +494,9 @@ abstract class MadaraBase : KeiSource() {
             .build()
         val request = Request.Builder()
             .url("$baseUrl/wp-admin/admin-ajax.php")
-            .headers(headersBuilder().set("Referer", document.location()).build())
+            .headers(headers)
             .post(body)
-            .fetch(Fetch.XHR)
+            .fetch(Fetch.XHR.from(document.location()))
             .build()
         client.newCall(request).enqueue(
             object : Callback {
@@ -519,34 +521,21 @@ abstract class MadaraBase : KeiSource() {
             return pages
         }
         val script = protector.attr("src").takeIf { it.startsWith("data:text/javascript;base64,") }
-            ?.substringAfter(',')?.let { Base64.decode(it, Base64.DEFAULT).toString(Charsets.UTF_8) } ?: protector.html()
+            ?.substringAfter(',')
+            ?.let { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(it).decodeToString() }
+            ?: protector.html()
         val password = script.substringAfter("wpmangaprotectornonce='").substringBefore("';")
         val encrypted = script.substringAfter("chapter_data='").substringBefore("';").replace("\\/", "/")
         val objectData = encrypted.parseAs<ChapterProtectorData>()
         val raw = decryptChapterData(objectData, password)
         return raw.parseAs<String>().parseAs<List<String>>().mapIndexed { index, image ->
-            Page(index, document.location(), image)
+            Page(index, document.location(), imageUrl = image)
         }
     }
 
     private fun decryptChapterData(data: ChapterProtectorData, password: String): String {
-        val salt = data.salt.hexBytes()
-        val passwordBytes = password.toByteArray()
-        val digest = MessageDigest.getInstance("MD5")
-        val keyAndIv = buildList {
-            var previous = ByteArray(0)
-            while (sumOf(ByteArray::size) < 48) {
-                previous = digest.digest(previous + passwordBytes + salt)
-                add(previous)
-            }
-        }.reduce(ByteArray::plus)
-        val cipher = Cipher.getInstance("AES/CBC/PKCS7Padding")
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            SecretKeySpec(keyAndIv.copyOfRange(0, 32), "AES"),
-            IvParameterSpec(keyAndIv.copyOfRange(32, 48)),
-        )
-        return cipher.doFinal(Base64.decode(data.ciphertext, Base64.DEFAULT)).toString(Charsets.UTF_8)
+        val (key, iv) = evpBytesToKey(password.encodeToByteArray(), data.salt.decodeHex())
+        return Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data.ciphertext).aesDecrypt(aesCbc(key, iv)).decodeToString()
     }
 
     override fun getImageRequest(page: Page) = super.getImageRequest(page).newBuilder().header("Referer", page.url).build()
@@ -563,11 +552,6 @@ abstract class MadaraBase : KeiSource() {
 
     protected open fun processThumbnail(url: String?, fromSearch: Boolean = false): String? = url
 
-    // Imunify360 WebShield, which some hosts show to some IPs instead of the site
-    protected fun OkHttpClient.Builder.answerWebShield(): OkHttpClient.Builder = addInterceptor(
-        WebShieldInterceptor(intl["webshield_error"]) { client },
-    )
-
     // The reader's own checks in front of series and chapter pages
     protected fun OkHttpClient.Builder.answerReaderChecks(): OkHttpClient.Builder = addInterceptor(ReaderCheckInterceptor(intl["webshield_error"]))
 
@@ -581,6 +565,11 @@ abstract class MadaraBase : KeiSource() {
             .select(archiveSelector()).firstNotNullOfOrNull { it.selectFirst(archiveUrlSelector)?.attrOrNull("abs:href") }
             ?: error("Couldn't find the series list on the site's home page")
         return "/${link.toHttpUrl().pathSegments.first()}/".also { homeArchivePath = it }
+    }
+
+    private fun String.underHomeArchivePath(): String {
+        val archivePath = homeArchivePath ?: return this
+        return baseUrl.toHttpUrl().resolve(this)!!.newBuilder().setPathSegment(0, archivePath.trim('/')).build().encodedPath
     }
 
     /** The original upload of a WordPress resize ("cover-175x238.jpg") */
@@ -620,7 +609,12 @@ abstract class MadaraBase : KeiSource() {
         ?: manga.memo.getStringOrNull("id")
 
     // Entries refreshed while ?p= led to the home page stored "/" as their path
-    protected fun memoPath(manga: SManga): String? = manga.memo.getStringOrNull("path")?.takeIf { it != "/" }
+    protected fun memoPath(manga: SManga): String? = manga.memo.getStringOrNull("path")
+        ?.takeIf { it != "/" }
+        ?.underHomeArchivePath()
+
+    private fun storedPath(manga: SManga): String? = memoPath(manga)
+        ?: manga.url.takeIf { !it.all(Char::isDigit) }?.underHomeArchivePath()
 
     // Some sites send a bare ?p= to the home page
     private fun postUrl(id: String): HttpUrl = "$baseUrl/".toHttpUrl().newBuilder()
@@ -658,15 +652,22 @@ abstract class MadaraBase : KeiSource() {
         "đang chờ", "متوقف", "en pause", "заморожено", "en attente", "tạm dừng",
     )
     protected open val cancelledStatus = arrayOf(
-        "canceled", "cancelled", "cancelado", "iptal edildi", "đã hủy", "ملغي",
-        "abandonné", "заброшено", "annulé",
+        "canceled",
+        "cancelled",
+        "cancelado",
+        "iptal edildi",
+        "đã hủy",
+        "ملغي",
+        "annulé",
     )
+    protected open val droppedStatus = arrayOf("abandonné", "заброшено")
 
     protected fun String.toStatus(): SManga.Status = when {
         completedStatus.any { contains(it, true) } -> SManga.Status.COMPLETED
         ongoingStatus.any { contains(it, true) } -> SManga.Status.ONGOING
         hiatusStatus.any { contains(it, true) } -> SManga.Status.ON_HIATUS
         cancelledStatus.any { contains(it, true) } -> SManga.Status.CANCELLED
+        droppedStatus.any { contains(it, true) } -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 
@@ -685,7 +686,7 @@ abstract class MadaraBase : KeiSource() {
             }
         }
 
-        val normalized = value.lowercase(Locale.ROOT)
+        val normalized = value.lowercase()
         val today = LocalDate.now(ZoneOffset.UTC)
         if (arrayOf("today", "hoje", "hoy").any(normalized::startsWith)) {
             return today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -732,15 +733,16 @@ abstract class MadaraBase : KeiSource() {
         private val TYPE_SUFFIX_REGEX = Regex("""\s*>>(?:\s*\S+)?$""")
         private val WORDPRESS_SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
 
-        // Keywords must not be preceded by a letter, otherwise "ay" matches inside "mayıs", "may" and "days"
-        private fun wordRegex(vararg words: String) = Regex("""(?<!\p{L})(?:${words.joinToString("|") { Regex.escape(it) }})""")
-        private val YEAR_WORDS = wordRegex("year", "año", "ano", "năm", "yıl", "سنة", "سنوات")
-        private val MONTH_WORDS = wordRegex("month", "mes", "tháng", "ay", "شهر", "أشهر", "شهور")
-        private val WEEK_WORDS = wordRegex("week", "semana", "tuần", "hafta", "أسبوع", "أسابيع")
-        private val DAY_WORDS = wordRegex("day", "día", "dia", "jour", "hari", "gün", "ngày", "giorni", "أيام", "天")
-        private val HOUR_WORDS = wordRegex("hour", "hora", "heure", "jam", "saat", "giờ", "ore", "ساعة", "ساعات", "小时")
-        private val MINUTE_WORDS = wordRegex("minute", "minuto", "min", "menit", "dakika", "phút", "دقيقة", "دقائق")
-        private val SECOND_WORDS = wordRegex("second", "segundo", "sec", "detik", "saniye", "giây", "ثانية", "ثوان")
+        // Keywords must not be preceded by a letter or vowel mark, otherwise "ay" matches inside "mayıs", "may" and "days",
+        // and "นาที" (minute) inside "วินาที" (second)
+        private fun wordRegex(vararg words: String) = Regex("""(?<![\p{L}\p{M}])(?:${words.joinToString("|") { Regex.escape(it) }})""")
+        private val YEAR_WORDS = wordRegex("year", "año", "ano", "năm", "yıl", "سنة", "سنوات", "ปี")
+        private val MONTH_WORDS = wordRegex("month", "mes", "tháng", "ay", "شهر", "أشهر", "شهور", "เดือน")
+        private val WEEK_WORDS = wordRegex("week", "semana", "tuần", "hafta", "أسبوع", "أسابيع", "สัปดาห์")
+        private val DAY_WORDS = wordRegex("day", "día", "dia", "jour", "hari", "gün", "ngày", "giorni", "أيام", "天", "วัน")
+        private val HOUR_WORDS = wordRegex("hour", "hora", "heure", "jam", "saat", "giờ", "ore", "ساعة", "ساعات", "小时", "ชั่วโมง")
+        private val MINUTE_WORDS = wordRegex("minute", "minuto", "min", "menit", "dakika", "phút", "دقيقة", "دقائق", "นาที")
+        private val SECOND_WORDS = wordRegex("second", "segundo", "sec", "detik", "saniye", "giây", "ثانية", "ثوان", "วินาที")
 
         private val ARABIC_DUALS = mapOf(
             "ثانيتين" to "2 ثوان",
@@ -751,7 +753,5 @@ abstract class MadaraBase : KeiSource() {
             "شهرين" to "2 أشهر",
             "سنتين" to "2 سنوات",
         )
-
-        private fun String.hexBytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     }
 }

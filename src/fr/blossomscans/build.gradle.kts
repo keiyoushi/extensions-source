@@ -6,6 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Blossom Scans"
+    theme = "blossomscans"
     versionCode = 3
     contentWarning = ContentWarning.SAFE
 
@@ -15,6 +16,8 @@ keiyoushi {
     }
 
     deeplink {
+        host("blossom-scans.fr")
+        host("www.blossom-scans.fr")
         path("/serie/..*")
     }
 }

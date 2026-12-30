@@ -22,7 +22,7 @@ class ChapterDto(
     fun toSChapter(newsId: Int) = SChapter.create().apply {
         url = "/reader/$newsId/$id"
         name = title.replace(SPACES, " ").trim()
-        chapterNumber = CHAPTER_NUMBER.find(title)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+        number = CHAPTER_NUMBER.find(title)?.groupValues?.get(1)?.toDoubleOrNull() ?: Double.NaN
         dateUpload = DATE_FORMAT.tryParseDate(date)
     }
 }

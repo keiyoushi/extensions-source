@@ -20,18 +20,31 @@ class TrendingComic(
 class Comic(
     val id: Int,
     val title: String,
-    val thumbnail: String? = null,
+    val thumbnail: String?,
 )
 
 @Serializable
 class ComicDetail(
     val id: Int,
     val title: String,
-    val description: String? = null,
-    val status: String? = null,
-    val thumbnail: String? = null,
+    val description: String?,
+    val status: String?,
+    val thumbnail: String?,
     val authors: List<Author>,
-    val genres: List<String>,
+    val artists: List<Author>?,
+    val genres: List<String> = emptyList(),
+    val anotherNames: List<String>?,
+    val r18: Boolean?,
+    val views: Long?,
+    val likes: Long?,
+    val bookmarks: Long?,
+    val updatedAt: Long?,
+    val groups: List<ComicGroup>?,
+)
+
+@Serializable
+class ComicGroup(
+    val teams: List<Team> = emptyList(),
 )
 
 @Serializable
@@ -44,9 +57,9 @@ class ChapterData(
     val id: Int,
     val order: Double,
     val name: String,
-    val volume: Double? = null,
+    val volume: Double?,
     val publishedAt: Long,
-    val team: Team? = null,
+    val team: Team?,
 )
 
 @Serializable
@@ -62,13 +75,13 @@ class ChapterDetail(
 @Serializable
 class PageData(
     val url: String,
-    val key: String? = null,
+    val key: String?,
 )
 
 @Serializable
 class EncryptedResponse(
     val encrypted: Boolean,
-    val data: String? = null,
+    val data: String?,
 )
 
 @Serializable
@@ -84,8 +97,8 @@ class GenreResource(
 
 @Serializable
 class ServerFnNode(
-    val s: JsonElement? = null,
-    val p: ServerFnProps? = null,
+    val s: JsonElement?,
+    val p: ServerFnProps?,
 )
 
 @Serializable

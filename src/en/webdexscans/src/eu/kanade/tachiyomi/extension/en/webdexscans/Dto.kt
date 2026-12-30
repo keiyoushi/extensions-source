@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jsoup.Jsoup
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -107,7 +108,7 @@ class ChapterInfo(
     fun isPremium(): Boolean {
         if (!isPremium) return false
         val freeAtInstant = freeAt?.let { Instant.parseOrNull(it) } ?: return true
-        return freeAtInstant.toEpochMilliseconds() > System.currentTimeMillis()
+        return freeAtInstant.toEpochMilliseconds() > Clock.System.now().toEpochMilliseconds()
     }
 }
 

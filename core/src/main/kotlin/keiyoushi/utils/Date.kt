@@ -9,6 +9,10 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 
+/**
+ * Parses [date] from its start with this format and returns epoch milliseconds, or `0L` when [date] is null or doesn't
+ * parse. Text after the match is ignored.
+ */
 @Deprecated(
     message = "Use Instant.tryParse, DateTimeFormatter.tryParseDate, tryParseDateTime, or tryParseZonedDateTime instead.",
 )
@@ -24,8 +28,11 @@ fun SimpleDateFormat.tryParse(date: String?): Long {
  * date with no time of day.
  *
  * Any offset or zone id present in [date] is ignored, since only date fields are extracted.
- * Returns 0 if [date] is null or cannot be parsed.
+ * Returns 0 if [date] is null or cannot be parsed. Replaces `SimpleDateFormat`: declare the formatter once at class or
+ * file level, with a [java.util.Locale] when the pattern has month or day names.
  *
+ * @param zone Defaults to the formatter's own zone, then [ZoneId.systemDefault]. Pass the site's zone when known so the
+ * result doesn't depend on the device.
  * @see tryParseDateTime
  * @see tryParseZonedDateTime
  */
@@ -51,8 +58,11 @@ fun DateTimeFormatter.tryParseDate(
  *
  * Any offset or zone id present in [date] is ignored, since only local date and time
  * fields are extracted; [zone] always decides the resulting instant. Returns 0 if [date]
- * is null or cannot be parsed.
+ * is null or cannot be parsed. Declare the formatter once at class or file level, with a [java.util.Locale] when the
+ * pattern has month or day names.
  *
+ * @param zone Defaults to the formatter's own zone, then [ZoneId.systemDefault]. Pass the site's zone when known so the
+ * result doesn't depend on the device.
  * @see tryParseDate
  * @see tryParseZonedDateTime
  */
@@ -76,8 +86,10 @@ fun DateTimeFormatter.tryParseDateTime(
  * the source's offset or zone id is trustworthy and no separate [zone] needs to be
  * supplied.
  *
- * The pattern must actually produce an offset or zone id, using X, XXX, a five letter Z,
- * or VV, or parsing fails. Returns 0 if [date] is null or cannot be parsed.
+ * The offset or zone comes from an unquoted offset or zone letter in the pattern (`X`, `x`, `Z`, `O`, `z` or `VV`),
+ * else from the formatter's `withZone`; with neither, parsing fails. A quoted literal such as `'Z'` parses no offset.
+ * Returns 0 if [date] is null or cannot be parsed. Declare the formatter once at class or file level, with a
+ * [java.util.Locale] when the pattern has month or day names.
  *
  * @see tryParseDate
  * @see tryParseDateTime

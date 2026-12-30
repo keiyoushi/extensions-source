@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "en"
-        baseUrl = "https://ww10.readblackclover.com"
+        baseUrl = "https://readblackclover.com"
     }
 }

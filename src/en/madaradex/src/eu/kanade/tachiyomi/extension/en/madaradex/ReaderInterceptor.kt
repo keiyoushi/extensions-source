@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.madaradex
 
-import android.util.Base64
 import android.util.LruCache
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.network.Fetch
@@ -34,6 +33,7 @@ import java.security.KeyPairGenerator
 import java.security.SecureRandom
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -173,7 +173,7 @@ internal class ReaderInterceptor(
             if (failed.code == 403) return@coroutineScope null
             throw HttpException(failed.code)
         }
-        val key = Base64.decode(keyResponse.body.use { it.string() }, Base64.DEFAULT)
+        val key = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(keyResponse.body.use { it.string() })
         val decrypted = encryptedResponse.aesDecryptWithPrependedIv(IV_SIZE) { iv -> aesGcm(key, iv) }
         val source = decrypted.body.source()
         val type = IMAGE_TYPES[source.readByte().toInt()]
@@ -210,7 +210,7 @@ internal class ReaderInterceptor(
 
     private class Failure(val chapterUrl: String, val at: TimeSource.Monotonic.ValueTimeMark, val error: Exception)
 
-    private fun ByteArray.base64Url(): String = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    private fun ByteArray.base64Url(): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(this)
 
     companion object {
         private const val PAGE_HOST = "madaradex.invalid"

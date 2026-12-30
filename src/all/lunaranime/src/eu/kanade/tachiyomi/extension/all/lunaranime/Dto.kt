@@ -7,7 +7,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -48,12 +47,24 @@ class LunarMangaDto(
         artist = this@LunarMangaDto.artist?.trim()
 
         description = MarkdownDescription.Builder()
-            .info(this@LunarMangaDto.rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
+            .info(this@LunarMangaDto.rating)
             .description(this@LunarMangaDto.description)
-            .altTitles(alternativeTitles?.parseAs<List<String>>().orEmpty())
             .build()
+        altTitles = alternativeTitles?.parseAs<List<String>>().orEmpty()
+        contentRating = when (this@LunarMangaDto.rating?.uppercase()) {
+            "G", "PG" -> SManga.ContentRating.Everyone
+            "PG-13" -> SManga.ContentRating.Teen
+            "R", "R+" -> SManga.ContentRating.Mature
+            "RX", "NC-17" -> SManga.ContentRating.Adults
+            else -> null
+        }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", publicationYear?.toString()),
+            SManga.ExtraInfo("Publisher", publisher),
+            SManga.ExtraInfo("Serialization", serialization.takeIf { it != publisher }),
+        )
 
-        status = when (publicationStatus?.lowercase(Locale.ROOT)) {
+        status = when (publicationStatus?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
@@ -63,7 +74,7 @@ class LunarMangaDto(
 
         genres = buildList {
             demographic?.takeIf { it.isNotBlank() }?.let { d ->
-                add(d.replaceFirstChar { it.titlecase(Locale.ROOT) })
+                add(d.replaceFirstChar { it.titlecase() })
             }
 
             this@LunarMangaDto.genres?.let { addAll(it.parseAs<List<String>>()) }
@@ -80,7 +91,7 @@ class LunarChapterListResponse(
 @Serializable
 class LunarChapterDto(
     val chapter: String,
-    @SerialName("chapter_number") val chapterNumber: Float?,
+    @SerialName("chapter_number") val chapterNumber: Double?,
     @SerialName("chapter_title") val chapterTitle: String?,
     val language: String,
     @SerialName("uploaded_at") val uploadedAt: String?,
@@ -88,10 +99,10 @@ class LunarChapterDto(
 ) {
     fun toSChapter(mangaSlug: String, isLocked: Boolean, showLanguage: Boolean): SChapter = SChapter.create().apply {
         url = "/manga/$mangaSlug/$chapter?lang=${this@LunarChapterDto.language}"
-        val prefix = if (isLocked) "🔒 " else ""
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         val chapterName = chapter.removeSuffix(".00").removeSuffix(".0")
         val chapterNum = "Chapter $chapterName"
-        name = prefix + if (chapterTitle.isNullOrBlank()) {
+        name = if (chapterTitle.isNullOrBlank()) {
             chapterNum
         } else if (chapterTitle.contains(chapterNum, ignoreCase = true) ||
             chapterTitle.contains("Ch.$chapterName", ignoreCase = true) ||
@@ -102,9 +113,9 @@ class LunarChapterDto(
         } else {
             "$chapterNum: $chapterTitle"
         }
-        (chapter.toFloatOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { chapterNumber = it }
+        (chapter.toDoubleOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { number = it }
         dateUpload = Instant.tryParse(uploadedAt)
-        val languageCode = this@LunarChapterDto.language.uppercase(Locale.ROOT)
+        val languageCode = this@LunarChapterDto.language.uppercase()
         val uploader = uploaderProfile?.username?.takeIf { it.isNotBlank() }
         scanlators = listOf(
             when {
@@ -117,18 +128,52 @@ class LunarChapterDto(
 }
 
 @Serializable
-class LunarReaderState(
-    val pages: List<String>? = null,
-    val veils: List<String> = emptyList(),
-    val bottom: Boolean = false,
-    val price: Int? = null,
-    val balance: Int? = null,
-    val reason: String? = null,
-    val message: String? = null,
-    val check: Boolean = false,
-    val turnstile: Boolean = false,
-    val area: String? = null,
+class LunarPageList(
+    val slug: String?,
+    val data: LunarPageListData?,
+    val veil: List<String?>?,
+    @SerialName("cache_status") val cacheStatus: String?,
 )
+
+@Serializable
+class LunarPageListData(
+    val language: String?,
+    val images: List<String>?,
+    @SerialName("session_data") val sessionData: String?,
+    @SerialName("is_coming_soon") val isComingSoon: Boolean?,
+)
+
+@Serializable
+class LunarAccountOnly(@SerialName("account_only") val isAccountOnly: Boolean)
+
+@Serializable
+class LunarRefusal(
+    val message: String?,
+    private val error: String?,
+    private val reason: String?,
+    @SerialName("account_only") private val isAccountOnly: Boolean?,
+    @SerialName("is_password_protected") private val hasPassword: Boolean?,
+    @SerialName("is_points_locked") private val hasPrice: Boolean?,
+    private val price: Int?,
+    private val balance: Int?,
+    @SerialName("lock_groups") private val lockGroups: List<LunarLockGroup>?,
+) {
+    val pointsLock: LunarLock?
+        get() = LunarLock("points", price, balance).takeIf { hasPrice == true }
+            ?: lockGroups.orEmpty().flatMap { it.options }.find { it.step == "points" }
+
+    val needsAccount get() = isAccountOnly == true || reason?.contains("account") == true
+
+    val needsPassword get() = hasPassword == true
+
+    val isTokenRefused get() = error?.contains("token", ignoreCase = true) == true
+}
+
+@Serializable
+class LunarLockGroup(val options: List<LunarLock>)
+
+@Serializable
+class LunarLock(val step: String, val price: Int?, val balance: Int?)
 
 @Serializable
 class LunarAdPoints(val points: Int)

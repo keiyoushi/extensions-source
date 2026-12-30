@@ -57,15 +57,9 @@ abstract class TuLinhTruyen :
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
-    // ============================== Popular ===============================
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "view_count" to "desc"))
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "view_count" to "desc").toString())
-
-    // =============================== Latest ===============================
-
-    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "latestUploadedChapter" to "desc").toString())
-
-    // =============================== Search ===============================
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "latestUploadedChapter" to "desc"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = mangaListUrl(page).newBuilder()
@@ -94,7 +88,7 @@ abstract class TuLinhTruyen :
             url.addQueryParameter("includedTags[]", it)
         }
 
-        return mangaListPage(url.build().toString())
+        return mangaListPage(url.build())
     }
 
     private fun mangaListUrl(page: Int, order: Pair<String, String>? = null): HttpUrl = "$baseUrl/manga".toHttpUrl().newBuilder()
@@ -104,13 +98,72 @@ abstract class TuLinhTruyen :
         .apply { order?.let { addQueryParameter("order[${it.first}]", it.second) } }
         .build()
 
-    private suspend fun mangaListPage(url: String): MangasPage {
+    private suspend fun mangaListPage(url: HttpUrl): MangasPage {
         val res = client.get(url, Fetch.XHR).parseAs<MangaListResponse>()
         val manga = res.data.map { it.toSManga(baseUrl) }
         return MangasPage(manga, res.offset + res.limit < res.total)
     }
 
-    // ============================== Filters ===============================
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url.substringAfterLast('/')}?view=web"
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        val mangaId = when (url.pathSegments.firstOrNull()) {
+            "manga" -> url.pathSegments.getOrNull(1)
+            "chapter" -> url.pathSegments.getOrNull(1)
+                ?.let { chapterId ->
+                    client.get("$baseUrl/chapter/$chapterId", Fetch.XHR).parseAs<ChapterDetailResponse>()
+                        .data.relationships.firstOrNull { rel -> rel.type == "manga" }?.id
+                }
+            else -> null
+        } ?: return null
+        return fetchMangaDetails(mangaId, "/manga/$mangaId").apply { initialized = true }
+    }
+
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val mangaId = manga.url.substringAfterLast('/')
+
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchMangaDetails(mangaId, manga.url) else manga },
+            chapters = {
+                if (fetchChapters) {
+                    val feedUrl = "$baseUrl/manga/$mangaId/feed".toHttpUrl().newBuilder()
+                        .addQueryParameter("limit", "500")
+                        .addQueryParameter("order[chapter]", "desc")
+                        .build()
+                    client.get(feedUrl, Fetch.XHR).parseAs<ChapterListResponse>().data.map { it.toSChapter() }
+                } else {
+                    chapters
+                }
+            },
+        )
+    }
+
+    private suspend fun fetchMangaDetails(mangaId: String, mangaUrl: String): SManga {
+        val detailUrl = "$baseUrl/manga/$mangaId".toHttpUrl().newBuilder()
+            .addQueryParameter("includes[]", "cover_art")
+            .addQueryParameter("includes[]", "author")
+            .build()
+        return client.get(detailUrl, Fetch.XHR).parseAs<MangaDetailResponse>().data.toSManga(baseUrl, mangaUrl)
+    }
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val chapterId = chapter.url.substringAfterLast('/')
+        val res = client.get("$baseUrl/at-home/server/$chapterId", Fetch.XHR).parseAs<AtHomeResponse>()
+        val base = res.baseUrl ?: "$baseUrl/media"
+        val quality = preferences.getString(PREF_IMAGE_QUALITY, DEFAULT_IMAGE_QUALITY)
+            ?: DEFAULT_IMAGE_QUALITY
+        return res.chapter.data.mapIndexed { i, file ->
+            Page(i, imageUrl = "$base/$quality/${res.chapter.hash}/$file")
+        }
+    }
+
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.url.substringAfterLast('/')}?view=web"
 
     override val supportsFilterFetching get() = true
 
@@ -143,78 +196,6 @@ abstract class TuLinhTruyen :
             },
         )
     }
-
-    // ============================= Manga URL ==============================
-
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url.substringAfterLast('/')}?view=web"
-
-    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host) return null
-        val mangaId = when (url.pathSegments.firstOrNull()) {
-            "manga" -> url.pathSegments.getOrNull(1)
-            "chapter" -> url.pathSegments.getOrNull(1)
-                ?.let { chapterId ->
-                    client.get("$baseUrl/chapter/$chapterId", Fetch.XHR).parseAs<ChapterDetailResponse>()
-                        .data.relationships.firstOrNull { rel -> rel.type == "manga" }?.id
-                }
-            else -> null
-        } ?: return null
-        val manga = SManga.create().apply { this.url = "/manga/$mangaId" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
-    }
-
-    // =========================== Manga Details ============================
-
-    override suspend fun getMangaUpdate(
-        manga: SManga,
-        chapters: List<SChapter>,
-        fetchDetails: Boolean,
-        fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val mangaId = manga.url.substringAfterLast('/')
-
-        return SMangaUpdate(
-            manga = {
-                if (fetchDetails) {
-                    val detailUrl = "$baseUrl/manga/$mangaId".toHttpUrl().newBuilder()
-                        .addQueryParameter("includes[]", "cover_art")
-                        .addQueryParameter("includes[]", "author")
-                        .build()
-                    client.get(detailUrl, Fetch.XHR).parseAs<MangaDetailResponse>().data.toSManga(baseUrl, manga.url)
-                } else {
-                    manga
-                }
-            },
-            chapters = {
-                if (fetchChapters) {
-                    val feedUrl = "$baseUrl/manga/$mangaId/feed".toHttpUrl().newBuilder()
-                        .addQueryParameter("limit", "500")
-                        .addQueryParameter("order[chapter]", "desc")
-                        .build()
-                    client.get(feedUrl, Fetch.XHR).parseAs<ChapterListResponse>().data.map { it.toSChapter() }
-                } else {
-                    chapters
-                }
-            },
-        )
-    }
-
-    // =============================== Pages ================================
-
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterId = chapter.url.substringAfterLast('/')
-        val res = client.get("$baseUrl/at-home/server/$chapterId", Fetch.XHR).parseAs<AtHomeResponse>()
-        val base = res.baseUrl ?: "$baseUrl/media"
-        val quality = preferences.getString(PREF_IMAGE_QUALITY, DEFAULT_IMAGE_QUALITY)
-            ?: DEFAULT_IMAGE_QUALITY
-        return res.chapter.data.mapIndexed { i, file ->
-            Page(i, imageUrl = "$base/$quality/${res.chapter.hash}/$file")
-        }
-    }
-
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.url.substringAfterLast('/')}?view=web"
-
-    // ============================ Preferences =============================
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         ListPreference(screen.context).apply {

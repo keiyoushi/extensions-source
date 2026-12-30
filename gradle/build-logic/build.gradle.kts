@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.ksp.gradle)
     implementation(libs.kotlin.json)
     implementation(libs.spotless.gradle)
+    implementation(libs.dokka.gradle)
     implementation(libs.tapmoc.gradle)
 
     // These allow us to reference the dependency catalog inside our compiled plugins
@@ -60,6 +61,10 @@ gradlePlugin {
         register("spotless") {
             id = kei.plugins.spotless.get().pluginId
             implementationClass = "SpotlessPlugin"
+        }
+        register("docs") {
+            id = kei.plugins.docs.get().pluginId
+            implementationClass = "DocsPlugin"
         }
         register("theme") {
             id = kei.plugins.multisrc.get().pluginId

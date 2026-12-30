@@ -111,7 +111,7 @@ abstract class Kaobeimanhua : KeiSource() {
         val key = KEY_REGEX.find(script)!!.groupValues[1]
         val contentKey = CONTENT_KEY_REGEX.find(script)!!.groupValues[1]
         if (contentKey.isEmpty()) return emptyList()
-        val cipher = aesCbc(key.toByteArray(), contentKey.take(16).toByteArray())
+        val cipher = aesCbc(key.encodeToByteArray(), contentKey.take(16).encodeToByteArray())
         return contentKey.drop(16).decodeHex().aesDecrypt(cipher).decodeToString().parseAs<List<ImageDto>>()
             .mapIndexed { index, image -> Page(index, imageUrl = image.url) }
     }

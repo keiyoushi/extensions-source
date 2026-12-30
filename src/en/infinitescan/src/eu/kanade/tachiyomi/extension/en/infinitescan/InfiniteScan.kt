@@ -105,11 +105,11 @@ abstract class InfiniteScan : KeiSource() {
         val chapterList = counts.keys
             .mapNotNull { it.removePrefix("chapter_").toIntOrNull() }
             .sortedDescending()
-            .map { number ->
+            .map { chapterNo ->
                 SChapter.create().apply {
-                    url = "/$slug/$number"
-                    name = "Chapter $number"
-                    chapterNumber = number.toFloat()
+                    url = "/$slug/$chapterNo"
+                    name = "Chapter $chapterNo"
+                    number = chapterNo.toDouble()
                 }
             }
         return SMangaUpdate(seriesManga(slug), chapterList)

@@ -140,8 +140,8 @@ abstract class CharacterDesignReferences : KeiSource() {
             description = MarkdownDescription.Builder()
                 .info("${body.imageUrls().size} images")
                 .apply { intro.forEach { description(it) } }
-                .altTitles(body.select("$GALLERY .image-slide-title").map { it.captionText() }, "Artists")
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("Artists", body.select("$GALLERY .image-slide-title").map { it.captionText() }.distinct()))
             thumbnailUrl = item.assetUrl?.let(::coverUrl) ?: manga.thumbnailUrl
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

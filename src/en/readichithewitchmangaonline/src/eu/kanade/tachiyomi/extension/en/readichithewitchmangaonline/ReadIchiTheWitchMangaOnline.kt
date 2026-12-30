@@ -6,6 +6,6 @@ import keiyoushi.annotation.Source
 @Source
 abstract class ReadIchiTheWitchMangaOnline : MangaCatalog() {
     override val sourceList = listOf(
-        "Ichi the Witch" to "$baseUrl/manga/ichi-the-witch/",
+        "Ichi the Witch" to "ichi-the-witch",
     )
 }

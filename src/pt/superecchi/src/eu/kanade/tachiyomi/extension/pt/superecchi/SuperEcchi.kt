@@ -137,11 +137,11 @@ abstract class SuperEcchi : KeiSource() {
             .distinct()
             .mapNotNull { href ->
                 val slug = href.substringAfter("t=")
-                val number = slug.substringAfterLast("-").toFloatOrNull() ?: return@mapNotNull null
+                val chapterNo = slug.substringAfterLast("-").toDoubleOrNull() ?: return@mapNotNull null
                 SChapter.create().apply {
                     url = href
-                    name = "Capítulo ${number.toInt()}"
-                    chapterNumber = number
+                    name = "Capítulo ${chapterNo.toInt()}"
+                    number = chapterNo
                     dateUpload = date
                 }
             }

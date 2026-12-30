@@ -5,6 +5,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
+import kotlin.time.Clock
 import kotlin.time.Duration
 
 class PublusAuth(
@@ -89,7 +90,7 @@ class PublusAuthHandler(
 
     /** Seeds the cache with auth obtained while building the page list. */
     suspend fun store(key: String, auth: PublusAuth) = mutex.withLock {
-        cache[key] = auth to System.currentTimeMillis()
+        cache[key] = auth to Clock.System.now().toEpochMilliseconds()
     }
 
     /**
@@ -98,12 +99,12 @@ class PublusAuthHandler(
      */
     suspend fun currentAuth(key: String, session: Map<String, String>): PublusAuth? = mutex.withLock {
         val cached = cache[key]
-        if (cached != null && System.currentTimeMillis() - cached.second < refreshInterval.inWholeMilliseconds) {
+        if (cached != null && Clock.System.now().toEpochMilliseconds() - cached.second < refreshInterval.inWholeMilliseconds) {
             return@withLock cached.first
         }
 
         val auth = refresh(session) ?: return@withLock cached?.first
-        cache[key] = auth to System.currentTimeMillis()
+        cache[key] = auth to Clock.System.now().toEpochMilliseconds()
         auth
     }
 }

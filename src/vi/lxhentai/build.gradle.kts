@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "LXManga"
-    versionCode = 46
+    versionCode = 51
     contentWarning = ContentWarning.NSFW
 
     source {

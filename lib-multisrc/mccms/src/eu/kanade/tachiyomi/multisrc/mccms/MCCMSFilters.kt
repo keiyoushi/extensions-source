@@ -49,11 +49,8 @@ internal fun parseGenres(document: Document): List<Pair<String, String>> {
     val genres = box.select("a[href*=/tags/]")
     if (genres.isEmpty()) return emptyList()
     return buildList(genres.size + 1) {
-        add(Pair(Intl.all, ""))
-        genres.mapTo(this) {
-            val tagId = it.attr("href").substringAfterLast('/')
-            Pair(it.text(), tagId)
-        }
+        add(Intl.all to "")
+        genres.mapTo(this) { it.text() to it.attr("href").substringAfterLast('/') }
     }
 }
 

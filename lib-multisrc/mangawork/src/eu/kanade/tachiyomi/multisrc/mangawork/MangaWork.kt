@@ -244,7 +244,7 @@ abstract class MangaWork : KeiSource() {
         ?.text()
         ?.takeIf { it.isNotEmpty() }
 
-    protected open fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+    protected open fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
         "publishing", "ongoing", "em andamento" -> SManga.Status.ONGOING
         "finished", "completed", "concluído", "concluido", "finalizado" -> SManga.Status.COMPLETED
         "on hold", "on-hold", "hiatus", "em hiato" -> SManga.Status.ON_HIATUS

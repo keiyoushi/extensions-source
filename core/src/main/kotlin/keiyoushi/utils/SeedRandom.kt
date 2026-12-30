@@ -5,6 +5,7 @@ import kotlin.math.pow
 
 /**
  * Kotlin port of [seedrandom](https://github.com/davidbau/seedrandom).
+ * Yields the same sequence as `new Math.seedrandom(seed)` in JS for the same string seed. Mutable and not thread-safe.
  *
  * @param seed the string used to key the generator
  */

@@ -22,6 +22,7 @@ class LibraryPlugin : Plugin<Project> {
 
             alias(kei.plugins.android.base)
             alias(kei.plugins.spotless)
+            alias(kei.plugins.docs)
         }
 
         val namespace = "keiyoushi.lib.${project.name}"

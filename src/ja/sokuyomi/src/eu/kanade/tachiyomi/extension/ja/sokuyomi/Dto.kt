@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.ja.sokuyomi
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -18,14 +19,15 @@ class ListVariables(
     private val pageNumber: Int,
     private val field: String,
     private val sort: String,
-    private val keyword: String? = null,
-    private val tagSlug: String? = null,
+    private val keyword: String?,
+    private val tagSlug: String?,
 )
 
 @Suppress("unused")
 @Serializable
 class DetailsVariables(
     private val titleSlug: String,
+    private val pageNumber: Int,
 )
 
 @Suppress("unused")
@@ -78,11 +80,11 @@ class Node(
     private val slug: String,
     @SerialName("title_cover") private val titleCover: TitleCover?,
 ) {
-    fun toSManga(cdnUrl: String) = SManga.create().apply {
-        url = slug
-        title = name
-        thumbnailUrl = "$cdnUrl/${titleCover?.key}"
-    }
+    fun toSManga(cdnUrl: String) = SManga(
+        url = slug,
+        title = name,
+        thumbnailUrl = titleCover?.key?.let { "$cdnUrl/$it" },
+    )
 }
 
 @Serializable
@@ -96,7 +98,9 @@ class DetailsResponse(
     val getTitle: GetTitle,
     val listVolume: ChapterList,
     val listChapter: ChapterList,
-)
+) {
+    fun hasNextPage() = listVolume.pageInfo.hasNextPage() || listChapter.pageInfo.hasNextPage()
+}
 
 @Serializable
 class GetTitle(
@@ -112,37 +116,21 @@ class GetTitle(
     private val authors: List<Author>?,
     private val tags: List<Tag>?,
 ) {
-    fun toSManga(cdnUrl: String) = SManga.create().apply {
-        title = name
-        author = authors?.joinToString { it.name }
-        description = buildString {
-            this@GetTitle.description?.let { append(it) }
-
-            val altTitles = listOfNotNull(
-                nameHiragana?.takeIf { it.isNotEmpty() },
-                nameKatakana?.takeIf { it.isNotEmpty() },
-            )
-
-            if (altTitles.isNotEmpty()) {
-                append("\n\nAlternative Titles:\n")
-                append(altTitles.joinToString("\n") { "- $it" })
-            }
-
-            label?.publisher?.name?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nPublisher: $it")
-            }
-
-            if (isAdult == true) {
-                append("\n\n18+")
-            }
-        }
+    fun toSManga(slug: String, cdnUrl: String) = SManga(
+        url = slug,
+        title = name,
+        altTitles = listOfNotNull(nameHiragana, nameKatakana),
+        thumbnailUrl = titleCover?.originKey?.let { "$cdnUrl/$it" },
+        author = authors?.joinToString { it.name },
+        status = if (isFinished == true) SManga.Status.COMPLETED else SManga.Status.ONGOING,
+        contentRating = if (isAdult == true) SManga.ContentRating.Adults else null,
+        description = MarkdownDescription.Builder().description(description).build(),
         genres = buildList {
-            this@GetTitle.genre?.name?.let { add(it) }
+            genre?.name?.let { add(it) }
             tags?.mapTo(this) { it.name }
-        }
-        status = if (isFinished == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
-        thumbnailUrl = "$cdnUrl/${titleCover?.originKey}"
-    }
+        },
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", label?.publisher?.name)),
+    )
 }
 
 @Serializable
@@ -172,6 +160,7 @@ class Tag(
 
 @Serializable
 class ChapterList(
+    val pageInfo: PageInfo,
     val edges: List<ChapterEdge>,
 )
 
@@ -182,7 +171,7 @@ class ChapterEdge(
 
 @Serializable
 class ChapterNode(
-    @JsonNames("volume_number", "chapter_number") private val number: Float?,
+    @JsonNames("volume_number", "chapter_number") private val number: Double?,
     private val name: String,
     @SerialName("consumption_coin") private val consumptionCoin: Int?,
     @SerialName("opend_at") private val opendAt: String?,
@@ -194,16 +183,15 @@ class ChapterNode(
     val isLocked: Boolean
         get() = consumptionCoin != 0 && isPurchase != true && (campaignCoin?.consumptionCoin != 0 || isAvailableForSale != true)
 
-    fun toSChapter(type: String) = SChapter.create().apply {
-        val lock = if (isLocked) "🔒 " else ""
-        url = slug
-        name = lock + this@ChapterNode.name
-        dateUpload = Instant.tryParse(opendAt)
-        chapterNumber = this@ChapterNode.number ?: -1f
-        memo = buildJsonObject {
-            put("type", type)
-        }
-    }
+    fun toSChapter(type: String) = SChapter(
+        url = slug,
+        name = name,
+        volume = number?.toInt().takeIf { type == "volume" },
+        number = number.takeIf { type == "chapter" } ?: Double.NaN,
+        dateUpload = Instant.tryParse(opendAt),
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
+        memo = buildJsonObject { put("type", type) },
+    )
 }
 
 @Serializable

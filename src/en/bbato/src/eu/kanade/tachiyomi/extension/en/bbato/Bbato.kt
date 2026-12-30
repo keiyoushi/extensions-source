@@ -19,7 +19,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Element
-import java.util.Locale
 
 @Source
 abstract class Bbato : KeiSource() {
@@ -150,7 +149,7 @@ abstract class Bbato : KeiSource() {
         },
     )
 
-    private fun String?.toStatus(): SManga.Status = when (this?.trim()?.lowercase(Locale.ENGLISH)) {
+    private fun String?.toStatus(): SManga.Status = when (this?.trim()?.lowercase()) {
         "ongoing", "releasing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
         "on hiatus", "on_hiatus" -> SManga.Status.ON_HIATUS

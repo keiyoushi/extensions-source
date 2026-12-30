@@ -106,15 +106,15 @@ abstract class ManhwaWeb : KeiSource() {
 
     private fun parseChapterList(comic: ComicDetailsDto) = comic.chapters
         .flatMap { chapter -> chapter.versions.mapNotNull { it.toSChapter(chapter.number, comic.id, comic.slug) } }
-        .sortedByDescending { it.chapterNumber }
+        .sortedByDescending { it.number }
 
-    private fun ChapterVersionDto.toSChapter(number: Float, id: String, realId: String): SChapter? {
+    private fun ChapterVersionDto.toSChapter(chapterNo: Double, id: String, realId: String): SChapter? {
         // Unreleased chapters have no date
         val date = create ?: return null
 
         return SChapter.create().apply {
-            name = "Capítulo ${number.toString().removeSuffix(".0")}"
-            chapterNumber = number
+            name = "Capítulo ${chapterNo.toString().removeSuffix(".0")}"
+            number = chapterNo
             dateUpload = date
             setUrlWithoutDomain(link.replace(id, realId))
             scanlators = if (joint.isEmpty()) {

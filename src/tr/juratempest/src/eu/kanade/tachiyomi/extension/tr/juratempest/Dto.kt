@@ -2,159 +2,138 @@ package eu.kanade.tachiyomi.extension.tr.juratempest
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 @Serializable
-class RpcRequest<T>(
-    val json: T,
-)
-
-@Serializable
-class EmptyPayload
-
-@Serializable
-class SearchRequestPayload(
-    val q: String,
-    val limit: Int,
-    val offset: Int,
-)
-
-@Serializable
-class MangaSlugPayload(
-    val slug: String,
-)
-
-@Serializable
-class ChapterReleasePayload(
-    val mangaSlug: String,
-    val chapterSlug: String,
-)
-
-@Serializable
-class RpcResponse<T>(
-    val json: T,
-)
-
-@Serializable
-class NameDto(
-    val name: String,
+class MangaListDto(
+    val items: List<MangaDto>,
+    val nextCursor: String?,
 )
 
 @Serializable
 class MangaDto(
     val slug: String,
-    private val titleTr: String? = null,
-    private val titleEn: String? = null,
-    private val titleJp: String? = null,
-    private val titleJpRomaji: String? = null,
-    private val description: String? = null,
-    private val synopsis: String? = null,
-    private val coverImageUrl: String? = null,
-    private val coverImageKey: String? = null,
-    private val seriesStatus: String? = null,
-    private val genres: List<NameDto>? = null,
-    private val themes: List<NameDto>? = null,
-    private val writers: List<NameDto>? = null,
-    private val artists: List<NameDto>? = null,
+    private val title: String,
+    private val altTitles: List<String>,
+    private val description: String?,
+    private val coverUrl: String?,
+    private val bannerUrl: String?,
+    private val status: String,
+    private val translationStatus: String?,
+    private val author: String?,
+    private val artist: String?,
+    private val year: Int?,
+    private val views: Long?,
+    private val schedule: String?,
+    private val ageRating: String?,
+    private val kind: String,
+    private val demographic: String?,
+    private val tags: List<GenreDto> = emptyList(),
 ) {
-    val title: String
-        get() = titleTr?.ifBlank { null }
-            ?: titleEn?.ifBlank { null }
-            ?: titleJp?.ifBlank { null }
-            ?: titleJpRomaji?.ifBlank { null }
-            ?: slug
+    fun toSManga(baseUrl: String) = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverUrl?.let { baseUrl + it },
+    )
 
-    fun matches(query: String): Boolean {
-        val q = query.normalize()
-        return (titleTr?.normalize()?.contains(q) == true) ||
-            (titleEn?.normalize()?.contains(q) == true) ||
-            (titleJp?.normalize()?.contains(q) == true) ||
-            (titleJpRomaji?.normalize()?.contains(q) == true) ||
-            slug.normalize().contains(q)
-    }
-
-    fun toSManga(): SManga = SManga.create().apply {
-        url = slug
-        title = this@MangaDto.title
-        thumbnailUrl = coverImageUrl ?: coverImageKey?.let { "https://cdn.juratempe.st/$it" }
-    }
-
-    fun toSMangaDetails(): SManga = toSManga().apply {
-        description = this@MangaDto.description?.ifBlank { null } ?: synopsis
-        author = writers?.joinToString { it.name }
-        artist = artists?.joinToString { it.name }
-        genres = (this@MangaDto.genres.orEmpty() + themes.orEmpty())
-            .map { it.name }
-            .distinct()
-        status = when (seriesStatus?.uppercase()) {
-            "ONGOING" -> SManga.Status.ONGOING
-            "COMPLETED" -> SManga.Status.COMPLETED
-            "HIATUS" -> SManga.Status.ON_HIATUS
-            "CANCELLED" -> SManga.Status.CANCELLED
+    fun toSMangaDetails(baseUrl: String) = SManga(
+        url = slug,
+        title = title,
+        altTitles = altTitles,
+        thumbnailUrl = coverUrl?.let { baseUrl + it },
+        banner = bannerUrl?.let { baseUrl + it },
+        author = author,
+        artist = artist,
+        status = when {
+            translationStatus == "dropped" -> SManga.Status.DROPPED
+            status == "ongoing" -> SManga.Status.ONGOING
+            status == "completed" -> SManga.Status.COMPLETED
+            status == "hiatus" -> SManga.Status.ON_HIATUS
+            status == "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
-        }
-    }
+        },
+        contentRating = when (ageRating) {
+            "all" -> SManga.ContentRating.Everyone
+            "13+" -> SManga.ContentRating.Teen
+            "16+" -> SManga.ContentRating.Mature
+            "18+" -> SManga.ContentRating.Adults
+            else -> null
+        },
+        description = MarkdownDescription.Builder().description(description).build(),
+        genres = listOfNotNull(kindNames[kind], demographicNames[demographic], ageRatingNames[ageRating]) +
+            tags.map { it.turkishName },
+        stats = SManga.Stats(views = views),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Yayın yılı", year?.toString()),
+            SManga.ExtraInfo("Yayın takvimi", scheduleNames[schedule]),
+            SManga.ExtraInfo("Çeviri", translationStatusNames[translationStatus]),
+        ),
+        originalLanguage = originalLanguages[kind],
+    )
 }
 
-private fun String.normalize(): String = lowercase()
-    .replace('ç', 'c')
-    .replace('ğ', 'g')
-    .replace('ı', 'i')
-    .replace("i̇", "i")
-    .replace('ö', 'o')
-    .replace('ş', 's')
-    .replace('ü', 'u')
+@Serializable
+class GenreDto(
+    val slug: String,
+    private val name: String,
+) {
+    val turkishName get() = genreNames[slug] ?: name
+}
 
 @Serializable
 class ChapterDto(
-    val slug: String,
-    private val title: String,
-    private val number: Float? = null,
-    private val isSpecial: Boolean = false,
-    private val createdAt: String? = null,
+    private val number: Double,
+    private val title: String?,
+    private val publishedAt: String,
 ) {
-    fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
-        url = "$mangaSlug/$slug"
-        name = title
-        chapterNumber = this@ChapterDto.number ?: -1f
-        dateUpload = Instant.tryParse(createdAt)
-        scanlators = listOfNotNull(if (isSpecial) "Özel Bölüm" else null)
+    fun toSChapter(mangaSlug: String): SChapter {
+        val number = number.toString().removeSuffix(".0")
+        return SChapter(
+            url = "$mangaSlug/$number",
+            name = if (title.isNullOrEmpty()) "Bölüm $number" else "Bölüm $number - $title",
+            number = this.number,
+            dateUpload = Instant.tryParse(publishedAt),
+        )
     }
+}
+
+@Serializable
+class ReaderDto(
+    private val pages: List<PageDto>,
+) {
+    fun imageUrls(baseUrl: String): List<String> = pages.flatMap { it.segments }.map { baseUrl + it.url }
 }
 
 @Serializable
 class PageDto(
-    val number: Int,
-    private val imageUrl: String? = null,
-    private val imageKey: String? = null,
-) {
-    val url: String?
-        get() = imageUrl ?: imageKey?.let { "https://cdn.juratempe.st/$it" }
-}
-
-@Serializable
-class ReleaseDto(
-    val pages: List<PageDto>,
+    val segments: List<SegmentDto>,
 )
 
 @Serializable
-class LatestReleaseDto(
-    private val chapter: LatestChapterDto,
-) {
-    fun toSManga(): SManga = chapter.manga.toSManga()
-}
-
-@Serializable
-class LatestChapterDto(
-    val manga: MangaDto,
+class SegmentDto(
+    val url: String,
 )
 
 @Serializable
-class SearchResultDto(
-    val hits: List<MangaDto>,
-    val estimatedTotalHits: Int = 0,
-    val limit: Int = 20,
-    val offset: Int = 0,
+class ChapterKeyRequest(
+    private val publicKey: String,
+    private val pass: String?,
+    private val turnstile: String?,
+)
+
+@Serializable
+class ChapterKeyErrorDto(
+    val humanCheck: String?,
+)
+
+@Serializable
+class ChapterKeyDto(
+    val serverPublicKey: String,
+    val iv: String,
+    val wrappedKey: String,
+    val readerPass: String,
+    val pass: String?,
 )

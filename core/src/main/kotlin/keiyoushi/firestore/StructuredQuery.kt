@@ -3,7 +3,17 @@ package keiyoushi.firestore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-/** Builds a query over the collections named [collectionId] directly under the parent, for [Firestore.runQuery] and [ListenTarget.query]. */
+/**
+ * Builds a query over the collections named [collectionId] directly under the parent, for [Firestore.runQuery] and [ListenTarget.query].
+ *
+ * ```kotlin
+ * val query = structuredQuery("chapters") {
+ *     where(and(eq("public", true), ge("number", 1)))
+ *     orderBy("number", descending = true)
+ * }
+ * val chapters = firestore.runQuery(query, parent = "manga/$id")
+ * ```
+ */
 fun structuredQuery(collectionId: String, block: StructuredQueryBuilder.() -> Unit = {}): StructuredQuery = StructuredQueryBuilder(CollectionSelector(collectionId)).apply(block).build()
 
 /** A Firestore structured query, built with [structuredQuery]. */

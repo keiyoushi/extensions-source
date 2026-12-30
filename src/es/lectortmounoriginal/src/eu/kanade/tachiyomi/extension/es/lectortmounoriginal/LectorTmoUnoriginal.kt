@@ -14,6 +14,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -126,24 +127,19 @@ abstract class LectorTmoUnoriginal : KeiSource() {
         thumbnailUrl = selectFirst("main section img")?.absUrl("src")
 
         val badges = select("main div:has(> h1) > div:first-child > span").map { it.text() }
-        status = badges.firstNotNullOfOrNull { statuses[it.lowercase(Locale.ROOT)] } ?: SManga.Status.UNKNOWN
+        status = badges.firstNotNullOfOrNull { statuses[it.lowercase()] } ?: SManga.Status.UNKNOWN
         genres = (
-            badges.filter { it.lowercase(Locale.ROOT) !in statuses } +
+            badges.filter { it.lowercase() !in statuses } +
                 select("main div:has(> h1) ~ div a[href*=/manga-genre/]").map { it.text() }
             )
 
+        originalLanguage = comicTypeLanguage(badges.firstOrNull()?.lowercase())
+
         val synopsis = selectFirst("main h2:contains(Sinopsis) + div")
-        description = buildString {
-            (synopsis?.selectFirst("[data-syn-full]") ?: synopsis)
-                ?.select("p")
-                ?.joinTo(this, "\n\n") { it.wholeText().trim() }
-            selectFirst("main h1 + p")?.textOrNull()
-                ?.takeIf { it != title }
-                ?.let {
-                    if (isNotEmpty()) append("\n\n")
-                    append("Título original: ", it)
-                }
-        }.ifEmpty { null }
+        description = (synopsis?.selectFirst("[data-syn-full]") ?: synopsis)
+            ?.select("p")
+            ?.joinToString("\n\n") { it.wholeText().trim() }
+        altTitles = listOfNotNull(selectFirst("main h1 + p")?.textOrNull()?.takeIf { it != title })
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga-chapter/${chapter.url}/"
@@ -156,7 +152,7 @@ abstract class LectorTmoUnoriginal : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/manga/", Fetch.DOCUMENT).asJsoup()
         .select("#filter-genre option[value~=.]")
-        .map { FilterOption(it.text(), URLDecoder.decode(it.attr("value"), "UTF-8")) }
+        .map { FilterOption(it.text(), URLDecoder.decode(it.attr("value"), Charsets.UTF_8.name())) }
         .toJsonElement()
 
     override fun getFilterList(data: JsonElement?) = FilterList(

@@ -1,13 +1,16 @@
 package eu.kanade.tachiyomi.extension.zh.bilibilimanga
 
-import android.util.Base64
 import okhttp3.Interceptor
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import okio.ByteString.Companion.decodeHex
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.PrivateKey
+import kotlin.io.encoding.Base64
+
+private val JPEG_SIGNATURE = "ffd8ff".decodeHex()
 
 // Decrypts the images ImageToken hands out with a `cpx` parameter.
 class ImageInterceptor(private val privateKey: PrivateKey) : Interceptor {
@@ -17,11 +20,14 @@ class ImageInterceptor(private val privateKey: PrivateKey) : Interceptor {
         val url = response.request.url
         val cpx = url.queryParameter("cpx") ?: return response
         if (!response.isSuccessful) return response
+        // Original quality can return a plain JPEG even when the URL contains cpx.
+        if (response.body.source().rangeEquals(0, JPEG_SIGNATURE)) return response
+
         val ts = url.queryParameter("ts")?.toLong(16) ?: throw IOException("Image url without ts")
         val encrypted = Buffer()
         response.body.source().use { it.readAll(encrypted) }
         val image = try {
-            ImageCipher.decrypt(encrypted, Base64.decode(cpx, Base64.DEFAULT), ts, privateKey)
+            ImageCipher.decrypt(encrypted, Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(cpx), ts, privateKey)
         } catch (e: GeneralSecurityException) {
             throw IOException("Image decryption failed", e)
         } catch (e: IllegalArgumentException) {

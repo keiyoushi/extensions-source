@@ -121,30 +121,22 @@ abstract class OTranslations : KeiSource() {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
-            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            "cancelled" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = document.selectFirst("[data-cover-open] img")?.absUrl("src")
-        description = buildList {
-            listOfNotNull(info("Year")?.textOrNull(), info("Content Rating")?.textOrNull())
-                .takeIf { it.isNotEmpty() }
-                ?.let { add(it.joinToString(" · ")) }
-            document.selectFirst("[data-synopsis]")?.wholeText()?.trim()?.takeIf { it.isNotEmpty() }?.let(::add)
-            heading.previousElementSibling()?.textOrNull()?.let {
-                add("**Alternative title:**\n- $it")
-            }
-            info("Links")?.select("a[href]")?.takeIf { it.isNotEmpty() }?.let { links ->
-                add(
-                    links.joinToString("\n", prefix = "**Links:**\n") {
-                        "- [${it.text().escapeLinkText()}](${it.absUrl("href")})"
-                    },
-                )
-            }
-        }.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+        description = document.selectFirst("[data-synopsis]")?.wholeText()?.trim()?.takeIf { it.isNotEmpty() }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", info("Year")?.textOrNull()),
+            SManga.ExtraInfo("Content Rating", info("Content Rating")?.textOrNull()),
+        )
+        altTitles = listOfNotNull(heading.previousElementSibling()?.textOrNull())
+        externalLinks = info("Links")?.select("a[href]").orEmpty().map { SManga.ExternalLink(it.text(), it.absUrl("href")) }
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select("li[data-chapter-number]").map { element ->
-        val number = element.attr("data-chapter-number")
+        val numberText = element.attr("data-chapter-number")
         val title = element.attr("data-chapter-title")
         SChapter.create().apply {
             url = element.selectFirst("a[href]")!!.absUrl("href").toHttpUrl().pathSegments
@@ -152,15 +144,13 @@ abstract class OTranslations : KeiSource() {
                 .drop(1)
                 .joinToString("/")
             name = when {
-                title.isEmpty() -> "Chapter $number"
+                title.isEmpty() -> "Chapter $numberText"
                 title.startsWith("Chapter ") -> title
-                else -> "Chapter $number: $title"
+                else -> "Chapter $numberText: $title"
             }
-            chapterNumber = number.toFloatOrNull() ?: -1f
+            number = numberText.toDoubleOrNull() ?: Double.NaN
         }
     }.reversed()
-
-    private fun String.escapeLinkText() = replace("[", "\\[").replace("]", "\\]")
 
     // Astro island props: every value is a [type, value] pair, [0] is undefined
     private fun JsonElement.unwrapAstro(): JsonElement = when (this) {

@@ -29,16 +29,14 @@ abstract class MangaTube : KeiSource() {
         addInterceptor(ChallengeInterceptor(baseUrl, headers, baseClient, baseClient.cookieJar))
     }
 
-    private val apiHeaders: Headers get() = headers.newBuilder().add("Accept", "application/json").build()
+    private val apiHeaders: Headers get() = headersBuilder().set("Accept", "application/json").build()
 
-    // Popular
+    private val mangaApiHeaders: Headers get() = apiHeaders.newBuilder().add("Use-Parameter", "manga_slug").build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl/api/home/top-manga", apiHeaders, Fetch.XHR).parseAs<TopMangaResponse>()
         return MangasPage(result.mangas, false)
     }
-
-    // Latest
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val offset = (page - 1) * LATEST_PAGE_SIZE
@@ -49,8 +47,6 @@ abstract class MangaTube : KeiSource() {
         val result = client.get(url, apiHeaders, Fetch.XHR).parseAs<LatestUpdatesResponse>()
         return MangasPage(result.mangas, offset < LATEST_PAGE_SIZE * 2)
     }
-
-    // Search
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
@@ -65,10 +61,8 @@ abstract class MangaTube : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(0) != "series") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
 
-        return fetchMangaDetails(slug)
+        return fetchMangaDetails(slug).apply { initialized = true }
     }
-
-    // Details & Chapters
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -82,7 +76,7 @@ abstract class MangaTube : KeiSource() {
             manga = { if (fetchDetails) fetchMangaDetails(slug) else manga },
             chapters = {
                 if (fetchChapters) {
-                    client.get("$baseUrl/api/manga/$slug/chapters", mangaApiHeaders(slug), Fetch.XHR)
+                    client.get("$baseUrl/api/manga/$slug/chapters", mangaApiHeaders, Fetch.XHR.from("$baseUrl/series/$slug"))
                         .parseAs<MangaChaptersResponse>()
                         .toSChapters(slug)
                 } else {
@@ -92,44 +86,30 @@ abstract class MangaTube : KeiSource() {
         )
     }
 
-    private suspend fun fetchMangaDetails(slug: String): SManga = client.get("$baseUrl/api/manga/$slug", mangaApiHeaders(slug), Fetch.XHR)
+    private suspend fun fetchMangaDetails(slug: String): SManga = client.get("$baseUrl/api/manga/$slug", mangaApiHeaders, Fetch.XHR.from("$baseUrl/series/$slug"))
         .parseAs<MangaDetailsResponse>()
         .toSManga()
 
-    // Pages
+    override fun getChapterUrl(chapter: SChapter): String {
+        val (slug, id) = chapter.slugAndId()
+        return "$baseUrl/series/$slug/read/$id/1"
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val (slug, apiPath) = when {
-            chapter.url.startsWith("/api/manga/") -> {
-                val slug = chapter.url.substringAfter("/api/manga/").substringBefore("/chapter/")
-                slug to chapter.url
-            }
-            chapter.url.startsWith("/series/") -> {
-                val slug = chapter.url.substringAfter("/series/").substringBefore("/read/")
-                val chapterId = chapter.url.substringAfter("/read/").substringBefore("/").toLong()
-                slug to "/api/manga/$slug/chapter/$chapterId"
-            }
-            else -> error("Unsupported chapter url: ${chapter.url}")
-        }
-        val response = client.get("$baseUrl$apiPath", mangaApiHeaders(slug), Fetch.XHR)
+        val (slug, id) = chapter.slugAndId()
+        return client.get("$baseUrl/api/manga/$slug/chapter/$id", mangaApiHeaders, Fetch.XHR.from("$baseUrl/series/$slug"))
+            .parseAs<ChapterDetailsResponse>().pages
+            .sortedBy { it.page }
+            .mapIndexed { index, page -> Page(index, imageUrl = page.imageUrl) }
+    }
 
-        return try {
-            response.parseAs<ChapterDetailsResponse>().pages
-                .sortedBy { it.page }
-                .mapIndexed { index, page ->
-                    Page(index, imageUrl = page.imageUrl)
-                }
-        } catch (e: Exception) {
-            emptyList()
-        }
+    // Stored as /api/manga/<slug>/chapter/<id>, or /series/<slug>/read/<id>/<page> by older versions
+    private fun SChapter.slugAndId(): Pair<String, String> {
+        val segments = (baseUrl + url).toHttpUrl().pathSegments
+        return if (segments[0] == "api") segments[2] to segments[4] else segments[1] to segments[3]
     }
 
     companion object {
         private const val LATEST_PAGE_SIZE = 40
     }
-
-    private fun mangaApiHeaders(slug: String): Headers = apiHeaders.newBuilder()
-        .set("Referer", "$baseUrl/series/$slug")
-        .add("Use-Parameter", "manga_slug")
-        .build()
 }

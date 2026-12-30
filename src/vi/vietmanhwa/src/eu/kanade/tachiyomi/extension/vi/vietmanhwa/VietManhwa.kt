@@ -21,8 +21,6 @@ abstract class VietManhwa : KeiSource() {
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getListPage(page, "views")
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getListPage(page, "updatedAt")
-
     private suspend fun getListPage(page: Int, sort: String): MangasPage {
         val url = dataUrl("danh-sach", LIST_ROUTE)
             .addQueryParameter("page", page.toString())
@@ -30,6 +28,8 @@ abstract class VietManhwa : KeiSource() {
             .build()
         return client.get(url, Fetch.XHR).parseRouteData<ListDto>(LIST_ROUTE).toMangasPage()
     }
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getListPage(page, "updatedAt")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty()
@@ -52,8 +52,7 @@ abstract class VietManhwa : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != SERIES_PATH) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
-        val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return fetchDetails(slug).toSManga(slug).apply { initialized = true }
     }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
@@ -84,10 +83,14 @@ abstract class VietManhwa : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val url = dataUrl("$SERIES_PATH/${manga.url}", SERIES_ROUTE).build()
-        val data = client.get(url, Fetch.XHR).parseRouteData<DetailsDto>(SERIES_ROUTE)
+        val data = fetchDetails(manga.url)
         return SMangaUpdate(data.toSManga(manga.url), data.toSChapterList(manga.url))
     }
+
+    private suspend fun fetchDetails(slug: String): DetailsDto = client.get(
+        dataUrl("$SERIES_PATH/$slug", SERIES_ROUTE).build(),
+        Fetch.XHR,
+    ).parseRouteData(SERIES_ROUTE)
 
     override fun getChapterUrl(chapter: SChapter): String = pageUrl("$SERIES_PATH/${chapter.url}")
 

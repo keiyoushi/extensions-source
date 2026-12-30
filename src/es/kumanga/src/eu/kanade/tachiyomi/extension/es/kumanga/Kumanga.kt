@@ -16,25 +16,32 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
+import keiyoushi.utils.string
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 @Source
 abstract class Kumanga : KeiSource() {
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/assets/") }
+
+    private val siteDomain get() = baseUrl.toHttpUrl().topPrivateDomain()!!
 
     private val redirectClient by lazy { client.newBuilder().followRedirects(false).build() }
 
@@ -43,11 +50,8 @@ abstract class Kumanga : KeiSource() {
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".update_item h4 a").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                title = element.text()
-                thumbnailUrl = coverUrl(url.toMangaId())
-            }
+            val url = element.absUrl("href").toHttpUrl().encodedPath
+            SManga(url = url, title = element.text(), thumbnailUrl = coverUrl(url.toMangaId()))
         }.distinctBy { it.url }
         return MangasPage(mangas, false)
     }
@@ -63,19 +67,19 @@ abstract class Kumanga : KeiSource() {
             addQueryParameter("page", page.toString())
         }.build()
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("li.km-li-crd").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.attr("onclick").substringAfter("'").substringBefore("'"))
-                title = element.selectFirst(".km-title-p-card")!!.text()
-                thumbnailUrl = element.selectFirst("img.km-img-crd")?.absUrl("src")
-            }
+        val mangas = document.select("a[href*=/manga/]:has(h3)").map { element ->
+            SManga(
+                url = element.absUrl("href").toHttpUrl().encodedPath,
+                title = element.selectFirst("h3")!!.text(),
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
+            )
         }
         val hasNextPage = document.selectFirst(".section-nav-pagination a[href]:has(.fa-chevron-right)") != null
         return MangasPage(mangas, hasNextPage)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
+        if (url.topPrivateDomain() != siteDomain) return null
         if (url.pathSegments.firstOrNull() != "manga") return null
         val segment = url.pathSegments.getOrNull(1) ?: return null
         val mangaUrl = when {
@@ -85,10 +89,8 @@ abstract class Kumanga : KeiSource() {
             else -> return null
         }
         val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
-        return parseDetails(document).apply {
-            setUrlWithoutDomain(document.selectFirst("meta[property=og:url]")!!.absUrl("content"))
-            initialized = true
-        }
+        val storedUrl = document.selectFirst("meta[property=og:url]")!!.absUrl("content").toHttpUrl().encodedPath
+        return parseDetails(document, storedUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -98,43 +100,67 @@ abstract class Kumanga : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val details = parseDetails(document).apply { url = manga.url }
-        return SMangaUpdate(details, parseChapters(document, manga.url.toMangaId()))
+        return SMangaUpdate(parseDetails(document, manga.url), parseChapters(document, manga.url.toMangaId()))
     }
 
-    private fun parseDetails(document: Document) = SManga.create().apply {
-        title = document.selectFirst("h1.media-name__main")!!.ownText()
-        thumbnailUrl = document.selectFirst("img.lazy-loaded")?.absUrl("data-src")
+    private fun parseDetails(document: Document, url: String) = SManga(
+        url = url,
+        title = document.selectFirst("h1")!!.ownText(),
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content"),
+        altTitles = document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(),
+        rating = SManga.Rating.of(
+            document.selectFirst("meta[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull()?.takeIf { it > 0 },
+            max = 10,
+            votes = document.selectFirst("meta[itemprop=ratingCount]")?.attr("content")?.toIntOrNull(),
+        ),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#idesc")?.textOrNull()?.takeIf { it != "Sin descripción." })
-            .altTitles(document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(), "Nombres alternativos")
-            .build()
-        genres = (listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() })
+            .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Año de lanzamiento", document.infoValue("Año de lanzamiento"))),
+        genres = listOfNotNull(document.infoValue("Tipo")) + document.select("a[href*=/mangalist][href*=categories=]").map { it.text() },
+        originalLanguage = comicTypeLanguage(document.infoValue("Tipo")),
         status = when (document.infoValue("Estado")?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED
-            "abandonado" -> SManga.Status.CANCELLED
+            "abandonado" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
-        }
-    }
+        },
+    )
 
     private fun Document.infoValue(title: String) = selectFirst(".media-info-list__item:has(.media-info-list__title:contains($title)) .media-info-list__value")?.text()
 
     private fun parseChapters(document: Document, mangaId: Int): List<SChapter> {
-        val listed = document.select(".media-chapters-list a.media-chapter__link").map { element ->
-            SChapter.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                name = buildString {
-                    append(element.selectFirst(".media-chapter__name strong")!!.text())
-                    element.selectFirst(".media-chapter__name .no_mobil")?.textOrNull()?.let { append(": ", it) }
-                }
-            }
+        val listed = document.select("a[href*=/capitulo/]").map { element ->
+            val url = element.absUrl("href")
+            SChapter(
+                url = url.toHttpUrl().encodedPath,
+                name = element.text(),
+                number = url.toHttpUrl().pathSegments.last().toDoubleOrNull() ?: Double.NaN,
+            )
         }
-        val others = document.selectFirst("script:containsData(OTHER_CHAPTERS)")?.data()
-            ?.let { OTHER_CHAPTERS_REGEX.find(it)!!.groupValues[1].parseAs<List<OtherChapterDto>>() }
+        val others = document.select("script").asSequence()
+            .mapNotNull { OTHER_CHAPTERS_REGEX.find(it.data())?.value }
+            .firstOrNull()
+            ?.parseAs<List<JsonObject>>()
             .orEmpty()
-            .map { it.toSChapter(mangaId) }
-        return listed + others
+            .map { entry ->
+                val number = entry.entries.first { (key, value) ->
+                    key != "title" && (value as? JsonPrimitive)?.stringOrNull?.toDoubleOrNull() != null
+                }.value.string
+                val title = entry["title"]?.stringOrNull
+                SChapter(
+                    url = "/manga/$mangaId/capitulo/$number",
+                    name = buildString {
+                        append("Capítulo ", number)
+                        if (!title.isNullOrBlank()) append(": ", title)
+                    },
+                    number = number.toDoubleOrNull() ?: Double.NaN,
+                )
+            }
+        val chapters = listed + others
+        val total = document.infoValue("Capítulos disponibles")?.parseCount()
+        if (total != null && chapters.size < total) throw IOException("La lista de capítulos está incompleta")
+        return chapters
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -154,9 +180,17 @@ abstract class Kumanga : KeiSource() {
                 .toString()
         }
         val html = client.get(readerUrl, Fetch.DOCUMENT).body.string()
-        val siteDomain = readerUrl.toHttpUrl().host.removePrefix("www.")
+        val base = readerUrl.toHttpUrl()
+        return readPaths(readerUrl, html).mapIndexed { index, path ->
+            val url = base.resolve(path)!!
+            val image = url.queryParameter("src")?.takeIf(HEX_REGEX::matches)?.decodeHex()?.decodeToString()?.toHttpUrlOrNull() ?: url
+            Page(index, imageUrl = image.toString())
+        }
+    }
+
+    private suspend fun readPaths(readerUrl: String, html: String): List<String> {
         val script = javaClass.getResource("/assets/pages.js")!!.readText()
-        val paths = try {
+        return try {
             runWebView<List<String>> {
                 interceptRequest { request ->
                     val path = request.url.path.orEmpty()
@@ -164,7 +198,7 @@ abstract class Kumanga : KeiSource() {
                     if (path.endsWith(".js") && (host == siteDomain || host.endsWith(".$siteDomain") || "alpinejs" in path)) {
                         proxyRequest(request, client)
                     } else {
-                        WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        WebResourceResponse("text/plain", "utf-8", ByteArray(0).inputStream())
                     }
                 }
                 poll {
@@ -181,18 +215,12 @@ abstract class Kumanga : KeiSource() {
         } catch (e: Throwable) {
             throw IOException(e.message, e)
         }
-        val base = readerUrl.toHttpUrl()
-        return paths.mapIndexed { index, path ->
-            val url = base.resolve(path)!!
-            val image = url.queryParameter("src")?.takeIf(HEX_REGEX::matches)?.decodeHex()?.decodeToString()?.toHttpUrlOrNull() ?: url
-            Page(index, imageUrl = image.toString())
-        }
     }
 
     override fun getImageRequest(page: Page): Request {
         val url = page.imageUrl!!.toHttpUrl()
         if (!url.host.endsWith(".googleusercontent.com")) return super.getImageRequest(page)
-        return Request.Builder().url(url).headers(headers.newBuilder().removeAll("Referer").build()).build()
+        return Request.Builder().url(url).headers(headersBuilder().removeAll("Referer").build()).build()
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -201,10 +229,12 @@ abstract class Kumanga : KeiSource() {
         GenreFilter(),
     )
 
+    private fun coverUrl(id: Int) = "https://static.$siteDomain/manga/${(id + 2499) / 2500}/$id.jpg"
+
     private fun String.toMangaId() = baseUrl.toHttpUrl().resolve(this)!!.pathSegments[1].toInt()
 
     companion object {
         private val HEX_REGEX = Regex("(?:[0-9A-Fa-f]{2})+")
-        private val OTHER_CHAPTERS_REGEX = Regex("""OTHER_CHAPTERS\s*=\s*(\[.*])\s*;""", RegexOption.DOT_MATCHES_ALL)
+        private val OTHER_CHAPTERS_REGEX = Regex("""\[\s*\{[^}]*"title"\s*:[\s\S]*?\}\s*\]""")
     }
 }

@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -76,6 +77,7 @@ class MangaDetailsDto(
         genres = (listOfNotNull(TYPE_LABELS[type]) + genre.orEmpty().split(',').map { it.trim() })
             .filter { it.isNotEmpty() }
             .distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@MangaDetailsDto.status) {
             "مستمر" -> SManga.Status.ONGOING
             "مكتمل" -> SManga.Status.COMPLETED
@@ -83,10 +85,10 @@ class MangaDetailsDto(
             "ملغي" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = listOfNotNull(titleEn)
         description = MarkdownDescription.Builder()
             .info(year?.toString())
             .description(this@MangaDetailsDto.description)
-            .altTitles(listOfNotNull(titleEn))
             .build()
     }
 }
@@ -99,18 +101,18 @@ class ChapterListDto(private val chapters: List<ChapterDto>) {
 @Serializable
 class ChapterDto(
     private val id: Int,
-    @SerialName("episode_number") val episodeNumber: Float,
+    @SerialName("episode_number") val episodeNumber: Double,
     @SerialName("mangadex_chapter_id") private val mangadexChapterId: String? = null,
     private val title: String? = null,
     @SerialName("publish_date") private val publishDate: String? = null,
     @SerialName("badge_type") private val badgeType: String? = null,
 ) {
     fun toSChapter(mangaId: String) = SChapter.create().apply {
-        val number = episodeNumber.toString().removeSuffix(".0")
-        val subtitle = title?.takeUnless { it.isBlank() || it == "الفصل $number" }
+        val numberString = episodeNumber.toString().removeSuffix(".0")
+        val subtitle = title?.takeUnless { it.isBlank() || it == "الفصل $numberString" }
         url = id.toString()
-        name = if (subtitle == null) "الفصل $number" else "الفصل $number - $subtitle"
-        chapterNumber = episodeNumber
+        name = if (subtitle == null) "الفصل $numberString" else "الفصل $numberString - $subtitle"
+        number = episodeNumber
         dateUpload = Instant.tryParse(publishDate)
         // The site's own Arabic translations, Arabic chapters from MangaDex, and English ones from MangaDex
         scanlators = listOf(
@@ -122,7 +124,7 @@ class ChapterDto(
         )
         memo = buildJsonObject {
             put("manga", mangaId)
-            put("number", number)
+            put("number", numberString)
             if (badgeType != "translated") mangadexChapterId?.let { put("mangadex", it) }
         }
     }

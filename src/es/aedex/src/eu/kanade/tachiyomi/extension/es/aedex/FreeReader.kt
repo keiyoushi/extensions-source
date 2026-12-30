@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.es.aedex
 
-import android.util.Base64
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +24,7 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 
 // The site's free reading mode: a countdown over a WebSocket whose challenges are signed with a per-chapter key
@@ -80,10 +80,8 @@ class FreeReader {
                 "countdown" -> frame.challenge?.let {
                     sink.writeFrame(OP_TEXT, FreeReaderAckDto("ack", it, sign(it)).toJsonString().encodeUtf8())
                 }
-                "ready", "error", "early_access" -> {
-                    sink.writeFrame(OP_CLOSE, Buffer().writeShort(1000).readByteString())
-                    return frame
-                }
+                // The site ends the connection itself right after its answer
+                "ready", "error", "early_access" -> return frame
             }
         }
     }
@@ -142,9 +140,9 @@ class FreeReader {
 
     private fun BigInteger.toFixed() = toByteArray().takeLast(32).toByteArray().let { ByteArray(32 - it.size) + it }
 
-    private fun ByteArray.base64() = Base64.encodeToString(this, Base64.NO_WRAP)
+    private fun ByteArray.base64() = Base64.encode(this)
 
-    private fun ByteArray.base64Url() = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    private fun ByteArray.base64Url() = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(this)
 
     companion object {
         private const val OP_CONTINUATION = 0x0

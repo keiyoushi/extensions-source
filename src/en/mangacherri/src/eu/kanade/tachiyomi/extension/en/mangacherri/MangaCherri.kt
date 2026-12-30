@@ -90,11 +90,11 @@ abstract class MangaCherri : KeiSource() {
             val votes = details.stat("VOTES")?.replace(",", "")?.toIntOrNull()?.takeIf { it > 0 }
             val rating = votes?.let { details.stat("RATING")?.removePrefix("★")?.trim()?.toDoubleOrNull() }
             description = MarkdownDescription.Builder()
-                .rating(rating, max = 5, votes = votes)
                 .info(document.selectFirst("p.eyebrow:containsOwn(FIRST BLOOMED)")?.text()?.substringAfter("·"))
                 .description(details.selectFirst(".cherri-detail__description"))
-                .altTitles(details.selectFirst(".cherri-detail__alt")?.text()?.split("; ").orEmpty().filter { it != title })
                 .build()
+            this.rating = SManga.Rating.of(rating, max = 5, votes = votes)
+            altTitles = details.selectFirst(".cherri-detail__alt")?.text()?.split("; ").orEmpty().filter { it != title }
         }
 
         val chapterList = document.select("[data-chapter-list] a[data-chapter-row]").map { row ->

@@ -83,6 +83,8 @@ class FullAlbum(
     @SerialName("number_of_animated_pictures")
     val numberOfAnimatedPictures: Int,
     val content: ItemWithTitle,
+    val created: Double?,
+    val modified: Double?,
 )
 
 @Serializable
@@ -113,7 +115,7 @@ class Input(
     val display: String?,
     val page: Int,
     @SerialName("items_per_page")
-    val itemsPerPage: Int? = null,
+    val itemsPerPage: Int?,
     val filters: List<Filter>,
 )
 

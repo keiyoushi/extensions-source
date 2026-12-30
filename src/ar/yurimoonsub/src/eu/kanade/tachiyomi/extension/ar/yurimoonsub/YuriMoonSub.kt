@@ -6,13 +6,12 @@ import keiyoushi.network.rateLimit
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 
 @Source
 abstract class YuriMoonSub : ZeistManga() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
-    override fun getChapterFeedUrl(doc: Document, mangaTitle: String): String = URLDecoder.decode(super.getChapterFeedUrl(doc, mangaTitle), StandardCharsets.UTF_8.toString())
+    override fun getChapterFeedUrl(doc: Document, mangaTitle: String): String = URLDecoder.decode(super.getChapterFeedUrl(doc, mangaTitle), Charsets.UTF_8.name())
         .removeArabicChars()
 
     private fun String.removeArabicChars() = this.replace(ARABIC_CHARS_REGEX, "")

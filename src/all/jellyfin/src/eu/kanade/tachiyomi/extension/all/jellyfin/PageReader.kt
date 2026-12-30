@@ -130,10 +130,10 @@ class PageReader(
     private fun readArchive(file: File, onEntry: (name: String, write: (File) -> Unit) -> Unit) {
         val archive = Archive.readNew()
         try {
-            Archive.setCharset(archive, Charsets.UTF_8.name().toByteArray())
+            Archive.setCharset(archive, Charsets.UTF_8.name().encodeToByteArray())
             Archive.readSupportFilterAll(archive)
             Archive.readSupportFormatAll(archive)
-            Archive.readOpenFileName(archive, file.absolutePath.toByteArray(), BLOCK_SIZE)
+            Archive.readOpenFileName(archive, file.absolutePath.encodeToByteArray(), BLOCK_SIZE)
             while (true) {
                 val entry = Archive.readNextHeader(archive).takeIf { it != 0L } ?: break
                 if (ArchiveEntry.filetype(entry) != ArchiveEntry.AE_IFREG) continue

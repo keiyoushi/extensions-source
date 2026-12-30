@@ -150,16 +150,16 @@ abstract class MantrazScan : KeiSource() {
                     .takeIf { it.isNotBlank() }
                     ?: return@mapNotNull null
 
-                val number = CHAPTER_NUMBER_REGEX.find(url)
+                val numberText = CHAPTER_NUMBER_REGEX.find(url)
                     ?.groupValues
                     ?.get(1)
                     ?: return@mapNotNull null
 
                 SChapter.create().apply {
                     setUrlWithoutDomain(url)
-                    name = "Capítulo $number"
-                    chapterNumber = number.toFloatOrNull() ?: -1f
-                    dateUpload = dates[number]?.times(1000) ?: 0L
+                    name = "Capítulo $numberText"
+                    number = numberText.toDoubleOrNull() ?: Double.NaN
+                    dateUpload = dates[numberText]?.times(1000) ?: 0L
                 }
             }
             .distinctBy { it.url }

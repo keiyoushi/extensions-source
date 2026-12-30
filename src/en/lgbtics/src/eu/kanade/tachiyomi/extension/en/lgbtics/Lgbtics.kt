@@ -17,7 +17,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
-import java.util.Locale
 
 private val countSuffixRegex = Regex("""\s*\(\d+\)$""")
 
@@ -55,7 +54,7 @@ abstract class Lgbtics : MadaraNoAjax() {
             val name = a.textOrNull()?.replace(countSuffixRegex, "") ?: return@mapNotNull null
             if (slug.isEmpty()) return@mapNotNull null
             TagDto(name, slug)
-        }.distinctBy(TagDto::slug).sortedBy { it.name.lowercase(Locale.US) }
+        }.distinctBy(TagDto::slug).sortedBy { it.name.lowercase() }
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
@@ -108,11 +107,7 @@ abstract class Lgbtics : MadaraNoAjax() {
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga {
         val manga = super.parseDetails(document, id, preserveUrl)
-        document.selectFirst("div.post-total-rating span.score")?.text()?.toFloatOrNull()?.let { rating ->
-            val formatted = "%.1f".format(Locale.US, rating).removeSuffix(".0")
-            manga.description =
-                listOfNotNull("Rating: $formatted/5", manga.description).joinToString("\n\n")
-        }
+        manga.rating = SManga.Rating.of(document.selectFirst("div.post-total-rating span.score")?.text()?.toFloatOrNull(), max = 5)
         return manga
     }
 }

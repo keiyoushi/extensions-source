@@ -36,7 +36,9 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.IOException
+import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlin.time.Clock
 
 abstract class MangoTheme :
     KeiSource(),
@@ -348,7 +350,7 @@ abstract class MangoTheme :
             return
         }
 
-        Thread {
+        thread {
             val token = login(email, password)
             if (token.isNotEmpty()) {
                 Handler(Looper.getMainLooper()).post {
@@ -359,7 +361,7 @@ abstract class MangoTheme :
                     ).show()
                 }
             }
-        }.start()
+        }
     }
 
     private fun Request.requiresAuthorization(): Boolean {
@@ -416,7 +418,7 @@ abstract class MangoTheme :
 
     // Reproduces the 2-hour public web slug used by MangoTheme frontends.
     private fun createTimedWebUrlHash(mangaId: String, salt: String): String {
-        val timeWindow = System.currentTimeMillis() / webUrlWindowMillis
+        val timeWindow = Clock.System.now().toEpochMilliseconds() / webUrlWindowMillis
         val payload = "$mangaId-$timeWindow-$salt"
         var hash = 0
 

@@ -98,8 +98,9 @@ class Eocd(
 /**
  * A single central-directory entry.
  *
- * @property name the entry path, decoded as UTF-8 when the archive flags it so, else with the charset given to [parseCentralDirectory]
- * @property method the compression method (STORED or DEFLATE)
+ * @property name the entry path, decoded as UTF-8 when the archive flags it so or a matching Info-ZIP Unicode Path extra field
+ * gives it, else with the charset given to [parseCentralDirectory]
+ * @property method the compression method as stored; [readEntry] reads 0 (STORED) and 8 (DEFLATE) and rejects others
  * @property compressedSize the on-disk size of the entry's data, in bytes
  * @property localHeaderOffset offset of the entry's local file header; ZIP-relative from [parseCentralDirectory], absolute from [zipDirectory]
  * @property localHeaderAllowance bytes to fetch ahead of the data for the local file header, see [dataRange]
@@ -186,7 +187,7 @@ private fun findZip64Record(tail: ByteArray, end: Int): Int? = (end - EOCD64_MIN
  * are read as UTF-8 whatever [charset] is.
  *
  * @param cd the central-directory bytes, as located by [findEocd]
- * @param charset the charset of names not flagged as UTF-8, e.g. `Charset.forName("MS932")` for archives made by Japanese tools
+ * @param charset the charset of names not flagged as UTF-8, e.g. `charset("MS932")` for archives made by Japanese tools
  * @return the entries in directory order, with ZIP-relative offsets
  * @throws ZipException if a header runs past the end of [cd]
  */
@@ -226,7 +227,7 @@ fun parseCentralDirectory(cd: ByteArray, charset: Charset = Charsets.UTF_8): Lis
 
         entries += Entry(
             name = if (flags and FLAG_UTF8 != 0) {
-                String(storedName, Charsets.UTF_8)
+                storedName.decodeToString()
             } else {
                 extra.extraField(UNICODE_PATH_EXTRA_ID)?.let { unicodePath(it, storedName) } ?: String(storedName, charset)
             },
@@ -261,7 +262,7 @@ private fun unicodePath(field: ByteArray, storedName: ByteArray): String? {
     if (field.size < UNICODE_PATH_NAME_OFFSET || field[UNICODE_PATH_VERSION_OFFSET].toInt() != UNICODE_PATH_VERSION) return null
     val storedNameCrc = CRC32().apply { update(storedName) }.value
     if (field.readUIntLittleEndian(UNICODE_PATH_NAME_CRC_OFFSET) != storedNameCrc) return null
-    return String(field, UNICODE_PATH_NAME_OFFSET, field.size - UNICODE_PATH_NAME_OFFSET, Charsets.UTF_8)
+    return field.decodeToString(UNICODE_PATH_NAME_OFFSET)
 }
 
 /**
@@ -305,7 +306,17 @@ internal fun locateCentralDirectory(tail: ByteArray, totalSize: Long): CentralDi
 /**
  * Reads one entry from [source], which must start at the entry's local file header and supply at least
  * the header plus [compressedSize] bytes. The result is lazy and closing it closes [source]; STORED
- * data passes through, DEFLATE is inflated.
+ * data passes through, DEFLATE is inflated. Blocking counterpart of [readZipEntry], for an image interceptor:
+ *
+ * ```kotlin
+ * val range = dataRange(localHeaderOffset, compressedSize, localHeaderAllowance)
+ * val response = chain.proceed(request.newBuilder().range(range).build())
+ * val image = readEntry(response.rangeSource(), compressedSize, method)
+ * ```
+ *
+ * Reading the result throws [EOFException] if [source] ends before [compressedSize] bytes of data or a DEFLATE stream
+ * runs past them, and a plain [java.io.IOException] on corrupt DEFLATE data. These and [ZipException] are all
+ * [java.io.IOException]s. When this function throws, [source] is left open.
  *
  * @param source a source positioned at the entry's local file header
  * @param compressedSize the entry's on-disk data size, from [Entry.compressedSize]
@@ -313,6 +324,7 @@ internal fun locateCentralDirectory(tail: ByteArray, totalSize: Long): CentralDi
  * @param decode transform applied to the bounded raw payload before inflation; defaults to identity
  * @return a [Source] yielding the entry's decompressed bytes
  * @throws ZipException if [method] is unsupported, the local header signature is missing or the entry is encrypted
+ * @throws EOFException if [source] ends inside the local file header
  */
 fun readEntry(
     source: BufferedSource,

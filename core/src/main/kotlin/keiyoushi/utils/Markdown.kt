@@ -42,21 +42,25 @@ private fun String.escapeMarkdownBackticks() = replace(MARKDOWN_BACKTICK) { "\\$
 
 /**
  * Builds a Markdown description from sections, in the order they're added. Sections are separated by a blank line,
- * except a run of [info] and [field], which share one line. A [rating] starts its own line, and the [info] and [field]
- * right after it share the next one. A [separator] that would come first, last or next to another is dropped. Null,
- * blank and empty input adds nothing.
+ * except a run of [Builder.info] and [Builder.field], which share one line. A [Builder.rating] starts its own line,
+ * and the [Builder.info] and [Builder.field] right after it share the next one. A [Builder.separator] that would come
+ * first, last or next to another is dropped. Null, blank and empty input adds nothing.
  *
  * ```
  * description = MarkdownDescription.Builder()
- *     .rating(score, votes = votes)
  *     .info(year, type)
  *     .separator()
  *     .description(document.selectFirst(".synopsis")) // or plain text
- *     .field("Publisher", publisher)
- *     .altTitles(altTitles)
- *     .links(listOf("AniList" to anilistUrl, "MyAnimeList" to malUrl))
  *     .build()
  * ```
+ *
+ * A rating, view counts, alternative titles, links to other sites and labelled facts go on their `SManga` members
+ * (`rating`, `stats`, `altTitles`, `externalLinks`, `extraInfo`), which `KeiSource` writes into the description for
+ * apps without tachiyomix 1.7. [Builder.rating], [Builder.field], [Builder.altTitles] and [Builder.links] are for
+ * what has no member.
+ *
+ * Site text is escaped, except in [Builder.markdown]; spaces, parentheses and backticks in link URLs are percent-encoded.
+ * [Builder.build] returns null when nothing was added.
  */
 object MarkdownDescription {
     class Builder {
@@ -110,7 +114,7 @@ object MarkdownDescription {
         )
 
         /** Adds [values], separated by commas, after a bold [label]. */
-        fun field(label: String, values: Collection<String>) = field(label, values.filterNot { it.isBlank() }.joinToString { it.trim() })
+        fun field(label: String, values: Collection<String>) = field(label, values.joinValues())
 
         /** Adds [titles] as a list, without blanks and repeats. */
         fun altTitles(titles: Collection<String>, label: String = "Alternative Names") = add(
@@ -147,6 +151,9 @@ private fun markdownList(label: String, items: List<String>): String? {
     if (lines.isEmpty()) return null
     return lines.joinToString("\n", prefix = "**${label.escapeMarkdown()}:**\n") { "- $it" }
 }
+
+// Several values of one field, as the builder and SManga.ExtraInfo show them
+internal fun Collection<String>.joinValues(): String = filterNot { it.isBlank() }.joinToString { it.trim() }
 
 /** Formats [rating], out of [max], as five stars with half stars. */
 fun ratingStars(rating: Double, max: Int = 10): String {
@@ -224,15 +231,15 @@ private fun StringBuilder.appendMarkdownEmphasis(element: Element, marker: Strin
     append(content.takeWhile { it.isWhitespace() })
     val after = (element.nextSibling() as? TextNode)?.text()?.firstOrNull()
     // Markers between a letter and punctuation aren't emphasis.
-    val opens = !(lastOrNull().isLetterOrDigit() && text.first().isPunctuation())
-    val closes = !(after.isLetterOrDigit() && text.last().isPunctuation())
+    val opens = !(lastOrNull().isWordCharacter() && text.first().isPunctuation())
+    val closes = !(after.isWordCharacter() && text.last().isPunctuation())
     if ('\n' !in text && opens && closes) append(marker, text, marker) else append(text)
     append(content.takeLastWhile { it.isWhitespace() })
 }
 
-private fun Char?.isLetterOrDigit() = this != null && Character.isLetterOrDigit(this)
+private fun Char?.isWordCharacter() = this != null && isLetterOrDigit()
 
-private fun Char.isPunctuation() = !Character.isLetterOrDigit(this) && !isWhitespace()
+private fun Char.isPunctuation() = !isLetterOrDigit() && !isWhitespace()
 
 private fun StringBuilder.appendMarkdownLink(link: Element, bold: Boolean, keepNewlines: Boolean) {
     val content = buildString { appendMarkdownChildren(link, bold, keepNewlines) }

@@ -7,6 +7,7 @@ import android.graphics.Rect
 import de.stefan_oltmann.kim.Kim
 import de.stefan_oltmann.kim.android.readMetadata
 import de.stefan_oltmann.kim.format.tiff.constant.ExifTag
+import de.stefan_oltmann.kim.format.tiff.constant.TiffTag
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
@@ -24,12 +25,11 @@ class ImageInterceptor : Interceptor {
 
         val source = response.body.source()
         val contentLength = response.body.contentLength()
-        val key = runCatching {
-            source.peek().inputStream().use { readScrambleKey(it, contentLength) }
-        }.getOrNull() ?: return response
+        val metadata = source.peek().inputStream().use { readMetadata(it, contentLength) }
+            ?: return response
 
         val bitmap = BitmapFactory.decodeStream(source.inputStream())
-        val result = unscramble(bitmap, key)
+        val result = unscramble(bitmap, metadata)
         bitmap.recycle()
 
         val buffer = Buffer()
@@ -41,16 +41,19 @@ class ImageInterceptor : Interceptor {
             .build()
     }
 
-    private fun unscramble(image: Bitmap, key: List<Int>): Bitmap {
-        val width = image.width - (CELL_WIDTH_COUNT - 1) * GAP
-        val height = image.height - (CELL_HEIGHT_COUNT - 1) * GAP
+    private fun unscramble(image: Bitmap, metadata: ScrambleData): Bitmap {
+        val outWidth = image.width - (CELL_WIDTH_COUNT - 1) * GAP
+        val outHeight = image.height - (CELL_HEIGHT_COUNT - 1) * GAP
 
-        val blockWidth = width / CELL_WIDTH_COUNT
-        val blockHeight = height / CELL_HEIGHT_COUNT
+        val contentWidth = metadata.width ?: outWidth
+        val contentHeight = metadata.height ?: outHeight
+
+        val blockWidth = contentWidth / CELL_WIDTH_COUNT
+        val blockHeight = contentHeight / CELL_HEIGHT_COUNT
         val strideWidth = blockWidth + GAP
         val strideHeight = blockHeight + GAP
 
-        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val result = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
         val srcRect = Rect()
         val dstRect = Rect()
@@ -61,18 +64,18 @@ class ImageInterceptor : Interceptor {
             canvas.drawBitmap(image, srcRect, dstRect, null)
         }
 
-        draw(0, 0, width, blockHeight, 0, 0)
+        draw(0, 0, contentWidth, blockHeight, 0, 0)
 
-        draw(0, strideHeight, blockWidth, height - 2 * blockHeight, 0, blockHeight)
+        draw(0, strideHeight, blockWidth, contentHeight - 2 * blockHeight, 0, blockHeight)
 
         val lastRowSrcY = (CELL_HEIGHT_COUNT - 1) * strideHeight
-        draw(0, lastRowSrcY, width, image.height - lastRowSrcY, 0, (CELL_HEIGHT_COUNT - 1) * blockHeight)
+        draw(0, lastRowSrcY, contentWidth, image.height - lastRowSrcY, 0, (CELL_HEIGHT_COUNT - 1) * blockHeight)
 
         val lastColSrcX = (CELL_WIDTH_COUNT - 1) * strideWidth
-        val rightBlockWidth = blockWidth + (width - CELL_WIDTH_COUNT * blockWidth)
-        draw(lastColSrcX, strideHeight, rightBlockWidth, height - 2 * blockHeight, (CELL_WIDTH_COUNT - 1) * blockWidth, blockHeight)
+        val rightBlockWidth = blockWidth + (contentWidth - CELL_WIDTH_COUNT * blockWidth)
+        draw(lastColSrcX, strideHeight, rightBlockWidth, contentHeight - 2 * blockHeight, (CELL_WIDTH_COUNT - 1) * blockWidth, blockHeight)
 
-        for ((sourceIndex, destIndex) in key.withIndex()) {
+        for ((sourceIndex, destIndex) in metadata.key.withIndex()) {
             val srcX = (sourceIndex % INNER_CELL_COUNT + 1) * strideWidth
             val srcY = (sourceIndex / INNER_CELL_COUNT + 1) * strideHeight
             val dstX = (destIndex % INNER_CELL_COUNT + 1) * blockWidth
@@ -82,11 +85,17 @@ class ImageInterceptor : Interceptor {
         return result
     }
 
-    private fun readScrambleKey(inputStream: InputStream, length: Long): List<Int>? {
+    private fun readMetadata(inputStream: InputStream, length: Long): ScrambleData? {
         val metadata = Kim.readMetadata(inputStream, length) ?: return null
         val uniqueId = metadata.findStringValue(ExifTag.EXIF_TAG_IMAGE_UNIQUE_ID) ?: return null
-        return uniqueId.split(":").map { it.toInt(16) }
+        return ScrambleData(
+            key = uniqueId.split(":").map { it.toInt(16) },
+            width = metadata.findTiffField(TiffTag.TIFF_TAG_IMAGE_WIDTH)?.toInt(),
+            height = metadata.findTiffField(TiffTag.TIFF_TAG_IMAGE_HEIGHT)?.toInt(),
+        )
     }
+
+    private class ScrambleData(val key: List<Int>, val width: Int?, val height: Int?)
 
     companion object {
         private val MEDIA_TYPE = "image/jpeg".toMediaType()

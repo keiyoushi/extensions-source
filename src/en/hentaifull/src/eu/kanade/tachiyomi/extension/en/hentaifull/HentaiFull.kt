@@ -114,11 +114,9 @@ abstract class HentaiFull : KeiSource() {
         updateStrategy = if (oneShot) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".desc"), keepNewlines = true)
-            .altTitles(
-                document.selectFirst(".main-head .alternative")?.text()
-                    ?.split(altTitleSeparator)?.filterNot { it.equals(title, ignoreCase = true) }.orEmpty(),
-            )
             .build()
+        altTitles = document.selectFirst(".main-head .alternative")?.text()
+            ?.split(altTitleSeparator)?.filterNot { it.equals(title, ignoreCase = true) }.orEmpty()
     }
 
     private fun Element.links(label: String) = select(".line:has(.line-text:containsOwn($label:)) .line-content a").map { it.text() }

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "AllPornComics.co"
-    versionCode = 0
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
     theme = "madara"
 

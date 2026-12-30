@@ -16,8 +16,8 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
 import java.io.File
 
 // Designer values:
@@ -121,9 +121,9 @@ class TextInterceptor(private val fallbackFont: String? = null) : Interceptor {
         }
 
         // Image converting & returning
-        val stream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 0, stream)
-        val responseBody = stream.toByteArray().toResponseBody("image/png".toMediaType())
+        val output = Buffer()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 0, output.outputStream())
+        val responseBody = output.asResponseBody("image/png".toMediaType(), output.size)
         return Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)

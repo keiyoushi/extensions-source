@@ -80,9 +80,9 @@ class StatusFilter :
         arrayOf(
             "Tümü" to null,
             "Devam Ediyor" to "publishing",
-            "Final" to "finished",
-            "Askıda" to "on-hiatus",
-            "Bırakıldı" to "discontinued",
+            "Tamamlandı" to "finished",
+            "Ara Verildi" to "on-hiatus",
+            "Yayından Kalktı" to "discontinued",
             "Henüz Yayınlanmadı" to "not-yet-published",
         ),
     )

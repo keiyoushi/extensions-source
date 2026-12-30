@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class OkuToon : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api/v1".toHttpUrl()
 
     private val apiHeaders = headersBuilder()

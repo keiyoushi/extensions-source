@@ -6,4 +6,5 @@ import keiyoushi.annotation.Source
 @Source
 abstract class NyxScans : Iken() {
     override val hideNovelsListedAsComics = true
+    override val chapterPagesFromHtml = true
 }

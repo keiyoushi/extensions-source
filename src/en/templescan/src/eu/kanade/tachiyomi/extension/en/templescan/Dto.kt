@@ -19,13 +19,16 @@ class CatalogArgs(
 @Serializable
 class PageStatus(
     val check: Boolean = false,
-    val status: Int? = null,
-    val error: String? = null,
+    val status: Int?,
+    val error: String?,
 )
+
+@Serializable
+class TurnstileToken(private val token: String)
 
 /** What `catalog.js` read: the comics page's cards per status, and the site search's results for a query. */
 @Serializable
-class CatalogPage(val cards: List<String>, val results: String? = null)
+class CatalogPage(val cards: List<String>, val results: String?)
 
 @Serializable
 class HtmlPage(val html: String)
@@ -39,21 +42,22 @@ fun parseStatus(status: String?) = when (status?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING
     "hiatus" -> SManga.Status.ON_HIATUS
     "completed" -> SManga.Status.COMPLETED
-    "canceled", "dropped" -> SManga.Status.CANCELLED
+    "canceled" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 
 /** schema.org `ComicSeries` JSON-LD block embedded in the detail page. */
 @Serializable
 class ComicSeriesLd(
-    @SerialName("@type") private val type: String? = null,
-    val image: String? = null,
-    val author: Author? = null,
-    val alternateName: String? = null,
-    val genre: List<String>? = null,
+    @SerialName("@type") private val type: String?,
+    val image: String?,
+    val author: Author?,
+    val alternateName: String?,
+    val genre: List<String>?,
 ) {
     @Serializable
-    class Author(val name: String? = null)
+    class Author(val name: String?)
 
     val isSeries: Boolean get() = type == "ComicSeries"
 }

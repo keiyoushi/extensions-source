@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Shonen Semanal"
-    versionCode = 0
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     source {
