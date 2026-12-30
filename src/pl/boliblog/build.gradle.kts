@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Boli Blog"
-    versionCode = 1
+    versionCode = 0
     contentWarning = ContentWarning.NSFW
 
     source {
