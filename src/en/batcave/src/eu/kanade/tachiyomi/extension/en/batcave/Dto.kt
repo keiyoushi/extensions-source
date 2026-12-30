@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.extension.en.batcave
 
+import keiyoushi.utils.readIntBigEndian
+import keiyoushi.utils.sha256
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 @Serializable
 class XFilters(
@@ -43,8 +46,42 @@ class Chapter(
 
 @Serializable
 class ReaderData(
+    @SerialName("news_id") private val comicId: Int,
+    @SerialName("chapter_id") private val chapterId: Int,
+    @SerialName("rk") private val token: String,
+    @SerialName("rp") private val mode: String,
+    @SerialName("rv") private val difficulty: Int,
     val images: List<String>,
-    val placeholder: Boolean,
+) {
+    fun solve(): PagesRequest {
+        val nonce = Random.nextBytes(8).toHexString()
+        val solution = generateSequence(0) { it + 1 }.first {
+            "$token|$nonce|$mode|$it".sha256().readIntBigEndian(0).countLeadingZeroBits() >= difficulty
+        }
+        return PagesRequest(comicId, chapterId, token, nonce, solution.toString(), mode, hydrate = 1)
+    }
+}
+
+@Serializable
+class PagesRequest(
+    @SerialName("news_id") private val comicId: Int,
+    @SerialName("chapter_id") private val chapterId: Int,
+    @SerialName("rk") private val token: String,
+    @SerialName("rn") private val nonce: String,
+    @SerialName("rs") private val solution: String,
+    @SerialName("rp") private val mode: String,
+    private val hydrate: Int,
+)
+
+@Serializable
+class PagesResponse(
+    val data: PagesData,
+)
+
+@Serializable
+class PagesData(
+    val images: List<String>,
+    val pages: Int,
 )
 
 @Serializable
