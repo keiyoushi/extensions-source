@@ -64,21 +64,19 @@ abstract class ComicHubFree : KeiSource() {
     }
 
     private fun parseDetails(document: Document): SManga {
-        val infoElement = document.selectFirst("div.movie-info") ?: return SManga.create()
-        val seriesInfoElement = infoElement.selectFirst("div.series-info")
-        val seriesDescriptionElement = infoElement.selectFirst("div#film-content")
+        val hero = document.selectFirst("section.m-hero") ?: return SManga.create()
 
-        val authorElement = seriesInfoElement?.selectFirst("dt:contains(Author:) + dd")
-        val statusElement = seriesInfoElement?.selectFirst("dt:contains(Status:) + dd")
-        val genreElements = seriesInfoElement?.select("dt:contains(Genres:) + dd a")
+        val authorElement = hero.selectFirst("dl.m-meta dt:matchesOwn(^Author) + dd")
+        val statusElement = hero.selectFirst("a.m-status")
+        val genreElements = hero.select("ul.m-chips a.m-chip")
 
-        val image = seriesInfoElement?.selectFirst("img")
+        val image = hero.selectFirst(".m-hero__cover img")
 
         return SManga.create().apply {
-            description = seriesDescriptionElement?.text()
+            description = document.selectFirst("#film-content")?.text()
             thumbnailUrl = image?.imageAttr()
             author = authorElement?.textOrNull()
-            genres = genreElements?.map { it.text() }.orEmpty()
+            genres = genreElements.map { it.text() }
             status = parseStatus(statusElement?.text().orEmpty())
         }
     }
@@ -89,14 +87,13 @@ abstract class ComicHubFree : KeiSource() {
         var document = document
 
         while (true) {
-            document.select("div.episode-list > div > table > tbody > tr").mapTo(chapters) { element ->
-                val urlElement = element.selectFirst("a")!!
-                val dateElement = element.select("td:last-of-type")
+            document.select("section.episode-list a.m-chapters__link").mapTo(chapters) { urlElement ->
+                val dateElement = urlElement.selectFirst("time.m-chapters__date")
 
                 SChapter.create().apply {
                     setUrlWithoutDomain(urlElement.attr("abs:href"))
-                    name = urlElement.text()
-                    dateUpload = dateFormat.tryParseDate(dateElement.text())
+                    name = urlElement.selectFirst("span.m-chapters__title")?.text() ?: urlElement.text()
+                    dateUpload = dateFormat.tryParseDate(dateElement?.text().orEmpty())
                 }
             }
 
