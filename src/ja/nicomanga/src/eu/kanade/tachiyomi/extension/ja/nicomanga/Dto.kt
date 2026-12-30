@@ -8,13 +8,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
-
-@Serializable
-class DeferredPayload(
-    val payloadKey: String,
-)
 
 @Serializable
 class ListResponse(
@@ -33,15 +29,19 @@ class NPagination(
 
 @Serializable
 class NListManga(
-    @SerialName("n") private val name: String,
-    @SerialName("c") private val cover: String?,
-    @SerialName("ur") private val mangaUrl: String,
+    @JsonNames("n")
+    private val name: String,
+    @JsonNames("c")
+    private val cover: String?,
+    @SerialName("url")
+    @JsonNames("ur")
+    private val mangaUrl: String,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = name
-        url = mangaUrl.toHttpUrlOrNull()?.encodedPath ?: mangaUrl
-        thumbnailUrl = cover
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = mangaUrl.toHttpUrlOrNull()?.encodedPath ?: mangaUrl,
+        title = name,
+        thumbnailUrl = cover?.ifBlank { null }?.let { baseUrl.toHttpUrl().resolve(it)?.toString() },
+    )
 }
 
 @Serializable
