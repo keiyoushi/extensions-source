@@ -127,13 +127,13 @@ abstract class Niceoppai : KeiSource() {
 
     private fun parseChapters(document: Document): List<SChapter> = document.select("a.chrow").map { element ->
         val id = element.attr("data-ch")
-        val number = CHAPTER_NUMBER_REGEX.find(id)?.value ?: id
+        val numberText = CHAPTER_NUMBER_REGEX.find(id)?.value ?: id
         val title = element.selectFirst("div.chrow__t")?.ownText().orEmpty()
 
         SChapter.create().apply {
             setUrlWithoutDomain(element.attr("abs:href"))
-            name = if (title.isEmpty() || title == number) "ตอนที่ $number" else "ตอนที่ $number - $title"
-            chapterNumber = number.toFloatOrNull() ?: -1f
+            name = if (title.isEmpty() || title == numberText) "ตอนที่ $numberText" else "ตอนที่ $numberText - $title"
+            number = numberText.toDoubleOrNull() ?: Double.NaN
             dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("div.chrow__d")?.text(), ZoneId.of("Asia/Bangkok"))
         }
     }

@@ -63,9 +63,11 @@ class SHData(
         title = this@SHData.title
         description = MarkdownDescription.Builder()
             .description(this@SHData.description)
-            .field("Series", series.title)
-            .field("Characters", characters.map { it.title })
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Series", series.title),
+            SManga.ExtraInfo("Characters", characters.map { it.title }),
+        )
         thumbnailUrl = preview.sizes.thumb
         genres = tags.map { it.title }
         artist = artists.joinToString { it.title }.ifEmpty { null }

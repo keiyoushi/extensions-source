@@ -12,9 +12,12 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -110,8 +113,8 @@ abstract class Woaimanhua : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.detail-desc")?.text())
-            .altTitles(listOfNotNull(info("别名")))
             .build()
+        altTitles = listOfNotNull(info("别名"))
     }
 
     private fun Document.info(label: String) = selectFirst("p.detail-main-info-author:contains($label) a")?.text()
@@ -125,7 +128,11 @@ abstract class Woaimanhua : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 // Paid chapters carry a lock icon and send guests to the login page
-                name = if (item.selectFirst("img.detail-list-3-info-right") != null) "🔒 ${link.text()}" else link.text()
+                name = link.text()
+                val locked = item.selectFirst("img.detail-list-3-info-right") != null
+                if (locked) contentAccess = SChapter.ContentAccess.Locked
+                // Apps without tachiyomix 1.7 don't give contentAccess back in getPageList, memo always survives
+                memo = buildJsonObject { put("locked", locked) }
                 if (index == 0) dateUpload = updated
             }
         }
@@ -133,7 +140,7 @@ abstract class Woaimanhua : KeiSource() {
 
     // Browsers load the images the page gives over http through https
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.name.startsWith("🔒")) return emptyList()
+        if (chapter.memo["locked"]?.booleanOrNull == true) return emptyList()
         return client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
             .select("div.readForm img")
             .mapIndexed { index, image -> Page(index, imageUrl = image.absUrl("src").toHttpUrl().newBuilder().scheme("https").build().toString()) }

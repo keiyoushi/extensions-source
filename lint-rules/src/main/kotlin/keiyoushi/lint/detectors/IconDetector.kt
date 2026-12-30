@@ -44,7 +44,7 @@ class IconDetector :
     }
 
     /**
-     * Matches the "Square" shape of the Icon Generator linked in CONTRIBUTING.md: on a 48dp canvas, a 38×38dp
+     * Matches the "Square" shape of the Icon Generator linked in docs/extension-module.md: on a 48dp canvas, a 38×38dp
      * rounded square (corner radius 3dp) at (5dp, 5dp), so a transparent 5dp margin that only the shadow reaches.
      */
     private fun checkShape(context: Context, image: BufferedImage, location: Location) {
@@ -71,7 +71,7 @@ class IconDetector :
         context.report(
             ICON_SHAPE,
             location,
-            "The icon $problem; generate it with the Icon Generator linked in CONTRIBUTING.md (Square shape)",
+            "The icon $problem; generate it with the Icon Generator linked in docs/extension-module.md (Square shape)",
         )
     }
 
@@ -153,7 +153,7 @@ class IconDetector :
         val ICON_SHAPE = iconIssue(
             "KeiIconShape",
             "Extension icon doesn't follow the convention",
-            "Extension icons come from the Icon Generator linked in CONTRIBUTING.md with the Square shape: a solid " +
+            "Extension icons come from the Icon Generator linked in docs/extension-module.md with the Square shape: a solid " +
                 "38dp rounded square (3dp corners) centred on the 48dp canvas, with a transparent 5dp margin and no border.",
         )
 

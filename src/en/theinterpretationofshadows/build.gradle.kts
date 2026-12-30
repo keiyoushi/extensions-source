@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "The Interpretation of Shadows"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     source {

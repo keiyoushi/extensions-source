@@ -14,14 +14,15 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -32,12 +33,21 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class DuaLeoTruyen : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(5)
+
+    // Old domains redirect to the current one
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(
+        client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() },
+    )
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get("$baseUrl/truyen-tranh-hot?page=$page", Fetch.DOCUMENT).asJsoup())
 
@@ -69,13 +79,14 @@ abstract class DuaLeoTruyen : KeiSource() {
     private fun mangaFromElement(element: Element): SManga {
         val linkElement = element.selectFirst("a[href*=/truyen-tranh/]")!!
         return SManga(
-            url = "",
+            url = linkElement.path(),
             title = linkElement.selectFirst(".name")!!.text(),
-        ).apply {
-            setUrlWithoutDomain(linkElement.absUrl("href"))
-            thumbnailUrl = linkElement.selectFirst(".img img")?.absUrl("data-src")
-        }
+            thumbnailUrl = linkElement.selectFirst(".img img")?.absUrl("data-src"),
+        )
     }
+
+    // Not encodedPath: a few slugs have letters like "ō", which are saved as they are
+    private fun Element.path() = absUrl("href").toHttpUrl().pathSegments.joinToString("/", prefix = "/")
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen-tranh") return null
@@ -102,12 +113,18 @@ abstract class DuaLeoTruyen : KeiSource() {
         url = manga.url,
         title = document.selectFirst(".box_info_right h1")!!.text(),
     ).apply {
+        altTitles = document.infoItem("Tên Khác")?.split(',', ';').orEmpty()
+        stats = SManga.Stats(
+            views = document.infoItem("Lượt xem")?.parseCount(),
+            followers = document.infoItem("Lượt theo dõi")?.parseCount(),
+        )
         genres = document.select(".list-tag-story a")
             .map { it.text() }
+        // Collections often have both Manga and Manhwa
+        originalLanguage = genres.mapNotNull(::comicTypeLanguage).distinct().singleOrNull()
+        contentRating = if ("18+" in genres || "Hentai" in genres) SManga.ContentRating.Adults else null
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".story-detail-info"))
-            .field("Nhóm dịch", document.infoItem("Nhóm dịch"))
-            .altTitles(document.infoItem("Tên Khác")?.split(",").orEmpty(), "Tên khác")
             .build()
         status = parseStatus(document.infoItem("Tình trang"))
         thumbnailUrl = document.selectFirst(".box_info_left .img img")?.absUrl("src")
@@ -116,9 +133,11 @@ abstract class DuaLeoTruyen : KeiSource() {
     private fun Document.infoItem(label: String): String? = selectFirst(".info-item:containsOwn($label:)")
         ?.text()
         ?.substringAfter(':')
+        ?.trim()
+        ?.ifEmpty { null }
 
     private fun parseStatus(statusText: String?): SManga.Status {
-        val normalized = statusText?.lowercase(Locale.ROOT)
+        val normalized = statusText?.lowercase()
 
         return when {
             normalized == null -> SManga.Status.UNKNOWN
@@ -128,20 +147,31 @@ abstract class DuaLeoTruyen : KeiSource() {
         }
     }
 
-    private fun chapterListParse(document: Document): List<SChapter> = document
-        .select(".chapter-item")
-        .map { element ->
+    private fun chapterListParse(document: Document): List<SChapter> {
+        val scanlators = listOfNotNull(document.infoItem("Nhóm dịch"))
+
+        return document.select(".chapter-item").map { element ->
             val linkElement = element.selectFirst(".chap_name a")!!
             SChapter(
-                url = "",
+                url = linkElement.path(),
                 name = linkElement.text(),
+                scanlators = scanlators,
                 dateUpload = parseDate(element.selectFirst(".chap_update")?.text()),
-            ).apply {
-                setUrlWithoutDomain(linkElement.absUrl("href"))
-            }
+            )
         }
+    }
 
-    private fun parseDate(dateStr: String?): Long = dateFormat.tryParseDate(dateStr, dateZone)
+    // Dates of the last seven days are relative, such as "3 giờ trước"
+    private fun parseDate(date: String?): Long {
+        val (amount, unit) = date?.let(RELATIVE_DATE_REGEX::find)?.destructured
+            ?: return dateFormat.tryParseDate(date, dateZone)
+        val age = when (unit) {
+            "phút" -> amount.toInt().minutes
+            "giờ" -> amount.toInt().hours
+            else -> amount.toInt().days
+        }
+        return (Clock.System.now() - age).toEpochMilliseconds()
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val pages = capturePages(getChapterUrl(chapter))
@@ -225,7 +255,7 @@ abstract class DuaLeoTruyen : KeiSource() {
 
             poll(interval = 500.milliseconds) {
                 evaluateJs("window.$resultName || ''") { value ->
-                    val text = runCatching { Json.decodeFromString<String>(value) }.getOrNull()
+                    val text = value.parseAs<String?>()
                     if (text.isNullOrBlank()) return@evaluateJs
                     resolve(text)
                 }
@@ -263,8 +293,8 @@ abstract class DuaLeoTruyen : KeiSource() {
     @Serializable
     private class CaptureResult(
         val ok: Boolean = false,
-        val payload: CapturePayload? = null,
-        val error: String? = null,
+        val payload: CapturePayload?,
+        val error: String?,
     )
 
     @Serializable
@@ -274,5 +304,6 @@ abstract class DuaLeoTruyen : KeiSource() {
 
     private companion object {
         val IMAGE_EXTENSIONS = listOf(".webp", ".jpg", ".jpeg", ".png", ".gif", ".avif")
+        val RELATIVE_DATE_REGEX = Regex("""(\d+) (phút|giờ|ngày) trước""")
     }
 }

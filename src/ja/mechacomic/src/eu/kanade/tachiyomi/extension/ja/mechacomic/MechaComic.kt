@@ -168,12 +168,12 @@ abstract class MechaComic :
         val isReadable = downloadPath != null || it.selectFirst("a.p-btn-chapter[class*=c-btn-read]") != null
         if (hideLocked && !isReadable) return@mapNotNull null
 
-        val number = it.selectFirst("dt.p-chapterList_no")?.ownTextOrNull()
+        val numberText = it.selectFirst("dt.p-chapterList_no")?.ownTextOrNull()
         SChapter.create().apply {
             val lock = if (isReadable) "" else "🔒 "
             url = it.selectFirst("input[name=\"chapter_ids[]\"]")!!.attr("value")
             name = lock + it.selectFirst("dd.p-chapterList_name")!!.text()
-            chapterNumber = number?.removeSuffix("話")?.toFloatOrNull() ?: -1f
+            number = numberText?.removeSuffix("話")?.toDoubleOrNull() ?: Double.NaN
             if (downloadPath != null) {
                 memo = buildJsonObject {
                     put("download", downloadPath)

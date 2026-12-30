@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.multisrc.mangataro
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import java.util.Calendar
 
 abstract class SelectFilter<T>(
     name: String,
@@ -39,30 +38,22 @@ class TypeFilter :
         ),
     )
 
-class StatusFilter :
+class StatusFilter(statuses: List<String>) :
     SelectFilter<String?>(
         name = "Status",
-        options = listOf(
-            "All" to null,
-            "Completed" to "Completed",
-            "Ongoing" to "Ongoing",
-        ),
+        options = listOf("All" to null) + statuses.map { it to it },
     )
 
-class YearFilter :
+class YearFilter(years: List<Int>) :
     SelectFilter<Int?>(
         name = "Year",
-        options = buildList {
-            add("All" to null)
-            val current = Calendar.getInstance().get(Calendar.YEAR)
-            (current downTo 1949).mapTo(this) { it.toString() to it }
-        },
+        options = listOf("All" to null) + years.map { it.toString() to it },
     )
 
-class TagFilter(options: List<Pair<String, Int>> = emptyList()) :
+class TagFilter(tags: List<Tag>) :
     CheckBoxGroup<Int>(
         name = "Tags",
-        options = options,
+        options = tags.map { it.name to it.id },
     )
 
 class TagFilterMatch :

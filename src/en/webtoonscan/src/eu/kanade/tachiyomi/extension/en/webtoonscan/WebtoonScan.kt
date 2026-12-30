@@ -29,20 +29,18 @@ abstract class WebtoonScan : Madara() {
         val type = document.summaryRow("Type")?.textOrNull()
         genres = genres.filterNot { it == type }
 
-        description = MarkdownDescription.Builder().apply {
-            val score = document.selectFirst("#averagerate")?.text()?.toDoubleOrNull()
-            val votes = document.selectFirst("#countrate")?.text()?.toIntOrNull()
-            val release = document.summaryRow("Release")?.textOrNull()
-            val alts = document.summaryRow("Alternative")?.ownTextOrNull()
-                ?.takeUnless(::isUpdating)
-                ?.split(", ")
-                .orEmpty()
-
-            description(document.selectFirst(mangaDetailsSelectorDescription))
-            rating(score, max = 5, votes = votes)
-            info(release, type)
-            altTitles(alts, label = "Alternative Name(s)")
-        }.build()
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(mangaDetailsSelectorDescription))
+            .info(type)
+            .build()
+        val votes = document.selectFirst("#countrate")?.text()?.toIntOrNull()
+        rating = SManga.Rating.of(document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(), max = 5, votes = votes)
+            .takeIf { votes != 0 }
+        altTitles = document.summaryRow("Alternative")?.ownTextOrNull()
+            ?.takeUnless(::isUpdating)
+            ?.split(", ")
+            .orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Release", document.summaryRow("Release")?.textOrNull()))
     }
 
     private fun Document.summaryRow(label: String): Element? = select(".post-content_item")

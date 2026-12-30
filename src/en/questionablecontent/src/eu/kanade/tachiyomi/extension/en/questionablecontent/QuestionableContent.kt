@@ -19,7 +19,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import okhttp3.OkHttpClient
-import java.util.Date
+import kotlin.time.Clock
 
 @Source
 abstract class QuestionableContent :
@@ -71,14 +71,14 @@ abstract class QuestionableContent :
         val chapters = document.select("""div#container a[href^="view.php?comic="]""")
             .map { element ->
                 val chapterUrl = element.attr("href")
-                val number = URL_REGEX.find(chapterUrl)!!.groupValues[1]
+                val numberText = URL_REGEX.find(chapterUrl)!!.groupValues[1]
 
                 SChapter.create().apply {
                     setUrlWithoutDomain("/$chapterUrl")
                     name = element.text().let { text ->
                         LINK_TEXT_REGEX.matchEntire(text)?.destructured?.let { (num, title) -> "$num: $title" } ?: text
                     }
-                    chapterNumber = number.toFloat()
+                    number = numberText.toDouble()
                 }
             }
             .distinctBy { it.url }
@@ -86,7 +86,7 @@ abstract class QuestionableContent :
         if (chapters.isNotEmpty()) {
             val firstChapter = chapters.first()
             if (firstChapter.url != preferences.getString(LAST_CHAPTER_URL, null)) {
-                val date = Date().time
+                val date = Clock.System.now().toEpochMilliseconds()
                 firstChapter.dateUpload = date
                 preferences.edit()
                     .putString(LAST_CHAPTER_URL, firstChapter.url)

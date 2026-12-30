@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.en.fropi
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -53,13 +54,25 @@ class SeriesDto(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .rating(rating, votes = votes)
-            .info(year?.toString(), ageLabel(ageRating), likes?.let { "$it likes" }, views?.let { "$it views" })
+            .info(ageLabel(ageRating))
             .description(description)
-            .field("Publishers", publishers)
-            .altTitles(altTitles)
             .build(),
+        altTitles = altTitles,
+        rating = SManga.Rating.of(rating, max = 10, votes = votes),
+        contentRating = when (ageRating) {
+            "all_ages" -> SManga.ContentRating.Everyone
+            "teen_13", "teen_15", "teen_16" -> SManga.ContentRating.Teen
+            "mature_18" -> SManga.ContentRating.Mature
+            "adult_21" -> SManga.ContentRating.Adults
+            else -> null
+        },
+        stats = SManga.Stats(views = views?.toLong(), likes = likes?.toLong()),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.toString()),
+            SManga.ExtraInfo("Publishers", publishers),
+        ),
         genres = (listOfNotNull(typeLabel(type)) + genres + tags).distinctBy { it.lowercase() },
+        originalLanguage = comicTypeLanguage(type),
     )
 }
 
@@ -81,7 +94,7 @@ class SimilarDto(
 @Serializable
 class ChapterDto(
     val id: String,
-    val number: Float,
+    val number: Double,
     val season: Int?,
     val title: String?,
     val translator: String?,
@@ -92,12 +105,12 @@ class ChapterDto(
     fun toSChapter(slug: String): SChapter = SChapter(
         url = "$slug/$id",
         name = buildString {
-            if (access.locked) append("🔒 ")
             if (season != null) append("Season $season ")
             append("Chapter ${number.toString().removeSuffix(".0")}")
             title?.let { append(": $it") }
         },
-        chapterNumber = number,
+        number = number,
+        contentAccess = if (access.locked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open,
         scanlators = listOfNotNull(translator),
         dateUpload = Instant.tryParse(publishedAt),
         thumbnail = thumbnail?.let { SChapter.Thumbnail(it.url) },

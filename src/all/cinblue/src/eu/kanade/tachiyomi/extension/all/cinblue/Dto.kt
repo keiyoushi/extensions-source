@@ -4,7 +4,8 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
@@ -42,24 +43,28 @@ class BookDto(
 
     fun isIn(language: String) = language in tags("language")
 
-    fun toSManga() = SManga.create().apply {
-        url = id.toString()
-        title = this@BookDto.title.main
-        thumbnailUrl = images.cover?.t
-        artist = tags("artist").joinToString().ifEmpty { null }
-        author = artist ?: tags("group").joinToString().ifEmpty { null }
-        genres = tags("tag")
-        description = MarkdownDescription.Builder()
-            .field("Parodies", tags("parody"))
-            .field("Characters", tags("character"))
-            .field("Groups", tags("group"))
-            .field("Languages", tags("language"))
-            .field("Categories", tags("category"))
-            .field("Pages", numPages.toString())
-            .altTitles(this@BookDto.title.others)
-            .build()
-        status = SManga.Status.COMPLETED
-        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+    fun toSManga(lang: String): SManga {
+        val artist = tags("artist").joinToString().ifEmpty { null }
+        return SManga(
+            url = id.toString(),
+            title = this@BookDto.title.main,
+            thumbnailUrl = images.cover?.t,
+            artist = artist,
+            author = artist ?: tags("group").joinToString().ifEmpty { null },
+            genres = tags("tag"),
+            language = if (lang == "all") tags("language").mapNotNull { languageTag(it) }.toMangaLanguage() else null,
+            extraInfo = listOf(
+                SManga.ExtraInfo("Parodies", tags("parody")),
+                SManga.ExtraInfo("Characters", tags("character")),
+                SManga.ExtraInfo("Groups", tags("group")),
+                SManga.ExtraInfo("Pages", numPages.toString()),
+                SManga.ExtraInfo("Languages", tags("language")),
+                SManga.ExtraInfo("Categories", tags("category")),
+            ),
+            altTitles = this@BookDto.title.others,
+            status = SManga.Status.COMPLETED,
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+        )
     }
 
     fun toSChapter() = SChapter.create().apply {

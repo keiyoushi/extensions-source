@@ -10,6 +10,8 @@ import okhttp3.Headers
  * Left as it is when it already is a phone's. A tablet's (Android without `Mobile`, Firefox's `Tablet`, an iPad) is not
  * a phone's. Any other `User-Agent` becomes Chrome's on a phone, at the installed WebView's version, or is left as it is
  * when no WebView is installed.
+ *
+ * @throws NullPointerException if the builder has no `User-Agent`.
  */
 fun Headers.Builder.setMobileUserAgent(): Headers.Builder = set("User-Agent", get("User-Agent")!!.toMobileUserAgent { webViewChromeVersion })
 
@@ -20,6 +22,8 @@ fun Headers.Builder.setMobileUserAgent(): Headers.Builder = set("User-Agent", ge
  *
  * Left as it is when it already is a desktop's (Windows, macOS, Linux, ChromeOS). Any other `User-Agent` becomes
  * Chrome's on Windows, at the installed WebView's version, or is left as it is when no WebView is installed.
+ *
+ * @throws NullPointerException if the builder has no `User-Agent`.
  */
 fun Headers.Builder.setDesktopUserAgent(): Headers.Builder = set("User-Agent", get("User-Agent")!!.toDesktopUserAgent { webViewChromeVersion })
 

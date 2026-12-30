@@ -13,7 +13,7 @@ object SecureKey {
                 poll {
                     evaluateJs(FIND_KEY) { value -> value.parseAs<String?>()?.let(::resolve) }
                 }
-                loadData(baseUrl, "<script type=\"module\">$source</script>")
+                loadData(baseUrl, "<script>$RECORD_HOLDERS</script><script type=\"module\">$source</script>")
             }
         } catch (_: WebViewTimeoutException) {
             return null
@@ -24,20 +24,29 @@ object SecureKey {
 
     private val READ_TIMEOUT = 20.seconds
 
+    private const val RECORD_HOLDERS = """
+        const keyHolders = new Set();
+        Object.defineProperty = new Proxy(Object.defineProperty, {
+            apply(define, self, args) {
+                const holder = Reflect.apply(define, self, args);
+                keyHolders.add(holder);
+                return holder;
+            },
+        });
+    """
+
     private const val FIND_KEY = """
         (() => {
-            for (const name of Object.getOwnPropertyNames(globalThis)) {
-                let holder;
-                try { holder = globalThis[name]; } catch (e) { continue; }
-                if (!holder || typeof holder !== 'object') continue;
-                const proto = Object.getPrototypeOf(holder);
-                if (proto !== null && proto !== Object.prototype) continue;
-                for (const key of Object.getOwnPropertyNames(holder)) {
-                    let value;
-                    try { value = holder[key]; } catch (e) { continue; }
-                    if (!value || typeof value !== 'object' || typeof value.kid !== 'string' || typeof value.material !== 'function') continue;
-                    const material = value.material();
-                    if (material && material.length === 1088) return value.kid + ',' + Array.from(material).join(',');
+            for (const holder of keyHolders) {
+                for (const name of Object.getOwnPropertyNames(holder)) {
+                    try {
+                        const value = holder[name];
+                        if (!value || typeof value !== 'object' || typeof value.kid !== 'string' || typeof value.material !== 'function') continue;
+                        const material = value.material();
+                        if (material && material.length === 1088) return [value.kid, ...material].join(',');
+                    } catch (e) {
+                        continue;
+                    }
                 }
             }
             return null;

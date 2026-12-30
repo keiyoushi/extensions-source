@@ -24,6 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
 
 @Source
 abstract class Utifa : KeiSource() {
@@ -117,7 +118,7 @@ abstract class Utifa : KeiSource() {
 
     @Synchronized
     private fun resignedPages(chapterId: String): List<HttpUrl> {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         resigned?.let { if (it.chapterId == chapterId && now - it.fetchedAt < RESIGNED_TTL) return it.urls }
         val urls = try {
             val response = client.newCall(

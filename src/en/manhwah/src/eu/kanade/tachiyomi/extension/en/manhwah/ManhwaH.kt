@@ -87,7 +87,7 @@ abstract class ManhwaH :
         }
         val chapterList = comic.chapters.map { it.toSChapter(raw = false) } +
             if (showRaws) comic.rawChapters.map { it.toSChapter(raw = true) } else emptyList()
-        return SMangaUpdate(comic.toSManga(), chapterList.sortedByDescending { it.chapterNumber })
+        return SMangaUpdate(comic.toSManga(), chapterList.sortedByDescending { it.number!! })
     }
 
     override suspend fun getRelatedMangaList(manga: SManga) = fetchComic(manga.url).relatedComics.map { it.toSManga() }

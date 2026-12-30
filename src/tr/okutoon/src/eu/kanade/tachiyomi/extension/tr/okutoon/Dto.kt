@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.tr.okutoon
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -64,18 +65,19 @@ class SeriesDetailsDto(
         title = title,
         thumbnailUrl = coverUrl,
         author = author?.takeIf { it != "Bilinmiyor" },
+        altTitles = altTitle?.split(" · ").orEmpty(),
+        rating = SManga.Rating.of(ratingAvg.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount),
+        externalLinks = listOfNotNull(sourceCredit?.let { SManga.ExternalLink(it.name, it.url) }),
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
             .info("Yapay zeka çevirisi".takeIf { isAiTranslated })
             .description(descriptionHtml?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles(altTitle?.split(" · ").orEmpty(), label = "Alternatif Adlar")
-            .links(listOfNotNull(sourceCredit?.let { it.name to it.url }), label = "Kaynak")
             .build(),
         genres = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             formatTags.mapTo(this) { it.label }
             categories.mapTo(this) { it.name }
         },
+        originalLanguage = comicTypeLanguage(type),
         status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -109,14 +111,14 @@ class SourceCreditDto(
 class ChapterDto(
     private val slug: String,
     private val title: String,
-    @SerialName("sort_number") private val sortNumber: Float = -1f,
+    @SerialName("sort_number") private val sortNumber: Double = Double.NaN,
     @SerialName("created_at") private val createdAt: String?,
     @SerialName("is_ai_translated") private val isAiTranslated: Boolean = false,
 ) {
     fun toSChapter(seriesSlug: String, seriesIsAi: Boolean, group: String?) = SChapter(
         url = "/$seriesSlug/$slug",
         name = if (seriesIsAi || isAiTranslated) "$title AI" else title,
-        chapterNumber = sortNumber,
+        number = sortNumber,
         dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, TIME_ZONE),
         scanlators = listOfNotNull(group),
     )

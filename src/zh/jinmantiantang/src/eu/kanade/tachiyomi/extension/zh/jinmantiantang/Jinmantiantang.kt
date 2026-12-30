@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.zh.jinmantiantang
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
-import android.util.Base64
 import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
@@ -53,6 +52,7 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.time.LocalDate
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -307,7 +307,7 @@ abstract class Jinmantiantang :
         return json.parseAs<T>()
     }
 
-    private fun decrypt(data: String, secret: String): String = Base64.decode(data, Base64.DEFAULT)
+    private fun decrypt(data: String, secret: String): String = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(data)
         .aesDecrypt(aesEcb(secret.md5().toHexString().encodeToByteArray()))
         .decodeToString()
 

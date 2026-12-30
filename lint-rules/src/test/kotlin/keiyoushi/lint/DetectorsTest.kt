@@ -1,5 +1,6 @@
 package keiyoushi.lint
 
+import com.android.tools.lint.checks.infrastructure.LintDetectorTest.java
 import com.android.tools.lint.checks.infrastructure.LintDetectorTest.kotlin
 import com.android.tools.lint.checks.infrastructure.LintDetectorTest.source
 import com.android.tools.lint.checks.infrastructure.TestFile
@@ -10,6 +11,7 @@ import com.android.tools.lint.detector.api.Issue
 import keiyoushi.lint.detectors.ContentDetector
 import keiyoushi.lint.detectors.DateTimeDetector
 import keiyoushi.lint.detectors.FlowDetector
+import keiyoushi.lint.detectors.JavaApiDetector
 import keiyoushi.lint.detectors.JsonDetector
 import keiyoushi.lint.detectors.JsoupDetector
 import keiyoushi.lint.detectors.KotlinIdiomDetector
@@ -384,15 +386,20 @@ class DetectorsTest {
             fun f(e: Element) {
                 setUrlWithoutDomain(e.attr("href"))
                 setUrlWithoutDomain(e.attr("abs:href"))
+                keiyoushi.source.model.getUrlWithoutDomain(e.attr("src"))
             }
             """,
-        ).count(1)
+        ).count(2)
             .expectFixDiffs(
                 """
                 Fix for src/test/pkg/Test.kt line 5: Replace with "abs:href":
                 @@ -5 +5 @@
                 -    setUrlWithoutDomain(e.attr("href"))
                 +    setUrlWithoutDomain(e.attr("abs:href"))
+                Fix for src/test/pkg/Test.kt line 7: Replace with "abs:src":
+                @@ -7 +7 @@
+                -    keiyoushi.source.model.getUrlWithoutDomain(e.attr("src"))
+                +    keiyoushi.source.model.getUrlWithoutDomain(e.attr("abs:src"))
                 """,
             )
     }
@@ -419,17 +426,6 @@ class DetectorsTest {
     // endregion
 
     // region Dates
-
-    @Test
-    fun currentTimeMillis() {
-        check(
-            DateTimeDetector.CURRENT_TIME_MILLIS,
-            """
-            package test.pkg
-            fun f() = System.currentTimeMillis() - 1000
-            """,
-        ).count(1)
-    }
 
     @Test
     fun simpleDateFormat() {
@@ -528,8 +524,14 @@ class DetectorsTest {
             fun e(b: ByteArray) = b.toString(Charsets.UTF_8)
             fun f(b: ByteArray) = b.toString(Charsets.ISO_8859_1)
             fun g(b: ByteArray) = b.toString(java.nio.charset.Charset.forName("windows-1251"))
+            fun h(i: Int) = "%08x".format(i)
+            fun i(i: Int) = String.format(java.util.Locale.ROOT, "%08x", i)
+            fun j(i: Int) = "%03d".format(i)
+            fun k(b: ByteArray) = String(b)
+            fun l(b: ByteArray) = String(b, Charsets.ISO_8859_1)
+            fun m(c: CharArray) = String(c)
             """,
-        ).count(4)
+        ).count(7)
             .expectFixDiffs(
                 """
                 Fix for src/test/pkg/Test.kt line 2: Replace with encodeToByteArray():
@@ -651,6 +653,168 @@ class DetectorsTest {
             fun f() = android.util.Log.d("T", "x")
             """,
         ).count(1)
+    }
+
+    // endregion
+
+    // region Java APIs
+
+    private val okhttpTimeouts = kotlin(
+        """
+        package okhttp3
+        import java.util.concurrent.TimeUnit
+        import kotlin.time.Duration
+        class CacheControl {
+            class Builder {
+                fun maxStale(maxStale: Int, timeUnit: TimeUnit): Builder = this
+                fun maxStale(maxStale: Duration): Builder = this
+            }
+        }
+        interface Chain { fun withReadTimeout(timeout: Int, unit: TimeUnit): Chain }
+        """,
+    ).indented()
+
+    @Test
+    fun javaApiImports() {
+        check(
+            JavaApiDetector.JAVA_API,
+            """
+            package test.pkg
+            import android.util.Base64
+            import java.nio.charset.StandardCharsets
+            import java.time.Duration
+            import java.util.ArrayDeque
+            import java.util.LinkedHashMap
+            import java.util.Locale
+            import java.io.IOException
+            import java.util.concurrent.ConcurrentHashMap
+            import java.time.format.DateTimeFormatter
+            import java.util.concurrent.atomic.AtomicInteger
+            import kotlin.concurrent.atomics.AtomicInt
+            import kotlin.io.encoding.Base64 as KotlinBase64
+            """,
+            java("package android.util;\npublic class Base64 {}"),
+        ).count(6)
+    }
+
+    @Test
+    fun javaApiCalls() {
+        check(
+            JavaApiDetector.JAVA_API,
+            """
+            package test.pkg
+            import java.io.ByteArrayInputStream
+            import java.io.InputStreamReader
+            import java.time.Instant
+            import java.util.Locale
+            import java.util.concurrent.TimeUnit
+            import okhttp3.CacheControl
+            fun a(i: Int, n: Int) = Math.floorMod(i, n)
+            fun b(i: Int) = Integer.rotateLeft(i, 7)
+            fun c(c: Char) = Character.getNumericValue(c)
+            fun d(a: ByteArray, b: ByteArray) = System.arraycopy(a, 0, b, 0, a.size)
+            fun e(b: ByteArray) = InputStreamReader(ByteArrayInputStream(b))
+            fun f() = java.nio.charset.Charset.forName("GBK")
+            fun g(l: MutableList<Int>) = l.removeIf { it > 1 }
+            fun h() = Instant.now().epochSecond
+            fun i() = Instant.now().toEpochMilli()
+            fun j() = TimeUnit.HOURS.toMillis(2)
+            fun k() = CacheControl.Builder().maxStale(10, TimeUnit.MINUTES)
+            fun l(s: String) = s.lowercase(Locale.ROOT)
+            fun m() = java.io.ByteArrayOutputStream()
+            fun n(s: java.io.InputStream) = java.util.zip.GZIPInputStream(s)
+            fun o() = System.currentTimeMillis() - 1000
+            fun p() = java.util.Date().time
+            fun q() = java.util.Calendar.getInstance().timeInMillis
+            fun r(c: Char) = c.titlecase(Locale.ROOT)
+            fun s(m: HashMap<String, Int>) = m.getOrDefault("a", 0)
+            fun t(m: Map<String, Int>) = m.getOrDefault("a", 0)
+            fun u(m: MutableMap<String, Int>) = m.putIfAbsent("a", 0)
+            fun v(b: ByteArray) = java.nio.ByteBuffer.wrap(b).getInt(0)
+            fun w() = Thread { a(1, 2) }.start()
+            """,
+            okhttpTimeouts,
+        ).count(24)
+            .expectFixDiffs(
+                """
+                Fix for src/test/pkg/Test.kt line 19: Replace with lowercase():
+                @@ -19 +19 @@
+                -fun l(s: String) = s.lowercase(Locale.ROOT)
+                +fun l(s: String) = s.lowercase()
+                Fix for src/test/pkg/Test.kt line 25: Replace with titlecase():
+                @@ -25 +25 @@
+                -fun r(c: Char) = c.titlecase(Locale.ROOT)
+                +fun r(c: Char) = c.titlecase()
+                """,
+            )
+    }
+
+    @Test
+    fun javaApiUuid() {
+        check(
+            JavaApiDetector.JAVA_API,
+            """
+            package test.pkg
+            import java.util.UUID
+            import java.util.UUID.randomUUID
+            import kotlin.uuid.ExperimentalUuidApi
+            import kotlin.uuid.Uuid
+            class Other { fun randomUUID() = ""; fun fromString(s: String) = s }
+            val a = UUID.randomUUID().toString()
+            val b = randomUUID().toString()
+            val c = UUID.fromString("00000000-0000-0000-0000-000000000000")
+            val d = UUID(0L, 0L)
+            val e = UUID.nameUUIDFromBytes(ByteArray(1))
+            val f = Other().randomUUID() + Other().fromString("")
+            @OptIn(ExperimentalUuidApi::class)
+            val g = Uuid.random().toString()
+            """,
+        ).count(4)
+    }
+
+    @Test
+    fun javaApiWithoutKotlinEquivalent() {
+        check(
+            JavaApiDetector.JAVA_API,
+            """
+            package test.pkg
+            import java.io.ByteArrayInputStream
+            import java.time.Instant
+            import java.time.format.DateTimeFormatter
+            import java.util.Locale
+            import java.util.concurrent.TimeUnit
+            import kotlin.math.pow
+            import kotlin.time.Duration.Companion.minutes
+            import okhttp3.CacheControl
+            import okhttp3.Chain
+            fun a(i: Int, n: Int) = i.mod(n).toString() + i.compareTo(n) + i.toDouble().pow(n)
+            fun b(c: Char) = c.isDigit() || Character.getType(c) == 1
+            fun c(a: ByteArray, b: ByteArray) = a.copyInto(b)
+            fun d(b: ByteArray) = ByteArrayInputStream(b, 1, 2)
+            fun e(f: DateTimeFormatter) = f.format(Instant.now())
+            fun f() = CacheControl.Builder().maxStale(10.minutes)
+            fun g(chain: Chain) = chain.withReadTimeout(10, TimeUnit.SECONDS)
+            fun h(s: String, l: MutableList<Int>) = s.lowercase() + s.lowercase(Locale.forLanguageTag("tr")) + l.removeAll { it > 1 }
+            fun i() = Math.addExact(1, 2)
+            fun j(l: Long) = java.util.Date(l)
+            fun k() = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -1) }.timeInMillis
+            fun l(m: java.util.concurrent.ConcurrentHashMap<String, Int>) = m.putIfAbsent("a", 0)
+            fun m(m: java.util.concurrent.ConcurrentHashMap<String, Int>) = m.getOrDefault("a", 0)
+            fun n(c: Char) = c.titlecase(Locale.FRENCH)
+            fun o(r: Result<Int>) = r.getOrDefault(0)
+            """,
+            okhttpTimeouts,
+        ).count(0)
+    }
+
+    @Test
+    fun javaApiInJavaFile() {
+        lint()
+            .files(java("package test.pkg;\nclass A { long a(int i) { return Integer.rotateLeft(i, 7) + System.currentTimeMillis(); } }"))
+            .issues(JavaApiDetector.JAVA_API)
+            .allowMissingSdk()
+            .run()
+            .expectClean()
     }
 
     // endregion
@@ -781,6 +945,37 @@ class DetectorsTest {
             fun f(l: List<SChapter>) = l.sortedByDescending { it.chapterNumber }
             """,
         ).count(1)
+    }
+
+    @Test
+    fun urlWithoutDomain() {
+        check(
+            SourceDetector.URL_WITHOUT_DOMAIN,
+            """
+            package test.pkg
+            import keiyoushi.source.model.getUrlWithoutDomain
+            fun getUrlWithoutDomain(a: String, b: String) = a + b
+            fun f(href: String) = getUrlWithoutDomain(href)
+            fun g(href: String) = getUrlWithoutDomain(href, "")
+            """,
+        ).count(1)
+    }
+
+    @Test
+    fun modelCreate() {
+        check(
+            SourceDetector.MODEL_CREATE,
+            """
+            package test.pkg
+            import keiyoushi.source.model.*
+            fun f(s: String) {
+                SManga.create().apply { url = s }
+                SChapter.create().apply { name = s }
+                SManga(url = s, title = s)
+                eu.kanade.tachiyomi.source.model.SManga.create()
+            }
+            """,
+        ).count(2)
     }
 
     // endregion
@@ -937,6 +1132,68 @@ class DetectorsTest {
             abstract class KeiSourcePageList { abstract suspend fun getPageList(chapter: SChapter): List<Page> }
             """,
         ).count(1)
+    }
+
+    @Test
+    fun eagerMangaUpdateRequest() {
+        check(
+            FlowDetector.EAGER_UPDATE_REQUEST,
+            sourceHeader + """
+            import kotlinx.coroutines.async
+            import kotlinx.coroutines.coroutineScope
+
+            abstract class Base : KeiSource() {
+                protected suspend fun getDetails(slug: String): SManga = parseDetails(client.get("/m/${'$'}slug"))
+                protected suspend fun fetchChapterList(slug: String): List<SChapter> = parseChapters(client.get("/c/${'$'}slug"))
+                protected fun parseDetails(page: Any): SManga = TODO()
+                protected fun parseChapters(page: Any): List<SChapter> = TODO()
+            }
+            abstract class Local : Base() {
+                override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+                    val chapterList = if (fetchChapters) fetchChapterList(manga.url) else chapters
+                    return SMangaUpdate(manga, chapterList)
+                }
+            }
+            abstract class Inline : Base() {
+                override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean) =
+                    SMangaUpdate(manga, if (fetchChapters) parseChapters(client.get("/c")) else chapters)
+            }
+            abstract class Async : Base() {
+                override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean) = coroutineScope {
+                    val details = if (fetchDetails) async { getDetails(manga.url) } else null
+                    val chapterList = if (!fetchChapters) null else async { fetchChapterList(manga.url) }
+                    SMangaUpdate(manga = { details?.await() ?: manga }, chapters = { chapterList?.await() ?: chapters })
+                }
+            }
+            abstract class Lambdas : Base() {
+                override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean) = SMangaUpdate(
+                    manga = { if (fetchDetails) getDetails(manga.url) else manga },
+                    chapters = chapters@{ if (fetchChapters) fetchChapterList(manga.url) else chapters },
+                )
+            }
+            abstract class Trailing : Base() {
+                override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+                    val page = client.get("/m")
+                    return SMangaUpdate(parseDetails(page)) { if (fetchChapters) fetchChapterList(manga.url) else chapters }
+                }
+            }
+            abstract class SameResponse : Base() {
+                override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+                    val page = client.get("/m")
+                    return SMangaUpdate(parseDetails(page), if (fetchChapters) parseChapters(page) else chapters)
+                }
+            }
+            abstract class Statement : Base() {
+                override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+                    if (fetchChapters) {
+                        val page = client.get("/m")
+                        return SMangaUpdate(parseDetails(page), parseChapters(page))
+                    }
+                    return SMangaUpdate(getDetails(manga.url), chapters)
+                }
+            }
+            """,
+        ).count(4)
     }
 
     // endregion

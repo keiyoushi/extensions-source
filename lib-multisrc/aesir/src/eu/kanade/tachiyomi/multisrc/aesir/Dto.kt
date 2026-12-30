@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.aesir
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.sha256
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -51,15 +52,16 @@ class ComicDto(
         artist = this@ComicDto.artist
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
-            .field("Year", year?.toString())
-            .altTitles(this@ComicDto.altTitles)
             .build()
+        altTitles = this@ComicDto.altTitles
+        extraInfo = listOf(SManga.ExtraInfo("Year", year?.toString()))
         genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + this@ComicDto.genres.map { it.name })
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "END" -> SManga.Status.COMPLETED
             "END_SEASON" -> SManga.Status.ON_HIATUS
-            "DROP" -> SManga.Status.CANCELLED
+            "DROP" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }
@@ -82,12 +84,12 @@ class ChapterDto(
     fun toSChapter(chapterUrl: String) = SChapter.create().apply {
         url = chapterUrl
         name = buildString {
-            if (isLocked) append("🔒 ")
             append("Chapter ")
             append(this@ChapterDto.number)
             title?.takeIf(String::isNotBlank)?.let { append(": ").append(it) }
         }
-        this@ChapterDto.number.toFloatOrNull()?.let { chapterNumber = it }
+        number = this@ChapterDto.number.toDoubleOrNull() ?: Double.NaN
+        contentAccess = if (isLocked) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

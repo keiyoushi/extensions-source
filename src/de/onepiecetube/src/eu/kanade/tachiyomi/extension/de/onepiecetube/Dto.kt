@@ -47,7 +47,7 @@ class EntryDto(
             if (title != "-") append(" - ", title)
             if (lang != "ger") append(" (", LANGUAGES[lang] ?: lang, ")")
         }
-        chapterNumber = this@EntryDto.number.toFloat()
+        number = this@EntryDto.number.toDouble()
         dateUpload = DATE_FORMAT.tryParseDate(date, ZONE)
     }
 }

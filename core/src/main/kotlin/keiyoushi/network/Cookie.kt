@@ -10,6 +10,7 @@ import okhttp3.Response
 
 /**
  * Adds cookies to requests matching the current source [HttpSource.baseUrl].
+ * The host is resolved again for every request, so mirror and custom-URL changes apply.
  */
 context(source: HttpSource)
 fun OkHttpClient.Builder.addCookie(
@@ -18,6 +19,7 @@ fun OkHttpClient.Builder.addCookie(
 
 /**
  * Adds a cookie to requests matching the current source [HttpSource.baseUrl].
+ * The host is resolved again for every request, so mirror and custom-URL changes apply.
  */
 context(source: HttpSource)
 fun OkHttpClient.Builder.addCookie(
@@ -26,6 +28,7 @@ fun OkHttpClient.Builder.addCookie(
 
 /**
  * Adds dynamically resolved cookies to requests matching the current source [HttpSource.baseUrl].
+ * The host is resolved again for every request, so mirror and custom-URL changes apply.
  */
 context(source: HttpSource)
 fun OkHttpClient.Builder.addCookie(
@@ -53,6 +56,17 @@ fun OkHttpClient.Builder.addCookie(
 
 /**
  * Adds dynamically resolved cookies for [domain] to matching requests.
+ *
+ * A request matches when its host is [domain] or a subdomain of it. Its other cookies stay, cookies of the jar
+ * included, and any of the same name is replaced. Use instead of a `Cookie` request header, which OkHttp overwrites
+ * with the jar's cookies whenever the jar has some for the URL.
+ *
+ * [domain] runs for every request that reaches this configuration and [cookies] for every matching one, and both once
+ * when this is called. Chained calls add one configuration each; the first whose domain matches a request applies.
+ * Each cookie is also stored in the WebView's [CookieManager] for `https://<domain>/`, when called and on every
+ * matching request.
+ *
+ * @param domain a bare host, e.g. `{ apiUrl.toHttpUrl().host }`.
  */
 fun OkHttpClient.Builder.addCookie(
     domain: () -> String,

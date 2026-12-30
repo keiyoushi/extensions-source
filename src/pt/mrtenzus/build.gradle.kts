@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "MR Tenzus"
-    versionCode = 1
-    contentWarning = ContentWarning.NSFW // or MIXED, please confirm
+    versionCode = 2
+    contentWarning = ContentWarning.NSFW
     theme = "madara"
 
     source {

@@ -93,10 +93,7 @@ class ComicDetailsDto(
         title = this@ComicDetailsDto.title
         thumbnailUrl = thumbnail
         description = this@ComicDetailsDto.description
-        if (!alternativeName.isNullOrBlank()) {
-            if (!description.isNullOrBlank()) description += "\n\n"
-            description += "Nombres alternativos: $alternativeName"
-        }
+        altTitles = listOfNotNull(alternativeName)
         status = parseStatus(this@ComicDetailsDto.status)
         genres = this@ComicDetailsDto.genres.map { it.values.first() }
         author = authors.joinToString { it.name }.ifEmpty { null }
@@ -118,7 +115,7 @@ class CreatorDto(
 
 @Serializable
 class ChapterDto(
-    @SerialName("chapter") val number: Float,
+    @SerialName("chapter") val number: Double,
     val versions: List<ChapterVersionDto>,
 )
 

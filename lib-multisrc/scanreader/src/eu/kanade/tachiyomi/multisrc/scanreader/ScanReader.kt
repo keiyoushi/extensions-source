@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.scanreader
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -25,6 +24,7 @@ import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 @Serializable
 private class AjaxResponse(val data: String? = null)
@@ -131,7 +131,7 @@ abstract class ScanReader : KeiSource() {
             description = document.selectFirst("div.manga-content div[style*='background: #333'] p")?.text()
 
             document.select("div.manga-info-grid > div").forEach { row ->
-                val label = row.selectFirst("div:first-child")?.text()?.lowercase(Locale.FRENCH) ?: return@forEach
+                val label = row.selectFirst("div:first-child")?.text()?.lowercase() ?: return@forEach
                 val valueEl = row.selectFirst("div:last-child") ?: return@forEach
                 when {
                     label.contains("auteur") ->
@@ -139,7 +139,7 @@ abstract class ScanReader : KeiSource() {
                     label.contains("genres") ->
                         genres = valueEl.select("span").map { it.text() }
                     label.contains("statut") -> {
-                        val statusText = valueEl.text().lowercase(Locale.FRENCH)
+                        val statusText = valueEl.text().lowercase()
                         status = when {
                             statusText.contains("cours") -> SManga.Status.ONGOING
                             statusText.contains("terminé") -> SManga.Status.COMPLETED
@@ -227,7 +227,7 @@ abstract class ScanReader : KeiSource() {
         return imageItemRegex
             .findAll(arrayMatch.groupValues[1])
             .mapIndexed { index, match ->
-                val decoded = String(Base64.decode(match.groupValues[1], Base64.DEFAULT)).reversed()
+                val decoded = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(match.groupValues[1]).decodeToString().reversed()
                 Page(index, imageUrl = decoded)
             }
             .toList()

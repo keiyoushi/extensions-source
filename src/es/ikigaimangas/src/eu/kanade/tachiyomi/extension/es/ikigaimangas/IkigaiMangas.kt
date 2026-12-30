@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.ikigaimangas
 
+import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -14,47 +15,48 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.TURNSTILE_AREA
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
-import keiyoushi.utils.tryParseDate
+import keiyoushi.utils.tryParseZonedDateTime
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.text.Normalizer
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Source
 abstract class IkigaiMangas : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("is-adult-enabled" to "true")
-        .rateLimit(1, 2.seconds) { it.host == baseUrl.toHttpUrl().host }
-
-    private val imageCdnUrl: String = "https://image2.ikigaimangas.cloud"
+        .rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     private val dateFormat = DateTimeFormatter.ofPattern("EEE MMM dd yyyy HH:mm:ss 'GMT'Z", Locale.ENGLISH)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/clasificacion/", Fetch.DOCUMENT).asJsoup()
 
-        val mangaList = document.select("div.grid > div.card").map { element ->
-            SManga.create().apply {
-                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
-                title = element.selectFirst(".card-body .card-title")!!.text()
-                url = element.selectFirst(".card-actions > a.btn[href]")!!.seriesSlug()
-            }
+        val mangaList = document.select("main div.grid > div.card").map { element ->
+            element.toSManga(link = element.selectFirst(".card-actions > a.btn[href]")!!)
         }
         return MangasPage(mangaList, false)
     }
@@ -65,15 +67,9 @@ abstract class IkigaiMangas : KeiSource() {
             .build()
         val document = client.get(latestUrl, Fetch.DOCUMENT).asJsoup()
 
-        val mangaList = document.select("section[aria-labelledby=new-chapters-heading] > ul.grid:last-of-type a.card").map { element ->
-            SManga.create().apply {
-                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
-                title = element.selectFirst(".card-body .card-title")!!.text()
-                url = element.seriesSlug()
-            }
-        }
-        val hasNextPage = document.selectFirst("nav[aria-label=pagination] > a:last-child:not([class*=btn-disabled])") != null
-        return MangasPage(mangaList, hasNextPage)
+        // The pinned series are in the normal list too
+        val mangaList = document.select("section[aria-labelledby=new-chapters-heading] > ul > li > a:not(:has(.ph--push-pin-fill))").map { it.toSManga() }
+        return MangasPage(mangaList, document.hasNextPage())
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -112,28 +108,30 @@ abstract class IkigaiMangas : KeiSource() {
 
         val document = client.get(searchUrl.build(), Fetch.DOCUMENT).asJsoup()
 
-        val mangaList = document.select("section[aria-labelledby=archive-heading] > ul.grid a.card").map { element ->
-            SManga.create().apply {
-                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
-                title = element.selectFirst("h3")!!.text()
-                url = element.seriesSlug()
-            }
-        }
-        val hasNextPage = document.selectFirst("nav[aria-label=pagination] > a:last-child:not([class*=btn-disabled])") != null
-        return MangasPage(mangaList, hasNextPage)
+        val mangaList = document.select("section[aria-labelledby=archive-heading] > ul > li > a").map { it.toSManga() }
+        return MangasPage(mangaList, document.hasNextPage())
     }
 
-    private val seriesMutex = Mutex()
-    private var seriesCache: List<QwikSeriesDto>? = null
+    private fun Document.hasNextPage() = selectFirst("nav[aria-label=Paginación] > a:last-child:not([class*=btn-disabled])") != null
 
-    private suspend fun getQuerySeriesList(): List<QwikSeriesDto> = seriesMutex.withLock {
+    private fun Element.toSManga(link: Element = this) = SManga(
+        url = link.absUrl("href").toHttpUrl().pathSegments[1],
+        title = selectFirst("h2, h3")!!.text(),
+        thumbnailUrl = selectFirst("img")?.absUrl("src"),
+    )
+
+    private val seriesMutex = Mutex()
+    private var seriesCache: SeriesCatalogue? = null
+
+    private suspend fun getQuerySeriesList(): SeriesCatalogue = seriesMutex.withLock {
         seriesCache ?: fetchQuerySeriesList().also { seriesCache = it }
     }
 
-    private suspend fun fetchQuerySeriesList(): List<QwikSeriesDto> {
+    private suspend fun fetchQuerySeriesList(): SeriesCatalogue {
+        val home = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
+        val coverBaseUrl = home.selectFirst("a[href^=/series/] img")!!.absUrl("src").toHttpUrl()
         // The WebView skips the client's base url lookup
-        val homeUrl = client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() }
-        val url = getQfuncUrlFromWebView(homeUrl, headers)
+        val url = getQfuncUrlFromWebView(home.location())
         val qfunc = url.queryParameter("qfunc")!!
         val payload = """{"_entry":"1","_objs":["\u0002_#s_$qfunc",["0"]]}"""
         val body = payload.toRequestBody()
@@ -141,20 +139,21 @@ abstract class IkigaiMangas : KeiSource() {
             .set("X-QRL", qfunc)
             .set("Content-Type", "application/qwik-json")
             .build()
-        return client.post(url, headers, Fetch.XHR, body).parseAs<QwikData>().parseAsList<QwikSeriesDto>()
+        val series = client.post(url, headers, Fetch.XHR, body).parseAs<QwikData>().parseAsList<QwikSeriesDto>()
+        return SeriesCatalogue(series, coverBaseUrl)
     }
 
-    private fun qwikDataParse(query: String, contentFilter: ContentFilter, seriesList: List<QwikSeriesDto>, page: Int): MangasPage {
+    private fun qwikDataParse(query: String, contentFilter: ContentFilter, catalogue: SeriesCatalogue, page: Int): MangasPage {
         val searchTerm = query.toSearchTerm()
 
-        val filteredSeries = seriesList
+        val filteredSeries = catalogue.series
             .filter { it.type == "comic" && contentFilter.matches(it.isMature) }
             .filter { series -> series.titles.any { it.toSearchTerm().contains(searchTerm) } }
 
         val pagedSeries = filteredSeries
             .drop((page - 1) * PAGE_SIZE)
             .take(PAGE_SIZE)
-            .map { it.toSManga(imageCdnUrl) }
+            .map { it.toSManga(catalogue.coverBaseUrl) }
 
         return MangasPage(pagedSeries, filteredSeries.size > page * PAGE_SIZE)
     }
@@ -162,6 +161,12 @@ abstract class IkigaiMangas : KeiSource() {
     private fun String.toSearchTerm() = Normalizer.normalize(this, Normalizer.Form.NFD)
         .replace(DIACRITICS_REGEX, "")
         .lowercase()
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "series") return null
+        val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
+        return getMangaUpdate(SManga(url = slug, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/series/${manga.url}/"
 
@@ -175,25 +180,31 @@ abstract class IkigaiMangas : KeiSource() {
         val mainContent = document.selectFirst("main")!!
 
         return SMangaUpdate(
-            manga = SManga.create().apply {
-                title = mainContent.selectFirst(".card-body .card-title")!!.text()
-                thumbnailUrl = mainContent.selectFirst("article.card figure > img")?.attr("abs:src")
-                description = mainContent.selectFirst(".card-body > p")?.text()
-                status = parseStatus(mainContent.selectFirst("figure > ul a[href*=?estados]")?.text())
-                genres = mainContent.select(".card-body > ul > li > a[href*=?generos]").map { it.text() }
-            },
+            manga = SManga(
+                url = manga.url,
+                title = mainContent.selectFirst("article h1")!!.text(),
+                thumbnailUrl = mainContent.selectFirst("article img[alt^=Portada]")?.absUrl("src"),
+                description = MarkdownDescription.Builder()
+                    .description(mainContent.selectFirst("article h1 ~ p"))
+                    .build(),
+                status = parseStatus(mainContent.selectFirst("article a[href*=?estados]")?.text()),
+                genres = mainContent.select("article a[href*=?generos]").map { it.text() },
+                rating = parseRating(mainContent.selectFirst("button[aria-label=Calificar]")),
+                stats = SManga.Stats(followers = mainContent.selectFirst("button[aria-pressed]:contains(Guardar) > span:last-child")?.text()?.parseSpanishCount()),
+                extraInfo = listOf(
+                    SManga.ExtraInfo("Traducciones por", mainContent.selectFirst("article a[href^=/grupos/] .truncate")?.text()),
+                ),
+            ),
             chapters = {
                 if (!fetchChapters) {
                     chapters
                 } else {
                     val firstPageChapters = document
-                        .select("section.card > ul.grid a.card")
+                        .select("section > ul > li > a[href^=/capitulo/]")
                         .map(::chapterFromElement)
 
-                    val lastPage = document.select("nav[aria-label=pagination] > a[q:key^=page-]").lastOrNull()
-                        ?.attr("q:key")?.let {
-                            it.substringAfter("-").toIntOrNull()
-                        } ?: 1
+                    val lastPage = document.select("nav[aria-label=Paginación] > a[href*=pagina=]")
+                        .maxOfOrNull { it.absUrl("href").toHttpUrl().queryParameter("pagina")!!.toInt() } ?: 1
 
                     val remainingChapters = coroutineScope {
                         (2..lastPage).map { page ->
@@ -205,7 +216,7 @@ abstract class IkigaiMangas : KeiSource() {
                                     .build()
 
                                 client.get(url, Fetch.DOCUMENT).asJsoup()
-                                    .select("section.card > ul.grid a.card")
+                                    .select("section > ul > li > a[href^=/capitulo/]")
                                     .map(::chapterFromElement)
                             }
                         }.awaitAll()
@@ -218,6 +229,7 @@ abstract class IkigaiMangas : KeiSource() {
     }
 
     private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+        "abandonada" -> SManga.Status.DROPPED
         "cancelada" -> SManga.Status.CANCELLED
         "completa" -> SManga.Status.COMPLETED
         "en curso" -> SManga.Status.ONGOING
@@ -225,19 +237,95 @@ abstract class IkigaiMangas : KeiSource() {
         else -> SManga.Status.UNKNOWN
     }
 
-    private fun Element.seriesSlug() = absUrl("href").toHttpUrl().pathSegments[1]
+    // Reads "Calificar" on an unrated series
+    private fun parseRating(button: Element?) = SManga.Rating.of(
+        button?.firstElementChild()?.text()?.replace(',', '.')?.toDoubleOrNull(),
+        5,
+        button?.lastElementChild()?.text()?.parseSpanishCount(),
+    )
 
-    private fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
-        setUrlWithoutDomain(element.attr("abs:href"))
-        name = element.selectFirst(".card-body .card-title")!!.text()
-        val dateString = element.selectFirst("time")?.attr("datetime")?.substringBeforeLast("(")?.trim()
-        dateUpload = dateFormat.tryParseDate(dateString)
+    private fun String.parseSpanishCount() = replace(" mil", "K").parseCount()
+
+    private fun chapterFromElement(element: Element) = SChapter(
+        url = getUrlWithoutDomain(element.absUrl("href")),
+        name = element.selectFirst("h3")!!.text(),
+        dateUpload = dateFormat.tryParseZonedDateTime(element.selectFirst("time")?.attr("datetime")?.substringBefore(" (")),
+        stats = SChapter.Stats(
+            views = element.selectFirst("span:has(> .ph--eye-duotone)")?.text()?.parseSpanishCount(),
+            likes = element.selectFirst("span:has(> .ph--heart-duotone)")?.text()?.parseSpanishCount(),
+        ),
+    )
+
+    // Parallel chapter loads share one reader pass
+    private val readerMutex = Mutex()
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = readerMutex.withLock {
+        val pages = fetchPageUrls(chapter) ?: run {
+            requestReaderPass(getChapterUrl(chapter))
+            checkNotNull(fetchPageUrls(chapter)) { LOCKED_PAGES_ERROR }
+        }
+        pages.mapIndexed { i, url -> Page(i, imageUrl = url) }
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
+    // Null without the site's 24 hour reader pass
+    private suspend fun fetchPageUrls(chapter: SChapter): List<String>? {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        return document.select("section div > img").mapIndexed { i, element ->
-            Page(i, imageUrl = element.attr("abs:src"))
+        if (document.selectFirst(LOCKED_PAGES_AREA) != null) return null
+        return document.select("main img[alt^=Página]").map { it.absUrl("src") }
+    }
+
+    private suspend fun requestReaderPass(url: String) {
+        try {
+            runWebView<Unit>(timeout = 60.seconds) {
+                userAgent = headers["User-Agent"]!!
+
+                // Its full-screen ad opens over the check
+                interceptRequest { request ->
+                    if (request.url.host == AD_HOST) WebResourceResponse(null, null, null) else null
+                }
+
+                // The pass usually comes by itself; otherwise Cloudflare or the site asks for a tap
+                var shown = false
+                var challengedSince: TimeMark? = null
+                var challengeShown = false
+                poll {
+                    evaluateJs(
+                        """
+                            (() => {
+                                if (document.readyState === "loading") return "loading";
+                                if (!document.querySelector("main")) return window._cf_chl_opt ? "challenge" : "loading";
+                                const rest = document.querySelector("$LOCKED_PAGES_AREA");
+                                if (!rest) return "unlocked";
+                                return rest.querySelector(".loading-spinner") ? "loading" : "check";
+                            })()
+                        """.trimIndent(),
+                    ) { state ->
+                        when (state.parseAs<String?>()) {
+                            "unlocked" -> resolve(Unit)
+                            "loading" -> {
+                                challengedSince = null
+                                challengeShown = false
+                                hideFromUser()
+                            }
+                            // Shown once per challenge: the whole page would show once the ticked checkbox is gone
+                            "challenge" -> if (!challengeShown) {
+                                val since = challengedSince ?: TimeSource.Monotonic.markNow().also { challengedSince = it }
+                                if (since.elapsedNow() >= CHALLENGE_GRACE) challengeShown = showToUser(TURNSTILE_AREA)
+                            }
+                            // Called again while shown, as a rotation hides it and the puzzle changes the area
+                            "check" -> if (showToUser(CHECK_AREA)) {
+                                shown = true
+                            } else if (!shown) {
+                                reject(Exception(LOCKED_PAGES_ERROR))
+                            }
+                        }
+                    }
+                }
+
+                loadUrl(url)
+            }
+        } catch (e: WebViewTimeoutException) {
+            throw Exception(LOCKED_PAGES_ERROR, e)
         }
     }
 
@@ -250,19 +338,14 @@ abstract class IkigaiMangas : KeiSource() {
         GenreFilter("Géneros", getGenreFilters()),
     )
 
-    private suspend fun getQfuncUrlFromWebView(
-        url: String,
-        headers: Headers,
-    ): HttpUrl = runWebView(timeout = 20.seconds) {
+    private suspend fun getQfuncUrlFromWebView(url: String): HttpUrl = runWebView(timeout = 20.seconds) {
         val pool = ('a'..'z') + ('A'..'Z')
         val interfaceName = (1..(10..20).random())
             .map { pool.random() }
             .joinToString("")
 
-        javaScriptEnabled = true
-        domStorageEnabled = true
         blockImages = true
-        userAgent = headers["User-Agent"].orEmpty()
+        userAgent = headers["User-Agent"]!!
 
         webMessageBridge(interfaceName) { message, replyProxy ->
             val qfuncUrl = message.toHttpUrlOrNull() ?: return@webMessageBridge
@@ -276,7 +359,7 @@ abstract class IkigaiMangas : KeiSource() {
             """
                 (function () {
                     const originalFetch = window.fetch;
-                    window.fetch = function (resource, options) {
+                    window.fetch = function (resource) {
                         const url = typeof resource === "string" ? resource : resource?.url ?? "";
                         if (/[?&]qfunc=/.test(url)) {
                             window.$interfaceName.postMessage(new URL(url, location.href).href);
@@ -287,9 +370,7 @@ abstract class IkigaiMangas : KeiSource() {
 
                     const clickSearch = () => {
                         const interval = setInterval(() => {
-                            const button = [...document.querySelectorAll("button")]
-                                .find((button) => [...button.querySelectorAll("span")]
-                                    .some((span) => span.textContent?.trim().includes("Buscar...")));
+                            const button = document.querySelector("button[aria-label=Buscar]");
                             if (button) {
                                 clearInterval(interval);
                                 button.click();
@@ -319,6 +400,13 @@ abstract class IkigaiMangas : KeiSource() {
     companion object {
         private const val DOMAIN_URL = "https://ikigaimangas.com"
         private const val PAGE_SIZE = 20
+        private const val LOCKED_PAGES_AREA = "section[aria-label='Resto del capítulo']"
+
+        // Not the whole section: it fills the screen, and showToUser fails on the -0 its top edge measures as
+        private const val CHECK_AREA = "$LOCKED_PAGES_AREA > div:last-child"
+        private val CHALLENGE_GRACE = 5.seconds
+        private const val AD_HOST = "securepubads.g.doubleclick.net"
+        private const val LOCKED_PAGES_ERROR = "Abre la serie en WebView, entra al capítulo y pulsa Continuar"
         private val DIACRITICS_REGEX = Regex("""\p{Mn}+""")
     }
 }

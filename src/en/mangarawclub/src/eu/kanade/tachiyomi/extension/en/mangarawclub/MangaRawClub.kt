@@ -168,17 +168,8 @@ abstract class MangaRawClub :
         title = manga.title
         author = document.selectFirst(".author a")?.attr("title")?.trim()?.takeIf { it.lowercase() != "updating" }
 
-        description = buildString {
-            document.selectFirst(".description")?.text()?.substringAfter("Summary is")?.let {
-                append(it)
-            }
-
-            parseAltNames(document.selectFirst(".alternative-title")?.ownText())?.let { altNames ->
-                if (isNotEmpty()) append("\n\n")
-                append(ALT_NAME)
-                altNames.forEach { name -> append("\n- $name") }
-            }
-        }
+        description = document.selectFirst(".description")?.text()?.substringAfter("Summary is")
+        altTitles = parseAltNames(document.selectFirst(".alternative-title")?.ownText())
 
         genres = document.select(".categories a[href*=genre]").map {
             it.ownText().split(" ").joinToString(" ") { word ->
@@ -197,8 +188,8 @@ abstract class MangaRawClub :
         }
     }
 
-    private fun parseAltNames(raw: String?): List<String>? {
-        if (raw.isNullOrEmpty()) return null
+    private fun parseAltNames(raw: String?): List<String> {
+        if (raw.isNullOrEmpty()) return emptyList()
 
         val separator = if (ALT_NAME_BULLET_SEMICOLON_REGEX.containsMatchIn(raw)) {
             ALT_NAME_BULLET_SEMICOLON_REGEX
@@ -209,7 +200,6 @@ abstract class MangaRawClub :
         return raw.split(separator)
             .map { it.trim() }
             .filter { it.isNotEmpty() && it.lowercase() != "updating" }
-            .takeIf { it.isNotEmpty() }
     }
 
     // ============================= Chapters ==============================
@@ -254,7 +244,6 @@ abstract class MangaRawClub :
     }
 
     companion object {
-        private const val ALT_NAME = "Alternative Names:"
         private const val PREF_HIDE_NSFW = "pref_hide_nsfw"
         private val ALT_NAME_BULLET_SEMICOLON_REGEX = Regex("[•;]")
         private val ALT_NAME_COMMA_REGEX = Regex(",")

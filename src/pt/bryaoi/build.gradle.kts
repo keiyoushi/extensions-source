@@ -6,11 +6,16 @@ plugins {
 
 keiyoushi {
     name = "BR Yaoi"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
 
     source {
         lang = "pt-BR"
         baseUrl = "https://bryaoi.com"
+    }
+
+    deeplink {
+        path("/yaoi/..*")
+        path("/ler/..*")
     }
 }

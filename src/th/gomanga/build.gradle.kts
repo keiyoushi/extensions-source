@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Go Manga"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
     theme = "mangathemesia"
 
     source {
         lang = "th"
-        baseUrl = "https://www.go-manga.com"
+        baseUrl = "https://www.go-mangax.com"
     }
 }

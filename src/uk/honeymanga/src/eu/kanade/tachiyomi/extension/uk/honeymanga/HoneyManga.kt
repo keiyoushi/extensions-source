@@ -142,9 +142,7 @@ abstract class HoneyManga :
     // =========================== Deeplink ============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host == baseUrl.toHttpUrl().host && url.pathSegments[0] == "book") {
-            val tmpManga = SManga.create().apply {
-                this.url = url.pathSegments[1]
-            }
+            val tmpManga = SManga(url = url.pathSegments[1], title = "Title")
 
             return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
@@ -166,7 +164,7 @@ abstract class HoneyManga :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val mangaId = if (manga.url.contains("/book/")) { // old url compatibility
-            manga.url.substringAfterLast('/')
+            manga.url.toHttpUrl().pathSegments[1] // old format: "$baseUrl/book/$id"
         } else {
             manga.url
         }
@@ -259,7 +257,7 @@ abstract class HoneyManga :
         private const val CONTENT_PREF_TITLE = "Виберіть тип контенту для відображення"
         private const val HIDE_LOCKED_CHAPTERS = "hide_locked_chapters"
         private const val HIDE_LOCKED_CHAPTERS_TITLE = "Приховувати платні розділи"
-        private const val HIDE_LOCKED_CHAPTERS_SUM = "Може викликати помилки при оновленні. Будуть відмічені іконкою: \uD83D\uDD12"
+        private const val HIDE_LOCKED_CHAPTERS_SUM = "Може викликати помилки при оновленні."
     }
 
     // ============================ Preferences =============================

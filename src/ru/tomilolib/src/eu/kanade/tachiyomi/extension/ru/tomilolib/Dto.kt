@@ -5,6 +5,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -46,16 +47,8 @@ class TitleDto(
         artist = this@TitleDto.artist
         genres = this@TitleDto.genres
         status = parseStatus(this@TitleDto.status)
-        description = buildString {
-            val desc = this@TitleDto.description
-            if (desc.isNotBlank()) append(desc.trim())
-            val others = altNames.filter { it.isNotBlank() }
-            if (others.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Альтернативные названия: ")
-                append(others.joinToString(" / "))
-            }
-        }
+        description = this@TitleDto.description
+        altTitles = altNames
     }
 }
 
@@ -82,7 +75,7 @@ class ChapterDto(
         return SChapter.create().apply {
             url = id
             name = this@ChapterDto.name ?: "Глава ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
-            chapterNumber = this@ChapterDto.chapterNumber.toFloat()
+            number = this@ChapterDto.chapterNumber
             dateUpload = Instant.tryParse(releaseDate)
             if (locked) {
                 scanlators = listOf("🔒 Платно")
@@ -108,7 +101,7 @@ private fun parseStatus(status: String?): SManga.Status = when (status) {
 
 private fun isLockedNow(freeAt: String?): Boolean {
     val ts = Instant.tryParse(freeAt)
-    return ts == 0L || ts > System.currentTimeMillis()
+    return ts == 0L || ts > Clock.System.now().toEpochMilliseconds()
 }
 
 // "/uploads/..." objects are not publicly accessible on the S3 CDN (403),

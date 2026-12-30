@@ -12,6 +12,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
+import kotlin.time.Clock
 
 @Source
 abstract class OOTS : KeiSource() {
@@ -49,7 +50,7 @@ abstract class OOTS : KeiSource() {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val elements = document.select("p.ComicList a")
 
-        val currentTimeMillis = System.currentTimeMillis()
+        val currentTimeMillis = Clock.System.now().toEpochMilliseconds()
         val prefs = preferences
         val editor = prefs.edit()
 

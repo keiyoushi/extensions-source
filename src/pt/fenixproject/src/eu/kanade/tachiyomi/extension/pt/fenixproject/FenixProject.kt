@@ -137,11 +137,11 @@ abstract class FenixProject : KeiSource() {
             .select("#chapter-select-top a[href*='/capitulo-']")
             .map { link ->
                 val href = link.attr("href")
-                val number = chapterNumber(href)
+                val chapterNo = chapterNumber(href)
                 SChapter.create().apply {
                     url = href
-                    name = link.text().ifBlank { number?.let { "Capítulo ${it.format()}" } ?: "Capítulo" }
-                    if (number != null) chapterNumber = number
+                    name = link.text().ifBlank { chapterNo?.let { "Capítulo ${it.format()}" } ?: "Capítulo" }
+                    if (chapterNo != null) number = chapterNo
                     dateUpload = dates[href] ?: 0L
                 }
             }
@@ -152,20 +152,20 @@ abstract class FenixProject : KeiSource() {
 
     private fun parseDetailChapter(card: Element): SChapter? {
         val href = card.selectFirst("a[href*='/capitulo-']")?.attr("href") ?: return null
-        val number = chapterNumber(href)
+        val chapterNo = chapterNumber(href)
         val dateText = card.select("span").firstOrNull { DATE_REGEX.matches(it.text()) }?.text()
         return SChapter.create().apply {
             url = href
             name = card.selectFirst("span[title]")?.text()?.ifBlank { null }
-                ?: number?.let { "Capítulo ${it.format()}" } ?: "Capítulo"
-            if (number != null) chapterNumber = number
+                ?: chapterNo?.let { "Capítulo ${it.format()}" } ?: "Capítulo"
+            if (chapterNo != null) number = chapterNo
             dateUpload = DATE_FORMAT.tryParseDate(dateText, SITE_ZONE)
         }
     }
 
-    private fun chapterNumber(href: String): Float? = CHAPTER_NUMBER_REGEX.find(href)?.groupValues?.get(1)?.toFloatOrNull()
+    private fun chapterNumber(href: String): Double? = CHAPTER_NUMBER_REGEX.find(href)?.groupValues?.get(1)?.toDoubleOrNull()
 
-    private fun Float.format(): String = toString().removeSuffix(".0")
+    private fun Double.format(): String = toString().removeSuffix(".0")
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         .select("img[alt^='Página ']")

@@ -4,7 +4,7 @@ import keiyoushi.utils.parseAs
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 const val ASSET_TOKEN_HEADER = "x-reader-asset-token"
@@ -51,7 +51,7 @@ class AssetTokenInterceptor : Interceptor {
     }
 
     private fun String.isExpired(): Boolean {
-        val payload = Base64.getUrlDecoder().decode(substringBefore('.')).decodeToString()
+        val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(substringBefore('.')).decodeToString()
         return payload.parseAs<TokenDto>().exp * 1000 - EXPIRY_MARGIN_MILLIS < Clock.System.now().toEpochMilliseconds()
     }
 

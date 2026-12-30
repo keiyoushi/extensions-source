@@ -4,6 +4,8 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Instant
 
 @Serializable
@@ -72,13 +74,15 @@ class EpisodeDto(
     private val premium: Boolean = false,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val number = no.toString().removeSuffix(".0")
-        url = "/content/$slug/$number"
-        name = listOfNotNull("ตอนที่ $number", this@EpisodeDto.name?.trim()?.ifEmpty { null })
+        val numberString = no.toString().removeSuffix(".0")
+        url = "/content/$slug/$numberString"
+        name = listOfNotNull("ตอนที่ $numberString", this@EpisodeDto.name?.trim()?.ifEmpty { null })
             .joinToString(" • ")
-            // VIP members read these first, they open to everyone later
-            .let { if (premium) "🔒 $it" else it }
-        chapterNumber = no.toFloat()
+        // VIP members read these first, they open to everyone later
+        if (premium) contentAccess = SChapter.ContentAccess.Locked
+        // Apps without tachiyomix 1.7 don't give contentAccess back in getPageList, memo always survives
+        memo = buildJsonObject { put("locked", premium) }
+        number = no
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

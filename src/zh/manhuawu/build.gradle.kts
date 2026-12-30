@@ -15,4 +15,11 @@ keiyoushi {
         lang = "zh"
         baseUrl = "https://www.mhua5.com"
     }
+
+    deeplink {
+        path("/comic/..*")
+        path("/chapter/..*")
+        path("/index.php/comic/..*")
+        path("/index.php/chapter/..*")
+    }
 }

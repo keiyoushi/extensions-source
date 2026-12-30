@@ -10,16 +10,21 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseCount
+import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
 import org.jsoup.nodes.Element
-import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class MangaPoisk : KeiSource() {
@@ -108,13 +113,11 @@ abstract class MangaPoisk : KeiSource() {
 
     // =========================== Deeplink ============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host == baseUrl.toHttpUrl().host && url.pathSegments[0] == "manga") {
-            val tmpManga = SManga.create().apply {
-                this.url = url.encodedPath
-            }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
-        }
-        return null
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "manga") return null
+        // Chapter pages are /manga/<slug>/chapter/<number>
+        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val manga = SManga(url = "/manga/$slug", title = "")
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // =========================== Manga Details ============================
@@ -135,9 +138,21 @@ abstract class MangaPoisk : KeiSource() {
 
                     SManga.create().apply {
                         url = mangaSlug
-                        title = infoElement.selectFirst(".text-base span")?.text() ?: ""
+                        title = infoElement.selectFirst(".text-base span")!!.text()
                         genres = infoElement.select("span:contains(Жанр:) a").map { it.text() }
-                        description = infoElement.select(".manga-description").text()
+                        altTitles = listOfNotNull(
+                            infoElement.selectFirst(".text-base span + span")?.text(),
+                            infoElement.selectFirst("h2")?.text(),
+                        ).flatMap { it.split("/") }
+                        rating = SManga.Rating.of(
+                            infoElement.selectFirst("b:has(+ small:contains(голосов))")?.text()?.toDoubleOrNull()?.takeIf { it > 0 },
+                            5,
+                            infoElement.selectFirst("small:contains(голосов) span")?.text()?.parseCount(),
+                        )
+                        extraInfo = listOf(SManga.ExtraInfo("Год", infoElement.selectFirst("a[href^=/year/]")?.text()))
+                        description = MarkdownDescription.Builder()
+                            .description(infoElement.selectFirst(".manga-description"))
+                            .build()
                         status = parseStatus(infoElement.selectFirst("span:contains(Статус:)")?.text() ?: "")
                         thumbnailUrl = infoElement.selectFirst("img.w-full")?.attr("abs:src")
                     }
@@ -219,17 +234,15 @@ abstract class MangaPoisk : KeiSource() {
     private fun parseDate(dateStr: String): Long {
         val amount = dateStr.substringBefore(" ").toLongOrNull()
         return when {
-            amount != null && dateStr.contains("минут") -> System.currentTimeMillis() - amount * 60 * 1000
-            amount != null && dateStr.contains("час") -> System.currentTimeMillis() - amount * 60 * 60 * 1000
-            amount != null && (dateStr.contains("дня") || dateStr.contains("дней")) -> System.currentTimeMillis() - amount * 24 * 60 * 60 * 1000
-            else -> runCatching {
-                LocalDate.parse(dateStr, dateFormat).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            }.getOrDefault(0L)
+            amount != null && dateStr.contains("минут") -> (Clock.System.now() - amount.minutes).toEpochMilliseconds()
+            amount != null && dateStr.contains("час") -> (Clock.System.now() - amount.hours).toEpochMilliseconds()
+            amount != null && (dateStr.contains("день") || dateStr.contains("дня") || dateStr.contains("дней")) -> (Clock.System.now() - amount.days).toEpochMilliseconds()
+            else -> dateFormat.tryParseDate(dateStr)
         }
     }
 
     companion object {
         private val chapterRegex = Regex("""Глава\s(\d+)""", RegexOption.IGNORE_CASE)
-        private val dateFormat = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.forLanguageTag("ru"))
+        private val dateFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
     }
 }

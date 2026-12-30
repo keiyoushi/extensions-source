@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.tr.hattoriscans
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -22,11 +23,11 @@ class MangaListItemDto(
     val createdAt: String,
     private val coverImage: String,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = slug
-        title = this@MangaListItemDto.title
-        thumbnailUrl = baseUrl + coverImage
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = baseUrl + coverImage,
+    )
 }
 
 @Serializable
@@ -61,23 +62,24 @@ class MangaDetailsDto(
     private val ratingAverage: Float? = null,
     private val ratingCount: Int? = null,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = slug
-        title = this@MangaDetailsDto.title
-        thumbnailUrl = coverImage?.let { baseUrl + it }
-        author = authors.joinToString { it.name }.ifBlank { this@MangaDetailsDto.author }
-        artist = artists.joinToString { it.name }.ifBlank { this@MangaDetailsDto.artist }
+    fun toSManga(baseUrl: String) = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverImage?.let { baseUrl + it },
+        author = authors.joinToString { it.name }.ifBlank { author },
+        artist = artists.joinToString { it.name }.ifBlank { artist },
         genres = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
-            this@MangaDetailsDto.genres.mapTo(this) { it.name }
-        }
+            genres.mapTo(this) { it.name }
+        },
+        originalLanguage = comicTypeLanguage(type),
+        altTitles = alternativeTitles,
+        rating = SManga.Rating.of(ratingAverage?.takeIf { ratingCount != 0 }, max = 5, votes = ratingCount),
         description = MarkdownDescription.Builder()
-            .rating(ratingAverage?.takeIf { ratingCount != 0 }, max = 5, votes = ratingCount)
-            .description(this@MangaDetailsDto.description)
-            .altTitles(alternativeTitles, label = "Alternatif isimler")
-            .build()
-        status = this@MangaDetailsDto.status.toStatus()
-    }
+            .description(description)
+            .build(),
+        status = status.toStatus(),
+    )
 }
 
 fun String?.toStatus() = when (this) {
@@ -98,19 +100,21 @@ class ChapterDto(
     private val slug: String,
     private val title: String,
     private val subtitle: String? = null,
-    private val chapterNumber: Float,
+    private val chapterNumber: Double,
     private val releaseDate: String? = null,
 ) {
-    fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        url = slug
-        memo = buildJsonObject { put("manga", mangaSlug) }
-        name = if (subtitle.isNullOrBlank()) title else "$title - $subtitle"
-        chapterNumber = this@ChapterDto.chapterNumber
-        dateUpload = Instant.tryParse(releaseDate)
-    }
+    fun toSChapter(mangaSlug: String) = SChapter(
+        url = slug,
+        memo = buildJsonObject { put("manga", mangaSlug) },
+        name = if (subtitle.isNullOrBlank()) title else "$title - $subtitle",
+        number = chapterNumber,
+        dateUpload = Instant.tryParse(releaseDate),
+    )
 }
 
 @Serializable
 class ChapterPagesDto(
-    val chapterImages: List<String>,
+    @SerialName("_id") val id: String,
+    @SerialName("_scPayload") val payload: String,
+    @SerialName("_scV") val version: Int,
 )

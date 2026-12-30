@@ -9,27 +9,44 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 
 @Serializable
 class MangaDto(
     private val id: Int,
     private val title: String,
+    private val aliasName: String?,
+    private val realName: String?,
     private val cover: String?,
     private val description: String?,
     private val types: List<TagDto>?,
     private val status: List<TagDto>?,
     private val authors: List<TagDto>?,
+    @SerialName("islong")
+    private val isLong: Int?,
+    @SerialName("hit_num")
+    private val hitNum: Long?,
+    @SerialName("subscribe_num")
+    private val subscribeNum: Long?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = id.toString()
-        title = this@MangaDto.title
-        author = authors?.joinToString { it.name }
-        description = this@MangaDto.description
-        genres = types?.map { it.name }.orEmpty()
-        status = parseStatus(this@MangaDto.status?.firstOrNull()?.name.orEmpty())
-        thumbnailUrl = cover
-        initialized = true
-    }
+    fun toSManga() = SManga(
+        url = id.toString(),
+        title = title,
+        altTitles = (listOfNotNull(realName) + aliasName?.split(',', '，').orEmpty())
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .distinct(),
+        thumbnailUrl = cover,
+        author = authors?.joinToString { it.name },
+        status = parseStatus(status?.firstOrNull()?.name.orEmpty()),
+        description = description,
+        genres = types?.map { it.name }.orEmpty(),
+        stats = SManga.Stats(
+            views = hitNum,
+            followers = subscribeNum,
+        ),
+        readingMode = if (isLong == 1) SManga.ReadingMode.LongStrip else null,
+    )
 }
 
 @Serializable
@@ -64,7 +81,7 @@ class ChapterGroupDto(
 ) {
     fun toSChapterList(mangaId: String, lastUpdateChapter: String, lastUpdateTime: Long): List<SChapter> {
         val groupName = title
-        val current = System.currentTimeMillis()
+        val current = Clock.System.now().toEpochMilliseconds()
         return data.map {
             it.toSChapterInternal().apply {
                 scanlators = listOf(groupName)
@@ -91,15 +108,17 @@ class ChapterDto(
     @SerialName("chapter_id")
     private val id: Int,
     @SerialName("chapter_title")
-    private val name: String,
+    private val chapterTitle: String,
+    @SerialName("chapter_name")
+    private val chapterName: String?,
     @SerialName("updatetime")
     private val updateTime: Long?,
 ) {
-    fun toSChapterInternal() = SChapter.create().apply {
-        url = id.toString()
-        name = this@ChapterDto.name.formatChapterName()
-        dateUpload = updateTime?.times(1000) ?: 0L
-    }
+    fun toSChapterInternal() = SChapter(
+        url = id.toString(),
+        name = (chapterName?.ifBlank { null } ?: chapterTitle).trim().formatChapterName(),
+        dateUpload = updateTime?.times(1000) ?: 0L,
+    )
 }
 
 @Serializable

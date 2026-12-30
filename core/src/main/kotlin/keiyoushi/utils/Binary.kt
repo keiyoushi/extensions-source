@@ -35,7 +35,8 @@ fun ByteArray.readIntBigEndian(offset: Int): Int = ((this[offset].toInt() and 0x
  *
  * @param offset the index of the first (least significant) byte to write
  * @param value the 32-bit value to encode
- * @throws IndexOutOfBoundsException if fewer than four bytes are available at [offset]
+ * @throws IndexOutOfBoundsException if [offset] is negative (nothing is written) or fewer than four bytes are available
+ * at [offset] (the bytes that fit are already written)
  */
 fun ByteArray.writeIntLittleEndian(offset: Int, value: Int) {
     this[offset] = value.toByte()
@@ -51,7 +52,8 @@ fun ByteArray.writeIntLittleEndian(offset: Int, value: Int) {
  *
  * @param offset the index of the first (most significant) byte to write
  * @param value the 32-bit value to encode
- * @throws IndexOutOfBoundsException if fewer than four bytes are available at [offset]
+ * @throws IndexOutOfBoundsException if [offset] is negative (nothing is written) or fewer than four bytes are available
+ * at [offset] (the bytes that fit are already written)
  */
 fun ByteArray.writeIntBigEndian(offset: Int, value: Int) {
     this[offset] = (value ushr 24).toByte()
@@ -113,3 +115,45 @@ fun ByteArray.readLongLittleEndian(offset: Int): Long = (this[offset].toLong() a
     ((this[offset + 5].toLong() and 0xFF) shl 40) or
     ((this[offset + 6].toLong() and 0xFF) shl 48) or
     ((this[offset + 7].toLong() and 0xFF) shl 56)
+
+/**
+ * Reads eight bytes starting at [offset] as a big-endian signed 64-bit [Long].
+ *
+ * The byte at [offset] is the most significant; the byte at `offset + 7` is the least significant.
+ *
+ * @param offset the index of the first (most significant) byte to read
+ * @return the decoded 64-bit value
+ * @throws IndexOutOfBoundsException if fewer than eight bytes are available at [offset]
+ */
+fun ByteArray.readLongBigEndian(offset: Int): Long = (readIntBigEndian(offset).toLong() shl 32) or
+    (readIntBigEndian(offset + 4).toLong() and 0xFFFFFFFFL)
+
+/**
+ * Writes the signed 64-bit [value] as eight little-endian bytes into this array, starting at [offset].
+ *
+ * The byte at [offset] is the least significant; the byte at `offset + 7` is the most significant.
+ *
+ * @param offset the index of the first (least significant) byte to write
+ * @param value the 64-bit value to encode
+ * @throws IndexOutOfBoundsException if [offset] is negative (nothing is written) or fewer than eight bytes are available
+ * at [offset] (the bytes that fit are already written)
+ */
+fun ByteArray.writeLongLittleEndian(offset: Int, value: Long) {
+    writeIntLittleEndian(offset, value.toInt())
+    writeIntLittleEndian(offset + 4, (value ushr 32).toInt())
+}
+
+/**
+ * Writes the signed 64-bit [value] as eight big-endian bytes into this array, starting at [offset].
+ *
+ * The byte at [offset] is the most significant; the byte at `offset + 7` is the least significant.
+ *
+ * @param offset the index of the first (most significant) byte to write
+ * @param value the 64-bit value to encode
+ * @throws IndexOutOfBoundsException if [offset] is negative (nothing is written) or fewer than eight bytes are available
+ * at [offset] (the bytes that fit are already written)
+ */
+fun ByteArray.writeLongBigEndian(offset: Int, value: Long) {
+    writeIntBigEndian(offset, (value ushr 32).toInt())
+    writeIntBigEndian(offset + 4, value.toInt())
+}

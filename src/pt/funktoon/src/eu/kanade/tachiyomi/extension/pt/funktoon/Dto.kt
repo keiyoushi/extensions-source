@@ -172,13 +172,13 @@ class ComicDto(
     @SerialName("created_at") private val createdAt: String?,
     private val monetization: MonetizationDto,
 ) {
-    fun toSChapter(serieSlug: String, number: Int) = SChapter.create().apply {
+    fun toSChapter(serieSlug: String, chapterNo: Int) = SChapter.create().apply {
         url = "/serie/$serieSlug/episodio/$id"
         name = buildString {
             if (!monetization.canAccess) append("🔒 ")
-            append("Ep. $number · ${this@ComicDto.name.trim()}")
+            append("Ep. $chapterNo · ${this@ComicDto.name.trim()}")
         }
-        chapterNumber = number.toFloat()
+        number = chapterNo.toDouble()
         dateUpload = Instant.tryParse(createdAt)
     }
 }

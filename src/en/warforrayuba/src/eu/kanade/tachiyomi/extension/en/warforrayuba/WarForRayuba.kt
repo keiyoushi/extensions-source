@@ -83,11 +83,11 @@ abstract class WarForRayuba : KeiSource() {
             artist = roundDto.artist
         }
 
-        val chapters = roundDto.chapters.map { (number, chapter) ->
+        val chapters = roundDto.chapters.map { (chapterNo, chapter) ->
             SChapter.create().apply {
                 url = "https://cubari.moe" + chapter.groups.primary
-                chapterNumber = number.toFloat()
-                name = number.toString() + " " + chapter.title
+                number = chapterNo.toDouble()
+                name = chapterNo.toString() + " " + chapter.title
                 dateUpload = chapter.last_updated
             }
         }.reversed()

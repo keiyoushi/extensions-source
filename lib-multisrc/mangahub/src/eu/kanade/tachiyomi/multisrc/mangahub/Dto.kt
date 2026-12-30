@@ -64,7 +64,7 @@ class ApiMangaData(
 
 @Serializable
 class ApiMangaChapterList(
-    val number: Float,
+    val number: Double,
     val title: String,
     val date: String,
 )

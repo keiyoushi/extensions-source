@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -263,16 +264,14 @@ abstract class AnimeSama : KeiSource() {
 
     private fun createChapter(chapterName: String, id: Int, title: String, scanlatorGroup: String, chapterUrl: HttpUrl) = SChapter(
         name = "Chapitre $chapterName",
-        url = "",
-        scanlators = listOf(scanlatorGroup),
-    ).apply {
-        setUrlWithoutDomain(
+        url = getUrlWithoutDomain(
             chapterUrl.newBuilder()
                 .addQueryParameter("id", id.toString())
                 .addQueryParameter("title", title)
                 .build().toString(),
-        )
-    }
+        ),
+        scanlators = listOf(scanlatorGroup),
+    )
 
     companion object {
         private val SCAN_PANEL_REGEX = """panneauScan\("(.+?)", "(.+?)"\)""".toRegex()

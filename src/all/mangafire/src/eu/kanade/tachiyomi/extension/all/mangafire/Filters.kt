@@ -51,7 +51,7 @@ class ContentRatingFilter(
     },
 ) : UriMultiSelectFilter(
     "Content Rating",
-    "content_rating[]",
+    "content_ratings[]",
     ratings.toTypedArray(),
 ) {
     init {
@@ -75,111 +75,26 @@ class TypeFilter :
         ),
     )
 
-class GenreFilter :
+class GenreFilter(options: List<FilterOptionDto>) :
     UriTriSelectFilter(
         "Genres",
         "genres_in[]",
         "genres_ex[]",
-        arrayOf(
-            "Action" to "1",
-            "Adult" to "268929",
-            "Adventure" to "78",
-            "Avant Garde" to "3",
-            "Boys Love" to "4",
-            "Comedy" to "5",
-            "Crime" to "268921",
-            "Demons" to "77",
-            "Drama" to "6",
-            "Ecchi" to "7",
-            "Fantasy" to "79",
-            "Girls Love" to "9",
-            "Gourmet" to "10",
-            "Harem" to "11",
-            "Hentai" to "268930",
-            "Historical" to "268922",
-            "Horror" to "530",
-            "Isekai" to "13",
-            "Iyashikei" to "531",
-            "Josei" to "15",
-            "Kids" to "532",
-            "Magic" to "539",
-            "Magical Girls" to "268923",
-            "Mahou Shoujo" to "533",
-            "Martial Arts" to "534",
-            "Mature" to "268931",
-            "Mecha" to "19",
-            "Medical" to "268924",
-            "Military" to "535",
-            "Music" to "21",
-            "Mystery" to "22",
-            "Parody" to "23",
-            "Philosophical" to "268925",
-            "Psychological" to "536",
-            "Reverse Harem" to "25",
-            "Romance" to "26",
-            "School" to "73",
-            "Sci-Fi" to "28",
-            "Seinen" to "537",
-            "Shoujo" to "30",
-            "Shounen" to "31",
-            "Slice of Life" to "538",
-            "Smut" to "268932",
-            "Space" to "33",
-            "Sports" to "34",
-            "Super Power" to "75",
-            "Superhero" to "268926",
-            "Supernatural" to "76",
-            "Suspense" to "37",
-            "Thriller" to "38",
-            "Tragedy" to "268927",
-            "Vampire" to "39",
-            "Wuxia" to "268928",
-        ),
+        options.map { it.name to it.id.toString() }.toTypedArray(),
     )
 
-class ThemeFilter :
+class ThemeFilter(options: List<FilterOptionDto>) :
     UriMultiSelectFilter(
         "Themes",
         "theme_ids[]",
-        arrayOf(
-            "Aliens" to "268933",
-            "Animals" to "268934",
-            "Cooking" to "268935",
-            "Crossdressing" to "268936",
-            "Delinquents" to "268937",
-            "Demons" to "268938",
-            "Genderswap" to "268939",
-            "Ghosts" to "268940",
-            "Gyaru" to "268941",
-            "Harem" to "268942",
-            "Incest" to "268943",
-            "Loli" to "268944",
-            "Mafia" to "268945",
-            "Magic" to "268946",
-            "Martial Arts" to "268947",
-            "Military" to "268948",
-            "Monster Girls" to "268949",
-            "Monsters" to "268950",
-            "Music" to "268951",
-            "Ninja" to "268952",
-            "Office Workers" to "268953",
-            "Police" to "268954",
-            "Post-Apocalyptic" to "268955",
-            "Reincarnation" to "268956",
-            "Reverse Harem" to "268957",
-            "Samurai" to "268958",
-            "School Life" to "268959",
-            "Shota" to "268960",
-            "Supernatural" to "268961",
-            "Survival" to "268962",
-            "Time Travel" to "268963",
-            "Traditional Games" to "268964",
-            "Vampires" to "268965",
-            "Video Games" to "268966",
-            "Villainess" to "268967",
-            "Virtual Reality" to "268968",
-            "Zombies" to "268969",
-        ),
+        options.map { it.name to it.id.toString() }.toTypedArray(),
+    )
+
+class DemographicFilter(options: List<FilterOptionDto>) :
+    UriMultiSelectFilter(
+        "Demographics",
+        "demographics[]",
+        options.map { it.name to it.id.toString() }.toTypedArray(),
     )
 
 class GenreModeFilter :
@@ -238,42 +153,33 @@ class YearToFilter :
 class AuthorFilter : Filter.Text("Author / Artist")
 
 class SortFilter :
-    Filter.Select<String>(
+    Filter.Sort(
         "Sort by",
-        arrayOf(
-            "Latest update",
-            "Best match",
-            "Recently added",
-            "Title (A–Z)",
-            "Title (Z–A)",
-            "Year (newest)",
-            "Year (oldest)",
-            "Highest rated",
-            "Most viewed · 7 days",
-            "Most viewed · 30 days",
-            "Most viewed · all time",
-            "Most followed",
-        ),
-        1,
+        SORTS.map { it.first }.toTypedArray(),
+        Selection(1, false),
     ),
     UriFilter {
     override fun addToUri(builder: HttpUrl.Builder) {
-        val sortKey = when (state) {
-            0 -> "chapter_updated_at:desc"
-            1 -> "relevance:desc"
-            2 -> "created_at:desc"
-            3 -> "title:asc"
-            4 -> "title:desc"
-            5 -> "year:desc"
-            6 -> "year:asc"
-            7 -> "score:desc"
-            8 -> "views_7d:desc"
-            9 -> "views_30d:desc"
-            10 -> "views_total:desc"
-            11 -> "follows_total:desc"
-            else -> "chapter_updated_at:desc"
-        }
-        val parts = sortKey.split(":")
-        builder.addQueryParameter("order[${parts[0]}]", parts[1])
+        val field = SORTS[state?.index ?: 1].second
+        // Rank 1 is the best, so the descending choice lists it first
+        val ascending = (state?.ascending ?: false) != (field == "rank")
+        builder.addQueryParameter("order[$field]", if (ascending) "asc" else "desc")
+    }
+
+    private companion object {
+        val SORTS = listOf(
+            "Latest update" to "chapter_updated_at",
+            "Best match" to "relevance",
+            "Recently added" to "created_at",
+            "Title" to "title",
+            "Year" to "year",
+            "Rating" to "score",
+            "Views 7 days" to "views_7d",
+            "Views 30 days" to "views_30d",
+            "Views all time" to "views_total",
+            "Follows" to "follows_total",
+            "Trending" to "trending",
+            "Rank" to "rank",
+        )
     }
 }

@@ -40,7 +40,7 @@ data class HManga(
     }
 
     fun toSManga(imgUrl: String): SManga = SManga.create().apply {
-        url = "/comics/${URLEncoder.encode(this@HManga.title.display, "UTF-8")}/1"
+        url = "/comics/${URLEncoder.encode(this@HManga.title.display, Charsets.UTF_8.name())}/1"
         title = this@HManga.title.display
         author = this@HManga.author
         description = filterTags("parody") + filterTags("character") + filterTags("group") + "**页数：** $numPages"

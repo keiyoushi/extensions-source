@@ -110,8 +110,8 @@ abstract class ManhuaPlusTop : KeiSource() {
         thumbnailUrl = info.selectFirst("div.col-image img")?.imageUrl()
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("div.detail-content p"), keepNewlines = true)
-            .altTitles(info.selectFirst("h2.other-name")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty().filterNot { it == title })
             .build()
+        altTitles = info.selectFirst("h2.other-name")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty().filterNot { it == title }
     }
 
     private fun parseChapter(element: Element): SChapter = SChapter.create().apply {

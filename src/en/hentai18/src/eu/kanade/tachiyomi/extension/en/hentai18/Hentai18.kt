@@ -103,10 +103,10 @@ abstract class Hentai18 : KeiSource() {
             ?.split(" / ", " | ")
             .orEmpty()
         description = MarkdownDescription.Builder()
-            .rating(info.selectFirst("[data-rate-avg]")?.text()?.toFloatOrNull(), max = 5, votes = info.selectFirst("[data-rate-count]")?.textOrNull()?.replace(",", "")?.toIntOrNull())
             .description(info.selectFirst(".hx-synopsis-text"))
-            .altTitles(altTitles)
             .build()
+        rating = SManga.Rating.of(info.selectFirst("[data-rate-avg]")?.text()?.toFloatOrNull(), max = 5, votes = info.selectFirst("[data-rate-count]")?.textOrNull()?.replace(",", "")?.toIntOrNull())
+        this.altTitles = altTitles
     }
 
     private fun listUrl(path: String, page: Int, sort: String? = null): HttpUrl = baseUrl.toHttpUrl().newBuilder()

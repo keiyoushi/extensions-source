@@ -27,12 +27,12 @@ class PostDto(
 ) {
     val hasImage get() = "<img" in content.t
 
-    fun toSChapter(number: Int) = SChapter.create().apply {
+    fun toSChapter(chapterNo: Int) = SChapter.create().apply {
         url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath
         // The blog shows only the date of its few untitled posts
         name = title.t.trim().ifEmpty { published.t.substringBefore("T") }
         dateUpload = Instant.tryParse(published.t)
-        chapterNumber = number.toFloat()
+        number = chapterNo.toDouble()
     }
 }
 

@@ -152,19 +152,11 @@ abstract class InfinityScans : KeiSource() {
         return SManga.create().apply {
             url = dto.uri.substringAfter("/")
             title = dto.name
-            description = buildString {
-                dto.description.content
-                    .firstOrNull()
-                    ?.content
-                    ?.joinToString(" ") { it.text }
-                    .orEmpty()
-                    .let { append(it) }
-
-                dto.altNames?.takeIf { it.isNotEmpty() }?.let {
-                    append("\n\nAlternative Title: ")
-                    append(it.joinToString(" · "))
-                }
-            }
+            description = dto.description.content
+                .firstOrNull()
+                ?.content
+                ?.joinToString(" ") { it.text }
+            altTitles = dto.altNames.orEmpty()
             author = dto.authors.joinToString { it.name }
             genres = dto.genres.map { it.name }
             status = dto.status.parseStatus()
@@ -275,7 +267,8 @@ abstract class InfinityScans : KeiSource() {
         listOf("ongoing", "publishing").any { this.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
         this.contains("hiatus", ignoreCase = true) -> SManga.Status.ON_HIATUS
         this.contains("completed", ignoreCase = true) -> SManga.Status.COMPLETED
-        listOf("dropped", "cancelled").any { this.contains(it, ignoreCase = true) } -> SManga.Status.CANCELLED
+        this.contains("dropped", ignoreCase = true) -> SManga.Status.DROPPED
+        this.contains("cancelled", ignoreCase = true) -> SManga.Status.CANCELLED
         else -> SManga.Status.UNKNOWN
     }
 

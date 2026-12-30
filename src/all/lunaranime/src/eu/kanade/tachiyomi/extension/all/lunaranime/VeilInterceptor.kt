@@ -4,8 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.RectF
-import android.util.Base64
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.decodeHex
+import keiyoushi.utils.sha256
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -16,6 +17,8 @@ import okio.Buffer
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.io.IOException
+import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 
 // Draws the page's veil patches over the banners burned into the page, as the site's reader does
 class VeilInterceptor(private val cdnHost: String) : Interceptor {
@@ -25,7 +28,7 @@ class VeilInterceptor(private val cdnHost: String) : Interceptor {
 
         val veil = request.url.fragment?.toHttpUrlOrNull()?.let { url ->
             chain.proceedWithRetry(request.newBuilder().url(url).build(), VEIL_RETRIES).use {
-                if (it.isSuccessful) it.asJsoup(Parser.xmlParser()).selectFirst("svg") else null
+                if (it.isSuccessful) it.body.bytes().open(url.fragment).asJsoup("", Parser.xmlParser()).selectFirst("svg") else null
             }
         }
 
@@ -47,12 +50,22 @@ class VeilInterceptor(private val cdnHost: String) : Interceptor {
             .build()
     }
 
+    private fun ByteArray.open(key: String?): String {
+        if (key == null) return decodeToString()
+        val start = key.decodeHex()
+        for (block in 0..lastIndex / 32) {
+            val mask = (start + ByteArray(4) { (block ushr (8 * it)).toByte() }).sha256()
+            for (i in block * 32..minOf(block * 32 + 31, lastIndex)) this[i] = this[i] xor mask[i % 32]
+        }
+        return decodeToString()
+    }
+
     private fun Bitmap.drawVeil(veil: Element) {
         val scaleX = width / veil.floatAttr("width")
         val scaleY = height / veil.floatAttr("height")
         val canvas = Canvas(this)
         for (patch in veil.select("image")) {
-            val bytes = Base64.decode(patch.attr("xlink:href").substringAfter("base64,"), Base64.DEFAULT)
+            val bytes = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(patch.attr("xlink:href").substringAfter("base64,"))
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException("Failed to decode page veil")
             val left = patch.floatAttr("x")
             val top = patch.floatAttr("y")

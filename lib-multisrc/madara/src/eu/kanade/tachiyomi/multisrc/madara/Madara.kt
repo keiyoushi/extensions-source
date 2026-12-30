@@ -80,7 +80,7 @@ abstract class Madara : MadaraBase() {
             when (mode) {
                 BrowseMode.Popular -> sort("_wp_manga_views")
                 BrowseMode.Latest -> sort("_latest_update")
-                BrowseMode.Search -> addFilters(filters, if (filterNonMangaItems) 1 else 0)
+                BrowseMode.Search -> addFilters(filters)
             }
             if (byAltName) {
                 add("vars[meta_query][alternative][key]", "_wp_manga_alternative")
@@ -100,8 +100,7 @@ abstract class Madara : MadaraBase() {
         add("vars[order]", "DESC")
     }
 
-    private fun FormBody.Builder.addFilters(filters: FilterList, initialMetaQueryIndex: Int) {
-        var metaQueryIndex = initialMetaQueryIndex
+    private fun FormBody.Builder.addFilters(filters: FilterList) {
         var taxonomyQueryIndex = 0
         val genres = filters.firstInstanceOrNull<GenreList>()?.state?.filter { it.state }?.map { it.slug }.orEmpty()
         filters.forEach { filter ->
@@ -113,10 +112,9 @@ abstract class Madara : MadaraBase() {
                     taxonomyQueryIndex++
                 }
                 is StatusFilter -> filter.state.filter { it.state }.map { it.slug }.takeIf(List<String>::isNotEmpty)?.let { states ->
-                    add("vars[meta_query][$metaQueryIndex][key]", "_wp_manga_status")
-                    add("vars[meta_query][$metaQueryIndex][compare]", "IN")
-                    states.forEachIndexed { i, state -> add("vars[meta_query][$metaQueryIndex][value][$i]", state) }
-                    metaQueryIndex++
+                    add("vars[meta_query][status][key]", "_wp_manga_status")
+                    add("vars[meta_query][status][compare]", "IN")
+                    states.forEachIndexed { i, state -> add("vars[meta_query][status][value][$i]", state) }
                 }
                 is SortFilter -> when (filter.key()) {
                     "latest" -> sort("_latest_update")
@@ -139,10 +137,21 @@ abstract class Madara : MadaraBase() {
                         add("vars[order]", "DESC")
                     }
                 }
-                is AdultFilter -> if (filter.state != 0) {
-                    add("vars[meta_query][$metaQueryIndex][key]", "manga_adult_content")
-                    add("vars[meta_query][$metaQueryIndex][compare]", if (filter.state == 1) "not exists" else "exists")
-                    metaQueryIndex++
+                // manga_adult_content is a list holding "yes" on adult series, empty or missing on the others
+                is AdultFilter -> when (filter.key()) {
+                    "0" -> {
+                        add("vars[meta_query][adult][relation]", "OR")
+                        add("vars[meta_query][adult][0][key]", "manga_adult_content")
+                        add("vars[meta_query][adult][0][compare]", "NOT EXISTS")
+                        add("vars[meta_query][adult][1][key]", "manga_adult_content")
+                        add("vars[meta_query][adult][1][value]", "yes")
+                        add("vars[meta_query][adult][1][compare]", "NOT LIKE")
+                    }
+                    "1" -> {
+                        add("vars[meta_query][adult][key]", "manga_adult_content")
+                        add("vars[meta_query][adult][value]", "yes")
+                        add("vars[meta_query][adult][compare]", "LIKE")
+                    }
                 }
                 is GenreConditionFilter -> if (filter.state == 1 && genres.isNotEmpty()) add("vars[tax_query][$taxonomyQueryIndex][operator]", "AND")
                 is GenreList -> if (genres.isNotEmpty()) {

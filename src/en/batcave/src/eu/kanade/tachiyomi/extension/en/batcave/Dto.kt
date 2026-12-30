@@ -6,20 +6,18 @@ import kotlinx.serialization.Serializable
 @Serializable
 class XFilters(
     @SerialName("filter_items") val filterItems: XFilterItems,
-) {
-    val publishers get() = filterItems.publisher.values
-    val genres get() = filterItems.genre.values
-}
+)
 
 @Serializable
 class XFilterItems(
     @SerialName("p") val publisher: XFilterItem,
     @SerialName("g") val genre: XFilterItem,
+    @SerialName("adult") val ageRating: XFilterItem,
 )
 
 @Serializable
 class XFilterItem(
-    val values: List<FilterValue> = emptyList(),
+    val values: List<FilterValue>,
 )
 
 @Serializable
@@ -31,36 +29,27 @@ class FilterValue(
 @Serializable
 class Chapters(
     @SerialName("news_id") val comicId: Int,
-    val chapters: List<Chapter> = emptyList(),
+    val chapters: List<Chapter>,
     val xhash: String = "",
 )
 
 @Serializable
 class Chapter(
     val id: Int,
-    @SerialName("posi") val number: Float,
+    @SerialName("posi") val number: Double,
     val title: String,
     val date: String,
 )
 
 @Serializable
-class ChapterRequestBody(
-    @SerialName("news_id") private val newsId: String,
-    @SerialName("chapter_id") private val chapterId: String,
-)
-
-@Serializable
-class ChapterApiResponse(
-    val data: Images,
-)
-
-@Serializable
-class Images(
-    val images: List<String> = emptyList(),
+class ReaderData(
+    val images: List<String>,
+    val placeholder: Boolean,
 )
 
 @Serializable
 class RelatedComic(
     val name: String,
     val url: String,
+    val thumbnail: String?,
 )

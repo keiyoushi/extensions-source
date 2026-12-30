@@ -15,10 +15,13 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -130,7 +133,14 @@ abstract class GocTruyenTranhVui :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrlOrNull()?.host) return null
         if (url.pathSegments.size < 2 || url.pathSegments[0] != "truyen") return null
-        return parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup(), url)
+        return try {
+            parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup(), url).apply {
+                initialized = true
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            null
+        }
     }
 
     // =========================== Manga Details ============================
@@ -140,40 +150,74 @@ abstract class GocTruyenTranhVui :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = client.get(getMangaUrl(manga).toHttpUrl(), Fetch.DOCUMENT).use { response ->
-        val document = response.asJsoup()
-        val newManga = parseMangaDetails(document, response.request.url)
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get(getMangaUrl(manga).toHttpUrl(), Fetch.DOCUMENT).use { response ->
+                    parseMangaDetails(response.asJsoup(), response.request.url, manga.url)
+                }
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) parseChapterList(manga) else chapters
+        },
+    )
 
-        val newChapters = if (fetchChapters) {
-            parseChapterList(newManga)
-        } else {
-            chapters
-        }
-
-        SMangaUpdate(
-            manga = newManga,
-            chapters = newChapters,
-        )
-    }
-
-    private fun parseMangaDetails(document: Document, requestUrl: HttpUrl): SManga = SManga.create().apply {
-        title = document.select(".v-card-title").text()
-        genres = document.select(".group-content > .v-chip-link").map { it.text() }
-        thumbnailUrl = document.selectFirst("img.image")?.absUrl("src")
-        status = parseStatus(document.selectFirst(".mb-1:contains(Trạng thái:) span")?.text())
-        author = document.selectFirst(".mb-1:contains(Tác giả:) span")?.text()
-        description = document.select(".v-card-text").joinToString { it.wholeText().trim() }
+    private fun parseMangaDetails(document: Document, requestUrl: HttpUrl, existingUrl: String? = null): SManga {
+        val title = document.select(".v-card-title").text()
+        val genres = document.select(".group-content > .v-chip-link").map { it.text() }
+        val thumbnailUrl = document.selectFirst("img.image")?.absUrl("src")
+        val status = parseStatus(document.selectFirst(".information-section .row:contains(Trạng thái) span")?.text())
+        val author = document.selectFirst(".information-section .row:contains(Tác giả) span")?.text()
+        val description = MarkdownDescription.Builder()
+            .description(document.selectFirst(".v-card-text"))
+            .build()
+        val altTitles = document.select(".information-section .other-name")
+            .flatMap { it.text().split('/', '|') }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals(title.trim(), ignoreCase = true) }
+            .distinct()
 
         val script = document.select("script").firstOrNull { it.data().contains("const comic = {") }?.data()
         val id = script?.let { COMIC_ID_REGEX.find(it)?.groupValues?.get(1) }
             ?: document.selectFirst("#comic-id-comment")?.attr("value")
+            ?: throw Exception("Không tìm thấy ID truyện")
         val nameEn = script?.let { COMIC_NAME_EN_REGEX.find(it)?.groupValues?.get(1) }
             ?: requestUrl.pathSegments.getOrNull(1)
+            ?: throw Exception("Không tìm thấy Slug truyện")
 
-        if (id != null && nameEn != null) {
-            url = "$id:$nameEn"
-        }
+        val ratingScore = ratingRegex.find(document.selectFirst(".rating")?.text().orEmpty())
+            ?.groupValues
+            ?.get(1)
+            ?.replace(',', '.')
+            ?.toDoubleOrNull()
+        val ratingVotes = document.statByTitle("Lượt đánh giá")
+
+        return SManga(
+            url = existingUrl ?: "$id:$nameEn",
+            title = title,
+            thumbnailUrl = thumbnailUrl,
+            author = author?.takeUnless { it.isBlank() || it.equals("Updating", ignoreCase = true) },
+            status = status,
+            description = description,
+            genres = genres,
+            altTitles = altTitles,
+            rating = SManga.Rating.of(ratingScore, 5, ratingVotes),
+            stats = SManga.Stats(
+                views = document.statByTitle("Lượt xem"),
+                followers = document.statByTitle("Lượt theo dõi"),
+            ),
+            originalLanguage = genres.firstNotNullOfOrNull { comicTypeLanguage(it) },
+        )
     }
+
+    private fun Document.statByTitle(title: String): Long? = selectFirst(".icon-group [title='$title'] .text-caption")
+        ?.text()
+        ?.parseCount()
+
+    private val ratingRegex = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*/\s*5""")
 
     private suspend fun parseChapterList(manga: SManga): List<SChapter> {
         val mangaId = manga.url.substringBefore(':')
@@ -214,21 +258,21 @@ abstract class GocTruyenTranhVui :
             poll(250.milliseconds) {
                 pollAttempts++
                 evaluateJs(script) { jsonResult ->
-                    val res = jsonResult!!.parseAs<WebViewResultDto>()
+                    val res = jsonResult.parseAs<WebViewResultDto>()
 
                     if (res.needLogin) {
                         reject(Exception("Để đọc chương này bạn cần đăng nhập trong WebView!"))
-                    } else if (res.done && res.urls.isNotEmpty()) {
+                    } else if (res.urls.isNotEmpty()) {
                         if (res.urls == lastUrls && res.pageHeight == lastPageHeight) {
                             stableCount++
                             if (stableCount >= 10) {
-                                if (res.urls.size == lastProbeCount) {
-                                    resolve(res.urls)
-                                } else {
+                                if (res.urls.size != lastProbeCount) {
                                     lastProbeCount = res.urls.size
                                     stableCount = 0
                                     // The site queues each image batch only after another scroll event near the end.
                                     evaluateJs("window.scrollBy(0, -Math.max(window.innerHeight * 4, 1))") {}
+                                } else if (res.done || stableCount >= 20) {
+                                    resolve(res.urls)
                                 }
                             }
                         } else {

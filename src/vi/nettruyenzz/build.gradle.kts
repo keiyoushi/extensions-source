@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "NetTruyenZZ (unoriginal)"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {

@@ -20,6 +20,7 @@ import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.time.Clock
 
 @Source
 abstract class HentaiFantasy : KeiSource() {
@@ -141,7 +142,7 @@ abstract class HentaiFantasy : KeiSource() {
     }
 
     private fun parseChapterDate(date: String): Long = when (date) {
-        "Oggi" -> Calendar.getInstance().timeInMillis
+        "Oggi" -> Clock.System.now().toEpochMilliseconds()
         "Ieri" -> Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.timeInMillis
         else -> dateFormat.tryParseDate(date)
     }

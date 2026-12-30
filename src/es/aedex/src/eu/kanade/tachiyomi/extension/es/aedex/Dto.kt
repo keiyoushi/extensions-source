@@ -5,6 +5,17 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
+class SeriesListDto(
+    val data: List<SeriesIdsDto>,
+)
+
+@Serializable
+class SeriesIdsDto(
+    val slug: String,
+    val uuid: String,
+)
+
+@Serializable
 class FreeReaderRequest(
     private val slug: String,
     private val chapter: String,

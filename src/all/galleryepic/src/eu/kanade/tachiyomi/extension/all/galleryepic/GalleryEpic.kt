@@ -96,7 +96,7 @@ abstract class GalleryEpic : KeiSource() {
         val chapter = SChapter.create().apply {
             name = "Chapter"
             url = manga.url
-            chapterNumber = 1f
+            number = 1.0
             dateUpload = Instant.tryParse(dto.createdAt)
         }
 

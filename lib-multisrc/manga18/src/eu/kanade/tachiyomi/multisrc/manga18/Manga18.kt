@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.manga18
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
@@ -23,6 +22,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 abstract class Manga18 : KeiSource() {
 
@@ -126,21 +126,8 @@ abstract class Manga18 : KeiSource() {
         val info = document.selectFirst(infoElementSelector)!!
 
         title = document.select(titleSelector).text()
-        description = buildString {
-            document.select(descriptionSelector)
-                .eachText().onEach {
-                    append(it)
-                    append("\n\n")
-                }
-
-            info.selectFirst(altNameSelector)
-                ?.text()
-                ?.takeIf { it != "Updating" && it.isNotEmpty() }
-                ?.let {
-                    append("Alternative Names:\n")
-                    append(it)
-                }
-        }
+        description = document.select(descriptionSelector).eachText().joinToString("\n\n")
+        altTitles = listOfNotNull(info.selectFirst(altNameSelector)?.text()?.takeIf { it != "Updating" })
         status = when (info.select(statusSelector).text()) {
             "On Going" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
@@ -176,7 +163,7 @@ abstract class Manga18 : KeiSource() {
             .split(",")
 
         return encodedImages.mapIndexed { idx, encoded ->
-            val url = Base64.decode(encoded, Base64.DEFAULT).toString(Charsets.UTF_8)
+            val url = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(encoded).decodeToString()
             val imageUrl = when {
                 url.startsWith("/") -> "$baseUrl$url"
                 else -> url

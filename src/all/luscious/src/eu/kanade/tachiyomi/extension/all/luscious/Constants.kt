@@ -57,3 +57,4 @@ fragment AlbumInSearchList on Album {
 
 const val PICTURES_PER_PAGE = 50
 const val PAGES_PER_REQUEST = 40
+const val PICTURES_PER_PART = 1000

@@ -205,9 +205,30 @@ class SourceDetector :
         }
     }
 
-    override fun getApplicableMethodNames(): List<String> = listOf("sortedByDescending", "sortedBy", "sortByDescending", "sortBy")
+    override fun getApplicableMethodNames(): List<String> = listOf("sortedByDescending", "sortedBy", "sortByDescending", "sortBy", "getUrlWithoutDomain", "create")
 
     override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
+        if (method.name == "create") {
+            val constructor = CORE_MODEL_CONSTRUCTORS[method.containingClass?.containingClass?.qualifiedName] ?: return
+            context.report(
+                MODEL_CREATE,
+                node,
+                context.getLocation(node.uastParent ?: node),
+                "`create()` is deprecated; use the `$constructor` constructor",
+            )
+            return
+        }
+        if (method.name == "getUrlWithoutDomain") {
+            if (context.evaluator.getPackage(method)?.qualifiedName == "keiyoushi.source.model") {
+                context.report(
+                    URL_WITHOUT_DOMAIN,
+                    node,
+                    context.loc(node),
+                    "Store the id or slug in `url` (and extra data in `memo`); `getUrlWithoutDomain` is only for existing `setUrlWithoutDomain` usage",
+                )
+            }
+            return
+        }
         val lambda = node.valueArguments.lastOrNull()?.sourcePsi?.text ?: return
         if ("chapter_number" in lambda || "chapterNumber" in lambda) {
             context.report(
@@ -230,6 +251,10 @@ class SourceDetector :
             "map", "mapNotNull", "filter", "associate", "associateWith", "flatMap", "forEach",
         )
         private val EMPTY_FALLBACK = Regex("""\?:\s*"(|Untitled|Unknown|No title|Chapter|Sem título|Sin título)"\s*$|\.orEmpty\(\)\s*$""", RegexOption.IGNORE_CASE)
+        private val CORE_MODEL_CONSTRUCTORS = mapOf(
+            "keiyoushi.source.model.SManga" to "SManga(url, title, ...)",
+            "keiyoushi.source.model.SChapter" to "SChapter(url, name, ...)",
+        )
 
         val DEFAULT_OVERRIDE = issue<SourceDetector>(
             "KeiDefaultOverride",
@@ -277,6 +302,25 @@ class SourceDetector :
             "Return chapters in the site's order, newest first (`reversed()` if the site lists them oldest first).",
         )
 
+        val URL_WITHOUT_DOMAIN = issue<SourceDetector>(
+            "KeiUrlWithoutDomain",
+            "`getUrlWithoutDomain` is discouraged",
+            """
+            New sources should store the id or slug in `SManga.url` and `SChapter.url`, and keep any other data \
+            they need in `memo`, instead of a full or relative URL. `getUrlWithoutDomain` is only for keeping \
+            existing `setUrlWithoutDomain` usage working.
+            """,
+        )
+
+        val MODEL_CREATE = issue<SourceDetector>(
+            "KeiModelCreate",
+            "Deprecated `SManga.create()`/`SChapter.create()`",
+            """
+            Build models with their constructors, `SManga(url, title, ...)` and `SChapter(url, name, ...)`, which \
+            require the mandatory fields.
+            """,
+        )
+
         val ISSUES = listOf(
             DEFAULT_OVERRIDE,
             IMPOSSIBLE_FLAGS,
@@ -284,6 +328,8 @@ class SourceDetector :
             STORED_BASE_URL,
             MANDATORY_FALLBACK,
             CHAPTER_SORT,
+            URL_WITHOUT_DOMAIN,
+            MODEL_CREATE,
         )
     }
 }

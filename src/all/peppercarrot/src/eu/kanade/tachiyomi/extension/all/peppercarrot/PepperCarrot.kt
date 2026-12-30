@@ -25,7 +25,8 @@ import org.jsoup.select.Evaluator
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class PepperCarrot :
@@ -114,8 +115,8 @@ abstract class PepperCarrot :
         val cache = if (lastUpdated == 0L) {
             DEFAULT_CACHE_CONTROL
         } else {
-            val seconds = System.currentTimeMillis() / 1000 - lastUpdated
-            CacheControl.Builder().maxStale(seconds.toInt(), TimeUnit.SECONDS).build()
+            val seconds = Clock.System.now().epochSeconds - lastUpdated
+            CacheControl.Builder().maxStale(seconds.seconds).build()
         }
         val response = client.get(listUrl, Fetch.DOCUMENT, cache)
 
@@ -126,7 +127,7 @@ abstract class PepperCarrot :
             .let { (it.size downTo 1) zip it }
             .filter { it.second.hasClass("translated") }
 
-        return translatedChapters.map { (number, it) ->
+        return translatedChapters.map { (chapterNo, it) ->
             SChapter.create().apply {
                 url = it.selectFirst(Evaluator.Tag("a"))!!.attr("href").removePrefix(baseUrl)
                 name = it.selectFirst(Evaluator.Tag("img"))!!.attr("title").run {
@@ -139,7 +140,7 @@ abstract class PepperCarrot :
                 dateUpload = it.selectFirst(Evaluator.Tag("figcaption"))?.text()?.let { text ->
                     dateRegex.find(text)?.value?.let { date -> dateFormat.tryParseDate(date, ZoneOffset.UTC) }
                 } ?: 0L
-                chapterNumber = number.toFloat()
+                number = chapterNo.toDouble()
             }
         }
     }

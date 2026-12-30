@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.sunshinebutterflyscans
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -25,6 +24,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import kotlin.io.encoding.Base64
 
 @Source
 abstract class SunshineButterflyScans : KeiSource() {
@@ -194,7 +194,7 @@ abstract class SunshineButterflyScans : KeiSource() {
         val chapterDto = getChaptersData().flatten().first {
             "${it.projectName}&num=${it.num}" == chapter.url.substringAfter("series=")
         }
-        val decrypted = Base64.decode(chapterDto.albumID, Base64.DEFAULT).aesDecrypt(aesCbc(KEY, IV)).decodeToString()
+        val decrypted = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(chapterDto.albumID).aesDecrypt(aesCbc(KEY, IV)).decodeToString()
         val isGoogleDrive = decrypted.length > 10
 
         val url = if (isGoogleDrive) {
@@ -243,7 +243,7 @@ abstract class SunshineButterflyScans : KeiSource() {
         private const val IMGUR_FIRST = "https://api.imgur.com/3/album/"
         private const val IMGUR_SECOND = "/images"
         private val IMGUR_CLIENT_ID = "227a2add62d2c9c"
-        private val KEY = Base64.decode("YX+1nM4KgfaYwNE3/MPcTg==", Base64.DEFAULT)
-        private val IV = Base64.decode("279GjT2Xu9LZBkI4zLzIAg==", Base64.DEFAULT)
+        private val KEY = Base64.decode("YX+1nM4KgfaYwNE3/MPcTg==")
+        private val IV = Base64.decode("279GjT2Xu9LZBkI4zLzIAg==")
     }
 }

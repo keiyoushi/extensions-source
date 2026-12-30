@@ -107,10 +107,8 @@ class MangaDetailsDto(
                 block.data.text?.let { append(Jsoup.parseBodyFragment(it).text(), "\n\n") }
                 block.data.items?.forEach { append("- ", Jsoup.parseBodyFragment(it).text(), "\n") }
             }
-            if (names.isNotEmpty()) {
-                append("別名: ", names.joinToString { it.name })
-            }
         }.trim().ifEmpty { null }
+        altTitles = names.map { it.name }
     }
 
     fun toSChapterList() = chapters.map { it.toSChapter() }
@@ -133,7 +131,7 @@ class ContentDataDto(
 
 @Serializable
 class ChapterDto(
-    private val name: Float? = null,
+    private val name: Double?,
     private val title: String? = null,
     @SerialName("published_at") private val publishedAt: String? = null,
     private val path: String,
@@ -144,6 +142,7 @@ class ChapterDto(
             this@ChapterDto.name?.let { "第${it.toString().removeSuffix(".0")}話" },
             title,
         ).joinToString(" ")
+        number = this@ChapterDto.name ?: Double.NaN
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

@@ -11,3 +11,4 @@ extension = { id = "kei.plugins.extension" }
 library = { id = "kei.plugins.library" }
 spotless = { id = "kei.plugins.spotless" }
 multisrc = { id = "kei.plugins.theme" }
+docs = { id = "kei.plugins.docs" }

@@ -4,7 +4,7 @@ import eu.kanade.tachiyomi.source.model.Filter
 import java.util.Calendar
 
 interface UrlPartFilter {
-    fun addFilterToUrl(url: StringBuilder): Boolean
+    fun addFilterToUrl(url: StringBuilder)
 }
 
 class CheckBoxItem(name: String, val value: Int) : Filter.CheckBox(name)
@@ -19,13 +19,12 @@ open class CheckBoxFilter(
 ),
     UrlPartFilter {
 
-    override fun addFilterToUrl(url: StringBuilder): Boolean {
+    override fun addFilterToUrl(url: StringBuilder) {
         val checked = state.filter { it.state }
-        if (checked.isEmpty()) return false
+        if (checked.isEmpty()) return
 
         val checkedStr = checked.joinToString(",") { it.value.toString() }
         url.append(queryParameter).append("=").append(checkedStr).append("/")
-        return true
     }
 }
 
@@ -45,17 +44,18 @@ class PublisherFilter(values: List<Pair<String, Int>>) :
     ),
     UrlPartFilter {
 
-    override fun addFilterToUrl(url: StringBuilder): Boolean {
+    override fun addFilterToUrl(url: StringBuilder) {
         val selected = state.flatMap { child ->
             child.state.filter { it.state }.map { it.value }
         }
-        if (selected.isEmpty()) return false
+        if (selected.isEmpty()) return
         url.append("p=").append(selected.joinToString(",")).append("/")
-        return true
     }
 }
 
 class GenreFilter(values: List<Pair<String, Int>>) : CheckBoxFilter("Genre", "g", values)
+
+class AgeRatingFilter(values: List<Pair<String, Int>>) : CheckBoxFilter("Age rating", "adult", values)
 
 class TextBox(name: String) : Filter.Text(name)
 
@@ -69,8 +69,7 @@ class YearFilter :
     ),
     UrlPartFilter {
 
-    override fun addFilterToUrl(url: StringBuilder): Boolean {
-        var applied = false
+    override fun addFilterToUrl(url: StringBuilder) {
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
 
         val fromStr = state[0].state
@@ -78,7 +77,6 @@ class YearFilter :
             val from = fromStr.toIntOrNull() ?: throw Exception("year must be number")
             require(from in 1929..currentYear) { "invalid start year (must be between 1929 and $currentYear)" }
             url.append("y[from]=").append(from).append("/")
-            applied = true
         }
 
         val toStr = state[1].state
@@ -86,20 +84,16 @@ class YearFilter :
             val to = toStr.toIntOrNull() ?: throw Exception("year must be number")
             require(to in 1929..currentYear) { "invalid end year (must be between 1929 and $currentYear)" }
             url.append("y[to]=").append(to).append("/")
-            applied = true
         }
-
-        return applied
     }
 }
 
-class SortFilter(
-    select: Selection = Selection(2, false),
-) : Filter.Sort(
-    "Sort",
-    sorts.map { it.first }.toTypedArray(),
-    select,
-) {
+class SortFilter :
+    Filter.Sort(
+        "Sort",
+        sorts.map { it.first }.toTypedArray(),
+        Selection(2, false),
+    ) {
     fun getSort() = sorts[state?.index ?: 0].second
     fun getDirection() = if (state?.ascending != false) "asc" else "desc"
 }

@@ -12,7 +12,5 @@ abstract class TsundokuTraducoes : MangaThemesia() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 2.seconds)
 
-    override val altNamePrefix = "Nome alternativo: "
-
     override fun searchMangaSelector() = ".utao .uta .imgu, .listupd .bs .bsx:not(:has(span.novelabel)), .listo .bs .bsx:not(:has(span.novelabel))"
 }

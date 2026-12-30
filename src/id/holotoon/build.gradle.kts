@@ -6,11 +6,15 @@ plugins {
 
 keiyoushi {
     name = "Holotoon"
-    versionCode = 4
+    versionCode = 7
     contentWarning = ContentWarning.MIXED
 
     source {
         lang = "id"
         baseUrl = "https://holodek.run"
+    }
+
+    deeplink {
+        path("/comic/..*")
     }
 }

@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.extension.all.yskcomics
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.ratingStars
+import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -10,8 +10,8 @@ import org.jsoup.Jsoup
 import java.util.Locale
 
 typealias PopularDto = ResponseDto<List<MangaPopularRaw>>
-typealias LatestDto = ResponseDto<ResponseInnerDto<MangaLatestRaw>>
-typealias SearchDto = ResponseDto<List<MangaSearchRaw>>
+typealias ComicListDto = ResponseDto<ResponseInnerDto<ComicRaw>>
+typealias QuickSearchDto = ResponseDto<List<MangaSearchRaw>>
 typealias DetailsDto = ResponseDto<DetailsRaw>
 typealias ChapterDto = ResponseDto<ResponseInnerDto<ChapterRaw>>
 typealias PageDto = ResponseDto<List<String>>
@@ -35,21 +35,7 @@ class NamedEntity(
     val name: String,
 )
 
-private fun getRatingString(rate: String, rateCount: Int): String {
-    val ratingValue = rate.toDoubleOrNull() ?: 0.0
-    return if (ratingValue > 0.0) {
-        buildString {
-            append("${ratingStars(ratingValue, max = 5)} $rate")
-            if (rateCount > 0) {
-                append(" ($rateCount)")
-            }
-        }
-    } else {
-        ""
-    }
-}
-
-// ---
+private fun parseRating(rate: String, rateCount: Int?): SManga.Rating? = SManga.Rating.of(rate.toDoubleOrNull()?.takeIf { it > 0.0 }, 5, rateCount?.takeIf { it > 0 })
 
 @Serializable
 class MangaPopularRaw(
@@ -62,33 +48,20 @@ class MangaPopularRaw(
     private val genres: List<NamedEntity>,
     @JsonNames("descrition") private val description: String,
 ) {
-    fun toSManga(lang: String) = SManga.create().apply {
-        url = "/$lang/comic/$slug"
-        title = fullName
-        author = writer.name
-        description = buildString {
-            val ratingStr = getRatingString(rate, 0)
-            if (ratingStr.isNotEmpty()) {
-                append(ratingStr, "\n")
-            }
-            append("Publisher: ", publisher.name, "\n")
-
-            append("\n")
-
-            val plainText = Jsoup
-                .parseBodyFragment(this@MangaPopularRaw.description)
-                .wholeText()
-                .trim()
-            append(plainText)
-        }
-        genres = this@MangaPopularRaw.genres.map { it.name }
-        status = SManga.Status.UNKNOWN
-        thumbnailUrl = image
-    }
+    fun toSManga(lang: String) = SManga(
+        url = "/$lang/comic/$slug",
+        title = fullName,
+        thumbnailUrl = image,
+        author = writer.name,
+        rating = parseRating(rate, null),
+        description = MarkdownDescription.Builder().description(Jsoup.parseBodyFragment(description).body()).build(),
+        genres = genres.map { it.name },
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher.name)),
+    )
 }
 
 @Serializable
-class MangaLatestRaw(
+class ComicRaw(
     private val image: String,
     @SerialName("full_name") private val fullName: String,
     private val slug: String,
@@ -97,21 +70,17 @@ class MangaLatestRaw(
     private val writer: String,
     private val genres: List<NamedEntity>,
 ) {
-    fun toSManga(lang: String) = SManga.create().apply {
-        url = "/$lang/comic/$slug"
-        title = fullName
-        author = writer
-        description = buildString {
-            val ratingStr = getRatingString(rate, rateCount)
-            if (ratingStr.isNotEmpty()) {
-                append(ratingStr, "\n")
-            }
-            trimEnd()
-        }
-        genres = this@MangaLatestRaw.genres.map { it.name }
-        status = SManga.Status.UNKNOWN
-        thumbnailUrl = image
-    }
+    fun toSManga(lang: String) = SManga(
+        url = "/$lang/comic/$slug",
+        title = fullName,
+        thumbnailUrl = image,
+        author = writer,
+        rating = parseRating(rate, rateCount),
+        genres = genres.map { it.name },
+    )
+
+    // Only the address of the cover has the language: /comics/<id>/<language>/<file>
+    fun isIn(lang: String) = "/$lang/" in image
 }
 
 @Serializable
@@ -120,15 +89,8 @@ class MangaSearchRaw(
     private val slug: String,
     private val image: String,
 ) {
-    fun toSManga(lang: String) = SManga.create().apply {
-        url = "/$lang/comic/$slug"
-        title = fullName
-        status = SManga.Status.UNKNOWN
-        thumbnailUrl = image
-    }
+    fun toSManga(lang: String) = SManga(url = "/$lang/comic/$slug", title = fullName, thumbnailUrl = image)
 }
-
-// ---
 
 @Serializable
 class DetailsRaw(
@@ -146,57 +108,50 @@ class DetailsRaw(
     private val description: String,
     @SerialName("published_at") private val publishedAt: String,
 ) {
-    fun toSManga(lang: String): SManga = SManga.create().apply {
-        url = "/$lang/comic/$slug"
-        title = fullName
-        artist = artists.joinToString { it.name }
-        author = writer.name
-        description = buildString {
-            if (lang != languageCode) {
-                // The site redirects to the correct language in this case. Not possible here.
-                // The user has to intentionally open an invalid URL to arrive here.
-                val language = runCatching {
-                    Locale(lang).getDisplayLanguage(Locale.ENGLISH)
-                }.getOrDefault(lang)
-
-                append("**Sorry, this content is not available in ", language, ".**\n\n")
-            }
-
-            val ratingString = getRatingString(rate, rateCount)
-            if (ratingString.isNotEmpty()) {
-                append(ratingString, "\n")
-            }
-
-            append("Publisher: ", publisher.name, "\n")
-            append("Published at: ", publishedAt, "\n")
-
-            append("\n")
-
-            val plainText = Jsoup
-                .parseBodyFragment(this@DetailsRaw.description)
-                .wholeText()
-                .trim()
-            append(plainText)
-        }
-        genres = this@DetailsRaw.genres.map { it.name }
-        status = when (this@DetailsRaw.status) {
+    fun toSManga(lang: String) = SManga(
+        url = "/$lang/comic/$slug",
+        title = fullName,
+        thumbnailUrl = image,
+        artist = artists.joinToString { it.name },
+        author = writer.name,
+        status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
-        }
-        thumbnailUrl = image
+        },
+        rating = parseRating(rate, rateCount),
+        description = MarkdownDescription.Builder()
+            .markdown(unavailableNote(lang))
+            .description(Jsoup.parseBodyFragment(description).body())
+            .build(),
+        genres = genres.map { it.name },
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisher.name),
+            SManga.ExtraInfo("Published at", publishedAt),
+        ),
+    )
+
+    // The site redirects to the correct language in this case. Not possible here.
+    // The user has to intentionally open an invalid URL to arrive here.
+    private fun unavailableNote(lang: String): String? {
+        if (lang == languageCode) return null
+        val language = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.ENGLISH)
+        return "**Sorry, this content is not available in $language.**"
     }
 }
-
-// ---
 
 @Serializable
 class ChapterRaw(
     private val slug: String,
     private val rank: String,
+    private val image: String?,
+    private val visitors: Long?,
 ) {
-    fun toSChapter(lang: String) = SChapter.create().apply {
-        url = "/$lang/chapter/$slug"
-        name = "#$rank"
-    }
+    fun toSChapter(lang: String) = SChapter(
+        url = "/$lang/chapter/$slug",
+        name = "#$rank",
+        number = rank.toDoubleOrNull() ?: Double.NaN,
+        thumbnail = image?.let { SChapter.Thumbnail(it, aspectRatio = 0.65) },
+        stats = SChapter.Stats(views = visitors),
+    )
 }

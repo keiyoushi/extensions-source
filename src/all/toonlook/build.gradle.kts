@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "ToonLook"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
 
     listOf("all", "zh", "en").forEach { language ->

@@ -59,17 +59,28 @@ const val UPDATE_QUERY: String = $$"""
         manga(_id: $id, search: $search) {
             _id
             name
+            englishName
+            nativeName
+            altNames
             thumbnail
+            banner
             description
             authors
             genres
             tags
             status
-            altNames
-            englishName
+            countryOfOrigin
+            airedStart
+            magazine
+            isAdult
             malId
             aniListId
             relatedMangas
+            pageStatus {
+                views
+                userScoreCount
+                userScoreAverValue
+            }
             availableChaptersDetail
         }
         episodeInfos(
@@ -80,6 +91,7 @@ const val UPDATE_QUERY: String = $$"""
             episodeIdNum
             notes
             uploadDates
+            thumbnails
         }
     }
 """
@@ -122,5 +134,32 @@ const val RELATED_QUERY: String = $$"""
         thumbnail
         englishName
       }
+    }
+"""
+
+const val PAGES_QUERY: String = $$"""
+    query (
+        $mangaId: String!
+        $translationType: VaildTranslationTypeMangaEnumType!
+        $chapterString: String!
+        $limit: Int!
+        $offset: Int
+    ) {
+        chapterPages(
+            mangaId: $mangaId
+            translationType: $translationType
+            chapterString: $chapterString
+            limit: $limit
+            offset: $offset
+        ) {
+            edges {
+                pictureUrls
+                pictureUrlHead
+            }
+            manga {
+                _id
+                countryOfOrigin
+            }
+        }
     }
 """

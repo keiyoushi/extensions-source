@@ -46,9 +46,9 @@ class MangaDetailsDto(
         url = id.toString()
         title = this@MangaDetailsDto.title
         thumbnailUrl = poster.medium.toAppHost()
+        altTitles = alternative?.split("|").orEmpty()
         description = MarkdownDescription.Builder()
             .description(story)
-            .altTitles(alternative?.split("|").orEmpty())
             .build()
         genres = (listOfNotNull(type) + this@MangaDetailsDto.genres).map { it.name }
         author = this@MangaDetailsDto.author?.name

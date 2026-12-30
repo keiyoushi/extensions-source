@@ -4,6 +4,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,14 +37,15 @@ class WorkDto(
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
         description = MarkdownDescription.Builder()
             .description(this@WorkDto.description)
-            .altTitles(listOfNotNull(alternativeTitle), "Título alternativo")
-            .field("Scan", scan?.name)
             .build()
+        altTitles = listOfNotNull(alternativeTitle)
+        extraInfo = listOf(SManga.ExtraInfo("Scan", scan?.name))
         genres = buildList {
             type?.let(::add)
             demographic?.takeIf { it != "NONE" }?.let(::add)
             workGenres.mapNotNullTo(this) { it.genres?.name }
         }.map(::humanize).distinct()
+        originalLanguage = comicTypeLanguage(type)
         status = when (this@WorkDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -72,7 +74,7 @@ class GenreDto(
 @Serializable
 class ChapterDto(
     private val id: String,
-    private val number: Float?,
+    private val number: Double?,
     @SerialName("chapter_label") private val label: String?,
     private val title: String?,
     @SerialName("published_at") private val publishedAt: String?,
@@ -84,7 +86,7 @@ class ChapterDto(
             append(numberLabel?.let { "Capítulo $it" } ?: label!!)
             this@ChapterDto.title?.takeIf(String::isNotBlank)?.let { append(" - $it") }
         }
-        this@ChapterDto.number?.let { chapterNumber = it }
+        this@ChapterDto.number?.let { number = it }
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

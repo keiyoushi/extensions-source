@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MiMi"
-    versionCode = 9
+    versionCode = 11
     contentWarning = ContentWarning.NSFW
 
     source {
@@ -15,7 +15,6 @@ keiyoushi {
     }
 
     deeplink {
-        host("mimihentai.moe")
         path("/manga/..*")
     }
 }

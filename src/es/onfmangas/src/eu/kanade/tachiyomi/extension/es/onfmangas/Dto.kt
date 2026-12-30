@@ -24,24 +24,24 @@ class ChapterDto(
     @SerialName("grupos_list") private val groups: List<GroupDto>?,
     @SerialName("otras_versiones") private val otherVersions: List<ChapterDto>?,
 ) {
-    val numberFloat: Float get() = numero.toFloat()
+    val numberDouble: Double get() = numero.toDouble()
 
     fun toSChapters(onePerGroup: Boolean): List<SChapter> {
         val versions = (listOf(this) + otherVersions.orEmpty()).map { it.toSChapter(this) }
         return if (onePerGroup) versions.distinctBy { it.scanlators } else versions
     }
 
-    private fun toSChapter(parent: ChapterDto) = SChapter.create().apply {
-        url = this@ChapterDto.url
-        name = chapterName(parent)
-        chapterNumber = numberFloat
-        dateUpload = dateFormat.tryParseDateTime(date, ZoneOffset.UTC)
-        scanlators = groups?.map { it.nombre }.orEmpty()
-    }
+    private fun toSChapter(parent: ChapterDto) = SChapter(
+        url = url,
+        name = chapterName(parent),
+        number = numberDouble,
+        dateUpload = dateFormat.tryParseDateTime(date, ZoneOffset.UTC),
+        scanlators = groups?.map { it.nombre }.orEmpty(),
+    )
 
     // The site's reader leaves out the number when the title contains "cap" or "ch."
     private fun chapterName(parent: ChapterDto): String {
-        val number = "Capítulo ${numberFloat.toString().removeSuffix(".0")}"
+        val number = "Capítulo ${numberDouble.toString().removeSuffix(".0")}"
         val title = listOf(displayTitle, titulo, parent.displayTitle)
             .firstOrNull { !it.isNullOrBlank() }
             ?.let { Parser.unescapeEntities(it, false).trim() }

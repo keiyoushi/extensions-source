@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.multisrc.mangataro
 
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.getUrlWithoutDomain
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -9,9 +12,12 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.jsoup.parser.Parser
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 @Serializable
-@Suppress("unused")
 class SearchPayload(
     private val page: Int,
     private val search: String,
@@ -33,82 +39,96 @@ class StringifiedListSerializer<T>(elementSerializer: KSerializer<T>) : JsonTran
 }
 
 @Serializable
-@Suppress("unused")
 class SearchQueryPayload(
-    val limit: Int,
-    val query: String,
+    private val limit: Int,
+    private val query: String,
 )
 
 @Serializable
 class SearchQueryResponse(
-    val results: List<Manga>,
+    val results: List<SearchManga>,
+)
+
+@Serializable
+class SearchManga(
+    val id: Int,
+    private val slug: String,
+    private val title: String,
+    private val thumbnail: String,
+    val type: String,
+    private val description: String,
+    private val status: String,
 ) {
-    @Serializable
-    class Manga(
-        val id: Int,
-        val slug: String,
-        val title: String,
-        val thumbnail: String,
-        val type: String,
-        val description: String,
-        val status: String,
+    fun toSManga() = SManga(
+        url = MangaUrl(id.toString(), slug).toJsonString(),
+        title = title.unescapeHtml(),
+        thumbnailUrl = thumbnail,
+        status = status.toStatus(),
+        description = description.toDescription(),
     )
 }
 
 @Serializable
 class BrowseManga(
-    val id: String,
-    val url: String,
-    val title: String,
-    val cover: String,
-    val type: String,
-    val description: String,
-    val status: String,
-)
+    private val id: String,
+    private val url: String,
+    private val title: String,
+    private val cover: String,
+    private val type: String,
+    private val description: String,
+    private val status: String,
+) {
+    /** `null` for a novel, and for an entry without a page of its own (blank url, unpublished title). */
+    fun toSMangaOrNull(): SManga? {
+        val slug = url.toHttpUrlOrNull()?.mangaSlug()
+        if (type == "Novel" || slug == null) return null
+
+        return SManga(
+            url = MangaUrl(id, slug).toJsonString(),
+            title = title.unescapeHtml(),
+            thumbnailUrl = cover,
+            status = status.toStatus(),
+            description = description.toDescription(),
+        )
+    }
+}
 
 @Serializable
-data class MangaUrl(
-    val id: String,
-    val slug: String,
-    val group: Long? = null,
-)
-
-@Serializable
-class MangaDetails(
-    val id: Int,
-    val slug: String,
-    val title: Rendered,
-    val content: Rendered,
-    val type: String,
+class MangaTitle(
+    private val id: Int,
+    private val slug: String,
+    private val title: Rendered,
     @SerialName("_embedded")
-    val embedded: Embedded,
+    private val embedded: Embedded?,
+) {
+    fun toSManga() = SManga(
+        url = MangaUrl(id.toString(), slug).toJsonString(),
+        title = title.rendered.unescapeHtml(),
+        thumbnailUrl = embedded?.covers?.firstOrNull()?.url,
+    )
+}
+
+@Serializable
+class Rendered(
+    val rendered: String,
 )
 
 @Serializable
 class Embedded(
     @SerialName("wp:featuredmedia")
-    val featuredMedia: List<Thumbnail>,
-    @SerialName("wp:term")
-    private val terms: List<List<Term>>,
-) {
-    fun getTerms(type: String): List<String> = terms.find { it.firstOrNull()?.taxonomy == type }.orEmpty().map { it.name }
-}
-
-@Serializable
-class Term(
-    val name: String,
-    val taxonomy: String,
+    val covers: List<Cover>,
 )
 
 @Serializable
-class Thumbnail(
+class Cover(
     @SerialName("source_url")
-    val url: String,
+    val url: String?,
 )
 
 @Serializable
-class Rendered(
-    val rendered: String,
+class MangaUrl(
+    val id: String,
+    val slug: String,
 )
 
 @Serializable
@@ -120,14 +140,34 @@ class ChapterList(
 
 @Serializable
 class Chapter(
-    val url: String,
-    val chapter: String,
-    val title: String? = null,
-    val date: String,
+    // false for a deleted chapter
+    private val url: JsonPrimitive,
+    private val chapter: String,
+    private val title: String,
+    private val date: String,
+    private val likes: String,
+    @SerialName("chapter_type")
+    private val type: String,
     @SerialName("group_name")
-    val groupName: String? = null,
+    private val groupName: String?,
     val language: String,
-)
+) {
+    val isReadable get() = url.isString && type == "media"
+
+    fun toSChapter() = SChapter(
+        url = getUrlWithoutDomain(url.content.removeSuffix("/")),
+        name = buildString {
+            append("Chapter ", chapter)
+            title.unlessPlaceholder()?.let { append(": ", it.unescapeHtml().trim()) }
+        },
+        number = chapter.toDoubleOrNull() ?: Double.NaN,
+        scanlators = listOfNotNull(groupName?.unlessPlaceholder()),
+        dateUpload = date.parseRelativeDate(),
+        stats = SChapter.Stats(likes = likes.toLongOrNull()),
+    )
+
+    private fun String.unlessPlaceholder() = takeIf { it.isNotBlank() && it != "N/A" && it != "—" }
+}
 
 @Serializable
 class Pages(
@@ -135,26 +175,43 @@ class Pages(
 )
 
 @Serializable
-class ProjectList(
-    val titles: List<MangaDto>,
-) {
-    @Serializable
-    class MangaDto(
-        @SerialName("manga_id")
-        val id: Long,
-        @SerialName("manga_title")
-        val title: String,
-        @SerialName("group_id")
-        val group: Long,
-        @SerialName("manga_slug")
-        val slug: String,
-        @SerialName("cover_url")
-        val cover: String,
-    ) {
-        fun toSManga() = SManga.create().apply {
-            title = this@MangaDto.title.unescapeHtml()
-            url = MangaUrl(id.toString(), slug, group).toJsonString()
-            thumbnailUrl = cover
-        }
-    }
+class FilterData(
+    val years: List<Int>,
+    val statuses: List<String>,
+    val tags: List<Tag>,
+)
+
+@Serializable
+class Tag(
+    val name: String,
+    val id: Int,
+)
+
+internal fun String?.toStatus() = when (this) {
+    "Ongoing" -> SManga.Status.ONGOING
+    "Completed" -> SManga.Status.COMPLETED
+    "Hiatus" -> SManga.Status.ON_HIATUS
+    "Cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
+}
+
+private fun String.toDescription() = MarkdownDescription.Builder().description(unescapeHtml()).build()
+
+private val relativeDateRegex = Regex("""(\d+) (second|minute|hour|day|week|month|year)s? ago""")
+
+private fun String.parseRelativeDate(): Long {
+    val (amount, unit) = relativeDateRegex.matchEntire(this)?.destructured ?: return 0L
+    return ZonedDateTime.now()
+        .minus(amount.toLong(), ChronoUnit.valueOf("${unit.uppercase()}S"))
+        .toInstant()
+        .toEpochMilli()
+}
+
+fun String.unescapeHtml(): String {
+    var decoded = this
+    do {
+        val previous = decoded
+        decoded = Parser.unescapeEntities(decoded, false)
+    } while (decoded != previous)
+    return decoded
 }

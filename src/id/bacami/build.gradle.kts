@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Bacami"
-    versionCode = 2
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -15,7 +15,6 @@ keiyoushi {
     }
 
     deeplink {
-        path("/komik/..*")
-        path("/..*-chapter-..*")
+        path("/..*")
     }
 }

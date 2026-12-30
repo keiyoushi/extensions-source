@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -58,7 +59,7 @@ abstract class MiMi : KeiSource() {
             (it is GenresFilter && it.state.any { g -> g.state != Filter.TriState.STATE_IGNORE }) ||
                 (it is TextField && it.state.isNotEmpty())
         }
-        val sortId = filters.filterIsInstance<SortByFilter>().firstOrNull()?.selectedSort ?: ""
+        val sortId = filters.firstInstanceOrNull<SortByFilter>()?.selectedSort ?: ""
 
         val url = apiUrl.toHttpUrl().newBuilder().apply {
             addPathSegments("manga")

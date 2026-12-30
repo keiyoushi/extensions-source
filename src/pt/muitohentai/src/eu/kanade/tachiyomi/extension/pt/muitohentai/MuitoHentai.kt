@@ -20,7 +20,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -87,7 +86,7 @@ abstract class MuitoHentai : KeiSource() {
             title = manga.title
             author = document.selectFirst("div:has(strong:contains(Autor))")?.ownText()
             genres = document.select("a.genero_btn").map {
-                it.text().replaceFirstChar { ch -> ch.titlecase(LOCALE) }
+                it.text().replaceFirstChar { ch -> ch.titlecase() }
             }
             description = document.selectFirst("div.backgroundpost:contains(Sinopse)")?.ownText()
             thumbnailUrl = document.selectFirst("#capaAnime img")?.attr("abs:src")
@@ -125,8 +124,4 @@ abstract class MuitoHentai : KeiSource() {
     override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
         .header("Referer", page.url)
         .build()
-
-    companion object {
-        private val LOCALE = Locale("pt", "BR")
-    }
 }

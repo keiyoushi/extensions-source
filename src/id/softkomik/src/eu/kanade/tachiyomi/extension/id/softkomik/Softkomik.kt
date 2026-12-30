@@ -15,6 +15,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
@@ -30,7 +31,8 @@ import okhttp3.Request
 import okhttp3.Response
 import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -138,6 +140,7 @@ abstract class Softkomik : KeiSource() {
             author = manga.author
             description = manga.sinopsis
             genres = manga.genre.orEmpty()
+            originalLanguage = comicTypeLanguage(manga.type)
             status = when (manga.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "tamat" -> SManga.Status.COMPLETED
@@ -172,7 +175,7 @@ abstract class Softkomik : KeiSource() {
 
         return dto.chapter.map { chapter ->
             val chapterNumStr = chapter.chapter
-            val chapterNum = chapterNumStr.substringBefore(".").toFloatOrNull() ?: -1f
+            val chapterNum = chapterNumStr.substringBefore(".").toDoubleOrNull() ?: Double.NaN
             val displayNum = formatChapterDisplay(chapterNumStr)
             var chapterUrl = "/$slug/chapter/$chapterNumStr"
             if (isRequiredLogin) {
@@ -181,9 +184,9 @@ abstract class Softkomik : KeiSource() {
             SChapter.create().apply {
                 url = chapterUrl
                 name = "Chapter $displayNum"
-                chapterNumber = chapterNum
+                number = chapterNum
             }
-        }.sortedByDescending { it.chapterNumber }
+        }.sortedByDescending { it.number?.takeUnless { n -> n.isNaN() } ?: Double.NEGATIVE_INFINITY }
     }
 
     private fun formatChapterDisplay(chapterStr: String): String {
@@ -326,7 +329,7 @@ abstract class Softkomik : KeiSource() {
     private fun getBearerTokenFromCookie(): BearerTokenDto? {
         synchronized(this) {
             val currentToken = bearerToken
-            if (currentToken != null && currentToken.ex > System.currentTimeMillis()) {
+            if (currentToken != null && currentToken.ex > Clock.System.now().toEpochMilliseconds()) {
                 return currentToken
             }
 
@@ -393,10 +396,14 @@ abstract class Softkomik : KeiSource() {
     }
 
     private fun getSession(route: SessionRoute, call: Call): SessionDto {
-        sessionsByUrlKey[route.key]?.takeIf { it.ex > System.currentTimeMillis() }?.let { return it }
+        sessionsByUrlKey[route.key]
+            ?.takeIf { it.ex > Clock.System.now().toEpochMilliseconds() }
+            ?.let { return it }
 
         synchronized(this) {
-            sessionsByUrlKey[route.key]?.takeIf { it.ex > System.currentTimeMillis() }?.let { return it }
+            sessionsByUrlKey[route.key]
+                ?.takeIf { it.ex > Clock.System.now().toEpochMilliseconds() }
+                ?.let { return it }
             val apiHeaders = headersBuilder()
                 .set("Accept", "application/json")
                 .set("Content-Type", "application/json")
@@ -491,7 +498,7 @@ abstract class Softkomik : KeiSource() {
                                         token = token,
                                         sign = sign,
                                         // Based on response session API, expire the session in 2 hours.
-                                        ex = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(2),
+                                        ex = (Clock.System.now() + 2.hours).toEpochMilliseconds(),
                                         contentAccess = if (!contentToken.isNullOrEmpty() && !contentSign.isNullOrEmpty()) {
                                             ContentAccessDto(contentToken, contentSign)
                                         } else {
@@ -546,8 +553,8 @@ abstract class Softkomik : KeiSource() {
     // The site's own pages; any other first path segment is a series slug.
     private val sitePages = setOf("akun", "img", "komik", "u")
 
-    // NEXT_PUBLIC_ENCRYPTION_KEY from the site's JS bundle.
-    private val pagePropsKey = "nYTInq9MwR4pWa8yeXtu/2iO3t9nGP65WHpWEvqpEdU="
+    // Inlined in the site's series and chapter page chunks as the `AES.decrypt` passphrase.
+    private val pagePropsKey = "8671ddc37c4897a30978d9ecca3fb99719ce36614e479616ce087c9e0be3b877"
 
     // Inlined in the site's chapter chunk as `String("...").trim()` and appended to every image URL.
     private val imageIdParam = "T4Kmwztku"
