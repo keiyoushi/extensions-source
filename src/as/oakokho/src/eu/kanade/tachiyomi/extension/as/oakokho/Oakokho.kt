@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -104,9 +105,9 @@ abstract class Oakokho :
             val formDoc = chain.proceed(
                 Request.Builder()
                     .url(loginUrl)
-                    .headers(headers)
+                    .fetch(Fetch.DOCUMENT)
                     .build(),
-            ).use { it.asJsoup() }
+            ).asJsoup()
 
             val csrfToken = formDoc.selectFirst("input[name=csrf_token]")?.attr("value").orEmpty()
             val redirect = formDoc.selectFirst("input[name=redirect]")?.attr("value").orEmpty()
@@ -125,7 +126,7 @@ abstract class Oakokho :
             chain.proceed(
                 Request.Builder()
                     .url(loginUrl)
-                    .headers(headers)
+                    .fetch(Fetch.DOCUMENT)
                     .post(body)
                     .build(),
             ).use { resp ->
@@ -191,9 +192,8 @@ abstract class Oakokho :
                 if (page > 1) addQueryParameter("page", page.toString())
             }
             .build()
-            .toString()
 
-        val doc = client.get(url, headers, Fetch.DOCUMENT).asJsoup()
+        val doc = client.get(url, Fetch.DOCUMENT).asJsoup()
         return parseBrowse(doc)
     }
 
@@ -213,7 +213,7 @@ abstract class Oakokho :
                 ?.let(::resolveUrl)
 
             SManga(
-                url = "/book/?code=$code",
+                url = code,
                 title = title,
                 author = author,
                 genres = listOfNotNull(category),
@@ -231,7 +231,7 @@ abstract class Oakokho :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val code = url.queryParameter("code")?.takeIf(String::isNotBlank) ?: return null
-        return SManga(url = "/book/?code=$code", title = code)
+        return SManga(url = code, title = code)
     }
 
     override suspend fun getMangaUpdate(
@@ -240,42 +240,29 @@ abstract class Oakokho :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val response = client.get("$baseUrl${manga.url}", headers, Fetch.DOCUMENT)
+        val response = client.get("$baseUrl/book/?code=${manga.url}", Fetch.DOCUMENT)
         val isLoginRedirect = response.request.url.host.startsWith("auth.")
         val doc = response.asJsoup()
 
         return SMangaUpdate(
             manga = {
                 if (isLoginRedirect) {
-                    val desc = listOfNotNull(
-                        manga.description,
-                        "Log in via WebView or set Email & Password in extension settings to read this book.",
-                    ).distinct().joinToString("\n\n")
-                    SManga(
-                        url = manga.url,
-                        title = manga.title,
-                        author = manga.author,
-                        description = desc,
-                        genres = manga.genres,
-                        status = SManga.Status.COMPLETED,
-                        thumbnailUrl = manga.thumbnailUrl,
-                    )
-                } else {
-                    val title = doc.selectFirst("h1")?.text()?.takeIf(String::isNotBlank) ?: manga.title
-                    val description = doc.selectFirst("meta[name=description]")?.attr("content")
-                        ?.trim()
-                        ?.takeIf(String::isNotEmpty)
-                        ?: manga.description
-                    SManga(
-                        url = manga.url,
-                        title = title,
-                        author = manga.author,
-                        description = description,
-                        genres = manga.genres,
-                        status = SManga.Status.COMPLETED,
-                        thumbnailUrl = manga.thumbnailUrl,
-                    )
+                    throw IOException("Log in via WebView or set Email & Password in extension settings to read this book.")
                 }
+                val title = doc.selectFirst("h1")?.text()?.takeIf(String::isNotBlank) ?: manga.title
+                val description = doc.selectFirst("meta[name=description]")?.attr("content")
+                    ?.trim()
+                    ?.takeIf(String::isNotEmpty)
+                    ?: manga.description
+                SManga(
+                    url = manga.url,
+                    title = title,
+                    author = manga.author,
+                    description = description,
+                    genres = manga.genres,
+                    status = SManga.Status.COMPLETED,
+                    thumbnailUrl = manga.thumbnailUrl,
+                )
             },
             chapters = {
                 val access = if (isLoginRedirect) {
@@ -296,7 +283,7 @@ abstract class Oakokho :
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val response = client.get("$baseUrl${chapter.url}", headers, Fetch.DOCUMENT)
+        val response = client.get("$baseUrl/book/?code=${chapter.url}", Fetch.DOCUMENT)
         if (response.request.url.host.startsWith("auth.")) {
             throw IOException("Log in via WebView to read this book.")
         }
