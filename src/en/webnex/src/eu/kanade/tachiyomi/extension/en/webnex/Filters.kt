@@ -81,7 +81,9 @@ class SortFilter(default: String = "") :
         "Sort",
         "sort",
         listOf(
-            "Most sources" to "coverage",
+            "Default" to "",
+            "Popular" to "popular",
+            "Best match" to "relevance",
             "Recently updated" to "updated",
             "Newest releases" to "year_newest",
             "Oldest releases" to "year_oldest",
@@ -137,29 +139,21 @@ class LanguageFilter :
         ),
     )
 
-val RATING_OPTIONS = listOf(
-    "Default (Suggestive)" to "",
-    "Up to Safe" to "safe",
-    "Up to Suggestive" to "suggestive",
-    "Up to Erotica" to "erotica",
-    "Up to Pornographic (18+)" to "pornographic",
+private val RATINGS = listOf(
+    "Safe" to "safe",
+    "Suggestive" to "suggestive",
+    "Erotica" to "erotica",
+    "Pornographic (18+)" to "pornographic",
 )
 
-class RatingFilter(default: String) : SelectFilter("Content rating", "rating", RATING_OPTIONS, default)
+val RATING_OPTIONS = listOf("Default (Suggestive)" to "") + RATINGS.map { (name, value) -> "Up to $name" to value }
 
-class ChaptersFilter :
-    SelectFilter(
-        "Chapters",
-        "chapters",
-        listOf(
-            "Any" to "",
-            "Readable now" to "1",
-            "10 or more" to "10",
-            "50 or more" to "50",
-            "100 or more" to "100",
-            "200 or more" to "200",
-        ),
-    )
+class RatingFilter(upTo: String) : CheckBoxGroup("Content rating", "rated", RATINGS) {
+    init {
+        val last = state.indexOfFirst { it.value == upTo }
+        state.take(last + 1).forEach { it.state = true }
+    }
+}
 
 class MatchFilter :
     SelectFilter(

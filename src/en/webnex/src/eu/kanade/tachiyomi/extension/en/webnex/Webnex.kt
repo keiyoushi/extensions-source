@@ -5,10 +5,12 @@ import android.webkit.WebResourceResponse
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -17,7 +19,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
-import keiyoushi.utils.WebViewScope
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.extractNextJs
@@ -28,6 +29,7 @@ import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.runWebViewBlocking
 import keiyoushi.utils.textOrNull
+import keiyoushi.utils.toTrackers
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -36,7 +38,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -46,6 +47,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -64,7 +66,13 @@ abstract class Webnex :
         if (!response.isScriptPage()) return response
         val html = response.body.string()
         try {
-            runWebViewBlocking<Unit>(chain.call()) { runScripts(response.request.url, html) }
+            runWebViewBlocking<Unit>(chain.call()) {
+                userAgent = headers["User-Agent"]!!
+                interceptRequest { emptyResponse() }
+                // Read back, so the cookies are stored before the next request
+                onPageFinished { evaluateJs("document.cookie") { resolve(Unit) } }
+                loadData(response.request.url.toString(), html)
+            }
         } catch (e: Exception) {
             throw e as? IOException ?: IOException("Open in WebView, then try again", e)
         }
@@ -79,16 +87,9 @@ abstract class Webnex :
     // The site's real pages load /_next/ assets from their head
     private fun Response.isScriptPage() = isSuccessful && body.contentType()?.subtype == "html" && "/_next/" !in peekBody(16 * 1024).string()
 
-    // Runs a page's inline scripts without any network, for the cookies they set
-    private fun WebViewScope<Unit>.runScripts(url: HttpUrl, html: String) {
-        userAgent = headers["User-Agent"]!!
-        interceptRequest { WebResourceResponse("text/plain", "UTF-8", ByteArray(0).inputStream()) }
-        // Read back, so the cookies are stored before the next request
-        onPageFinished { evaluateJs("document.cookie") { resolve(Unit) } }
-        loadData(url.toString(), html)
-    }
+    private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArray(0).inputStream())
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("coverage"), RatingFilter(preferences.rating)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("popular"), RatingFilter(preferences.rating)))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getCards(
         baseUrl.toHttpUrl().newBuilder().addQueryParameter("latest", page.toString()).build(),
@@ -217,20 +218,8 @@ abstract class Webnex :
                 SManga.ExtraInfo("Year", document.selectFirst(".series-badges a[href*=from=]")?.text()),
                 SManga.ExtraInfo("Content rating", ratings.firstOrNull()),
             ),
-            trackers = parseTrackers(links),
+            trackers = links.values.toTrackers(),
             stats = SManga.Stats(views = document.selectFirst(".series-stats span[title*=view]")?.attr("title")?.parseCount()?.takeIf { it > 0 }),
-        )
-    }
-
-    private fun parseTrackers(links: Map<String, String>): SManga.Trackers {
-        fun id(label: String) = links[label]?.toHttpUrlOrNull()?.pathSegments?.last()
-        return SManga.Trackers(
-            aniList = id("AniList"),
-            comick = id("Comick"),
-            mangaBaka = id("MangaBaka"),
-            // Current ids are 7 characters in base 36, the site also links others
-            mangaUpdates = id("MangaUpdates")?.takeIf { it.length == 7 }?.toLongOrNull(36)?.toString(),
-            myAnimeList = id("MyAnimeList"),
         )
     }
 
@@ -256,6 +245,7 @@ abstract class Webnex :
                     scanlators = listOfNotNull(element.selectFirst(".ch-source, .ch-source-name")?.textOrNull()),
                     dateUpload = Instant.tryParse(element.selectFirst("time.ch-time")?.attr("datetime")),
                     stats = SChapter.Stats(likes = element.selectFirst(".ch-likes")?.attr("title")?.parseCount()),
+                    note = element.selectFirst(".ch-source .verified-mark, .ch-source-trigger .verified-mark")?.attr("title"),
                 ),
                 warning = false,
             )
@@ -269,6 +259,7 @@ abstract class Webnex :
                         scanlators = listOfNotNull(item.selectFirst(".ch-sources-name")?.textOrNull()),
                         dateUpload = knownDates[slug]?.takeIf { it != 0L } ?: item.selectFirst(".ch-sources-time")?.text().parseTimeAgo(),
                         stats = SChapter.Stats(likes = item.selectFirst(".ch-sources-likes")?.attr("aria-label")?.parseCount()),
+                        note = item.selectFirst(".verified-mark")?.attr("title"),
                     ),
                     // The site's warning dot, drawn only on the dropdown's other uploads
                     warning = item.selectFirst(".dot-warn") != null,
@@ -304,18 +295,29 @@ abstract class Webnex :
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/read/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val response = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
-        // The page list needs the cookie the reader page sets from a script, on its final url after redirects
-        val readerUrl = response.request.url
-        val html = response.body.string()
-        runWebView { runScripts(readerUrl, html) }
-        val props = html.asJsoup(readerUrl.toString()).readerProps()!!
-        val reader = client.get(readerUrl.resolve(props.pagesUrl)!!, Fetch.XHR.from(readerUrl)).parseAs<ReaderDto>()
+        val base = baseUrl.toHttpUrl()
+        val script = javaClass.getResource("/assets/pages.js")!!.readText()
+        val reader = runWebView<ReaderDto> {
+            userAgent = headers["User-Agent"]!!
+            interceptRequest { request ->
+                val url = request.url
+                val response = when {
+                    url.host != base.host || url.getQueryParameter("_rsc") != null -> null
+                    request.requestHeaders["Accept"].orEmpty().startsWith("image/") -> null
+                    else -> proxyRequest(request, client) { if (url.lastPathSegment == "open") fetch(Fetch.SCRIPT) }
+                }
+                if (request.isForMainFrame && response != null && response.statusCode >= 400) throw HttpException(response.statusCode)
+                response ?: emptyResponse()
+            }
+            poll(100.milliseconds) {
+                evaluateJs("($script)()") { result -> result.parseAs<ReaderDto?>()?.let(::resolve) }
+            }
+            loadUrl(getChapterUrl(chapter))
+        }
+        val pages = reader.pages ?: throw Exception(reader.error)
 
         // Relative /api/image/ paths or absolute CDN urls
-        return reader.pages.mapIndexed { index, url ->
-            Page(index, imageUrl = readerUrl.resolve(url)!!.toString())
-        }
+        return pages.mapIndexed { index, url -> Page(index, imageUrl = base.resolve(url)!!.toString()) }
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -325,7 +327,7 @@ abstract class Webnex :
         DemographicFilter(),
         LanguageFilter(),
         RatingFilter(preferences.rating),
-        ChaptersFilter(),
+        NumberFilter("Minimum chapters", "chapters"),
         MatchFilter(),
         GenreFilter(),
         FormatFilter(),

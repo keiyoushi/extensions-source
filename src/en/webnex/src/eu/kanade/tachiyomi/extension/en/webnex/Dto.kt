@@ -4,13 +4,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 class ReaderDto(
-    val pages: List<String>,
+    val pages: List<String>?,
+    val error: String?,
 )
 
 @Serializable
 class ReaderPropsDto(
     val series: SeriesRefDto,
-    val pagesUrl: String,
 )
 
 @Serializable
