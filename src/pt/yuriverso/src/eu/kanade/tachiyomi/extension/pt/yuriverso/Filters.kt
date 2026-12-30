@@ -8,7 +8,7 @@ import okhttp3.FormBody
 internal class TextFilter(name: String, val taxonomy: String) : Filter.Text(name)
 
 internal open class OptionFilter(name: String, private val options: List<Pair<String, String>>) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
-    fun value() = options[state].second
+    fun value() = options.getOrNull(state)?.second.orEmpty()
 }
 
 internal class SortFilter(name: String, options: List<Pair<String, String>>) : OptionFilter(name, options)
