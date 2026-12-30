@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -81,7 +82,7 @@ abstract class StoryWeaver : KeiSource() {
 
             val req = Request.Builder()
                 .url(SESSION_URL)
-                .headers(headers)
+                .fetch(Fetch.DOCUMENT)
                 .build()
             chain.proceed(req).use {
                 if (it.isSuccessful) sessionGeneration++
@@ -103,7 +104,7 @@ abstract class StoryWeaver : KeiSource() {
         val illustration = imageUrl?.let { url ->
             val imgReq = Request.Builder()
                 .url(url)
-                .headers(headers)
+                .fetch(Fetch.IMAGE)
                 .build()
             chain.proceed(imgReq).use { resp ->
                 if (resp.isSuccessful) BitmapFactory.decodeStream(resp.body.byteStream()) else null
@@ -180,7 +181,7 @@ abstract class StoryWeaver : KeiSource() {
             languages.forEach { addQueryParameter("languages[]", it) }
         }.build()
 
-        val response = client.get(url, headers, Fetch.XHR).parseAs<SearchResponseDto>()
+        val response = client.get(url, Fetch.XHR).parseAs<SearchResponseDto>()
         val mangas = response.data.map { dto ->
             SManga(
                 url = dto.slug,
@@ -199,7 +200,7 @@ abstract class StoryWeaver : KeiSource() {
         if (storiesIdx == -1) return null
         val slug = segments.getOrNull(storiesIdx + 1)?.takeIf { it.isNotBlank() && it != "embed" }
             ?: return null
-        val detail = client.get("$NODE_API/stories/$slug", headers, Fetch.XHR)
+        val detail = client.get("$NODE_API/stories/$slug", Fetch.XHR)
             .parseAs<StoryDetailResponseDto>().data ?: return null
         return SManga(
             url = detail.slug,
@@ -215,12 +216,12 @@ abstract class StoryWeaver : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url
-        val detail = client.get("$NODE_API/stories/$slug", headers, Fetch.XHR)
+        val detail = client.get("$NODE_API/stories/$slug", Fetch.XHR)
             .parseAs<StoryDetailResponseDto>().data ?: throw Exception("Story not found")
 
         return SMangaUpdate(
             manga = {
-                val extra = client.get("$NODE_API/stories/$slug/translations_and_videos", headers, Fetch.XHR)
+                val extra = client.get("$NODE_API/stories/$slug/translations_and_videos", Fetch.XHR)
                     .parseAs<TranslationsAndVideosResponseDto>().data
 
                 val metadataLines = buildList {
@@ -280,7 +281,7 @@ abstract class StoryWeaver : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val slug = chapter.url
-        val readData = client.get("$baseUrl/api/v1/stories/$slug/read?ignore_count=false", headers, Fetch.XHR.from("$baseUrl/en/stories/$slug"))
+        val readData = client.get("$baseUrl/api/v1/stories/$slug/read?ignore_count=false", Fetch.XHR.from("$baseUrl/en/stories/$slug"))
             .parseAs<ReadResponseDto>().data ?: return emptyList()
 
         val isRtl = readData.isLanguageRtl
@@ -356,7 +357,7 @@ abstract class StoryWeaver : KeiSource() {
     }.build().toString()
 
     override suspend fun fetchFilterData(): JsonElement {
-        val data = client.get("$NODE_API/books/filters", headers, Fetch.XHR)
+        val data = client.get("$NODE_API/books/filters", Fetch.XHR)
             .parseAs<FiltersResponseDto>().data ?: return JsonNull
         return data.toJsonElement()
     }
