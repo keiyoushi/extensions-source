@@ -1,10 +1,14 @@
 package eu.kanade.tachiyomi.extension.all.tappytoon
 
+import keiyoushi.lib.i18n.Intl
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlin.time.Instant
 
 interface Accessible {
     val isAccessible: Boolean
@@ -26,38 +30,74 @@ class Comic(
     private val isCompleted: Boolean,
     private val isSuperHighQualitySupported: Boolean,
     val ageRating: AgeRating,
-    private val genres: List<Name>,
+    private val contentRating: String,
+    private val genres: List<Genre>,
+    private val majorLabels: List<String>,
     private val authors: List<Name>,
+    private val averageScore: Double,
+    private val scoreUserCount: Int,
+    private val totalViewCount: Long,
+    private val notice: String?,
 ) : Accessible {
-    fun toSManga(matureLoginMessage: String, coverSize: String) = SManga(url = "$slug|$id", title = title).apply {
-        description = MarkdownDescription.Builder()
-            .description(matureLoginMessage.takeUnless { ageRating.canUserRead })
-            .description(longDescription)
-            .build()
-        thumbnailUrl = images.poster?.let { "${it.url}?size=$coverSize" } ?: posterThumbnailUrl
-        author = authors.joinToString().ifEmpty { null }
-        artist = author
-        genres = buildList {
-            this@Comic.genres.mapTo(this, Name::toString)
-            add("Rating: $ageRating")
-            if (isSuperHighQualitySupported) add("HD")
-        }
-        status = when {
-            isCompleted -> SManga.Status.COMPLETED
-            !isHiatus -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
-        }
+    fun toSManga(intl: Intl, coverSize: String): SManga {
+        val authorNames = authors.joinToString().ifEmpty { null }
+        return SManga(
+            url = "$slug|$id",
+            title = title,
+            thumbnailUrl = images.poster?.let { "${it.url}?size=$coverSize" } ?: posterThumbnailUrl,
+            banner = images.wide?.let { "${it.url}?size=large" },
+            author = authorNames,
+            artist = authorNames,
+            description = MarkdownDescription.Builder()
+                .description(intl["mature_login_note"].takeUnless { ageRating.canUserRead })
+                .description(longDescription)
+                .description(notice)
+                .build(),
+            genres = buildSet {
+                genres.mapTo(this) { it.localizedName(intl) }
+                addAll(majorLabels)
+                add("Rating: $ageRating")
+                if (isSuperHighQualitySupported) add("HD")
+            }.toList(),
+            status = when {
+                isCompleted -> SManga.Status.COMPLETED
+                isHiatus -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.ONGOING
+            },
+            contentRating = when (contentRating) {
+                "pg" -> SManga.ContentRating.Everyone
+                "sixteen_plus" -> SManga.ContentRating.Mature
+                "steamy", "uncut" -> SManga.ContentRating.Adults
+                else -> null
+            },
+            // Series without votes have a score of 10
+            rating = if (scoreUserCount > 0) SManga.Rating.of(averageScore, 10, scoreUserCount) else null,
+            stats = SManga.Stats(views = totalViewCount),
+            readingMode = SManga.ReadingMode.LongStrip,
+        )
     }
 }
 
 @Serializable
 class Images(
     // The poster without its title logo: the one with it stops at 420x610
-    @SerialName("cover/poster_wo_big") val poster: Poster?,
+    @SerialName("cover/poster_wo_big") val poster: Image?,
+    @SerialName("cover/wide_wo") val wide: Image?,
 )
 
 @Serializable
-class Poster(val url: String)
+class Image(val url: String)
+
+@Serializable
+class Genre(private val alias: String, private val name: String) {
+    // The API mixes languages in the names
+    fun localizedName(intl: Intl) = when (alias) {
+        "romance" -> intl["genre_romance"]
+        "fantasy" -> intl["genre_fantasy"]
+        "drama" -> "Drama"
+        else -> name
+    }
+}
 
 @Serializable
 class AgeRating(
@@ -74,33 +114,40 @@ class Name(private val name: String) {
 
 @Serializable
 class Chapter(
-    val id: Int,
-    val order: Double,
+    private val id: Int,
+    private val order: Double,
     private val title: String,
     private val subtitle: String,
+    private val thumbnailUrl: String,
     override val isAccessible: Boolean,
     private val isFree: Boolean,
     private val isUserUnlocked: Boolean,
     private val isUserRented: Boolean,
-    val willAccessibleAt: String,
+    private val willAccessibleAt: String,
 ) : Accessible {
-    override fun toString() = buildString {
-        append(title)
-        if (subtitle.isNotBlank()) {
-            append(" - ")
-            append(subtitle.trim())
-        }
-    }
-
     val isLocked: Boolean
         get() = !isFree && !isUserUnlocked && !isUserRented
+
+    fun toSChapter(canUserRead: Boolean) = SChapter(
+        url = id.toString(),
+        name = if (subtitle.isNotBlank()) "$title - ${subtitle.trim()}" else title,
+        // The titles restart their numbers with each season
+        number = order + 1,
+        dateUpload = Instant.tryParse(willAccessibleAt),
+        thumbnail = SChapter.Thumbnail(thumbnailUrl, aspectRatio = 1.5),
+        contentAccess = when {
+            !canUserRead || isLocked -> SChapter.ContentAccess.Locked
+            isFree -> SChapter.ContentAccess.Open
+            else -> SChapter.ContentAccess.Unlocked
+        },
+    )
 }
 
 @Serializable
-class Media(private val media: List<Image>) : List<Image> by media
+class Media(private val media: List<PageImage>) : List<PageImage> by media
 
 @Serializable
-class Image(private val path: String) {
+class PageImage(private val path: String) {
     override fun toString() = path
 }
 

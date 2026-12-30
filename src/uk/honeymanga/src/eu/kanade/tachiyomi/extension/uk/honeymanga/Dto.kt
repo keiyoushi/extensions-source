@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.uk.honeymanga
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.escapeMarkdown
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -13,7 +14,7 @@ import kotlin.time.Instant
 @Serializable
 class CatalogResponseDto(
     val data: List<ResponseData>,
-    private val cursorNext: JsonObject? = null, // Next page doesn't exist if it's null. Content doesn't matter
+    private val cursorNext: JsonObject?, // Next page doesn't exist if it's null. Content doesn't matter
 ) {
     val hasNextPage: Boolean get() = cursorNext?.isEmpty() == false
 }
@@ -38,11 +39,11 @@ class ResponseData(
         // Hiding all their content by part of the message in title
         if (title.contains("Наша команда покидає Honey Manga")) return null
 
-        return SManga.create().apply {
-            title = this@ResponseData.title
-            thumbnailUrl = "$imageUrl/$posterId"
-            url = id // old format: "$baseUrl/book/$id"
-        }
+        return SManga(
+            title = title,
+            thumbnailUrl = "$imageUrl/$posterId",
+            url = id, // old format: "$baseUrl/book/$id"
+        )
     }
 }
 
@@ -54,32 +55,49 @@ class CompleteMangaDto(
     private val title: String,
     private val description: String?,
     private val type: String,
-    private val authors: List<String>? = null,
-    private val artists: List<String>? = null,
-    private val genresAndTags: List<String>? = null,
-    private val titleStatus: String? = null,
-    private val adult: String? = null,
+    private val authors: List<String>?,
+    private val artists: List<String>?,
+    private val genresAndTags: List<String>?,
+    private val titleStatus: String?,
+    private val adult: String?,
+    private val rate: Float?,
+    private val votenums: Int?,
+    private val likes: String?,
+    private val views: String?,
+    private val bookmarked: String?,
+    private val alternativeTitle: String?,
+    private val translationStatus: String?,
 ) {
-    fun toSManga(imageUrl: String): SManga = SManga.create().apply {
-        title = this@CompleteMangaDto.title
-        thumbnailUrl = "$imageUrl/$posterId"
-        url = id // old format: "$baseUrl/book/$id"
-        description = this@CompleteMangaDto.description
+    fun toSManga(imageUrl: String): SManga = SManga(
+        title = title,
+        thumbnailUrl = "$imageUrl/$posterId",
+        url = id, // old format: "$baseUrl/book/$id"
+        description = description?.escapeMarkdown(),
         genres = buildList {
             adult?.takeIf { it == "18+" }?.let { add(it) }
             add(type)
             addAll(genresAndTags.orEmpty())
-        }
-        artist = artists?.joinToString()
-        author = authors?.joinToString()
+        },
+        artist = artists?.joinToString(),
+        author = authors?.joinToString(),
         status = when (titleStatus.orEmpty()) {
             "Онґоїнґ" -> SManga.Status.ONGOING
             "Завершено" -> SManga.Status.COMPLETED
             "Покинуто" -> SManga.Status.DROPPED
             "Призупинено" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
-        }
-    }
+        },
+        rating = SManga.Rating.of(rate, max = 10, votes = votenums),
+        stats = SManga.Stats(
+            views = views?.toLongOrNull(),
+            likes = likes?.toLongOrNull(),
+            followers = bookmarked?.toLongOrNull(),
+        ),
+        altTitles = alternativeTitle?.split("/")?.map { it.trim() }?.filterNot(String::isBlank).orEmpty(),
+        extraInfo = listOfNotNull(
+            SManga.ExtraInfo("Статус перекладу", translationStatus),
+        ),
+    )
 }
 
 // ============================== Chapter ===============================
@@ -99,32 +117,35 @@ class ChapterResponseList(
     private val mangaId: String,
     private val lastUpdated: String,
     private val isMonetized: Boolean,
+    private val likes: Int?,
+    private val views: Int?,
 ) {
     private val invalidTitles = setOf("", "-", "--", "title", "Title")
     fun toSChapter(hideLocked: Boolean): SChapter? {
         if (hideLocked && isMonetized) return null
         val suffix = if (subChapterNum == 0) "" else ".$subChapterNum"
         val titleCheck = if (title in invalidTitles || title.contains("Розділ", ignoreCase = true)) "" else " $title"
-        return SChapter.create().apply {
-            url = id // old format: "$baseUrl/read/$id/$mangaId"
-            name = "Том ${this@ChapterResponseList.volume} - Розділ $chapterNum$suffix$titleCheck"
-            volume = this@ChapterResponseList.volume
+        return SChapter(
+            url = id, // old format: "$baseUrl/read/$id/$mangaId"
+            name = "Том ${this@ChapterResponseList.volume} - Розділ $chapterNum$suffix$titleCheck",
+            volume = this@ChapterResponseList.volume,
             number = if (subChapterNum == 0) {
                 chapterNum.toDouble()
             } else {
                 chapterNum.toDouble() + (subChapterNum.toDouble() / 10)
-            }
+            },
             contentAccess = if (isMonetized) {
                 SChapter.ContentAccess.Locked
             } else {
                 SChapter.ContentAccess.Open
-            }
-            dateUpload = Instant.parseOrNull(lastUpdated)?.toEpochMilliseconds() ?: 0L
+            },
+            dateUpload = Instant.parseOrNull(lastUpdated)?.toEpochMilliseconds() ?: 0L,
             memo = buildJsonObject {
                 put("locked", isMonetized)
                 put("mangaId", mangaId)
-            }
-        }
+            },
+            stats = SChapter.Stats(views = views?.toLong(), likes = likes?.toLong()),
+        )
     }
 }
 
@@ -142,14 +163,14 @@ class ChapterPages(
 class SearchRequestBody(
     val page: Int,
     val pageSize: Int,
-    val sort: SearchSort? = null,
-    val filters: List<SearchFilter>? = null,
+    val sort: SearchSort,
+    val filters: List<SearchFilter>?,
 )
 
 @Serializable
 class SearchSort(
-    var sortBy: String? = null,
-    var sortOrder: String? = null,
+    var sortBy: String,
+    var sortOrder: String,
 )
 
 @Serializable

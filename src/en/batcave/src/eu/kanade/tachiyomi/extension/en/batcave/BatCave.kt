@@ -20,10 +20,13 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import okhttp3.FormBody
@@ -36,6 +39,9 @@ import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Source
 abstract class BatCave : KeiSource() {
@@ -214,7 +220,11 @@ abstract class BatCave : KeiSource() {
         ?.text()?.substringAfter(":")?.trim()?.ifEmpty { null }
 
     private fun parseChapterList(document: Document): List<SChapter> {
-        val data = document.parseData<Chapters>()
+        val data = document.selectFirst("script:containsData(window.__DATA__ = )")!!.data()
+            .substringAfter("window.__DATA__ = ")
+            .substringBefore("window.__DATA__")
+            .substringBeforeLast(";")
+            .parseAs<Chapters>()
 
         return data.chapters.map { chapter ->
             SChapter(
@@ -225,12 +235,6 @@ abstract class BatCave : KeiSource() {
             )
         }
     }
-
-    private inline fun <reified T> Document.parseData(): T = selectFirst("script:containsData(window.__DATA__ = )")!!.data()
-        .substringAfter("window.__DATA__ = ")
-        .substringBefore("window.__DATA__")
-        .substringBeforeLast(";")
-        .parseAs()
 
     private val dateFormat = DateTimeFormatter.ofPattern("d.M.yyyy", Locale.ROOT)
 
@@ -245,18 +249,33 @@ abstract class BatCave : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val body = document.parseData<ReaderData>().solve().toJsonRequestBody()
-        val data = client.post(
-            "$baseUrl/engine/ajax/controller.php?mod=api&action=reader/getChapterData",
-            Fetch.XHR.from(document.location()),
-            body,
-        ).parseAs<PagesResponse>().data
+        awaitReaderSlot()
+        val data = runWebView<ReaderData> {
+            userAgent = headers["User-Agent"]!!
+            blockImages = true
+            poll {
+                evaluateJs(READER_DATA_SCRIPT) { it.parseAs<ReaderData?>()?.let(::resolve) }
+            }
+            loadUrl(getChapterUrl(chapter))
+        }
+        if (data.placeholder) throw Exception("Chapter limit reached, try again in 10 minutes")
 
-        return data.images.take(data.pages).mapIndexed { idx, img ->
+        return data.images.mapIndexed { idx, img ->
             val imageUrl = if (img.startsWith("http")) img.trim() else baseUrl + img.trim()
             Page(idx, imageUrl = imageUrl)
         }
+    }
+
+    private val readerMutex = Mutex()
+    private val readerOpens = ArrayDeque<TimeMark>()
+
+    // rateLimit doesn't see WebView requests
+    private suspend fun awaitReaderSlot() = readerMutex.withLock {
+        if (readerOpens.size == 5) {
+            delay(1.minutes - readerOpens.first().elapsedNow())
+            readerOpens.removeFirst()
+        }
+        readerOpens.addLast(TimeSource.Monotonic.markNow())
     }
 
     override val supportsFilterFetching = true
@@ -295,5 +314,14 @@ abstract class BatCave : KeiSource() {
 
     companion object {
         private val MANGA_PATH = Regex("""/\d+-.+\.html""")
+        private val READER_DATA_SCRIPT = """
+            (() => {
+                const { images, pages } = window.__DATA__;
+                if (!(pages <= 1) && !Object.keys(sessionStorage).some((k) => k.startsWith('bc_ch_'))) return null;
+                const source = [...document.scripts].find((s) => s.textContent.includes('window.__DATA__ = ')).textContent;
+                const placeholder = !(pages <= 1) && source.includes(images[1].split('?')[0].split('/').pop());
+                return { images: images.slice(0, pages), placeholder };
+            })()
+        """.trimIndent()
     }
 }

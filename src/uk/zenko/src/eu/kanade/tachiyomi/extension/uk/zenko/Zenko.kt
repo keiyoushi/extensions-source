@@ -125,9 +125,10 @@ abstract class Zenko :
         if (url.host == baseUrl.toHttpUrl().host && url.pathSegments[0] == "titles") {
             val mangaId = url.pathSegments[1]
 
-            val tmpManga = SManga.create().apply {
-                this.url = "/titles/$mangaId"
-            }
+            val tmpManga = SManga(
+                url = "/titles/$mangaId",
+                title = "Title",
+            )
 
             return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
