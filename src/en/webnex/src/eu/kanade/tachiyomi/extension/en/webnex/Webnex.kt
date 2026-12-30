@@ -5,10 +5,12 @@ import android.webkit.WebResourceResponse
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -46,6 +48,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -304,18 +307,29 @@ abstract class Webnex :
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/read/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val response = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
-        // The page list needs the cookie the reader page sets from a script, on its final url after redirects
-        val readerUrl = response.request.url
-        val html = response.body.string()
-        runWebView { runScripts(readerUrl, html) }
-        val props = html.asJsoup(readerUrl.toString()).readerProps()!!
-        val reader = client.get(readerUrl.resolve(props.pagesUrl)!!, Fetch.XHR.from(readerUrl)).parseAs<ReaderDto>()
+        val base = baseUrl.toHttpUrl()
+        val script = javaClass.getResource("/assets/pages.js")!!.readText()
+        val reader = runWebView<ReaderDto> {
+            userAgent = headers["User-Agent"]!!
+            interceptRequest { request ->
+                val url = request.url
+                val response = when {
+                    url.host != base.host || url.getQueryParameter("_rsc") != null -> null
+                    request.requestHeaders["Accept"].orEmpty().startsWith("image/") -> null
+                    else -> proxyRequest(request, client) { if (url.lastPathSegment == "open") fetch(Fetch.SCRIPT) }
+                }
+                if (request.isForMainFrame && response != null && response.statusCode >= 400) throw HttpException(response.statusCode)
+                response ?: WebResourceResponse("text/plain", "UTF-8", ByteArray(0).inputStream())
+            }
+            poll(100.milliseconds) {
+                evaluateJs("($script)()") { result -> result.parseAs<ReaderDto?>()?.let(::resolve) }
+            }
+            loadUrl(getChapterUrl(chapter))
+        }
+        val pages = reader.pages ?: throw Exception(reader.error)
 
         // Relative /api/image/ paths or absolute CDN urls
-        return reader.pages.mapIndexed { index, url ->
-            Page(index, imageUrl = readerUrl.resolve(url)!!.toString())
-        }
+        return pages.mapIndexed { index, url -> Page(index, imageUrl = base.resolve(url)!!.toString()) }
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
