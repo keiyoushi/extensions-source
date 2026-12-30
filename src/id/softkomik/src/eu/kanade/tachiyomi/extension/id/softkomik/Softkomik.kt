@@ -147,7 +147,8 @@ abstract class Softkomik : KeiSource() {
             val chunkUrls = document.select("script[src*=/_next/static/chunks/]")
                 .map { it.absUrl("src") }
                 .filter { it.isNotEmpty() && it !in chunksWithoutKey }
-                .sortedByDescending { "/chunks/pages/" in it }
+                // The route's own chunk holds the key; `_app` is large and only decrypts a cookie with a variable.
+                .sortedByDescending { "/chunks/pages/" in it && "/pages/_app-" !in it }
 
             for (chunkUrl in chunkUrls) {
                 val script = client.get(chunkUrl, Fetch.SCRIPT.from(document.location())).use { it.body.string() }
