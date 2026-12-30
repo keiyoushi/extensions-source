@@ -10,6 +10,7 @@ class TrackersTest {
         val trackers = listOf(
             "https://anilist.co/manga/30013/ONE-PIECE/",
             "https://bangumi.tv/subject/975",
+            "https://comick.dev/comic/u6NWlQJy",
             "https://hikka.io/manga/one-piece-1a2b3c",
             "https://kitsu.app/manga/38",
             "https://mangabaka.org/377",
@@ -23,6 +24,7 @@ class TrackersTest {
         ).toTrackers()
         assertEquals("30013", trackers.aniList)
         assertEquals("975", trackers.bangumi)
+        assertEquals("u6NWlQJy", trackers.comick)
         assertEquals("one-piece-1a2b3c", trackers.hikka)
         assertEquals("38", trackers.kitsu)
         assertEquals("377", trackers.mangaBaka)

@@ -23,6 +23,7 @@ fun Iterable<String?>.toTrackers(): SManga.Trackers {
     return SManga.Trackers(
         aniList = id("anilist.co", path = "manga", transform = ::numericId),
         bangumi = id("bgm.tv", "bangumi.tv", "chii.in", path = "subject", transform = ::numericId),
+        comick = id("comick.dev", "comick.io", path = "comic"),
         hikka = id("hikka.io", path = "manga"),
         kitsu = id("kitsu.app", "kitsu.io", path = "manga", transform = ::numericId),
         mangaBaka = id("mangabaka.org", "mangabaka.dev", path = null, transform = ::numericId),
