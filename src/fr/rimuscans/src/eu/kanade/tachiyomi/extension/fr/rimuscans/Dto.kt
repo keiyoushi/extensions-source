@@ -2,15 +2,11 @@ package eu.kanade.tachiyomi.extension.fr.rimuscans
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.comicTypeLanguage
-import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlin.time.Instant
-
-// ----- /api/series (listing) -----
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Serializable
 class SeriesListDto(
@@ -20,122 +16,187 @@ class SeriesListDto(
 
 @Serializable
 class SeriesEntryDto(
-    val slug: String,
-    val title: String,
-    @SerialName("cover_url") val coverUrl: String,
-) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = "/manga/$slug"
-        title = this@SeriesEntryDto.title
-        thumbnailUrl = coverUrl.toAbsoluteUrl(baseUrl)
-    }
-}
-
-// ----- Next.js flight data: home page (latest) -----
-
-@Serializable
-class LatestEntryDto(
     private val slug: String,
     private val title: String,
-    private val cover: String,
-    private val chapters: List<NextChapterDto>,
+    @SerialName("cover_url") private val coverUrl: String,
+    private val views: Long?,
 ) {
-    // ISO-8601 UTC strings, so they sort chronologically as text.
-    val lastRelease get() = chapters.maxOfOrNull { it.releaseDate.orEmpty() }.orEmpty()
-
-    fun toSManga(baseUrl: String) = SeriesEntryDto(slug, title, cover).toSManga(baseUrl)
+    fun toSManga(baseUrl: String) = SManga(
+        url = "/manga/$slug",
+        title = title,
+        thumbnailUrl = coverUrl.toAbsoluteUrl(baseUrl),
+        stats = SManga.Stats(views = views),
+    )
 }
-
-// ----- /api/admin/genres -----
 
 @Serializable
 class GenresDto(
     val genres: List<String> = emptyList(),
 )
 
-// ----- /manga/{slug} JSON-LD (details) -----
+@Serializable
+class HomeDto(
+    val sorties: List<HomeEntryDto> = emptyList(),
+)
 
 @Serializable
-class ComicSeriesLd(
-    val name: String = "",
-    val description: String = "",
-    val image: String = "",
-    val alternateName: List<String> = emptyList(),
-    val author: PersonLd? = null,
-    val illustrator: PersonLd? = null,
-    val genre: List<String> = emptyList(),
+class HomeEntryDto(
+    private val slug: String,
+    private val titre: String,
+    private val cover: String,
+    private val chapitres: List<HomeChapterDto> = emptyList(),
 ) {
-    fun toSManga(baseUrl: String, typeLabel: String?, statusLabel: String?) = SManga.create().apply {
-        title = name
-        thumbnailUrl = image.toAbsoluteUrl(baseUrl)
-        description = this@ComicSeriesLd.description.trim().ifEmpty { null }
-        altTitles = alternateName
-        author = this@ComicSeriesLd.author?.name?.trim()?.takeIf { it.isNotEmpty() }
-        artist = illustrator?.name?.trim()?.takeIf { it.isNotEmpty() }
-        status = when (statusLabel?.lowercase()) {
-            "en cours", "ongoing" -> SManga.Status.ONGOING
-            "terminé", "termine", "completed" -> SManga.Status.COMPLETED
-            "en pause", "hiatus", "on hiatus" -> SManga.Status.ON_HIATUS
-            "annulé", "annule", "cancelled" -> SManga.Status.CANCELLED
-            "abandonné", "abandonne" -> SManga.Status.DROPPED
-            else -> SManga.Status.UNKNOWN
-        }
-        genres = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre)
-        originalLanguage = comicTypeLanguage(typeLabel)
-    }
+    // ISO-8601 UTC strings, so they sort chronologically as text.
+    val lastRelease get() = chapitres.maxOfOrNull { it.date.orEmpty() }.orEmpty()
 
-    private fun String?.toTypeLabel(): String? = when (this?.lowercase()) {
+    fun toSManga(baseUrl: String) = SManga(
+        url = "/manga/$slug",
+        title = titre,
+        thumbnailUrl = cover.toAbsoluteUrl(baseUrl),
+    )
+}
+
+@Serializable
+class HomeChapterDto(
+    val date: String?,
+)
+
+@Serializable
+class SerieWrapperDto(
+    private val texte: String?,
+    private val serie: SerieDto,
+) {
+    fun toSManga(baseUrl: String, note: NoteDto?) = SManga(
+        url = "/manga/${serie.slug}",
+        title = serie.title,
+        altTitles = serie.alternativeTitles,
+        thumbnailUrl = serie.cover.toAbsoluteUrl(baseUrl),
+        banner = serie.banner?.toAbsoluteUrl(baseUrl),
+        author = serie.author?.trim()?.ifEmpty { null },
+        artist = serie.artist?.trim()?.ifEmpty { null },
+        description = MarkdownDescription.Builder().apply { description(texte) }.build(),
+        genres = listOfNotNull(serie.typeLabel()) + serie.genres.map { it.nom },
+        status = serie.statusValue(),
+        originalLanguage = comicTypeLanguage(serie.type),
+        readingMode = serie.readingMode(),
+        contentRating = if (serie.isAdult) SManga.ContentRating.Adults else null,
+        rating = SManga.Rating.of(note?.moyenne, max = 5, votes = note?.nombre),
+        externalLinks = listOfNotNull(serie.externe?.let { SManga.ExternalLink("Patreon", it) }),
+    )
+}
+
+@Serializable
+class SerieDto(
+    val slug: String,
+    val title: String,
+    val alternativeTitles: List<String> = emptyList(),
+    val cover: String,
+    val banner: String?,
+    val type: String?,
+    val status: String?,
+    val author: String?,
+    val artist: String?,
+    val externe: String?,
+    val genres: List<GenreDto> = emptyList(),
+    val isAdult: Boolean = false,
+) {
+    fun typeLabel(): String? = when (type?.lowercase()) {
         "webtoon", "manhwa" -> "Manhwa"
         "manhua" -> "Manhua"
         "manga" -> "Manga"
-        else -> this
+        else -> type
+    }
+
+    fun statusValue(): SManga.Status = when (status?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "cancelled" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
+        else -> SManga.Status.UNKNOWN
+    }
+
+    fun readingMode(): SManga.ReadingMode? = when (type?.lowercase()) {
+        "webtoon", "manhwa", "manhua" -> SManga.ReadingMode.LongStrip
+        else -> null
     }
 }
 
 @Serializable
-class PersonLd(
-    val name: String = "",
+class GenreDto(
+    val nom: String,
 )
 
-// ----- Next.js flight data: chapters (listing) & reader (pages) -----
+@Serializable
+class NoteDto(
+    val moyenne: Double?,
+    val nombre: Int?,
+)
 
 @Serializable
 class NextChapterDto(
-    val number: Double,
-    val title: String = "",
-    val releaseDate: String? = null,
-    val type: String = "NORMAL",
-    val images: List<ImageDto> = emptyList(),
+    val numero: Double,
+    private val titre: String?,
+    private val date: Long = 0,
+    private val vignette: String?,
+    // Early access chapters carry "avance"; "gratuitLe" is the epoch millis when the chapter turns free, if known.
+    val avance: Boolean = false,
+    val gratuitLe: Long?,
 ) {
-    fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val numberString = this@NextChapterDto.number.toString().substringBefore(".0")
-        url = "/read/$mangaSlug/$numberString"
-        val cleanTitle = title.trim()
-        val base = "Chapitre $numberString"
-        name = when {
-            cleanTitle.isBlank() || cleanTitle == base -> base
-            cleanTitle.contains("Chapitre", ignoreCase = true) ||
-                cleanTitle.contains("Chapter", ignoreCase = true) -> cleanTitle
-            else -> "$base : $cleanTitle"
+    fun toSChapter(mangaSlug: String, scanlator: String, baseUrl: String, access: SChapter.ContentAccess) = SChapter(
+        url = "/read/$mangaSlug/${numero.toNumeroString()}",
+        name = buildName(),
+        number = numero,
+        dateUpload = date,
+        scanlators = listOf(scanlator),
+        thumbnail = vignette?.let { SChapter.Thumbnail(it.toAbsoluteUrl(baseUrl), aspectRatio = 202.0 / 120) },
+        contentAccess = access,
+    )
+
+    private fun buildName(): String {
+        val base = "Chapitre ${numero.toNumeroString()}"
+        val clean = titre?.trim().orEmpty()
+        return when {
+            clean.isEmpty() || clean == base -> base
+            clean.contains("Chapitre", ignoreCase = true) ||
+                clean.contains("Chapter", ignoreCase = true) -> clean
+            else -> "$base : $clean"
         }
-        val locked = type.equals("PREMIUM", ignoreCase = true)
-        if (locked) contentAccess = SChapter.ContentAccess.Locked
-        // Apps without tachiyomix 1.7 don't give contentAccess back in getPageList, memo always survives
-        memo = buildJsonObject { put("locked", locked) }
-        number = this@NextChapterDto.number
-        scanlators = listOf("Rimu Scans")
-        dateUpload = Instant.tryParse(releaseDate)
     }
 }
 
 @Serializable
-class ImageDto(
-    val order: Int,
-    val url: String,
+class ReaderDto(
+    val total: Int = 0,
+    val depart: BatchDto,
+    val humain: HumainDto?,
 )
 
-internal fun String.toAbsoluteUrl(baseUrl: String): String = when {
-    startsWith("http") -> this
-    startsWith("/") -> baseUrl + this
-    else -> "$baseUrl/$this"
-}
+@Serializable
+class BatchDto(
+    val billet: String,
+    val lot: String?,
+)
+
+@Serializable
+class HumainDto(
+    val cle: String,
+    val sujet: String?,
+)
+
+@Serializable
+class LectureRequestDto(
+    private val b: String,
+    private val w: Boolean,
+    private val n: Boolean,
+    private val c: String?,
+)
+
+@Serializable
+class LectureResponseDto(
+    val l: String,
+)
+
+internal fun Double.toNumeroString(): String = if (this % 1.0 == 0.0) toLong().toString() else toString()
+
+internal fun String.toAbsoluteUrl(baseUrl: String): String = baseUrl.toHttpUrl().resolve(this)?.toString() ?: this
