@@ -12,17 +12,15 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.tryParseZonedDateTime
+import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.time.format.DateTimeFormatter
+import kotlin.time.Instant
 
 private val IMAGE_EXTENSIONS = listOf(".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp")
 
 @Source
 abstract class BoliBlog : KeiSource() {
     override val supportsLatest = false
-
-    private val zonedDateTimeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
 
     private val mangaEntry = SManga(
         url = "",
@@ -76,7 +74,7 @@ abstract class BoliBlog : KeiSource() {
 
         return SMangaUpdate(
             manga = manga,
-            chapters = (newChapters + chapters),
+            chapters = (newChapters + chapters).distinctBy { it.url },
         )
     }
 
@@ -100,9 +98,7 @@ abstract class BoliBlog : KeiSource() {
             SChapter(
                 url = url.encodedPath,
                 name = title.text(),
-                dateUpload = article.selectFirst("time")
-                    ?.attr("datetime")
-                    .let(zonedDateTimeFormat::tryParseZonedDateTime),
+                dateUpload = Instant.tryParse(article.selectFirst("time")?.attr("datetime")),
             )
         }
     }
