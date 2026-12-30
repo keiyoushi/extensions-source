@@ -22,7 +22,6 @@ import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.tryParse
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,9 +36,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import java.io.IOException
-import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -108,55 +105,46 @@ abstract class Tappytoon :
         return apiGet(url, true)
     }
 
-    private var nextUrl: String? = null
+    // The next page of each listing, by the url of its first page
+    private val nextUrls = ConcurrentHashMap<HttpUrl, HttpUrl>()
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val url = apiUrl.newBuilder()
-            .addEncodedPathSegment("comics")
-            .addEncodedQueryParameter("sort_by", "trending")
-            // Sort is only available for completed series
-            .addEncodedQueryParameter("filter", "completed")
-            .addEncodedQueryParameter("locale", lang)
-            .build()
-
-        return parseComics(apiGet(url))
+    private suspend fun comicList(page: Int, vararg parameters: Pair<String, String?>): MangasPage {
+        val firstUrl = comicsUrl(*parameters)
+        val response = apiGet(nextUrls[firstUrl]?.takeIf { page > 1 } ?: firstUrl)
+        val nextUrl = response.headers["Link"]?.substringAfter('<')?.substringBefore('>')?.toHttpUrl()
+        if (nextUrl != null) nextUrls[firstUrl] = nextUrl
+        return MangasPage(parseComics(response), nextUrl != null)
     }
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val url = apiUrl.newBuilder()
-            .addEncodedPathSegment("comics")
-            .addEncodedQueryParameter("day_of_week", day)
-            .addEncodedQueryParameter("locale", lang)
-            .build()
+    private fun comicsUrl(vararg parameters: Pair<String, String?>) = apiUrl.newBuilder().apply {
+        addPathSegment("comics")
+        addQueryParameter("locale", lang)
+        parameters.forEach { (name, value) -> if (value != null) addQueryParameter(name, value) }
+    }.build()
 
-        return parseComics(apiGet(url))
+    // "original" covers are PNGs of about 4 MB, too heavy for lists of up to 100 series
+    private fun parseComics(response: Response) = response.parseAs<List<Comic>>().accessible.map { it.toSManga(intl, coverSize = "large") }
+
+    // The API sorts by popularity by default
+    override suspend fun getPopularMangaList(page: Int) = comicList(page)
+
+    override suspend fun getLatestMangaList(page: Int) = comicList(page, "sort" to "updated_date:desc")
+
+    // The API ignores the filters when there is a keyword
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = if (query.isNotBlank()) {
+        comicList(page, "keyword" to query)
+    } else {
+        comicList(
+            page,
+            "sort" to filters.firstInstanceOrNull<SortFilter>()?.value,
+            "scheduleFilter" to filters.firstInstanceOrNull<StatusFilter>()?.value,
+            "genre" to filters.firstInstanceOrNull<GenreFilter>()?.value,
+        )
     }
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = nextUrl?.takeIf { page > 1 }?.toHttpUrl() ?: apiUrl.newBuilder().run {
-            addEncodedPathSegments("comics")
-            addEncodedQueryParameter("locale", lang)
-            val genre = filters.firstInstanceOrNull<Genre>()
-            if (genre != null && genre.state != 0) {
-                addEncodedQueryParameter("genre", genre.alias)
-                addEncodedQueryParameter("limit", "50")
-            } else if (query.isNotBlank()) {
-                addQueryParameter("keyword", query)
-            }
-            build()
-        }
+    override val supportsRelatedMangas = true
 
-        val response = apiGet(url)
-        val link = response.headers["Link"]
-        nextUrl = link?.substringAfter('<')?.substringBefore('>')
-        return parseComics(response, link != null)
-    }
-
-    // "original" covers are PNGs of about 4 MB, too heavy for lists of up to 200 series
-    private fun parseComics(response: Response, hasNext: Boolean = false) = MangasPage(
-        response.parseAs<List<Comic>>().accessible.map { it.toSManga(intl["mature_login_note"], coverSize = "large") },
-        hasNext,
-    )
+    override suspend fun getRelatedMangaList(manga: SManga) = parseComics(apiGet(comicsUrl("similarTo" to manga.id)))
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/comics/${manga.slug}"
 
@@ -173,7 +161,7 @@ abstract class Tappytoon :
             .build()
         val comic = apiGet(comicUrl).parseAs<Comic>()
 
-        return SMangaUpdate(comic.toSManga(intl["mature_login_note"], coverSize = "original")) {
+        return SMangaUpdate(comic.toSManga(intl, coverSize = "original")) {
             if (fetchChapters) chapterList(comicUrl, comic.ageRating.canUserRead) else chapters
         }
     }
@@ -200,14 +188,10 @@ abstract class Tappytoon :
             .addEncodedPathSegment("chapters")
             .build()
 
-        return apiGet(url).parseAs<List<Chapter>>().accessible.filter { showLocked || !it.isLocked }.map {
-            SChapter(
-                url = it.id.toString(),
-                name = if (!canUserRead || it.isLocked) "$it \uD83D\uDD12" else it.toString(),
-                number = it.order + 1,
-                dateUpload = Instant.tryParse(it.willAccessibleAt),
-            )
-        }.asReversed()
+        return apiGet(url).parseAs<List<Chapter>>().accessible
+            .filter { showLocked || !it.isLocked }
+            .map { it.toSChapter(canUserRead) }
+            .asReversed()
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/chapters/${chapter.url}"
@@ -294,22 +278,16 @@ abstract class Tappytoon :
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         Filter.Header(intl["filter_text_search_note"]),
-        Genre(genres.keys.toTypedArray()),
+        SortFilter(intl),
+        StatusFilter(intl),
+        GenreFilter(intl),
     )
-
-    class Genre(values: Array<String>) : Filter.Select<String>("Genre", values)
-
-    private inline val Genre.alias: String
-        get() = genres[values[state]]!!
 
     private inline val SManga.slug: String
         get() = url.substringBefore('|')
 
     private inline val SManga.id: String
         get() = url.substringAfter('|')
-
-    private val day: String
-        get() = LocalDate.now().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase()
 
     companion object {
         private const val IMG_CONTENT_TYPE = "image/jpeg"
@@ -319,17 +297,5 @@ abstract class Tappytoon :
         private const val PREF_SHOW_LOCKED = "pref_show_locked"
 
         private val apiUrl: HttpUrl = "https://api-global.tappytoon.com".toHttpUrl()
-
-        private val genres = mapOf(
-            "<select>" to "",
-            "Action" to "action",
-            "Romance" to "romance",
-            "Fantasy" to "fantasy",
-            "School" to "school",
-            "Slice of Life" to "slice",
-            "BL" to "bl",
-            "Comedy" to "comedy",
-            "GL" to "gl",
-        )
     }
 }
