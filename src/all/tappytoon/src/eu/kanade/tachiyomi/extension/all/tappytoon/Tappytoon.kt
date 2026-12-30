@@ -22,7 +22,6 @@ import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.tryParse
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -124,7 +123,7 @@ abstract class Tappytoon :
     }.build()
 
     // "original" covers are PNGs of about 4 MB, too heavy for lists of up to 100 series
-    private fun parseComics(response: Response) = response.parseAs<List<Comic>>().accessible.map { it.toSManga(intl["mature_login_note"], coverSize = "large") }
+    private fun parseComics(response: Response) = response.parseAs<List<Comic>>().accessible.map { it.toSManga(intl, coverSize = "large") }
 
     // The API sorts by popularity by default
     override suspend fun getPopularMangaList(page: Int) = comicList(page)
@@ -162,7 +161,7 @@ abstract class Tappytoon :
             .build()
         val comic = apiGet(comicUrl).parseAs<Comic>()
 
-        return SMangaUpdate(comic.toSManga(intl["mature_login_note"], coverSize = "original")) {
+        return SMangaUpdate(comic.toSManga(intl, coverSize = "original")) {
             if (fetchChapters) chapterList(comicUrl, comic.ageRating.canUserRead) else chapters
         }
     }
@@ -189,14 +188,10 @@ abstract class Tappytoon :
             .addEncodedPathSegment("chapters")
             .build()
 
-        return apiGet(url).parseAs<List<Chapter>>().accessible.filter { showLocked || !it.isLocked }.map {
-            SChapter(
-                url = it.id.toString(),
-                name = if (!canUserRead || it.isLocked) "$it \uD83D\uDD12" else it.toString(),
-                number = it.order + 1,
-                dateUpload = Instant.tryParse(it.willAccessibleAt),
-            )
-        }.asReversed()
+        return apiGet(url).parseAs<List<Chapter>>().accessible
+            .filter { showLocked || !it.isLocked }
+            .map { it.toSChapter(canUserRead) }
+            .asReversed()
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/chapters/${chapter.url}"
