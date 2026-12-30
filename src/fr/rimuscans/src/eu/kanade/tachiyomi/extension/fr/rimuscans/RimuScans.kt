@@ -8,23 +8,38 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.aesCtr
+import keiyoushi.utils.aesGcm
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.booleanOrNull
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.sha256
+import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.jsoup.nodes.Document
+import kotlin.io.encoding.Base64
+import kotlin.time.Instant
 
 @Source
 abstract class RimuScans :
@@ -33,21 +48,18 @@ abstract class RimuScans :
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 
-    // =============================== Popular ==============================
+    // Images under /uploads/ aren't counted.
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(RATE_LIMIT) {
+        it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/uploads/")
+    }.addInterceptor(::decryptImage)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = seriesParse("$baseUrl/api/series?sort=popular&page=$page".toHttpUrl())
 
-    // =============================== Latest ===============================
-
-    // The API's "updated" sort is bumped by page views, but the home page embeds every series with its newest
-    // chapters. Sorted here because the site puts promoted series first.
+    // The home API's "updated" sort is bumped by views, so sort by the newest chapter's date instead.
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val entries = client.get(baseUrl, Fetch.DOCUMENT).extractNextJs<List<LatestEntryDto>>()
-            ?: throw Exception("Dernières sorties introuvables")
+        val entries = client.get("$baseUrl/api/accueil", Fetch.XHR).parseAs<HomeDto>().sorties
         return MangasPage(entries.sortedByDescending { it.lastRelease }.map { it.toSManga(baseUrl) }, false)
     }
-
-    // =============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/api/series".toHttpUrl().newBuilder().apply {
@@ -93,13 +105,19 @@ abstract class RimuScans :
 
     private suspend fun seriesParse(url: HttpUrl): MangasPage {
         val dto = client.get(url, Fetch.XHR).parseAs<SeriesListDto>()
-        val mangas = dto.series.map { it.toSManga(baseUrl) }
-        return MangasPage(mangas, dto.hasMore)
+        return MangasPage(dto.series.map { it.toSManga(baseUrl) }, dto.hasMore)
     }
 
-    // =========================== Manga Details ============================
-    // The site dropped its JSON detail API; details, chapters and pages are now
-    // read from the Next.js (App Router) server payload embedded in the pages.
+    // Lets the user paste a /manga/<slug> or /read/<slug>/<n> link (deeplinks map here too).
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        val segments = url.pathSegments
+        val at = segments.indexOfFirst { it == "manga" || it == "read" }
+        val slug = segments.getOrNull(at + 1)?.takeIf { at >= 0 && it.isNotEmpty() } ?: return null
+        return mangaDetailsParse(client.get("$baseUrl/manga/$slug", Fetch.DOCUMENT).asJsoup()).apply { initialized = true }
+    }
+
+    // Details, chapters and pages live in the Next.js (App Router) server payload embedded in the pages.
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -107,83 +125,59 @@ abstract class RimuScans :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val response = client.get(getMangaUrl(manga), Fetch.DOCUMENT)
-        val slug = response.request.url.pathSegments.last()
-        val document = response.asJsoup()
-
-        return SMangaUpdate(mangaDetailsParse(document), chapterListParse(document, slug))
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val details = mangaDetailsParse(document)
+        // The page carries the series' current slug, so a renamed series still gets the right chapter urls.
+        val slug = details.url.substringAfterLast("/")
+        return SMangaUpdate(details, chapterListParse(document, slug))
     }
 
     private fun mangaDetailsParse(document: Document): SManga {
-        val ld = document.select("script[type=application/ld+json]")
-            .map { it.data() }
-            .firstOrNull { "\"ComicSeries\"" in it }
-            ?.parseAs<ComicSeriesLd>()
-            ?: throw Exception("Détails introuvables")
+        val wrapper = document.extractNextJs<SerieWrapperDto>(
+            predicate = { element -> element is JsonObject && (element["serie"] as? JsonObject)?.containsKey("isAdult") == true },
+        ) ?: throw Exception("Détails introuvables")
 
-        // First two badges before the title are the type and the status.
-        val badges = document.selectFirst("h1")
-            ?.previousElementSibling()
-            ?.select("span")
-            ?.map { it.text().trim() }
-            .orEmpty()
+        val note = document.extractNextJs<NoteDto>(
+            predicate = { element -> element is JsonObject && "moyenne" in element && "nombre" in element },
+        )
 
-        return ld.toSManga(baseUrl, badges.getOrNull(0), badges.getOrNull(1))
+        return wrapper.toSManga(baseUrl, note)
     }
-
-    // ============================== Chapters ==============================
 
     private fun chapterListParse(document: Document, slug: String): List<SChapter> {
         val showPremium = preferences.getBoolean(SHOW_PREMIUM_KEY, SHOW_PREMIUM_DEFAULT)
 
         return collectChapters(document)
-            .distinctBy { it.number }
-            .filter { showPremium || !it.type.equals("PREMIUM", ignoreCase = true) }
-            .sortedByDescending { it.number }
-            .map { it.toSChapter(slug) }
-    }
-
-    // =============================== Pages ================================
-
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val response = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
-        val chapterNumber = response.request.url.pathSegments.last().toDoubleOrNull()
-            ?: throw Exception("Numéro de chapitre absent de la requête")
-
-        // Locked premium pages carry no chapter data at all, so the lock is only known from the chapter list.
-        val images = collectChapters(response.asJsoup())
-            .firstOrNull { it.number == chapterNumber && it.images.isNotEmpty() }
-            ?.images
-            ?: throw Exception(
-                if (chapter.memo["locked"]?.booleanOrNull == true) {
-                    "Ce chapitre est premium. Lisez-le sur le site."
-                } else {
-                    "Aucune image trouvée pour ce chapitre"
-                },
-            )
-
-        return images.sortedBy { it.order }.mapIndexed { i, img ->
-            Page(i, imageUrl = img.url.toAbsoluteUrl(baseUrl))
-        }
+            // The same chapter can appear in two arrays; if any copy is in early access, the chapter is locked.
+            .groupBy { it.numero }
+            .map { (_, copies) ->
+                val access = when {
+                    copies.none { it.avance } -> SChapter.ContentAccess.Open
+                    else -> copies.firstNotNullOfOrNull { it.gratuitLe }
+                        ?.let { SChapter.ContentAccess.Scheduled(Instant.fromEpochMilliseconds(it)) }
+                        ?: SChapter.ContentAccess.Locked
+                }
+                copies.first() to access
+            }
+            .filter { (_, access) -> showPremium || access == SChapter.ContentAccess.Open }
+            .sortedByDescending { it.first.numero }
+            .map { (chapter, access) -> chapter.toSChapter(slug, SCANLATOR, baseUrl, access) }
     }
 
     /**
-     * Collects every chapter object found in the page's Next.js flight data. Walks the whole
-     * payload tree (the predicate always returns `false`) collecting each matching object.
+     * Collects every chapter object found in the page's Next.js flight data. Walks the whole payload tree
+     * (the predicate always returns `false`) collecting each matching object.
      *
-     * The flight payload deduplicates chapters across components: the full list array holds some
-     * chapters only as string references (e.g. `$25:props:children:1:props:chapters:0`) that point
-     * back into a smaller "recent" array. Collecting at the object level instead of requiring whole
-     * arrays of objects recovers every chapter regardless of which array materialises it.
+     * The payload deduplicates chapters across components: the full list holds some chapters only as string
+     * references into a shorter "recent" array. Collecting at the object level, after the lib resolves those
+     * references, recovers every chapter regardless of which array materialises it.
      */
     private fun collectChapters(document: Document): List<NextChapterDto> {
         val chapters = mutableListOf<NextChapterDto>()
         document.extractNextJs<JsonElement>(
             predicate = { element ->
-                if (element is JsonObject && "number" in element && "type" in element) {
-                    runCatching { element.parseAs<NextChapterDto>() }
-                        .getOrNull()
-                        ?.let(chapters::add)
+                if (element is JsonObject && "numero" in element && "date" in element) {
+                    chapters += element.parseAs<NextChapterDto>()
                 }
                 false
             },
@@ -191,7 +185,81 @@ abstract class RimuScans :
         return chapters
     }
 
-    // ============================ Preferences =============================
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        // Subscribers can read locked chapters, so the page is always requested.
+        val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+            .extractNextJs<ReaderDto>(
+                predicate = { element -> element is JsonObject && "total" in element && "depart" in element },
+            ) ?: return emptyList()
+
+        val token = reader.humain?.let {
+            getTurnstileToken(baseUrl, siteKey = it.cle, action = TURNSTILE_ACTION, cData = it.sujet)
+        }
+
+        return collectPages(reader, token).mapIndexed { index, (url, key) ->
+            Page(index, imageUrl = url.toAbsoluteUrl(baseUrl) + if (key != null) "#$key" else "")
+        }
+    }
+
+    private suspend fun collectPages(reader: ReaderDto, token: String?): List<Pair<String, String?>> {
+        val pages = mutableListOf<Pair<String, String?>>()
+        var billet: String? = reader.depart.billet
+        var cipher: String? = reader.depart.lot
+        var humainToken = token
+
+        while (pages.size < reader.total && !billet.isNullOrEmpty()) {
+            val batch = cipher ?: fetchBatch(billet, humainToken).also { humainToken = null }
+            cipher = null
+            val (newPages, next) = decryptBatch(batch, billet)
+            pages += newPages
+            billet = next
+        }
+        return pages
+    }
+
+    private suspend fun fetchBatch(billet: String, token: String?): String = client.post("$baseUrl/api/lecture", Fetch.XHR, LectureRequestDto(billet, w = false, n = true, c = token).toJsonRequestBody())
+        .parseAs<LectureResponseDto>().l
+
+    private fun decryptBatch(batch: String, billet: String): Pair<List<Pair<String, String?>>, String?> {
+        val raw = batch.base64UrlDecode()
+        val plaintext = aesGcm(billet.sha256(), raw.copyOfRange(0, GCM_IV_SIZE))
+            .doFinal(raw.copyOfRange(GCM_IV_SIZE, raw.size))
+            .decodeToString()
+
+        val parts = plaintext.parseAs<List<JsonElement>>()
+        val next = parts.getOrNull(1)?.parseAs<String?>()
+        val pages = parts[0].parseAs<List<List<String?>>>().map { it[0]!! to it.getOrNull(1) }
+        return pages to next
+    }
+
+    private fun decryptImage(chain: Interceptor.Chain): Response {
+        val key = chain.request().url.fragment?.takeIf { it.isNotEmpty() }
+        val response = chain.proceed(chain.request())
+        if (key == null || response.code != 200) return response
+
+        val keyBytes = key.base64UrlDecode()
+        val body = response.body
+        val contentType = body.contentType()
+        val image = aesCtr(keyBytes.copyOfRange(0, CTR_KEY_SIZE), keyBytes.copyOfRange(CTR_KEY_SIZE, keyBytes.size))
+            .doFinal(body.bytes())
+        return response.newBuilder().body(image.toResponseBody(contentType)).build()
+    }
+
+    override val supportsRelatedMangas get() = true
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        .select(".fi-suites a.se-affiche[href*=/manga/]")
+        .mapNotNull { element ->
+            val href = element.attrOrNull("href") ?: return@mapNotNull null
+            val title = element.selectFirst("strong")?.textOrNull() ?: return@mapNotNull null
+            // The card image is served resized through /_next/image; its "url" param is the original cover.
+            val cover = element.selectFirst("img")?.attrOrNull("abs:src")
+                ?.toHttpUrlOrNull()?.queryParameter("url")
+                ?.toAbsoluteUrl(baseUrl)
+            SManga(url = href, title = title, thumbnailUrl = cover)
+        }
+
+    private fun String.base64UrlDecode(): ByteArray = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(this)
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         CheckBoxPreference(screen.context).apply {
@@ -205,5 +273,10 @@ abstract class RimuScans :
     companion object {
         private const val SHOW_PREMIUM_KEY = "show_premium_chapters"
         private const val SHOW_PREMIUM_DEFAULT = false
+        private const val SCANLATOR = "Devil Scan"
+        private const val TURNSTILE_ACTION = "lecture"
+        private const val RATE_LIMIT = 3
+        private const val GCM_IV_SIZE = 12
+        private const val CTR_KEY_SIZE = 16
     }
 }

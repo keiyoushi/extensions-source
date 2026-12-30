@@ -14,7 +14,7 @@ class SortFilter :
             "Populaires" to "popular",
             "Récemment mis à jour" to "updated",
             "Récemment ajoutés" to "new",
-            "Alphabétique (A-Z)" to "az",
+            "Alphabétique" to "az",
             "Meilleures notes" to "rating",
         ),
     )

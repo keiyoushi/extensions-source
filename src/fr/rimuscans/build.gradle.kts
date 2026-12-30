@@ -15,4 +15,9 @@ keiyoushi {
         // Kept from "Rimu Scans"
         id = 203984087587807085L
     }
+
+    deeplink {
+        path("/manga/..*")
+        path("/read/..*")
+    }
 }
