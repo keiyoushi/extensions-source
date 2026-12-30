@@ -13,6 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseZonedDateTime
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.format.DateTimeFormatter
 
 private val IMAGE_EXTENSIONS = listOf(".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp")
@@ -92,19 +93,20 @@ abstract class BoliBlog : KeiSource() {
 
         return doc.select("article:has(img)").mapNotNull { article ->
             val title = article.selectFirst(".entry-title a")!!
+            val url = title.absUrl("href").toHttpUrl()
 
-            SChapter.create().apply {
-                setUrlWithoutDomain(title.absUrl("href"))
-                name = title.text()
+            SChapter(
+                url = url.pathSegments.joinToString("/"),
+                name = title.text(),
                 dateUpload = article.selectFirst("time")
                     ?.attr("datetime")
-                    .let(zonedDateTimeFormat::tryParseZonedDateTime)
-            }
+                    .let(zonedDateTimeFormat::tryParseZonedDateTime),
+            )
         }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(baseUrl + chapter.url, Fetch.DOCUMENT).asJsoup()
+        val document = client.get("$baseUrl/${chapter.url}", Fetch.DOCUMENT).asJsoup()
         val pages = mutableListOf<Page>()
 
         val images = document.select("div.entry-content img")
@@ -134,6 +136,6 @@ abstract class BoliBlog : KeiSource() {
         return pages
     }
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException("Not used")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 }
