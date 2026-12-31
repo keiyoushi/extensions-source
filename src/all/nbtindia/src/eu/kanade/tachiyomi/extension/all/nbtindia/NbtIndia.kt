@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
@@ -39,8 +40,7 @@ abstract class NbtIndia : KeiSource() {
                 ?: return@mapNotNull null
             val title = card.selectFirst("h4")?.text()?.takeIf(String::isNotBlank)
                 ?: return@mapNotNull null
-            val cover = card.selectFirst("img")?.attr("src")?.takeIf(String::isNotBlank)
-                ?.let { "$baseUrl/e-books/${it.trimStart('/')}" }
+            val cover = card.selectFirst("img")?.absUrl("src")?.takeIf(String::isNotBlank)
 
             SManga(
                 url = "/e-books/${link.trimStart('/')}",
@@ -48,6 +48,7 @@ abstract class NbtIndia : KeiSource() {
                 author = "National Book Trust, India",
                 genres = listOf("Children", "Bilingual"),
                 status = SManga.Status.COMPLETED,
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
                 thumbnailUrl = cover,
             )
         }
@@ -90,6 +91,7 @@ abstract class NbtIndia : KeiSource() {
                 description = "Free bilingual illustrated e-book published by National Book Trust, India.",
                 genres = listOf("Children", "Bilingual"),
                 status = SManga.Status.COMPLETED,
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
                 thumbnailUrl = manga.thumbnailUrl,
             )
         },
@@ -106,13 +108,12 @@ abstract class NbtIndia : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val readerUrl = "$baseUrl${chapter.url}"
-        val html = client.get(readerUrl, Fetch.DOCUMENT).body.string()
-        val jsFile = VIEWER_JS_REGEX.findAll(html)
-            .map { it.groupValues[1] }
-            .firstOrNull { it != "pdf.js" && it != "viewer.js" }
+        val doc = client.get(readerUrl, Fetch.DOCUMENT).asJsoup()
+        val jsUrl = doc.select("script[src$=.js]")
+            .firstOrNull { it.attr("src") != "pdf.js" && it.attr("src") != "viewer.js" }
+            ?.absUrl("src")
             ?: return emptyList()
 
-        val jsUrl = "$baseUrl/e-books/web/${jsFile.trimStart('/')}"
         val js = client.get(jsUrl, Fetch.XHR).body.string()
         val pdfFile = DEFAULT_URL_REGEX.find(js)?.groupValues?.get(1) ?: return emptyList()
         val pdfUrl = "$baseUrl/e-books/web/${pdfFile.trimStart('/')}".toHttpUrl()
@@ -122,7 +123,6 @@ abstract class NbtIndia : KeiSource() {
 
     companion object {
         private val NO_STORE = CacheControl.Builder().noStore().build()
-        private val VIEWER_JS_REGEX = Regex("""<script\s+src="([^"]+\.js)"""")
         private val DEFAULT_URL_REGEX = Regex("""defaultUrl:\s*\{\s*value:\s*"([^"]+\.pdf)"""")
     }
 }
