@@ -131,12 +131,16 @@ abstract class Mangainua :
                             ?.takeIf { it > 0 && votes != 0 }
                             ?.let { SManga.Rating.of(it, 10, votes) },
                         thumbnailUrl = document.selectFirst(".mt-cover img")?.imgAttr(),
-                        status = when (document.selectFirst(".mt-status a")?.text()) {
-                            "Триває" -> SManga.Status.ONGOING
-                            "Заморожено" -> SManga.Status.ON_HIATUS
-                            "Покинуто" -> SManga.Status.DROPPED
-                            "Закінчений" -> SManga.Status.COMPLETED
-                            else -> SManga.Status.UNKNOWN
+                        status = if (document.selectFirst(".mt-tags-row .mt-tag--warn")?.text() == "Ліцензовано") {
+                            SManga.Status.LICENSED
+                        } else {
+                            when (document.selectFirst(".mt-status a")?.text()) {
+                                "Триває" -> SManga.Status.ONGOING
+                                "Заморожено" -> SManga.Status.ON_HIATUS
+                                "Покинуто" -> SManga.Status.DROPPED
+                                "Закінчений" -> SManga.Status.COMPLETED
+                                else -> SManga.Status.UNKNOWN
+                            }
                         },
                         genres = buildList {
                             document.selectFirst(".mt-tag--type")?.text()?.let(::add)
