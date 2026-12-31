@@ -6,6 +6,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
+import keiyoushi.network.setAppUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -18,6 +19,7 @@ import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -37,6 +39,8 @@ abstract class MangaBoomers : KeiSource() {
     private suspend inline fun <reified T> postApi(endpoint: String, body: RequestBody): T = client.post(api(endpoint).build(), Fetch.XHR.from(READER_PATH), body).parseAs()
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
+
+    override fun Headers.Builder.configureHeaders() = setAppUserAgent()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchList("popularmangalist")
 
