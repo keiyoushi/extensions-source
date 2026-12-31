@@ -162,7 +162,9 @@ abstract class VoraToon : KeiSource() {
     }
 
     override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
-        .fetch(Fetch.IMAGE.from(page.url))
+        // cdn.voratoon.com only serves images referred from voratoon.co, so a mirror or
+        // rotating subdomain as the base url would 403 here.
+        .fetch(Fetch.IMAGE.from("https://voratoon.co/"))
         .build()
 
     override val supportsFilterFetching: Boolean get() = true
