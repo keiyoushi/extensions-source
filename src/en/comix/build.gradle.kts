@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Comix"
-    versionCode = 72
+    versionCode = 73
     contentWarning = ContentWarning.MIXED
 
     source {

@@ -50,6 +50,7 @@ final class PlayServicesCronet {
     Context module = loadModule(context);
     if (module == null) throw new IllegalStateException("No Cronet module context");
     ClassLoader loader = module.getClassLoader();
+    addCronetApi(loader);
     String version =
         (String)
             loader
@@ -66,6 +67,16 @@ final class PlayServicesCronet {
                 .getConstructor(Context.class)
                 .newInstance(context);
     return new CronetEngine.Builder(impl);
+  }
+
+  /**
+   * Play services' modules share a parent class loader, the first caller's: the app's when Firebase
+   * loads one first
+   */
+  private static void addCronetApi(ClassLoader module) throws Exception {
+    Field parent = ClassLoader.class.getDeclaredField("parent");
+    parent.setAccessible(true);
+    parent.set(module, new CronetApiClassLoader(module.getParent()));
   }
 
   /** Play services' code runs in our process, so it must be Google's */
@@ -188,6 +199,18 @@ final class PlayServicesCronet {
       hex.append(String.format(Locale.ROOT, "%02x", b));
     }
     return hex.toString();
+  }
+
+  /** Falls back to the runtime's classes */
+  private static final class CronetApiClassLoader extends ClassLoader {
+    CronetApiClassLoader(ClassLoader parent) {
+      super(parent);
+    }
+
+    @Override
+    protected Class<?> findClass(String name) throws ClassNotFoundException {
+      return PlayServicesCronet.class.getClassLoader().loadClass(name);
+    }
   }
 
   /** Child-first, except for the platform's classes */
