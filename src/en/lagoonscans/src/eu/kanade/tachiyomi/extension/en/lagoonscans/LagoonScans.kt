@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.jsoup.nodes.Element
 import java.text.Normalizer
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Source
@@ -116,7 +117,8 @@ abstract class LagoonScans : MangaThemesia() {
     }
 
     private suspend fun fetchCatalogue(): Catalogue {
-        val root = client.get("$baseUrl/wp-content/uploads/lagoon/all.js", Fetch.XHR).parseAs<JsonObject>()
+        val cacheBucket = Clock.System.now().toEpochMilliseconds() / CATALOGUE_CACHE_BUCKET_MS
+        val root = client.get("$baseUrl/wp-content/uploads/lagoon/all.js?t=$cacheBucket", Fetch.XHR).parseAs<JsonObject>()
         val genres = root.getArray("genres").map { element ->
             val values = element.array
             CatalogueGenre(values[0].string, values[3].int, values[2].int)
@@ -180,6 +182,7 @@ abstract class LagoonScans : MangaThemesia() {
 
     companion object {
         private const val PAGE_SIZE = 40
+        private const val CATALOGUE_CACHE_BUCKET_MS = 300_000L
     }
 }
 
