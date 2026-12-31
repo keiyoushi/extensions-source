@@ -67,6 +67,9 @@ abstract class CreateExtensionJarTask : DefaultTask() {
             }.onFailure { logger.warn("Could not read library jar ${file.name}: ${it.message}") }
         }
 
+        // :stub has a stand-in for core to compile against, the extension's own is the real one
+        libraryEntries.remove("eu/kanade/tachiyomi/extension/BuildConfig.class")
+
         val program = temporaryDir.resolve("program.jar")
         val written = HashSet<String>()
         var excludedClassCount = 0

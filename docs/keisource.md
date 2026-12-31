@@ -89,6 +89,8 @@ Behavior `KeiSource` gives you for free:
   - A site that serves phones and desktops different pages gets the app's `User-Agent` changed with
     `setMobileUserAgent()` or `setDesktopUserAgent()` (`keiyoushi.network`), never a fixed one:
     `override fun Headers.Builder.configureHeaders() = setDesktopUserAgent()`.
+  - A site that asks to tell the app's traffic apart gets `setAppUserAgent()`, which names the app, the extension and
+    this repository. Requests then go out without the browser headers.
 - **Filter fetching:** if a source needs to fetch its filter options from the network, set
   `supportsFilterFetching = true`, implement `fetchFilterData()` (returns the raw filter data as a
   `JsonElement`, called on a background coroutine, attempted up to 3 times total on failure, and
