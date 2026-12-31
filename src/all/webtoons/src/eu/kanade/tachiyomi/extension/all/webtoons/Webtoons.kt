@@ -29,6 +29,7 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -58,6 +59,11 @@ abstract class Webtoons :
 
     override val supportsRelatedMangas = true
     override val supportRelatedMangasBySearch = true
+
+    // Image CDN hotlink-blocks requests without a webtoons.com Referer (403)
+    override fun Headers.Builder.configureHeaders() = apply {
+        set("Referer", "https://www.webtoons.com/")
+    }
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addCookie(
@@ -106,7 +112,7 @@ abstract class Webtoons :
     private fun mangaFromElement(element: Element) = SManga(
         url = getUrlWithoutDomain(element.absUrl("href")),
         title = element.selectFirst(".title, .subj")!!.text(),
-        thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")?.toSWebtoonHost(),
     )
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
@@ -255,9 +261,9 @@ abstract class Webtoons :
         return SManga(
             url = getUrlWithoutDomain(document.location().toHttpUrl().newBuilder().removeAllQueryParameters("readingLanguageCode").build().toString()),
             title = document.selectFirst("h1.subj, h3.subj")!!.text(),
-            thumbnailUrl = thumbnailUrl?.takeIf { it.toHttpUrl().pathSegments.last() != bannerFile }
-                ?: document.selectFirst("head meta[property=\"og:image\"]")?.attr("content"),
-            banner = document.selectFirst(".detail_bg")?.attr("style")?.substringAfter("url('", "")?.substringBefore("')")?.ifEmpty { null },
+            thumbnailUrl = (thumbnailUrl?.takeIf { it.toHttpUrl().pathSegments.last() != bannerFile }
+                ?: document.selectFirst("head meta[property=\"og:image\"]")?.attr("content"))?.toSWebtoonHost(),
+            banner = document.selectFirst(".detail_bg")?.attr("style")?.substringAfter("url('", "")?.substringBefore("')")?.ifEmpty { null }?.toSWebtoonHost(),
             author = authors.ifEmpty { artists }.names(),
             artist = artists.ifEmpty { authors }.names(),
             genres = detailElement?.select(".genre").orEmpty().map { it.text() },
@@ -426,7 +432,9 @@ abstract class Webtoons :
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         val useMaxQuality = useMaxQualityPref()
 
-        val imageUrls = document.select("div#_imageList > img").map { it.attr("data-url") }
+        val imageUrls = document.select("div#_imageList > img")
+            .map { it.attr("data-url").ifEmpty { it.absUrl("src") } }
+            .filter { it.isNotEmpty() }
         val pages = imageUrls.mapIndexed { i, url ->
             val imageUrl = url.toHttpUrl()
             val pageUrl = if (useMaxQuality && imageUrl.queryParameter("type") == "q90") {
@@ -434,7 +442,7 @@ abstract class Webtoons :
             } else {
                 imageUrl
             }
-            Page(i, imageUrl = pageUrl.toString())
+            Page(i, imageUrl = pageUrl.toString().toSWebtoonHost())
         }.ifEmpty { fetchMotionToonPages(document) }.toMutableList()
 
         if (showAuthorsNotesPref()) {
@@ -523,7 +531,7 @@ private const val USE_MAX_QUALITY_KEY = "useMaxQuality"
 private const val USE_SEQUENTIAL_NUMBERING_KEY = "useSequentialNumbering"
 
 // Episode thumbnails as the site's own episode list loads them: 160x151, cropped to fill
-private const val THUMBNAIL_HOST = "https://webtoon-phinf.pstatic.net"
+private const val THUMBNAIL_HOST = "https://swebtoon-phinf.pstatic.net"
 
 // The author info roles that mean drawing, in the site's languages
 private val ART_ROLES = setOf("Art by", "Zeichnungen von", "Dessin par", "Digambar oleh", "Arte por", "ภาพโดย", "繪圖")
@@ -535,3 +543,9 @@ private val BGM_LIST_REGEX = Regex("""episodeBgmList:\s*(\[(?:\{.*?\})?\])""")
 
 private val DOCUMENT_URL_REGEX = Regex("""documentURL:.*?'(.*?)'""")
 private val MOTION_TOON_PATH_REGEX = Regex("""jpg:.*?'(.*?)\{""")
+
+// webtoon-phinf.pstatic.net hotlink-blocks (403) requests without a
+// webtoons.com Referer, which breaks downloads/covers in clients that
+// fetch image URLs without source headers. The same files on
+// swebtoon-phinf.pstatic.net serve 200 with identical bytes.
+private fun String.toSWebtoonHost() = replace("://webtoon-phinf.pstatic.net", "://swebtoon-phinf.pstatic.net")
