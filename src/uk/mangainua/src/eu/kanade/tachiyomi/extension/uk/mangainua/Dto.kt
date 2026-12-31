@@ -25,14 +25,14 @@ class SearchManga(
         // Example: https://manga.in.ua/mangas/?sort=name
         if (img.isEmpty()) return null
 
-        return SManga.create().apply {
-            title = name
-            thumbnailUrl = baseUrl.toHttpUrl().resolve(img).toString()
-            url = baseUrl.toHttpUrl().resolve(this@SearchManga.url)!!.encodedPath
+        return SManga(
+            title = name,
+            thumbnailUrl = baseUrl.toHttpUrl().resolve(img).toString(),
+            url = baseUrl.toHttpUrl().resolve(this@SearchManga.url)!!.encodedPath,
             memo = buildJsonObject {
                 put("id", id.toString())
-            }
-        }
+            },
+        )
     }
 }
 
@@ -50,17 +50,17 @@ class Chapter(
     private val date: Int,
     private val team: String,
 ) {
-    fun toSChapter(baseUrl: String) = SChapter.create().apply {
-        url = baseUrl.toHttpUrl().resolve(link)!!.encodedPath
-        scanlators = listOfNotNull(team.takeIf(String::isNotEmpty))
-        dateUpload = date.times(1000L)
-        volume = tom.toIntOrNull()
-        number = num.toDoubleOrNull() ?: Double.NaN
+    fun toSChapter(baseUrl: String) = SChapter(
+        url = baseUrl.toHttpUrl().resolve(link)!!.encodedPath,
+        scanlators = listOfNotNull(team.takeIf(String::isNotEmpty)),
+        dateUpload = date.times(1000L),
+        volume = tom.toIntOrNull(),
+        number = num.toDoubleOrNull() ?: Double.NaN,
         name = buildString {
             append("Том $tom Розділ $num")
             this@Chapter.name.takeIf(String::isNotEmpty)?.let { append(" $it") }
-        }
-    }
+        },
+    )
 }
 
 @Serializable
