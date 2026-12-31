@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl
@@ -30,7 +31,6 @@ abstract class MyComic : KeiSource() {
                     if (cursor != null) addQueryParameter("cursor", cursor)
                 }
                 .build()
-                .toString()
 
             val response = client.get(url, Fetch.XHR).parseAs<CatalogueResponseDto>()
             result.addAll(response.items)
@@ -55,7 +55,7 @@ abstract class MyComic : KeiSource() {
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val items = fetchAllComics().sortedByDescending { it.updatedAt?.let { date -> Instant.tryParse(date) } ?: 0L }
+        val items = fetchAllComics().sortedByDescending { Instant.tryParse(it.updatedAt) }
         return MangasPage(items.map { it.toSManga() }, hasNextPage = false)
     }
 
@@ -95,7 +95,7 @@ abstract class MyComic : KeiSource() {
                     title = detail.title,
                     author = detail.author?.takeIf(String::isNotBlank),
                     artist = detail.artist?.takeIf(String::isNotBlank),
-                    description = detail.synopsis?.trim()?.takeIf(String::isNotEmpty),
+                    description = detail.synopsis?.trim()?.takeIf(String::isNotEmpty)?.escapeMarkdown(),
                     genres = detail.genres?.mapNotNull { it.genre.name.takeIf(String::isNotBlank) }.orEmpty(),
                     status = parseStatus(detail.status),
                     thumbnailUrl = detail.coverImage?.let(::resolveUrl) ?: manga.thumbnailUrl,
@@ -122,7 +122,7 @@ abstract class MyComic : KeiSource() {
                             url = ch.id,
                             name = name,
                             number = ch.number,
-                            dateUpload = ch.publishedAt?.let { Instant.tryParse(it) } ?: 0L,
+                            dateUpload = Instant.tryParse(ch.publishedAt),
                         )
                     }
             },
@@ -140,7 +140,6 @@ abstract class MyComic : KeiSource() {
                     if (cursor != null) addQueryParameter("cursor", cursor)
                 }
                 .build()
-                .toString()
 
             val response = client.get(url, Fetch.XHR).parseAs<PagesResponseDto>()
             items.addAll(response.items)
@@ -154,12 +153,7 @@ abstract class MyComic : KeiSource() {
             }
     }
 
-    private fun resolveUrl(path: String): String = when {
-        path.startsWith("http://") || path.startsWith("https://") -> path
-        path.startsWith("//") -> "https:$path"
-        path.startsWith("/") -> "$baseUrl$path"
-        else -> "$baseUrl/$path"
-    }
+    private fun resolveUrl(path: String): String? = baseUrl.toHttpUrl().resolve(path)?.toString()
 
     private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
         "ongoing" -> SManga.Status.ONGOING
