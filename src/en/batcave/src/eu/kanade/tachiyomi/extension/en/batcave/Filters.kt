@@ -1,108 +1,88 @@
 package eu.kanade.tachiyomi.extension.en.batcave
 
 import eu.kanade.tachiyomi.source.model.Filter
-import java.util.Calendar
+import eu.kanade.tachiyomi.source.model.FilterList
+import keiyoushi.utils.firstInstance
+import keiyoushi.utils.firstInstanceOrNull
 
-interface UrlPartFilter {
-    fun addFilterToUrl(url: StringBuilder)
+class TriStateItem(val item: FilterItem) : Filter.TriState(item.name)
+
+open class TriStateGroup(name: String, items: List<FilterItem>) : Filter.Group<TriStateItem>(name, items.map(::TriStateItem)) {
+    val included get() = state.filter { it.isIncluded() }.map { it.item.id }
+    val excluded get() = state.filter { it.isExcluded() }.map { it.item.id }
 }
 
-class CheckBoxItem(name: String, val value: Int) : Filter.CheckBox(name)
-
-open class CheckBoxFilter(
-    name: String,
-    private val queryParameter: String,
-    values: List<Pair<String, Int>>,
-) : Filter.Group<CheckBoxItem>(
-    name,
-    values.map { CheckBoxItem(it.first, it.second) },
-),
-    UrlPartFilter {
-
-    override fun addFilterToUrl(url: StringBuilder) {
-        val checked = state.filter { it.state }
-        if (checked.isEmpty()) return
-
-        val checkedStr = checked.joinToString(",") { it.value.toString() }
-        url.append(queryParameter).append("=").append(checkedStr).append("/")
-    }
-}
-
-class PublisherFilter(values: List<Pair<String, Int>>) :
-    Filter.Group<CheckBoxFilter>(
-        "Publisher",
-        values.groupBy { (name, _) ->
-            val c = name.firstOrNull()?.uppercase()
-
-            when {
-                c == null || c !in "A".."Z" -> "0-9"
-                else -> c
-            }
-        }.map { (letter, chunk) ->
-            CheckBoxFilter(letter, "", chunk)
-        },
-    ),
-    UrlPartFilter {
-
-    override fun addFilterToUrl(url: StringBuilder) {
-        val selected = state.flatMap { child ->
-            child.state.filter { it.state }.map { it.value }
-        }
-        if (selected.isEmpty()) return
-        url.append("p=").append(selected.joinToString(",")).append("/")
-    }
-}
-
-class GenreFilter(values: List<Pair<String, Int>>) : CheckBoxFilter("Genre", "g", values)
-
-class AgeRatingFilter(values: List<Pair<String, Int>>) : CheckBoxFilter("Age rating", "adult", values)
-
-class TextBox(name: String) : Filter.Text(name)
-
-class YearFilter :
-    Filter.Group<TextBox>(
-        "Year of Issue",
-        listOf(
-            TextBox("from"),
-            TextBox("to"),
-        ),
-    ),
-    UrlPartFilter {
-
-    override fun addFilterToUrl(url: StringBuilder) {
-        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-
-        val fromStr = state[0].state
-        if (fromStr.isNotBlank()) {
-            val from = fromStr.toIntOrNull() ?: throw Exception("year must be number")
-            require(from in 1929..currentYear) { "invalid start year (must be between 1929 and $currentYear)" }
-            url.append("y[from]=").append(from).append("/")
-        }
-
-        val toStr = state[1].state
-        if (toStr.isNotBlank()) {
-            val to = toStr.toIntOrNull() ?: throw Exception("year must be number")
-            require(to in 1929..currentYear) { "invalid end year (must be between 1929 and $currentYear)" }
-            url.append("y[to]=").append(to).append("/")
-        }
-    }
-}
-
-class SortFilter :
-    Filter.Sort(
-        "Sort",
-        sorts.map { it.first }.toTypedArray(),
-        Selection(2, false),
+class PublisherFilter(publishers: List<FilterItem>) :
+    Filter.Group<TriStateGroup>(
+        "Popular publishers",
+        publishers
+            .groupBy { it.name.first().uppercaseChar().takeIf { letter -> letter in 'A'..'Z' }?.toString() ?: "0-9" }
+            .toSortedMap()
+            .map { (letter, items) -> TriStateGroup(letter, items.sortedBy { it.name }) },
     ) {
-    fun getSort() = sorts[state?.index ?: 0].second
-    fun getDirection() = if (state?.ascending != false) "asc" else "desc"
+    val included get() = state.flatMap { it.included }
+    val excluded get() = state.flatMap { it.excluded }
 }
 
-private val sorts = listOf(
-    "Date" to "date",
-    "Date of change" to "editdate",
-    "Rating" to "rating",
-    "Read" to "news_read",
-    "Comments" to "comm_num",
+class GenreFilter(genres: List<FilterItem>) : TriStateGroup("Genre", genres)
+
+class AgeRatingFilter(ageRatings: List<FilterItem>) : TriStateGroup("Age rating", ageRatings)
+
+class StatusFilter : Filter.Select<String>("Status", arrayOf("Any", "Ongoing", "Completed")) {
+    val selected get() = if (state == 0) emptyList() else listOf(values[state])
+}
+
+class YearText(name: String) : Filter.Text(name) {
+    val year get() = if (state.isEmpty()) null else state.toIntOrNull() ?: throw Exception("Year must be a number")
+}
+
+class YearFilter : Filter.Group<YearText>("Year of issue", listOf(YearText("From"), YearText("To"))) {
+    val from get() = state[0].year
+    val to get() = state[1].year
+}
+
+class WriterFilter : Filter.Text("Writer")
+
+class ArtistFilter : Filter.Text("Artist")
+
+class PublisherText : Filter.Text("Publisher")
+
+class SortFilter(state: Int = 0) : Filter.Select<String>("Sort", SORTS.map { it.first }.toTypedArray(), state) {
+    val selected get() = SORTS[state].second
+
+    companion object {
+        const val UPDATED = 2
+    }
+}
+
+private val SORTS = listOf(
+    "Popular" to "popular",
+    "Top rated" to "rating",
+    "Updated" to "edited",
+    "Newest" to "latest",
     "Title" to "title",
 )
+
+fun FilterList.toCatalogRequest(page: Int, limit: Int): CatalogRequest {
+    val genres = firstInstanceOrNull<GenreFilter>()
+    val publishers = firstInstanceOrNull<PublisherFilter>()
+    val ageRatings = firstInstanceOrNull<AgeRatingFilter>()
+    val years = firstInstanceOrNull<YearFilter>()
+    return CatalogRequest(
+        page = page,
+        limit = limit,
+        sort = firstInstance<SortFilter>().selected,
+        genres = genres?.included.orEmpty(),
+        excludedGenres = genres?.excluded.orEmpty(),
+        publishers = publishers?.included.orEmpty(),
+        excludedPublishers = publishers?.excluded.orEmpty(),
+        ageRatings = ageRatings?.included.orEmpty(),
+        excludedAgeRatings = ageRatings?.excluded.orEmpty(),
+        statuses = firstInstanceOrNull<StatusFilter>()?.selected.orEmpty(),
+        yearFrom = years?.from,
+        yearTo = years?.to,
+        writer = firstInstanceOrNull<WriterFilter>()?.state?.ifEmpty { null },
+        artist = firstInstanceOrNull<ArtistFilter>()?.state?.ifEmpty { null },
+        publisher = firstInstanceOrNull<PublisherText>()?.state?.ifEmpty { null },
+    )
+}
