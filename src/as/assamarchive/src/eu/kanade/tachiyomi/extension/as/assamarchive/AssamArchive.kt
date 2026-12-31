@@ -2,15 +2,11 @@
 
 package eu.kanade.tachiyomi.extension.`as`.assamarchive
 
-import android.content.SharedPreferences
-import android.text.InputType
-import androidx.preference.EditTextPreference
-import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
@@ -20,38 +16,35 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.toJsonString
+import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 
 @Source
-abstract class AssamArchive :
-    KeiSource(),
-    ConfigurableSource {
+abstract class AssamArchive : KeiSource() {
 
     override val supportsLatest = false
 
     override val supportsFilterFetching = true
 
-    private val preferences: SharedPreferences by getPreferencesLazy()
+    private val apiBase get() = "$baseUrl/api/v1"
 
-    private val emailOrMobile get() = preferences.getString(PREF_EMAIL, "").orEmpty().trim()
-    private val password get() = preferences.getString(PREF_PASSWORD, "").orEmpty()
-
-    private val loginLock = Any()
+    private val refreshLock = Any()
 
     @Volatile
     private var authGeneration = 0
@@ -70,14 +63,10 @@ abstract class AssamArchive :
         if (response.code != 401) return response
         response.close()
 
-        synchronized(loginLock) {
+        synchronized(refreshLock) {
             if (authGeneration == generationBefore) {
-                val refreshed = tryRefreshToken(chain)
-                if (!refreshed) {
-                    if (emailOrMobile.isBlank() || password.isBlank()) {
-                        throw IOException("Login required. Sign in via WebView or set Email/Mobile & Password in extension settings.")
-                    }
-                    login(chain)
+                if (!tryRefreshToken(chain)) {
+                    throw IOException("Log in via WebView.")
                 }
                 authGeneration++
             }
@@ -86,62 +75,21 @@ abstract class AssamArchive :
         val retry = chain.proceed(request)
         if (retry.code == 401) {
             retry.close()
-            throw IOException("Authentication failed (HTTP 401). Check your credentials or sign in via WebView.")
+            throw IOException("Authentication failed (HTTP 401). Log in again via WebView.")
         }
         return retry
     }
 
     private fun tryRefreshToken(chain: Interceptor.Chain): Boolean {
         val req = Request.Builder()
-            .url("$API_BASE/auth/refresh-token")
-            .headers(headers)
-            .post(EMPTY_JSON)
+            .url("$apiBase/auth/refresh-token")
+            .fetch(Fetch.XHR)
+            .post(JsonObject(emptyMap()).toJsonRequestBody())
             .build()
         return chain.proceed(req).use { it.isSuccessful }
     }
 
-    private fun login(chain: Interceptor.Chain) {
-        val body = LoginRequestDto(
-            emailOrMobile = emailOrMobile,
-            password = password,
-        ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
-        val req = Request.Builder()
-            .url("$API_BASE/auth/login")
-            .headers(headers)
-            .post(body)
-            .build()
-        chain.proceed(req).use { resp ->
-            if (!resp.isSuccessful) {
-                throw IOException("Login failed (HTTP ${resp.code}). Check your Email/Mobile & Password in extension settings.")
-            }
-        }
-    }
-
     override fun getHomeUrl(): String = "$baseUrl/auth/login"
-
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        EditTextPreference(screen.context).apply {
-            key = PREF_EMAIL
-            title = "Email or Mobile"
-            summary = "Optional: account email or mobile for automatic login (leave blank to use WebView login)"
-            dialogMessage = "Enter your Assam Archive email address or mobile number."
-            setDefaultValue("")
-            setOnBindEditTextListener { editText ->
-                editText.inputType = InputType.TYPE_CLASS_TEXT
-            }
-        }.also(screen::addPreference)
-
-        EditTextPreference(screen.context).apply {
-            key = PREF_PASSWORD
-            title = "Password"
-            summary = "Optional: account password for automatic login"
-            dialogMessage = "Enter your Assam Archive password."
-            setDefaultValue("")
-            setOnBindEditTextListener { editText ->
-                editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            }
-        }.also(screen::addPreference)
-    }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
@@ -160,25 +108,25 @@ abstract class AssamArchive :
                 journal = "",
                 year = "",
                 issue = "",
-            ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
+            ).toJsonRequestBody()
             MODULE_XAASIPAT -> XaasipatSearchRequestDto(
                 searchText = searchText,
                 page = pageIndex,
                 pageSize = PAGE_SIZE,
                 libraryName = filters.selectedValue(FILTER_LIBRARY),
-            ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
+            ).toJsonRequestBody()
             MODULE_TEA -> CategorySearchRequestDto(
                 searchText = searchText,
                 page = pageIndex,
                 pageSize = PAGE_SIZE,
                 category = filters.selectedValue(FILTER_TEA_CATEGORY).ifEmpty { TEA_CATEGORIES.first() },
-            ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
+            ).toJsonRequestBody()
             MODULE_CINEMA -> CategorySearchRequestDto(
                 searchText = searchText,
                 page = pageIndex,
                 pageSize = PAGE_SIZE,
                 category = filters.selectedValue(FILTER_CINEMA_CATEGORY).ifEmpty { CINEMA_CATEGORIES.first() },
-            ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
+            ).toJsonRequestBody()
             else -> BookSearchRequestDto(
                 searchText = searchText,
                 page = pageIndex,
@@ -186,12 +134,11 @@ abstract class AssamArchive :
                 book = filters.selectedValue(FILTER_BOOK_NAME),
                 author = filters.selectedValue(FILTER_AUTHOR),
                 genre = filters.selectedValue(FILTER_GENRE),
-            ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
+            ).toJsonRequestBody()
         }
 
         val response = client.post(
-            url = "$API_BASE/user/$module/search",
-            headers = headers,
+            url = "$apiBase/user/$module/search",
             body = body,
             fetch = Fetch.XHR.from("$baseUrl/archive/$module"),
         ).parseAs<ArchiveSearchResponseDto>()
@@ -205,16 +152,6 @@ abstract class AssamArchive :
 
     private fun ArchiveDocDto.toSManga(module: String): SManga {
         val label = moduleLabel(module)
-        val details = buildList {
-            add("Collection: $label")
-            description?.takeIf(String::isNotBlank)?.let(::add)
-            genre?.takeIf(String::isNotBlank)?.let { add("Genre: $it") }
-            category?.takeIf(String::isNotBlank)?.let { add("Category: $it") }
-            libraryName?.takeIf(String::isNotBlank)?.let { add("Library: $it") }
-            publishedYear?.takeIf(String::isNotBlank)?.let { add("Year: $it") }
-            issueNumber?.takeIf(String::isNotBlank)?.let { add("Issue: $it") }
-            if (uploadedPageCount > 0) add("Pages: $uploadedPageCount")
-        }
         val genres = buildList {
             add(label)
             genre?.takeIf(String::isNotBlank)?.let(::add)
@@ -225,10 +162,22 @@ abstract class AssamArchive :
             url = "$module:$id",
             title = docName,
             author = authorName?.takeIf(String::isNotBlank),
-            description = details.joinToString("\n"),
+            description = MarkdownDescription.Builder()
+                .description(description)
+                .build(),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Collection", label),
+                SManga.ExtraInfo("Genre", genre),
+                SManga.ExtraInfo("Category", category),
+                SManga.ExtraInfo("Library", libraryName),
+                SManga.ExtraInfo("Year", publishedYear),
+                SManga.ExtraInfo("Issue", issueNumber),
+                SManga.ExtraInfo("Pages", uploadedPageCount.takeIf { it > 0 }?.toString()),
+            ),
             genres = genres,
             status = SManga.Status.COMPLETED,
-            thumbnailUrl = "$API_BASE/user/$module/thumbnail/$id",
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+            thumbnailUrl = "$apiBase/user/$module/thumbnail/$id",
         )
     }
 
@@ -239,7 +188,7 @@ abstract class AssamArchive :
         if (moduleIdx == -1) return null
         val module = segments[moduleIdx]
         val docId = segments.getOrNull(moduleIdx + 1)?.takeIf { it.all(Char::isDigit) } ?: return null
-        return fetchDoc(module, docId).toSManga(module)
+        return fetchDoc(module, docId).toSManga(module).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -268,8 +217,7 @@ abstract class AssamArchive :
     }
 
     private suspend fun fetchDoc(module: String, docId: String): ArchiveDocDto = client.get(
-        url = "$API_BASE/user/$module/$docId",
-        headers = headers,
+        url = "$apiBase/user/$module/$docId",
         fetch = Fetch.XHR.from("$baseUrl/archive/view/$module/$docId"),
     ).parseAs<ArchiveDocDto>()
 
@@ -293,27 +241,36 @@ abstract class AssamArchive :
         return (1..totalPages).map { pageNo ->
             Page(
                 index = pageNo - 1,
-                imageUrl = "$API_BASE/user/$module/$docId/page/$pageNo",
+                imageUrl = "$apiBase/user/$module/$docId/page/$pageNo",
             )
         }
     }
 
-    override suspend fun fetchFilterData(): JsonElement {
-        val books = fetchBookFilterValues("BOOK_NAME")
-        val authors = fetchBookFilterValues("AUTHOR")
-        val genres = fetchBookFilterValues("GENRE")
-        val libraries = client.get(
-            url = "$API_BASE/user/xaasipat/library-name-list",
-            headers = headers,
-            fetch = Fetch.XHR.from("$baseUrl/archive/xaasipat"),
-        ).parseAs<List<String>>().distinct().sorted()
-        if (books.isEmpty() && authors.isEmpty() && genres.isEmpty() && libraries.isEmpty()) return JsonNull
-        return CachedFiltersDto(books = books, authors = authors, genres = genres, libraries = libraries).toJsonElement()
+    override suspend fun fetchFilterData(): JsonElement = coroutineScope {
+        val books = async { fetchBookFilterValues("BOOK_NAME") }
+        val authors = async { fetchBookFilterValues("AUTHOR") }
+        val genres = async { fetchBookFilterValues("GENRE") }
+        val libraries = async {
+            client.get(
+                url = "$apiBase/user/xaasipat/library-name-list",
+                fetch = Fetch.XHR.from("$baseUrl/archive/xaasipat"),
+            ).parseAs<List<String>>().distinct().sorted()
+        }
+        val data = CachedFiltersDto(
+            books = books.await(),
+            authors = authors.await(),
+            genres = genres.await(),
+            libraries = libraries.await(),
+        )
+        if (data.books.isEmpty() && data.authors.isEmpty() && data.genres.isEmpty() && data.libraries.isEmpty()) {
+            JsonNull
+        } else {
+            data.toJsonElement()
+        }
     }
 
     private suspend fun fetchBookFilterValues(filterType: String): List<String> = client.get(
-        url = "$API_BASE/user/book/filters/$filterType",
-        headers = headers,
+        url = "$apiBase/user/book/filters/$filterType",
         fetch = Fetch.XHR.from("$baseUrl/archive/book"),
     ).parseAs<List<FilterEntryDto>>()
         .filter { it.isActive }
@@ -352,10 +309,7 @@ abstract class AssamArchive :
     }
 
     companion object {
-        private const val API_BASE = "https://assamarchive.org/api/v1"
         private const val PAGE_SIZE = 20
-        private const val PREF_EMAIL = "assam_archive_email"
-        private const val PREF_PASSWORD = "assam_archive_password"
         private const val MODULE_BOOK = "book"
         private const val MODULE_JOURNAL = "journal"
         private const val MODULE_XAASIPAT = "xaasipat"
@@ -371,7 +325,5 @@ abstract class AssamArchive :
         private val SUPPORTED_MODULES = listOf(MODULE_BOOK, MODULE_JOURNAL, MODULE_XAASIPAT, MODULE_TEA, MODULE_CINEMA)
         private val TEA_CATEGORIES = listOf("CIRCULAR", "MEMORANDUM", "PUBLICATION", "REPORT")
         private val CINEMA_CATEGORIES = listOf("ROOPKAR", "SILPIR_PRITHIBI", "PAMPHLET")
-        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val EMPTY_JSON = "{}".toRequestBody(JSON_MEDIA_TYPE)
     }
 }

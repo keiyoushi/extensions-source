@@ -5,12 +5,6 @@ package eu.kanade.tachiyomi.extension.`as`.assamarchive
 import kotlinx.serialization.Serializable
 
 @Serializable
-class LoginRequestDto(
-    val emailOrMobile: String,
-    val password: String,
-)
-
-@Serializable
 class BookSearchRequestDto(
     val searchText: String,
     val page: Int,
