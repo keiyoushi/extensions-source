@@ -2,11 +2,6 @@
 
 package eu.kanade.tachiyomi.extension.`as`.duassamarchive
 
-import android.content.SharedPreferences
-import android.text.InputType
-import androidx.preference.EditTextPreference
-import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -20,110 +15,42 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.firstInstanceOrNull
-import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.toJsonString
+import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 
 @Source
-abstract class DuAssamArchive :
-    KeiSource(),
-    ConfigurableSource {
+abstract class DuAssamArchive : KeiSource() {
 
     override val supportsLatest = false
 
     override val supportsFilterFetching = true
 
-    private val preferences: SharedPreferences by getPreferencesLazy()
-
-    private val email get() = preferences.getString(PREF_EMAIL, "").orEmpty().trim()
-    private val password get() = preferences.getString(PREF_PASSWORD, "").orEmpty()
-
-    private val loginLock = Any()
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
         .addInterceptor(::authIntercept)
 
     private fun authIntercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        if (request.url.encodedPath.contains("/auth/login")) {
-            return chain.proceed(request)
-        }
-
-        val response = chain.proceed(request)
-        val redirectedToLogin = response.request.url.encodedPath.contains("/auth/login")
-        if (!redirectedToLogin) return response
-
-        if (email.isBlank() || password.isBlank()) {
+        val response = chain.proceed(chain.request())
+        if (response.request.url.encodedPath.contains("/auth/login")) {
             response.close()
-            throw IOException("Login required. Sign in via WebView or set Email & Password in extension settings.")
+            throw IOException("Log in via WebView.")
         }
-
-        response.close()
-        login(chain)
-        val retry = chain.proceed(request)
-        if (retry.request.url.encodedPath.contains("/auth/login")) {
-            retry.close()
-            throw IOException("Login failed. Check your Email & Password in extension settings or sign in via WebView.")
-        }
-        return retry
-    }
-
-    private fun login(chain: Interceptor.Chain) {
-        synchronized(loginLock) {
-            val form = FormBody.Builder()
-                .add("username", email)
-                .add("password", password)
-                .build()
-            val req = Request.Builder()
-                .url("$baseUrl/auth/login")
-                .headers(headers)
-                .post(form)
-                .build()
-            chain.proceed(req).close()
-        }
+        return response
     }
 
     override fun getHomeUrl(): String = "$baseUrl/auth/login"
-
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        EditTextPreference(screen.context).apply {
-            key = PREF_EMAIL
-            title = "Email"
-            summary = "Optional: account email for automatic login (leave blank to use WebView login)"
-            setDefaultValue("")
-            dialogTitle = title
-            dialogMessage = "Enter your DU Assam Archive email address."
-            setOnBindEditTextListener { editText ->
-                editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            }
-        }.also(screen::addPreference)
-
-        EditTextPreference(screen.context).apply {
-            key = PREF_PASSWORD
-            title = "Password"
-            summary = "Optional: account password for automatic login"
-            setDefaultValue("")
-            dialogTitle = title
-            dialogMessage = "Enter your DU Assam Archive password."
-            setOnBindEditTextListener { editText ->
-                editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            }
-        }.also(screen::addPreference)
-    }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
@@ -178,11 +105,10 @@ abstract class DuAssamArchive :
             searchText = searchText,
             filterList = filterInputs,
             page = pageIndex,
-        ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
+        ).toJsonRequestBody()
 
         val response = client.post(
             url = "$baseUrl/user/$docType/fetch-records",
-            headers = headers,
             body = body,
             fetch = Fetch.XHR.from("$baseUrl/user/$docType"),
         ).parseAs<FetchRecordsResponseDto>()
@@ -194,13 +120,6 @@ abstract class DuAssamArchive :
 
     private fun ArchiveDocDto.toSManga(docType: String): SManga {
         val authorValue = (writer ?: authorName)?.takeIf(String::isNotBlank)
-        val details = buildList {
-            add("Collection: ${if (docType == TYPE_BOOK) "Book" else "Manuscript"}")
-            language?.takeIf(String::isNotBlank)?.let { add("Language: $it") }
-            genre?.takeIf(String::isNotBlank)?.let { add("Genre: $it") }
-            material?.takeIf(String::isNotBlank)?.let { add("Material: $it") }
-            script?.takeIf(String::isNotBlank)?.let { add("Script: $it") }
-        }
         val genres = buildList {
             add(if (docType == TYPE_BOOK) "Book" else "Manuscript")
             genre?.takeIf(String::isNotBlank)?.let(::add)
@@ -212,9 +131,16 @@ abstract class DuAssamArchive :
             url = "$docType:$id",
             title = docName,
             author = authorValue,
-            description = details.joinToString("\n"),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Collection", if (docType == TYPE_BOOK) "Book" else "Manuscript"),
+                SManga.ExtraInfo("Language", language),
+                SManga.ExtraInfo("Genre", genre),
+                SManga.ExtraInfo("Material", material),
+                SManga.ExtraInfo("Script", script),
+            ),
             genres = genres,
             status = SManga.Status.COMPLETED,
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
             thumbnailUrl = "$baseUrl/user/$docType/cover-img?docId=$id",
         )
     }
@@ -232,6 +158,7 @@ abstract class DuAssamArchive :
             url = "$docType:$docId",
             title = "${if (docType == TYPE_BOOK) "Book" else "Manuscript"} #$docId",
             thumbnailUrl = "$baseUrl/user/$docType/cover-img?docId=$docId",
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )
     }
 
@@ -242,18 +169,13 @@ abstract class DuAssamArchive :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val (docType, docId) = parseMangaKey(manga.url)
-        val totalPages = if (fetchDetails || fetchChapters) {
-            fetchTotalPages(docType, docId)
-        } else {
-            0
-        }
-
         return SMangaUpdate(
             manga = { manga },
             chapters = {
                 if (!fetchChapters) {
                     chapters
                 } else {
+                    val totalPages = fetchTotalPages(docType, docId)
                     val label = if (totalPages > 0) "Read ($totalPages pages)" else "Read Document"
                     listOf(
                         SChapter(
@@ -292,20 +214,20 @@ abstract class DuAssamArchive :
     }
 
     private suspend fun fetchTotalPages(docType: String, docId: String): Int {
-        val html = client.get("$baseUrl/user/$docType/reader?docId=$docId&pageNo=1", headers, Fetch.DOCUMENT)
+        val html = client.get("$baseUrl/user/$docType/reader?docId=$docId&pageNo=1", Fetch.DOCUMENT)
             .body.string()
         return TOTAL_PAGES_REGEX.find(html)?.groupValues?.get(1)?.toIntOrNull() ?: 0
     }
 
-    override suspend fun fetchFilterData(): JsonElement {
-        val bookFilters = fetchPageFilterList(TYPE_BOOK)
-        val msFilters = fetchPageFilterList(TYPE_MANUSCRIPT)
-        if (bookFilters.isEmpty() && msFilters.isEmpty()) return JsonNull
-        return CachedFiltersDto(book = bookFilters, manuscript = msFilters).toJsonElement()
+    override suspend fun fetchFilterData(): JsonElement = coroutineScope {
+        val books = async { fetchPageFilterList(TYPE_BOOK) }
+        val manuscripts = async { fetchPageFilterList(TYPE_MANUSCRIPT) }
+        val data = CachedFiltersDto(book = books.await(), manuscript = manuscripts.await())
+        if (data.book.isEmpty() && data.manuscript.isEmpty()) JsonNull else data.toJsonElement()
     }
 
     private suspend fun fetchPageFilterList(docType: String): List<RawFilterGroupDto> {
-        val html = client.get("$baseUrl/user/$docType", headers, Fetch.DOCUMENT).body.string()
+        val html = client.get("$baseUrl/user/$docType", Fetch.DOCUMENT).body.string()
         val match = FILTER_LIST_REGEX.find(html)?.groupValues?.get(1) ?: return emptyList()
         return match.parseAs<List<RawFilterGroupDto>>()
     }
@@ -335,9 +257,6 @@ abstract class DuAssamArchive :
     companion object {
         private const val TYPE_BOOK = "book"
         private const val TYPE_MANUSCRIPT = "manuscript"
-        private const val PREF_EMAIL = "du_archive_email"
-        private const val PREF_PASSWORD = "du_archive_password"
-        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val TOTAL_PAGES_REGEX = Regex("""const\s+totalPages\s*=\s*(\d+)""")
         private val FILTER_LIST_REGEX = Regex("""const\s+filterList\s*=\s*(\[.*?]);""", RegexOption.DOT_MATCHES_ALL)
     }
