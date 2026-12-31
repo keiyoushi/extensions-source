@@ -14,7 +14,10 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
@@ -37,6 +40,10 @@ abstract class StoryWeaver : KeiSource() {
 
     override val supportsFilterFetching = true
 
+    private val nodeApi get() = "$baseUrl/node/api/v1"
+
+    private val sessionUrl get() = "$baseUrl/en/stories".toHttpUrl()
+
     private val sessionLock = Any()
 
     @Volatile
@@ -53,7 +60,7 @@ abstract class StoryWeaver : KeiSource() {
         }
 
         val generation = sessionGeneration
-        val hasSession = client.cookieJar.loadForRequest(SESSION_URL).any { it.name == SESSION_COOKIE }
+        val hasSession = client.cookieJar.loadForRequest(sessionUrl).any { it.name == SESSION_COOKIE }
         if (!hasSession) {
             refreshSession(chain, generation)
         }
@@ -81,7 +88,7 @@ abstract class StoryWeaver : KeiSource() {
             if (sessionGeneration != staleGeneration) return
 
             val req = Request.Builder()
-                .url(SESSION_URL)
+                .url(sessionUrl)
                 .fetch(Fetch.DOCUMENT)
                 .build()
             chain.proceed(req).use {
@@ -169,7 +176,7 @@ abstract class StoryWeaver : KeiSource() {
         publishers: List<String> = emptyList(),
         languages: List<String> = emptyList(),
     ): MangasPage {
-        val url = "$NODE_API/books-search".toHttpUrl().newBuilder().apply {
+        val url = "$nodeApi/books-search".toHttpUrl().newBuilder().apply {
             addQueryParameter("per_page", PAGE_SIZE.toString())
             addQueryParameter("page", page.toString())
             addQueryParameter("sort", sort)
@@ -200,7 +207,7 @@ abstract class StoryWeaver : KeiSource() {
         if (storiesIdx == -1) return null
         val slug = segments.getOrNull(storiesIdx + 1)?.takeIf { it.isNotBlank() && it != "embed" }
             ?: return null
-        val detail = client.get("$NODE_API/stories/$slug", Fetch.XHR)
+        val detail = client.get("$nodeApi/stories/$slug", Fetch.XHR)
             .parseAs<StoryDetailResponseDto>().data ?: return null
         return SManga(
             url = detail.slug,
@@ -216,30 +223,18 @@ abstract class StoryWeaver : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url
-        val detail = client.get("$NODE_API/stories/$slug", Fetch.XHR)
+        val detail = client.get("$nodeApi/stories/$slug", Fetch.XHR)
             .parseAs<StoryDetailResponseDto>().data ?: throw Exception("Story not found")
 
         return SMangaUpdate(
             manga = {
-                val extra = client.get("$NODE_API/stories/$slug/translations_and_videos", Fetch.XHR)
+                val extra = client.get("$nodeApi/stories/$slug/translations_and_videos", Fetch.XHR)
                     .parseAs<TranslationsAndVideosResponseDto>().data
 
-                val metadataLines = buildList {
-                    detail.language?.takeIf(String::isNotBlank)?.let { add("Language: $it") }
-                    detail.level?.takeIf(String::isNotBlank)?.let { add("Level: ${levelLabel(it)}") }
-                    detail.publisher?.name?.takeIf(String::isNotBlank)?.let { add("Publisher: $it") }
-                    if (detail.readsCount > 0) add("Reads: ${detail.readsCount}")
-                    if (detail.likesCount > 0) add("Likes: ${detail.likesCount}")
-                    detail.awardsDetails?.takeIf { it.isNotEmpty() }?.let { awards ->
-                        add("Awards: ${awards.joinToString { it.description }}")
-                    }
-                    detail.copyrightNotice?.takeIf(String::isNotBlank)?.let { add(it) }
-                }
-
-                val description = buildList {
-                    detail.description?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
-                    if (metadataLines.isNotEmpty()) add(metadataLines.joinToString("\n"))
-                }.joinToString("\n\n").ifBlank { null }
+                val description = MarkdownDescription.Builder()
+                    .description(detail.description)
+                    .description(detail.copyrightNotice)
+                    .build()
 
                 val genres = buildList {
                     extra?.categories?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.let(::addAll)
@@ -254,8 +249,20 @@ abstract class StoryWeaver : KeiSource() {
                     author = detail.authors.joinToString { it.name }.ifBlank { null },
                     artist = detail.illustrators.joinToString { it.name }.ifBlank { null },
                     description = description,
+                    extraInfo = listOf(
+                        SManga.ExtraInfo("Language", detail.language),
+                        SManga.ExtraInfo("Level", detail.level?.takeIf(String::isNotBlank)?.let(::levelLabel)),
+                        SManga.ExtraInfo("Publisher", detail.publisher?.name),
+                        SManga.ExtraInfo("Awards", detail.awardsDetails.orEmpty().map { it.description }),
+                    ),
+                    stats = SManga.Stats(
+                        views = detail.readsCount.takeIf { it > 0 },
+                        likes = detail.likesCount.takeIf { it > 0 },
+                    ),
+                    language = detail.language?.let(::languageTag),
                     genres = genres,
                     status = SManga.Status.COMPLETED,
+                    updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
                     thumbnailUrl = detail.coverImage?.bestUrl() ?: manga.thumbnailUrl,
                 )
             },
@@ -266,8 +273,8 @@ abstract class StoryWeaver : KeiSource() {
                         name = "Read Story",
                         number = 1.0,
                         scanlators = listOfNotNull(detail.publisher?.name?.takeIf(String::isNotBlank)),
-                        dateUpload = parseDate(detail.publishedDate),
-                        language = detail.language?.takeIf(String::isNotBlank),
+                        dateUpload = DATE_FORMAT.tryParseDate(detail.publishedDate),
+                        language = detail.language?.let(::languageTag),
                         thumbnail = detail.coverImage?.bestUrl()?.let { SChapter.Thumbnail(it) },
                     ),
                 )
@@ -357,7 +364,7 @@ abstract class StoryWeaver : KeiSource() {
     }.build().toString()
 
     override suspend fun fetchFilterData(): JsonElement {
-        val data = client.get("$NODE_API/books/filters", Fetch.XHR)
+        val data = client.get("$nodeApi/books/filters", Fetch.XHR)
             .parseAs<FiltersResponseDto>().data ?: return JsonNull
         return data.toJsonElement()
     }
@@ -381,17 +388,10 @@ abstract class StoryWeaver : KeiSource() {
         else -> "Level $level"
     }
 
-    private fun parseDate(raw: String?): Long {
-        if (raw.isNullOrBlank()) return 0L
-        return DATE_FORMAT.tryParseDate(raw)
-    }
-
     companion object {
-        private const val NODE_API = "https://storyweaver.org.in/node/api/v1"
         private const val SESSION_COOKIE = "_session_id"
         private const val SYNTHETIC_HOST = "storyweaver.invalid"
         private const val PAGE_SIZE = 24
-        private val SESSION_URL = "https://storyweaver.org.in/en/stories".toHttpUrl()
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy")
     }
 }

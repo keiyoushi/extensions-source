@@ -24,11 +24,11 @@ class StorySummaryDto(
     val level: String?,
     val description: String?,
     val coverImage: CoverImageDto?,
-    val authors: List<PersonDto> = emptyList(),
-    val illustrators: List<PersonDto> = emptyList(),
+    val authors: List<PersonDto>,
+    val illustrators: List<PersonDto>,
     val publisher: PublisherDto?,
-    val isAudio: Boolean = false,
-    val isGif: Boolean = false,
+    val isAudio: Boolean,
+    val isGif: Boolean,
 )
 
 @Serializable
@@ -49,12 +49,12 @@ class StoryDetailDto(
     val readsCount: Long = 0,
     val likesCount: Long = 0,
     val coverImage: CoverImageDto?,
-    val authors: List<PersonDto> = emptyList(),
-    val illustrators: List<PersonDto> = emptyList(),
+    val authors: List<PersonDto>,
+    val illustrators: List<PersonDto>,
     val publisher: PublisherDto?,
     val awardsDetails: List<AwardDto>?,
-    val isAudio: Boolean = false,
-    val isGif: Boolean = false,
+    val isAudio: Boolean,
+    val isGif: Boolean,
 )
 
 @Serializable
