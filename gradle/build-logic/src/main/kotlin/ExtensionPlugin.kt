@@ -3,6 +3,7 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.attributes.BuildTypeAttr
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.android.build.api.variant.BuildConfigField
 import com.android.build.api.variant.ScopedArtifacts
 import com.android.build.gradle.tasks.PackageAndroidArtifact
 import com.google.devtools.ksp.gradle.KspExtension
@@ -205,6 +206,18 @@ class ExtensionPlugin : Plugin<Project> {
 
                 variant.sources.manifests.addStaticManifestFile("AndroidManifest.xml")
                 variant.sources.manifests.addGeneratedManifestFile(manifestTask) { it.outputFile }
+
+                // Read by core's setAppUserAgent
+                mapOf(
+                    "EXTENSION_NAME" to keiyoushi.name,
+                    "REPO_NAME" to provider { rootProject.name },
+                    // Set by GitHub Actions, so a fork's builds link to the fork
+                    "REPO_URL" to providers.environmentVariable("GITHUB_REPOSITORY")
+                        .orElse("keiyoushi/extensions-source")
+                        .map { "https://github.com/$it" },
+                ).forEach { (name, value) ->
+                    variant.buildConfigFields!!.put(name, value.map { BuildConfigField("String", Json.encodeToString(it), null) })
+                }
 
                 val filenameProvider = versionNameProvider.map { "tachiyomi-${pkgName.get()}-v$it" }
 

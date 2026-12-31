@@ -119,4 +119,21 @@ class UserAgentTest {
         assertEquals(chromePhone, Headers.Builder().add("User-Agent", chromeWindows).setMobileUserAgent()["User-Agent"])
         assertEquals(chromeWindows, Headers.Builder().add("User-Agent", chromePhone).setDesktopUserAgent()["User-Agent"])
     }
+
+    @Test
+    fun appNames() {
+        for (type in listOf("Nightly", "Debug", "Dev", "Beta", "Preview")) assertEquals("Mihon", "Mihon $type".toAppName())
+        assertEquals("Mihon", "Mihon".toAppName())
+        assertEquals("Some_App", "Sōme App".toAppName())
+        assertEquals("App", "App β".toAppName())
+        assertEquals("", "漫画".toAppName())
+    }
+
+    @Test
+    fun productNames() {
+        assertEquals("Manga_Boomers", "Manga Boomers".toProductName())
+        assertEquals("A_B", "A & B".toProductName())
+        assertEquals("a.b-c_1", "a.b-c_1/;()".toProductName())
+        assertEquals("", "漫画".toProductName())
+    }
 }
