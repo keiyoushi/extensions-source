@@ -85,7 +85,6 @@ abstract class RoyalExistentials : KeiSource() {
                 .addQueryParameter("num", PAGE_SIZE.toString())
                 .addQueryParameter("start", start.toString())
                 .build()
-                .toString()
 
             val response = fetchTumblrJson(url)
             total = response.postsTotal
@@ -112,11 +111,9 @@ abstract class RoyalExistentials : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val postId = chapter.url.trimStart('/')
         val url = apiUrl.toHttpUrl().newBuilder()
-            .addQueryParameter("id", postId)
+            .addQueryParameter("id", chapter.url)
             .build()
-            .toString()
 
         val response = fetchTumblrJson(url)
         val post = response.posts.firstOrNull() ?: return emptyList()
@@ -126,7 +123,7 @@ abstract class RoyalExistentials : KeiSource() {
         }
     }
 
-    private suspend fun fetchTumblrJson(url: String): TumblrApiResponseDto {
+    private suspend fun fetchTumblrJson(url: HttpUrl): TumblrApiResponseDto {
         val raw = client.get(url, Fetch.XHR).body.string()
         val json = raw
             .removePrefix(JSONP_PREFIX)

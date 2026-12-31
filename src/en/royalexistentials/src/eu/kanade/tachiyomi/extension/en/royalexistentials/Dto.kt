@@ -29,29 +29,19 @@ class TumblrPostDto(
     val photoUrl250: String?,
     val photos: List<TumblrPhotoDto>?,
 ) {
-    fun bestPhotoUrl(): String? = photoUrl1280 ?: photoUrl500 ?: photoUrl400 ?: photoUrl250
-
     fun bestThumbnailUrl(): String? = photoUrl400 ?: photoUrl500 ?: photoUrl250 ?: photoUrl1280
 
     fun pageUrls(): List<String> {
         val setPhotos = photos
-            ?.mapNotNull { it.bestPhotoUrl() }
+            ?.map { it.photoUrl1280 }
             ?.takeIf { it.isNotEmpty() }
         if (setPhotos != null) return setPhotos
-        return listOfNotNull(bestPhotoUrl())
+        return listOfNotNull(photoUrl1280)
     }
 }
 
 @Serializable
 class TumblrPhotoDto(
     @SerialName("photo-url-1280")
-    val photoUrl1280: String?,
-    @SerialName("photo-url-500")
-    val photoUrl500: String?,
-    @SerialName("photo-url-400")
-    val photoUrl400: String?,
-    @SerialName("photo-url-250")
-    val photoUrl250: String?,
-) {
-    fun bestPhotoUrl(): String? = photoUrl1280 ?: photoUrl500 ?: photoUrl400 ?: photoUrl250
-}
+    val photoUrl1280: String,
+)
