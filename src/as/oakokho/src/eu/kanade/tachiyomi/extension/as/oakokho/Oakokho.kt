@@ -2,15 +2,9 @@
 
 package eu.kanade.tachiyomi.extension.`as`.oakokho
 
-import android.content.SharedPreferences
-import android.text.InputType
-import androidx.preference.EditTextPreference
-import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
-import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -19,124 +13,22 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.escapeMarkdown
 import kotlinx.serialization.json.JsonElement
-import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
 import org.jsoup.nodes.Document
 import java.io.IOException
 
 @Source
-abstract class Oakokho :
-    KeiSource(),
-    ConfigurableSource {
-
-    private val preferences: SharedPreferences by getPreferencesLazy()
-
-    private val email: String
-        get() = preferences.getString(PREF_EMAIL, "").orEmpty().trim()
-
-    private val password: String
-        get() = preferences.getString(PREF_PASSWORD, "").orEmpty()
-
-    private val authLock = Any()
-
-    @Volatile
-    private var authGeneration = 0
+abstract class Oakokho : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
-        .addInterceptor(::authIntercept)
 
     override fun getHomeUrl(): String = "$baseUrl/browse/"
-
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        EditTextPreference(screen.context).apply {
-            key = PREF_EMAIL
-            title = "Email"
-            summary = "Email or username for oakokho.com (optional — used for automatic login)"
-            setDefaultValue("")
-        }.also(screen::addPreference)
-
-        EditTextPreference(screen.context).apply {
-            key = PREF_PASSWORD
-            title = "Password"
-            summary = "Password for oakokho.com"
-            setDefaultValue("")
-            setOnBindEditTextListener { editText ->
-                editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            }
-        }.also(screen::addPreference)
-    }
-
-    private fun authIntercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        if (request.url.host.startsWith("auth.")) {
-            return chain.proceed(request)
-        }
-
-        val genBefore = authGeneration
-        val response = chain.proceed(request)
-        if (!response.request.url.host.startsWith("auth.")) {
-            return response
-        }
-
-        val userEmail = email
-        val userPassword = password
-        if (userEmail.isBlank() || userPassword.isBlank()) {
-            return response
-        }
-
-        response.close()
-        login(chain, genBefore, userEmail, userPassword)
-        return chain.proceed(request)
-    }
-
-    private fun login(chain: Interceptor.Chain, seenGeneration: Int, userEmail: String, userPassword: String) {
-        synchronized(authLock) {
-            if (authGeneration != seenGeneration) return
-
-            val loginUrl = LOGIN_URL
-            val formDoc = chain.proceed(
-                Request.Builder()
-                    .url(loginUrl)
-                    .fetch(Fetch.DOCUMENT)
-                    .build(),
-            ).asJsoup()
-
-            val csrfToken = formDoc.selectFirst("input[name=csrf_token]")?.attr("value").orEmpty()
-            val redirect = formDoc.selectFirst("input[name=redirect]")?.attr("value").orEmpty()
-            if (csrfToken.isBlank()) {
-                throw IOException("Could not load Oakokho login form.")
-            }
-
-            val body = FormBody.Builder()
-                .add("csrf_token", csrfToken)
-                .add("redirect", redirect)
-                .add("login", userEmail)
-                .add("password", userPassword)
-                .add("remember_me", "on")
-                .build()
-
-            chain.proceed(
-                Request.Builder()
-                    .url(loginUrl)
-                    .fetch(Fetch.DOCUMENT)
-                    .post(body)
-                    .build(),
-            ).use { resp ->
-                if (resp.request.url.host.startsWith("auth.")) {
-                    throw IOException("Oakokho login failed. Check your Email and Password in extension settings.")
-                }
-            }
-            authGeneration++
-        }
-    }
 
     override fun getFilterList(data: JsonElement?): FilterList = FilterList(
         FilterSelect("Category", "category", CATEGORIES),
@@ -209,8 +101,7 @@ abstract class Oakokho :
 
             val author = card.selectFirst(".book-author")?.text()?.takeIf(String::isNotBlank)
             val category = card.selectFirst(".category-badge")?.text()?.takeIf(String::isNotBlank)
-            val cover = card.selectFirst(".book-cover img")?.attr("src")?.takeIf(String::isNotBlank)
-                ?.let(::resolveUrl)
+            val cover = card.selectFirst(".book-cover img")?.absUrl("src")?.takeIf(String::isNotBlank)
 
             SManga(
                 url = code,
@@ -247,12 +138,13 @@ abstract class Oakokho :
         return SMangaUpdate(
             manga = {
                 if (isLoginRedirect) {
-                    throw IOException("Log in via WebView or set Email & Password in extension settings to read this book.")
+                    throw IOException("Log in via WebView to read this book.")
                 }
                 val title = doc.selectFirst("h1")?.text()?.takeIf(String::isNotBlank) ?: manga.title
                 val description = doc.selectFirst("meta[name=description]")?.attr("content")
                     ?.trim()
                     ?.takeIf(String::isNotEmpty)
+                    ?.escapeMarkdown()
                     ?: manga.description
                 SManga(
                     url = manga.url,
@@ -261,6 +153,7 @@ abstract class Oakokho :
                     description = description,
                     genres = manga.genres,
                     status = SManga.Status.COMPLETED,
+                    updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
                     thumbnailUrl = manga.thumbnailUrl,
                 )
             },
@@ -299,22 +192,11 @@ abstract class Oakokho :
         }
 
         return pagePaths.mapIndexed { index, path ->
-            Page(index = index, imageUrl = resolveUrl(path))
+            Page(index = index, imageUrl = "$baseUrl$path")
         }
     }
 
-    private fun resolveUrl(path: String): String = when {
-        path.startsWith("http://") || path.startsWith("https://") -> path
-        path.startsWith("//") -> "https:$path"
-        path.startsWith("/") -> "$baseUrl$path"
-        else -> "$baseUrl/$path"
-    }
-
     companion object {
-        private const val PREF_EMAIL = "oakokho_email"
-        private const val PREF_PASSWORD = "oakokho_password"
-        private const val LOGIN_URL =
-            "https://auth.oakokho.com/login/?redirect=https%3A%2F%2Fbooks.oakokho.com%2Fsso%2Fsso-callback.php%3Freturn%3D%252Fbrowse%252F"
         private val PAGE_PATH_REGEX = Regex("""/uploads/books-(?:dynamic|static)/\d+/page_\d+\.(?:png|jpe?g|webp)""")
 
         private val CATEGORIES = listOf(
