@@ -151,7 +151,7 @@ abstract class Softkomik : KeiSource() {
                 .sortedByDescending { "/chunks/pages/" in it && "/pages/_app-" !in it }
 
             for (chunkUrl in chunkUrls) {
-                val script = client.get(chunkUrl, Fetch.SCRIPT.from(document.location())).use { it.body.string() }
+                val script = client.get(chunkUrl, Fetch.SCRIPT.from(document.location())).body.string()
                 for (match in aesPassphraseRegex.findAll(script)) {
                     val key = match.groupValues[1]
                     stk.tryCryptoJsDecrypt(key)?.let {
