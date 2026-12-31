@@ -3,12 +3,9 @@ package eu.kanade.tachiyomi.extension.en.batcave
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.lib.cronet.cronet
-import keiyoushi.lib.cronet.isCronet
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
-import keiyoushi.network.rateLimit
 import keiyoushi.network.setMobileUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -18,56 +15,43 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseCount
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
-import java.io.IOException
 import java.time.format.DateTimeFormatter
-import java.util.Calendar
 import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Source
 abstract class BatCave : KeiSource() {
 
     override fun Headers.Builder.configureHeaders() = setMobileUserAgent()
 
-    // Use client to sync cookies with WebView and intercept the DLE Guard redirect.
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(DleGuardResolver.interceptor(baseUrl))
-        addInterceptor(::requireCronet)
-        rateLimit(5, 1.minutes) { it.isPagesRequest() }
-        cronet()
+        addInterceptor(ReaderImageInterceptor(baseUrl))
     }
-
-    private fun requireCronet(chain: Interceptor.Chain): Response {
-        val response = chain.proceed(chain.request())
-        val needsCronet = response.code == 403 || response.request.url.isPagesRequest()
-        if (needsCronet && !response.isCronet) {
-            response.close()
-            throw IOException("Cronet (Google Play Services) is required")
-        }
-        return response
-    }
-
-    private fun HttpUrl.isPagesRequest() = queryParameter("action") == PAGES_ACTION
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
@@ -138,8 +122,8 @@ abstract class BatCave : KeiSource() {
                 addPathSegments(filterPath)
             } else {
                 // Send something to force ComicList
-                addPathSegment("y[from]=1926")
-                addPathSegment("y[to]=${Calendar.getInstance().get(Calendar.YEAR)}")
+                addPathSegment("y[from]=1929")
+                addPathSegment("y[to]=$maxYear")
             }
             if (page > 1) {
                 addPathSegments("page/$page")
@@ -236,7 +220,11 @@ abstract class BatCave : KeiSource() {
         ?.text()?.substringAfter(":")?.trim()?.ifEmpty { null }
 
     private fun parseChapterList(document: Document): List<SChapter> {
-        val data = document.parseData<Chapters>()
+        val data = document.selectFirst("script:containsData(window.__DATA__ = )")!!.data()
+            .substringAfter("window.__DATA__ = ")
+            .substringBefore("window.__DATA__")
+            .substringBeforeLast(";")
+            .parseAs<Chapters>()
 
         return data.chapters.map { chapter ->
             SChapter(
@@ -247,12 +235,6 @@ abstract class BatCave : KeiSource() {
             )
         }
     }
-
-    private inline fun <reified T> Document.parseData(): T = selectFirst("script:containsData(window.__DATA__ = )")!!.data()
-        .substringAfter("window.__DATA__ = ")
-        .substringBefore("window.__DATA__")
-        .substringBeforeLast(";")
-        .parseAs()
 
     private val dateFormat = DateTimeFormatter.ofPattern("d.M.yyyy", Locale.ROOT)
 
@@ -267,26 +249,35 @@ abstract class BatCave : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val readerUrl = getChapterUrl(chapter)
-        val reader = client.get(readerUrl, Fetch.DOCUMENT).asJsoup().parseData<ReaderData>()
-        val data = client.post(
-            "$baseUrl/engine/ajax/controller.php?mod=api&action=$PAGES_ACTION",
-            Fetch.XHR.from(readerUrl),
-            reader.solve().toJsonRequestBody(),
-        ).parseAs<PagesResponse>().data
-        if (data.pages > 1 && data.images[1] == reader.images[1]) {
-            throw Exception("Chapter limit reached, try again in 10 minutes")
+        awaitReaderSlot()
+        val data = try {
+            runWebView<ReaderData> {
+                userAgent = headers["User-Agent"]!!
+                blockImages = true
+                poll {
+                    evaluateJs(READER_DATA_SCRIPT) { it.parseAs<ReaderData?>()?.let(::resolve) }
+                }
+                loadUrl(getChapterUrl(chapter))
+            }
+        } catch (e: WebViewTimeoutException) {
+            throw Exception("Chapter didn't load, retry or open it in WebView", e)
         }
+        if (data.placeholder) throw Exception("Chapter limit reached, try again in 10 minutes")
 
-        return data.images.take(data.pages).mapIndexed { idx, img ->
-            val imageUrl = if (img.startsWith("http")) img.trim() else baseUrl + img.trim()
-            Page(idx, url = readerUrl, imageUrl = imageUrl)
-        }
+        return data.images.mapIndexed { index, image -> Page(index, imageUrl = image) }
     }
 
-    override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
-        .header("Referer", page.url.ifEmpty { "$baseUrl/" })
-        .build()
+    private val readerMutex = Mutex()
+    private val readerOpens = ArrayDeque<TimeMark>()
+
+    // rateLimit doesn't see WebView requests
+    private suspend fun awaitReaderSlot() = readerMutex.withLock {
+        if (readerOpens.size == 5) {
+            delay(1.minutes - readerOpens.first().elapsedNow())
+            readerOpens.removeFirst()
+        }
+        readerOpens.addLast(TimeSource.Monotonic.markNow())
+    }
 
     override val supportsFilterFetching = true
 
@@ -324,6 +315,16 @@ abstract class BatCave : KeiSource() {
 
     companion object {
         private val MANGA_PATH = Regex("""/\d+-.+\.html""")
-        private const val PAGES_ACTION = "reader/getChapterData"
+        private val READER_DATA_SCRIPT = """
+            (() => {
+                const { images, pages } = window.__DATA__;
+                const singlePage = pages <= 1;
+                const loaded = singlePage || Object.keys(sessionStorage).some((key) => key.startsWith('bc_ch_'));
+                if (!loaded) return null;
+                const original = [...document.scripts].find((script) => script.textContent.includes('window.__DATA__ = ')).textContent;
+                const placeholder = !singlePage && original.includes(images[1].split('?')[0].split('/').pop());
+                return { images: images.slice(0, pages).map((image) => new URL(image, location.href).href), placeholder };
+            })()
+        """.trimIndent()
     }
 }

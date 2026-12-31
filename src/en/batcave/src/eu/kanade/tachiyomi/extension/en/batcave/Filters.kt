@@ -59,6 +59,9 @@ class AgeRatingFilter(values: List<Pair<String, Int>>) : CheckBoxFilter("Age rat
 
 class TextBox(name: String) : Filter.Text(name)
 
+// Comics are listed ahead of their release year
+val maxYear get() = Calendar.getInstance().get(Calendar.YEAR) + 1
+
 class YearFilter :
     Filter.Group<TextBox>(
         "Year of Issue",
@@ -70,19 +73,17 @@ class YearFilter :
     UrlPartFilter {
 
     override fun addFilterToUrl(url: StringBuilder) {
-        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-
         val fromStr = state[0].state
         if (fromStr.isNotBlank()) {
             val from = fromStr.toIntOrNull() ?: throw Exception("year must be number")
-            require(from in 1929..currentYear) { "invalid start year (must be between 1929 and $currentYear)" }
+            require(from in 1929..maxYear) { "invalid start year (must be between 1929 and $maxYear)" }
             url.append("y[from]=").append(from).append("/")
         }
 
         val toStr = state[1].state
         if (toStr.isNotBlank()) {
             val to = toStr.toIntOrNull() ?: throw Exception("year must be number")
-            require(to in 1929..currentYear) { "invalid end year (must be between 1929 and $currentYear)" }
+            require(to in 1929..maxYear) { "invalid end year (must be between 1929 and $maxYear)" }
             url.append("y[to]=").append(to).append("/")
         }
     }
