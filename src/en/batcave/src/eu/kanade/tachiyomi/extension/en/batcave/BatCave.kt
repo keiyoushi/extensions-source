@@ -65,13 +65,11 @@ abstract class BatCave : KeiSource() {
         val comicId = getMangaUrl(manga).toHttpUrl().comicId()
         return SMangaUpdate(
             manga = { if (fetchDetails) details(comicId) else manga },
-            chapters = { if (fetchChapters) chapterList(comicId).toSChapters(comicId) else chapters },
+            chapters = { if (fetchChapters) call<_, ChapterList>("title/chapters", ComicRequest(comicId)).toSChapters(comicId) else chapters },
         )
     }
 
     private suspend fun details(comicId: Int): SManga = call<_, ComicDetails>("title", ComicRequest(comicId)).toSManga()
-
-    private suspend fun chapterList(comicId: Int): ChapterList = call<_, ChapterList>("title/chapters", ComicRequest(comicId))
 
     private fun HttpUrl.comicId(): Int = pathSegments[0].substringBefore("-").toInt()
 
@@ -83,8 +81,9 @@ abstract class BatCave : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val (comicId, chapterId) = getChapterUrl(chapter).toHttpUrl().pathSegments.drop(1).map { it.toInt() }
         // A device that hasn't opened a comic lately gets covers of other comics as pages after 20 chapters
-        details(comicId)
+        api.post("title", ComicRequest(comicId).toJsonString())
         val pages = call<_, ReaderData>("reader/chapter", ReaderRequest(comicId, chapterId)).pages
+        // Covers
         if (pages.any { it.startsWith("$baseUrl/uploads/posts/") }) throw Exception(LIMIT_REACHED)
         return pages.mapIndexed { index, url -> Page(index, imageUrl = url) }
     }
