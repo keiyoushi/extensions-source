@@ -7,6 +7,7 @@ import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
 import kotlin.time.Instant
 
 @Serializable
@@ -40,7 +41,7 @@ class SeriesItemDto(
 ) {
     fun toSManga() = SManga(
         url = slug,
-        title = title,
+        title = Parser.unescapeEntities(title, false),
         thumbnailUrl = coverUrl,
     )
 }
@@ -66,7 +67,7 @@ class SeriesDetailDto(
 ) {
     fun toSManga(baseUrl: String) = SManga(
         url = slug,
-        title = title,
+        title = Parser.unescapeEntities(title, false),
         altTitles = altTitles,
         thumbnailUrl = coverUrl,
         banner = backdropUrl,
