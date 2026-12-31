@@ -12,6 +12,8 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParse
 import okhttp3.CacheControl
@@ -75,12 +77,17 @@ abstract class AmarChitraKatha : KeiSource() {
             ?.replace("\\/", "/")
             ?.replace("http://", "https://")
             ?: return null
+        val description = MarkdownDescription.Builder()
+            .description(content.selectFirst(".subtitle")?.text())
+            .description(doc.selectFirst(".articleReadTime")?.text())
+            .build()
         return ComicEntry(
-            key = COTM_KEY,
+            // The PDF identifies this month's comic; the /mythology/ page changes monthly.
+            key = pdf.toHttpUrl().encodedPath,
             title = title,
             coverUrl = thumb,
             lastmod = 0L,
-            pdfUrl = pdf,
+            description = description,
         )
     }
 
@@ -115,33 +122,26 @@ abstract class AmarChitraKatha : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        if (manga.url == COTM_KEY) {
-            val doc = client.get("$baseUrl/mythology/", Fetch.DOCUMENT).asJsoup()
-            val content = doc.selectFirst(".book_content")
-            val title = content?.selectFirst(".book_Title, .title")?.text()?.takeIf(String::isNotBlank) ?: manga.title
-            val description = content?.selectFirst(".subtitle")?.text()?.takeIf(String::isNotBlank)
-            val thumbnail = content?.selectFirst("._df_button")?.attr("thumb")
-                ?.replace("http://", "https://")
-                ?.takeIf(String::isNotBlank)
-                ?: manga.thumbnailUrl
-            val readTime = doc.selectFirst(".articleReadTime")?.text()?.takeIf(String::isNotBlank)
-            val fullDesc = listOfNotNull(description, readTime).joinToString("\n\n").ifBlank { null }
+        if (isComicOfTheMonth(manga.url)) {
+            // Older months keep their saved details.
+            val current = fetchComicOfTheMonth()?.takeIf { it.key == manga.url }
 
             return SMangaUpdate(
                 manga = {
                     SManga(
-                        url = COTM_KEY,
-                        title = title,
-                        description = fullDesc,
+                        url = manga.url,
+                        title = current?.title ?: manga.title,
+                        description = current?.description ?: manga.description,
                         genres = listOf("Comic of the Month"),
                         status = SManga.Status.COMPLETED,
-                        thumbnailUrl = thumbnail,
+                        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+                        thumbnailUrl = current?.coverUrl ?: manga.thumbnailUrl,
                     )
                 },
                 chapters = {
                     listOf(
                         SChapter(
-                            url = COTM_KEY,
+                            url = manga.url,
                             name = "Read Comic",
                             number = 1.0,
                         ),
@@ -162,10 +162,9 @@ abstract class AmarChitraKatha : KeiSource() {
             .firstOrNull { it.startsWith("-") && it.length > 4 }
             ?.removePrefix("-")
             ?.trim()
-        val description = listOfNotNull(
-            metaDescription,
-            dateText?.let { "Published: $it" },
-        ).joinToString("\n\n").ifBlank { null }
+        val description = MarkdownDescription.Builder()
+            .description(metaDescription)
+            .build()
         val thumbnail = doc.selectFirst("meta[property=og:image]")?.attr("content")
             ?.takeIf(String::isNotBlank)
             ?: manga.thumbnailUrl
@@ -178,8 +177,10 @@ abstract class AmarChitraKatha : KeiSource() {
                     url = manga.url,
                     title = title,
                     description = description,
+                    extraInfo = listOf(SManga.ExtraInfo("Published", dateText)),
                     genres = listOf("Webcomic"),
                     status = SManga.Status.COMPLETED,
+                    updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
                     thumbnailUrl = thumbnail,
                 )
             },
@@ -196,22 +197,17 @@ abstract class AmarChitraKatha : KeiSource() {
         )
     }
 
-    override fun getMangaUrl(manga: SManga): String = if (manga.url == COTM_KEY) {
-        "$baseUrl/mythology/"
-    } else {
-        "$baseUrl/webcomic/${manga.url}/"
-    }
+    override fun getMangaUrl(manga: SManga): String = webUrl(manga.url)
 
-    override fun getChapterUrl(chapter: SChapter): String = if (chapter.url == COTM_KEY) {
-        "$baseUrl/mythology/"
-    } else {
-        "$baseUrl/webcomic/${chapter.url}/"
-    }
+    override fun getChapterUrl(chapter: SChapter): String = webUrl(chapter.url)
+
+    private fun webUrl(key: String): String = if (isComicOfTheMonth(key)) "$baseUrl$key" else "$baseUrl/webcomic/$key/"
+
+    private fun isComicOfTheMonth(key: String): Boolean = key.startsWith("/wp-content/")
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val pdfUrl = if (chapter.url == COTM_KEY) {
-            fetchComicOfTheMonth()?.pdfUrl?.toHttpUrl()
-                ?: throw IOException("No Comic of the Month PDF found.")
+        val pdfUrl = if (isComicOfTheMonth(chapter.url)) {
+            "$baseUrl${chapter.url}".toHttpUrl()
         } else {
             val html = client.get("$baseUrl/webcomic/${chapter.url}/", Fetch.DOCUMENT).body.string()
             PDF_REGEX.find(html)?.value?.toHttpUrl()
@@ -225,7 +221,7 @@ abstract class AmarChitraKatha : KeiSource() {
         val title: String,
         val coverUrl: String?,
         val lastmod: Long,
-        val pdfUrl: String? = null,
+        val description: String? = null,
     ) {
         fun toSManga() = SManga(
             url = key,
@@ -235,7 +231,6 @@ abstract class AmarChitraKatha : KeiSource() {
     }
 
     private companion object {
-        const val COTM_KEY = "comic-of-the-month"
         val NO_STORE = CacheControl.Builder().noStore().build()
         val PDF_REGEX = Regex("""https://www\.amarchitrakatha\.com/wp-content/uploads/[^"'\s>#]+\.pdf""")
         val DFLIP_SOURCE_REGEX = Regex(""""source"\s*:\s*"([^"]+\.pdf)""")
