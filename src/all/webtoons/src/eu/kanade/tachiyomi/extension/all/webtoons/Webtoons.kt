@@ -261,8 +261,10 @@ abstract class Webtoons :
         return SManga(
             url = getUrlWithoutDomain(document.location().toHttpUrl().newBuilder().removeAllQueryParameters("readingLanguageCode").build().toString()),
             title = document.selectFirst("h1.subj, h3.subj")!!.text(),
-            thumbnailUrl = (thumbnailUrl?.takeIf { it.toHttpUrl().pathSegments.last() != bannerFile }
-                ?: document.selectFirst("head meta[property=\"og:image\"]")?.attr("content"))?.toSWebtoonHost(),
+            thumbnailUrl = (
+                thumbnailUrl?.takeIf { it.toHttpUrl().pathSegments.last() != bannerFile }
+                    ?: document.selectFirst("head meta[property=\"og:image\"]")?.attr("content")
+                )?.toSWebtoonHost(),
             banner = document.selectFirst(".detail_bg")?.attr("style")?.substringAfter("url('", "")?.substringBefore("')")?.ifEmpty { null }?.toSWebtoonHost(),
             author = authors.ifEmpty { artists }.names(),
             artist = artists.ifEmpty { authors }.names(),
