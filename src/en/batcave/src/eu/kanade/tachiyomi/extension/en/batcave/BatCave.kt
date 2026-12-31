@@ -275,7 +275,7 @@ abstract class BatCave : KeiSource() {
             reader.solve().toJsonRequestBody(),
         ).parseAs<PagesResponse>().data
         if (data.pages > 1 && data.images[1] == reader.images[1]) {
-            throw Exception("Chapter limit reached, try again in 10 minutes")
+            throw Exception("Unsupported platform or chapter limit reached, try again in 10 minutes")
         }
 
         return data.images.take(data.pages).mapIndexed { idx, img ->
