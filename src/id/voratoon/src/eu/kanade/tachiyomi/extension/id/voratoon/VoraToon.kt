@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.id.voratoon
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -163,7 +164,7 @@ abstract class VoraToon : KeiSource() {
     override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
         // cdn.voratoon.com only serves images referred from voratoon.co, so a mirror or
         // rotating subdomain as the base url would 403 here.
-        .header("Referer", "https://voratoon.co/")
+        .fetch(Fetch.IMAGE.from("https://voratoon.co/"))
         .build()
 
     override val supportsFilterFetching: Boolean get() = true
