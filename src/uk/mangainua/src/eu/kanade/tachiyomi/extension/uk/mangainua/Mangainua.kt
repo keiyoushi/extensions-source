@@ -131,7 +131,7 @@ abstract class Mangainua :
                             ?.takeIf { it > 0 && votes != 0 }
                             ?.let { SManga.Rating.of(it, 10, votes) },
                         thumbnailUrl = document.selectFirst(".mt-cover img")?.imgAttr(),
-                        status = if (document.selectFirst(".mt-tags-row .mt-tag--warn")?.text() == "Ліцензовано") {
+                        status = if (document.selectFirst(".mt-tags-row .mt-tag--warn:contains(Ліцензовано)") != null) {
                             SManga.Status.LICENSED
                         } else {
                             when (document.selectFirst(".mt-status a")?.text()) {
