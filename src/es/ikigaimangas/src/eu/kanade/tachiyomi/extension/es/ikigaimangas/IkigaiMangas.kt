@@ -55,20 +55,20 @@ abstract class IkigaiMangas : KeiSource() {
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/clasificacion/", Fetch.DOCUMENT).asJsoup()
 
-        val mangaList = document.select("main div.grid > div.card").map { element ->
-            element.toSManga(link = element.selectFirst(".card-actions > a.btn[href]")!!)
+        val mangaList = document.select("main header + div ol > li").map { element ->
+            element.toSManga(link = element.selectFirst("a[href^=/series/]")!!)
         }
         return MangasPage(mangaList, false)
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val latestUrl = baseUrl.toHttpUrl().newBuilder()
+            .addQueryParameter("new_chapters", "comic")
             .addQueryParameter("pagina", page.toString())
             .build()
         val document = client.get(latestUrl, Fetch.DOCUMENT).asJsoup()
 
-        // The pinned series are in the normal list too
-        val mangaList = document.select("section[aria-labelledby=new-chapters-heading] > ul > li > a:not(:has(.ph--push-pin-fill))").map { it.toSManga() }
+        val mangaList = document.select("section[aria-labelledby=chapters-heading] ul > li > a").map { it.toSManga() }
         return MangasPage(mangaList, document.hasNextPage())
     }
 
@@ -108,7 +108,7 @@ abstract class IkigaiMangas : KeiSource() {
 
         val document = client.get(searchUrl.build(), Fetch.DOCUMENT).asJsoup()
 
-        val mangaList = document.select("section[aria-labelledby=archive-heading] > ul > li > a").map { it.toSManga() }
+        val mangaList = document.select("main ul.grid > li > a").map { it.toSManga() }
         return MangasPage(mangaList, document.hasNextPage())
     }
 
