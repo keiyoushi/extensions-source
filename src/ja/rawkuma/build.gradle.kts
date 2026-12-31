@@ -6,13 +6,17 @@ plugins {
 
 keiyoushi {
     name = "Rawkuma"
-    versionCode = 35
+    versionCode = 46
     contentWarning = ContentWarning.MIXED
-    theme = "natsuid"
 
     source {
         lang = "ja"
         baseUrl = "https://rawkuma.net"
         versionId = 2
+    }
+
+    deeplink {
+        path("/series/..*")
+        path("/manga/..*")
     }
 }
