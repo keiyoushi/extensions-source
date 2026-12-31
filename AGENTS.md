@@ -76,9 +76,9 @@ the changes manually".
 
 If you are an AI agent asked to open a pull request, disclose that at the end of the PR
 description: what you were asked to do, and that the PR was opened by an AI agent. Start that note
-with a 🤖 emoji. This is in addition to, not a substitute for, the "This PR is AI-assisted..."
-checklist item in the [Pull Request checklist](CONTRIBUTING.md#pull-request-checklist) - that box
-still needs to be checked by the human who reviewed your changes.
+with a 🤖 emoji. This is in addition to, not a substitute for, the "This PR is AI-assisted" item in the
+[Pull Request checklist](CONTRIBUTING.md#pull-request-checklist). The review box below it is for the human who
+reviewed your changes. Without it, or without the testing box, the PR is moved to draft.
 
 ## Responding to review
 
