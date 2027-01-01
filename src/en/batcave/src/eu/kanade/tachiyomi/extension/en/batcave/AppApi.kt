@@ -18,10 +18,13 @@ import kotlin.time.Clock
 /** The site's Android app API: signed requests with sealed bodies, in an anonymous session. */
 class AppApi(
     private val client: OkHttpClient,
-    private val headers: Headers,
+    headers: Headers,
     private val apiUrl: String,
     private val preferences: SharedPreferences,
 ) {
+    private val headers = headers.newBuilder()
+        .set("User-Agent", API_USER_AGENT)
+        .build()
     private val device by lazy {
         preferences.getString(DEVICE_PREF, null)?.parseAs<Device>()
             ?: Device.create().also { preferences.edit().putString(DEVICE_PREF, it.toJsonString()).apply() }
@@ -87,3 +90,4 @@ class AppApi(
 const val LIMIT_REACHED = "Request limit reached, try again later"
 
 private const val DEVICE_PREF = "app_device"
+private const val API_USER_AGENT = "okhttp/4.12.0"
