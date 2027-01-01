@@ -156,7 +156,7 @@ abstract class LezhinComics :
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val segments = url.pathSegments
-        if (!url.host.endsWith(baseUrlHost.removePrefix("www.")) || segments.getOrNull(0) != lang || segments.getOrNull(1) != "comic") return null
+        if (url.topPrivateDomain() != baseUrl.toHttpUrl().topPrivateDomain() || segments.getOrNull(0) != lang || segments.getOrNull(1) != "comic") return null
         val alias = segments.getOrNull(2)?.ifEmpty { null } ?: return null
         return getMangaUpdate(SManga(url = alias, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
@@ -325,9 +325,9 @@ abstract class LezhinComics :
         val page = Unshuffler.unshuffle(shuffled, seed)
         shuffled.recycle()
         val buffer = Buffer()
-        page.compress(Bitmap.CompressFormat.WEBP, 90, buffer.outputStream())
+        page.compress(Bitmap.CompressFormat.JPEG, 95, buffer.outputStream())
         page.recycle()
-        return response.newBuilder().body(buffer.asResponseBody("image/webp".toMediaType())).build()
+        return response.newBuilder().body(buffer.asResponseBody("image/jpeg".toMediaType())).build()
     }
 
     override val supportsFilterFetching = true

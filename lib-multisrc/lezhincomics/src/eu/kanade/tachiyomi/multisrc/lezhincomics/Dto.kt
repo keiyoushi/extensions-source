@@ -170,7 +170,7 @@ class EpisodeDto(
         url = "$alias/$key",
         name = display.name(intl),
         // Regular episodes ("g"); prologues, notices, epilogues and extras have no number
-        number = key.toDoubleOrNull()?.takeIf { display.type == "g" } ?: Double.NaN,
+        number = if (display.type == "g") key.toDoubleOrNull() ?: Double.NaN else null,
         // The site's episode list shows when an episode became free
         dateUpload = freedAt?.takeIf { it.isPast(now) } ?: publishedAt,
         thumbnail = SChapter.Thumbnail(imageUrl(comicId, "episodes/$id/images/cover", updatedAt), 0.75),
