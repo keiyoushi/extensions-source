@@ -79,10 +79,12 @@ internal class WebViewerDto(
     val m: String?,
     val t: String?,
     val u: String?,
+    val k: String?,
     val a: Int?,
     val b: Int?,
     val c: Int?,
     val d: Int?,
+    val f: Int?,
 )
 
 @Serializable
