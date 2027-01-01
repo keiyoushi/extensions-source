@@ -24,6 +24,7 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -56,6 +57,10 @@ abstract class Kutoon :
         addCookie { listOf("viewId" to "${Clock.System.now().toEpochMilliseconds()}${Random.nextInt(10000).toString().padStart(4, '0')}") }
         addInterceptor(ImageDecryptInterceptor())
     }
+
+    // The site writes ratings with the language's decimal separator, even in its JSON-LD
+    @Suppress("KeiBrowserManagedHeader")
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = set("Accept-Language", lang)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCategoryPage(page, mapOf("sort" to "popular"))
 
