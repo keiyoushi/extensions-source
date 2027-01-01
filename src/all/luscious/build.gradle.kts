@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Luscious"
-    versionCode = 10
+    versionCode = 11
     contentWarning = ContentWarning.NSFW
 
     listOf("en", "ja", "es", "it", "de", "fr", "zh", "ko", "other", "th", "all", "pt-BR").forEach {
@@ -24,5 +24,6 @@ keiyoushi {
 
     deeplink {
         path("/albums/..*")
+        path("/pictures/album/..*")
     }
 }
