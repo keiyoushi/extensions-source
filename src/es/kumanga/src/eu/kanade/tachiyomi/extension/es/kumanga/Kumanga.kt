@@ -15,6 +15,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
+import keiyoushi.utils.array
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.decodeHex
@@ -23,16 +24,15 @@ import keiyoushi.utils.parseCount
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.string
 import keiyoushi.utils.stringOrNull
-import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -49,10 +49,7 @@ abstract class Kumanga : KeiSource() {
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select(".update_item h4 a").map { element ->
-            val url = element.absUrl("href").toHttpUrl().encodedPath
-            SManga(url = url, title = element.text(), thumbnailUrl = coverUrl(url.toMangaId()))
-        }.distinctBy { it.url }
+        val mangas = document.select(".update_item h4 a").map { it.toSManga(it.text()) }.distinctBy { it.url }
         return MangasPage(mangas, false)
     }
 
@@ -66,16 +63,16 @@ abstract class Kumanga : KeiSource() {
             if (query.isNotBlank()) addQueryParameter("keywords", query.trim())
             addQueryParameter("page", page.toString())
         }.build()
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("a[href*=/manga/]:has(h3)").map { element ->
-            SManga(
-                url = element.absUrl("href").toHttpUrl().encodedPath,
-                title = element.selectFirst("h3")!!.text(),
-                thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
-            )
-        }
+        val previous = url.newBuilder().setQueryParameter("page", (page - 1).coerceAtLeast(1).toString()).build()
+        val document = client.get(url, Fetch.DOCUMENT.from(previous)).asJsoup()
+        val mangas = document.select("a[href*=/manga/]:has(h3)").map { it.toSManga(it.selectFirst("h3")!!.text()) }
         val hasNextPage = document.selectFirst(".section-nav-pagination a[href]:has(.fa-chevron-right)") != null
         return MangasPage(mangas, hasNextPage)
+    }
+
+    private fun Element.toSManga(title: String): SManga {
+        val url = absUrl("href").toHttpUrl().encodedPath
+        return SManga(url = url, title = title, thumbnailUrl = coverUrl(url.toMangaId()))
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -114,7 +111,7 @@ abstract class Kumanga : KeiSource() {
             votes = document.selectFirst("meta[itemprop=ratingCount]")?.attr("content")?.toIntOrNull(),
         ),
         description = MarkdownDescription.Builder()
-            .description(document.selectFirst("#idesc")?.textOrNull()?.takeIf { it != "Sin descripción." })
+            .description(document.selectFirst("#idesc")?.takeIf { it.text() != "Sin descripción." })
             .build(),
         extraInfo = listOf(SManga.ExtraInfo("Año de lanzamiento", document.infoValue("Año de lanzamiento"))),
         genres = listOfNotNull(document.infoValue("Tipo")) + document.select("a[href*=/mangalist][href*=categories=]").map { it.text() },
@@ -138,21 +135,18 @@ abstract class Kumanga : KeiSource() {
                 number = url.toHttpUrl().pathSegments.last().toDoubleOrNull() ?: Double.NaN,
             )
         }
-        val others = document.select("script").asSequence()
-            .mapNotNull { OTHER_CHAPTERS_REGEX.find(it.data())?.value }
-            .firstOrNull()
-            ?.parseAs<List<JsonObject>>()
+        val others = document.select("script")
+            .firstNotNullOfOrNull { OTHER_CHAPTERS_REGEX.find(it.data())?.value }
+            ?.parseAs<List<JsonElement>>()
             .orEmpty()
             .map { entry ->
-                val number = entry.entries.first { (key, value) ->
-                    key != "title" && (value as? JsonPrimitive)?.stringOrNull?.toDoubleOrNull() != null
-                }.value.string
-                val title = entry["title"]?.stringOrNull
+                val (chapterNumber, title) = if (entry is JsonObject) entry.values.toList() else entry.array
+                val number = chapterNumber.string
                 SChapter(
                     url = "/manga/$mangaId/capitulo/$number",
                     name = buildString {
                         append("Capítulo ", number)
-                        if (!title.isNullOrBlank()) append(": ", title)
+                        title.stringOrNull?.takeIf { it.isNotEmpty() }?.let { append(": ", it) }
                     },
                     number = number.toDoubleOrNull() ?: Double.NaN,
                 )
@@ -164,22 +158,19 @@ abstract class Kumanga : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val readerUrl = if (chapter.url.startsWith("/manga/leer/")) {
-            getChapterUrl(chapter)
+        val uploadUrl = if (chapter.url.startsWith("/manga/leer/")) {
+            chapter.url
         } else {
-            val upload = redirectClient.get(getChapterUrl(chapter), Fetch.DOCUMENT, ensureSuccess = false).use { response ->
+            redirectClient.get(getChapterUrl(chapter), Fetch.DOCUMENT, ensureSuccess = false).use { response ->
                 response.header("Location") ?: run {
                     if (!response.isSuccessful) throw HttpException(response.code)
                     response.asJsoup().selectFirst("a.readButton")?.absUrl("href") ?: return emptyList()
                 }
             }
-            baseUrl.toHttpUrl().newBuilder()
-                .addPathSegments("manga/leer")
-                .addPathSegment(baseUrl.toHttpUrl().resolve(upload)!!.pathSegments.last())
-                .build()
-                .toString()
         }
-        val html = client.get(readerUrl, Fetch.DOCUMENT).body.string()
+        val uploadId = baseUrl.toHttpUrl().resolve(uploadUrl)!!.pathSegments.last()
+        val readerUrl = "$baseUrl/manga/leer/$uploadId"
+        val html = client.get(readerUrl, Fetch.DOCUMENT.from("$baseUrl/manga/c/$uploadId")).body.string()
         val base = readerUrl.toHttpUrl()
         return readPaths(readerUrl, html).mapIndexed { index, path ->
             val url = base.resolve(path)!!
@@ -235,6 +226,6 @@ abstract class Kumanga : KeiSource() {
 
     companion object {
         private val HEX_REGEX = Regex("(?:[0-9A-Fa-f]{2})+")
-        private val OTHER_CHAPTERS_REGEX = Regex("""\[\s*\{[^}]*"title"\s*:[\s\S]*?\}\s*\]""")
+        private val OTHER_CHAPTERS_REGEX = Regex("""\[\s*[\[\{]\s*(?:"\w+"\s*:\s*)?"\d[\s\S]*?(?:"|null)\s*[\]\}]\s*\]""")
     }
 }
