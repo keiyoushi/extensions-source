@@ -4,39 +4,43 @@ import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-private val RATING = Regex("""\s*\+18\s*""")
-
-/** What `catalog.js` gets: the statuses to list in turn, the site's order options, and a query for the site search. */
 @Serializable
-class CatalogArgs(
-    private val statuses: List<String>,
-    private val order: String?,
-    private val direction: String?,
-    private val query: String?,
+class SeriesDetail(
+    val title: String,
+    val description: String?,
+    val author: String?,
+    val studio: String?,
+    @SerialName("release_year") val releaseYear: String?,
+    @SerialName("alternative_names") val alternativeNames: String?,
+    val adult: Boolean = false,
+    val status: String?,
+    @SerialName("total_views") val totalViews: Long?,
+    @SerialName("series_slug") val seriesSlug: String,
+    val thumbnail: String?,
+    @SerialName("tag_series") val tagSeries: List<SeriesTag> = emptyList(),
+    @SerialName("Chapter") val chapters: List<SeriesChapter>,
 )
 
-/** What `run.js` reports instead of a script's result. */
 @Serializable
-class PageStatus(
-    val check: Boolean = false,
-    val status: Int?,
-    val error: String?,
+class SeriesTag(val tag: SeriesTagName)
+
+@Serializable
+class SeriesTagName(val name: String)
+
+@Serializable
+class SeriesChapter(
+    @SerialName("chapter_name") val name: String,
+    @SerialName("chapter_title") val title: String?,
+    @SerialName("chapter_slug") val slug: String,
+    val price: Int = 0,
+    @SerialName("created_at") val createdAt: String?,
 )
 
 @Serializable
-class TurnstileToken(private val token: String)
-
-/** What `catalog.js` read: the comics page's cards per status, and the site search's results for a query. */
-@Serializable
-class CatalogPage(val cards: List<String>, val results: String?)
+class ReaderPage(val token: String)
 
 @Serializable
-class HtmlPage(val html: String)
-
-@Serializable
-class ReaderPage(val pages: List<String>)
-
-fun String.withoutRating() = replace(RATING, " ").trim().ifEmpty { null }
+class ChapterImages(val images: List<String>)
 
 fun parseStatus(status: String?) = when (status?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING
@@ -45,19 +49,4 @@ fun parseStatus(status: String?) = when (status?.lowercase()) {
     "canceled" -> SManga.Status.CANCELLED
     "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
-}
-
-/** schema.org `ComicSeries` JSON-LD block embedded in the detail page. */
-@Serializable
-class ComicSeriesLd(
-    @SerialName("@type") private val type: String?,
-    val image: String?,
-    val author: Author?,
-    val alternateName: String?,
-    val genre: List<String>?,
-) {
-    @Serializable
-    class Author(val name: String?)
-
-    val isSeries: Boolean get() = type == "ComicSeries"
 }
