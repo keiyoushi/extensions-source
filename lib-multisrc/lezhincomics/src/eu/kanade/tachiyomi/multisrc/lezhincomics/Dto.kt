@@ -82,7 +82,7 @@ class ComicPageDto(
         status = parseStatus(content.state),
         contentRating = when {
             content.isAdult -> SManga.ContentRating.Adults
-            content.rating > ALL_AGES -> SManga.ContentRating.Teen
+            content.rating != ALL_AGES -> SManga.ContentRating.Teen
             else -> SManga.ContentRating.Everyone
         },
         description = MarkdownDescription.Builder()
@@ -111,7 +111,7 @@ class ComicDto(
     val id: Long,
     val updatedAt: Long,
     val state: String,
-    val rating: Int = ALL_AGES,
+    val rating: String = ALL_AGES,
     val isAdult: Boolean = false,
     val artists: List<ArtistDto>,
     val display: ComicDisplayDto,
@@ -120,7 +120,7 @@ class ComicDto(
     val related: List<ContentDto> = emptyList(),
 )
 
-private const val ALL_AGES = 1
+private const val ALL_AGES = "1"
 
 @Serializable
 class ComicDisplayDto(
