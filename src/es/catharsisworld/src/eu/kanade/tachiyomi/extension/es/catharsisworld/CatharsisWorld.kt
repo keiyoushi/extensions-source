@@ -75,7 +75,6 @@ abstract class CatharsisWorld :
     override val apiHeaders get() = headersBuilder()
         .set("Accept", "application/json, text/plain, */*")
         .set("System", "catharsis")
-        .set("X-Catharsis-Web", "1")
         .set("X-FK-Sistema", "3")
         .build()
 
@@ -103,6 +102,7 @@ abstract class CatharsisWorld :
 
     override fun OkHttpClient.Builder.addReaderInterceptors(): OkHttpClient.Builder = addInterceptor(::appUserAgentInterceptor)
         .addInterceptor(::pageInterceptor)
+        .addInterceptor(::apiSignatureInterceptor)
         // Page budget the site allows a guest reader
         .rateLimit(3, 7500.milliseconds) { it.encodedPath.startsWith("/lector/p/") }
 
@@ -137,6 +137,22 @@ abstract class CatharsisWorld :
         return client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
             .firstOrNull { it.name == PASS_COOKIE && it.expiresAt > now + 1.minutes.inWholeMilliseconds }
     }
+
+    // The API rejects unsigned requests with a decoy catalog
+    private fun apiSignatureInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val path = request.url.encodedPath
+        if (!path.startsWith("/api/")) return chain.proceed(request)
+        val time = Clock.System.now().epochSeconds
+        val normalized = path.removePrefix("/api/").trim('/').lowercase()
+        return chain.proceed(
+            request.newBuilder()
+                .header("X-Cw-Sig", "$time.${fnv1a32("$time:$normalized:$API_SIGNATURE_SECRET")}")
+                .build(),
+        )
+    }
+
+    private fun fnv1a32(text: String): String = text.fold(FNV_OFFSET_BASIS) { hash, char -> (hash xor char.code) * FNV_PRIME }.toUInt().toString(36)
 
     // Page image: the chapter's page token, signed, with the heartbeat's live token
     private fun pageInterceptor(chain: Interceptor.Chain): Response {
@@ -448,6 +464,9 @@ abstract class CatharsisWorld :
         private val PACE_WAIT = 2.minutes
         private val LIVE_REFRESH = 20.seconds
         private const val PASS_COOKIE = "cw_rp"
+        private const val API_SIGNATURE_SECRET = "cw26:xmas"
+        private val FNV_OFFSET_BASIS = 0x811c9dc5.toInt()
+        private const val FNV_PRIME = 0x01000193
         private const val PASS_REFUSED = "El sitio rechazó el pase de lectura; vuelve a intentarlo en unos minutos"
         private const val PASS_EXPIRED = "El pase de lectura caducó; vuelve a abrir el capítulo"
         private const val PAGE_HOST = "catharsisworld.invalid"
