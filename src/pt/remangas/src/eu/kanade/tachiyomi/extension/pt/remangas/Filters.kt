@@ -45,7 +45,6 @@ class TypeFilter :
             "Manhua" to "manhua",
             "Webtoon" to "webtoon",
             "Pornhwa" to "pornhwa",
-            "Novel" to "novel",
         ),
     )
 
@@ -86,7 +85,7 @@ class ContentFilter :
         ),
     )
 
-class GenreFilter(genres: List<GenreDto>) :
+class GenreFilter(genres: List<NamedDto>) :
     SelectFilter(
         "Gênero",
         "genre",

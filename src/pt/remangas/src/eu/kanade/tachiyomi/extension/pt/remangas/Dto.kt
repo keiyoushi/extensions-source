@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.pt.remangas
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -12,75 +13,98 @@ import kotlinx.serialization.json.put
 import kotlin.time.Instant
 
 @Serializable
-class MangaListDto(
-    val comics: List<MangaDto> = emptyList(),
+class ComicListDto(
+    val comics: List<ComicDto> = emptyList(),
     private val page: Int = 1,
-    @SerialName("total_pages") private val totalPages: Int = 1,
+    @SerialName("per_page") private val perPage: Int = PAGE_SIZE,
+    @SerialName("total_pages") private val totalPages: Int = 0,
 ) {
-    val hasNextPage get() = page < totalPages
+    val hasNextPage get() = if (totalPages > 0) page < totalPages else comics.size >= perPage
 }
 
 @Serializable
-class MangaDto(
-    val slug: String,
+class ComicDto(
+    private val slug: String,
     private val title: String,
-    @SerialName("title_alt") private val alternativeTitles: List<String>? = null,
-    private val synopsis: String? = null,
-    private val cover: String? = null,
-    private val type: String? = null,
-    private val status: String? = null,
-    private val genres: List<GenreDto> = emptyList(),
+    @SerialName("title_alt") private val titleAlt: List<String>?,
+    private val synopsis: String?,
+    private val cover: String?,
+    private val banner: String?,
+    private val type: String?,
+    private val status: String?,
+    @SerialName("is_adult") private val isAdult: Boolean = false,
+    @SerialName("release_year") private val releaseYear: Int?,
+    @SerialName("average_rating") private val averageRating: Double = 0.0,
+    @SerialName("rating_count") private val ratingCount: Int = 0,
+    @SerialName("view_count") private val viewCount: Long = 0,
+    @SerialName("follower_count") private val followerCount: Long = 0,
+    private val authors: List<NamedDto> = emptyList(),
+    private val artists: List<NamedDto> = emptyList(),
+    private val genres: List<NamedDto> = emptyList(),
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = "/manga/$slug"
-        title = this@MangaDto.title
-        thumbnailUrl = cover
-        genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.map(GenreDto::name))
-        originalLanguage = comicTypeLanguage(type)
-        status = when (this@MangaDto.status) {
+    fun toSManga() = SManga(
+        url = "/manga/$slug",
+        title = title,
+        thumbnailUrl = cover,
+        banner = banner,
+        author = authors.joinToString { it.name }.ifEmpty { null },
+        artist = artists.joinToString { it.name }.ifEmpty { null },
+        altTitles = titleAlt.orEmpty(),
+        genres = listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.map(NamedDto::name),
+        originalLanguage = comicTypeLanguage(type),
+        contentRating = if (isAdult) SManga.ContentRating.Adults else null,
+        rating = if (ratingCount > 0) SManga.Rating.of(averageRating, 10, ratingCount) else null,
+        stats = SManga.Stats(views = viewCount.takeIf { it > 0 }, followers = followerCount.takeIf { it > 0 }),
+        extraInfo = listOfNotNull(releaseYear?.let { SManga.ExtraInfo("Ano", it.toString()) }),
+        status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
-        }
-        description = synopsis
-        altTitles = alternativeTitles.orEmpty()
-    }
+        },
+        description = MarkdownDescription.Builder().markdown(synopsis).build(),
+    )
 }
 
 @Serializable
-class GenreDto(
+class NamedDto(
     val name: String,
     val slug: String = "",
 )
 
 @Serializable
 class GenreListDto(
-    val data: List<GenreDto> = emptyList(),
+    val data: List<NamedDto> = emptyList(),
 )
 
 @Serializable
-class ChapterUpdateListDto(
-    private val data: List<ChapterUpdateDto> = emptyList(),
+class RecentChaptersDto(
+    private val data: List<RecentChapterDto> = emptyList(),
     private val page: Int = 1,
-    @SerialName("total_pages") private val totalPages: Int = 1,
+    @SerialName("per_page") private val perPage: Int = PAGE_SIZE,
+    @SerialName("total_pages") private val totalPages: Int = 0,
 ) {
-    val mangas get() = data.distinctBy(ChapterUpdateDto::comicSlug).map(ChapterUpdateDto::toSManga)
-    val hasNextPage get() = page < totalPages
+    val mangas get() = data.distinctBy(RecentChapterDto::comicSlug).map(RecentChapterDto::toSManga)
+    val hasNextPage get() = if (totalPages > 0) page < totalPages else data.size >= perPage
 }
 
 @Serializable
-class ChapterUpdateDto(
+class RecentChapterDto(
     @SerialName("comic_slug") val comicSlug: String,
     @SerialName("comic_title") private val comicTitle: String,
-    @SerialName("comic_cover") private val comicCover: String? = null,
+    @SerialName("comic_cover") private val comicCover: String?,
+    @SerialName("comic_type") private val comicType: String?,
+    @SerialName("is_adult") private val isAdult: Boolean = false,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = "/manga/$comicSlug"
-        title = comicTitle
-        thumbnailUrl = comicCover
-    }
+    fun toSManga() = SManga(
+        url = "/manga/$comicSlug",
+        title = comicTitle,
+        thumbnailUrl = comicCover,
+        genres = listOfNotNull(comicType?.replaceFirstChar(Char::uppercase)),
+        originalLanguage = comicTypeLanguage(comicType),
+        contentRating = if (isAdult) SManga.ContentRating.Adults else null,
+    )
 }
 
 @Serializable
@@ -93,19 +117,25 @@ class ChapterDto(
     private val id: String,
     private val number: Double,
     private val slug: String,
-    private val title: String? = null,
-    @SerialName("published_at") private val publishedAt: String? = null,
+    private val title: String?,
+    @SerialName("published_at") private val publishedAt: String?,
+    @SerialName("view_count") private val viewCount: Long = 0,
+    private val locked: Boolean = false,
 ) {
-    fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        url = id
+    fun toSChapter(mangaSlug: String) = SChapter(
+        url = id,
         name = buildString {
-            append("Capítulo ", this@ChapterDto.number.formatted())
+            val numberText = number.formatted()
+            append("Capítulo ", numberText)
             title?.trim()
-                ?.takeIf { it.isNotEmpty() && it != this@ChapterDto.number.formatted() && !it.startsWith("Capítulo", ignoreCase = true) }
+                ?.takeIf { it.isNotEmpty() && it != numberText && !it.startsWith("Capítulo", ignoreCase = true) }
                 ?.let { append(" - ", it) }
-        }
-        number = this@ChapterDto.number
-        dateUpload = Instant.tryParse(publishedAt)
+        },
+        number = number,
+        dateUpload = Instant.tryParse(publishedAt),
+        stats = SChapter.Stats(views = viewCount.takeIf { it > 0 }),
+    ).apply {
+        if (locked) contentAccess = SChapter.ContentAccess.Locked
         memo = buildJsonObject {
             put("mangaSlug", mangaSlug)
             put("slug", slug)
@@ -128,3 +158,5 @@ class PageDto(
     val number: Int = 0,
     @SerialName("image_url") val imageUrl: String,
 )
+
+const val PAGE_SIZE = 30
