@@ -493,4 +493,5 @@ Build your changes in Android Studio and test them in the app before submitting;
 ### Pull Request checklist
 
 The PR body starts with the checklist from [the PR template](.github/pull_request_template.md). Tick every item
-that applies. A check fails until the testing box is ticked.
+that applies. A PR is moved to draft if the testing box isn't ticked, or if it's AI-assisted and the review box
+isn't ticked. Tick them once they're true, then mark the PR ready for review.

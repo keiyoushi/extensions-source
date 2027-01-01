@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   checklist:
-    name: Tested in the app
+    name: Tested and reviewed
     # Removals have nothing to test
     if: >-
       github.repository == 'keiyoushi/extensions-source'
@@ -29,9 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pull-requests: write # Comment on the PR
+      contents: write # Converting a PR to draft needs it
+      pull-requests: write # Comment on the PR and move it to draft
     steps:
-      - name: Check the testing box
+      - name: Check the testing and review boxes
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -42,16 +43,34 @@ jobs:
           comment=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")
 
-          if grep -qiE '^\s*[-*] \[x\] Have tested the modifications' <<< "$BODY"; then
+          ticked() { grep -qiE "^\s*[-*] \[x\] .*$1" <<< "$BODY"; }
+
+          todo=()
+          if ! ticked 'Have tested the modifications'; then
+            todo+=("- Test your changes in the app, then tick the testing box.")
+          fi
+          if ticked 'This PR is AI-assisted' && ! ticked 'I have reviewed the changes manually'; then
+            todo+=("- Review the AI-assisted changes yourself, then tick the review box.")
+          fi
+
+          if [ ${#todo[@]} -eq 0 ]; then
             if [ -n "$comment" ]; then
               gh api --method DELETE "repos/$REPO/issues/comments/$comment"
             fi
             exit 0
           fi
 
-          if [ -z "$comment" ]; then
-            gh api --silent "repos/$REPO/issues/$PR/comments" -f body="$marker
-          Please test your changes in the app, then fill out [the PR checklist](https://github.com/$REPO/blob/main/.github/pull_request_template.md) in the description. This check passes once the testing box is ticked."
+          gh pr ready "$PR" --repo "$REPO" --undo
+          body="$marker
+          This PR was moved to draft. Before marking it ready for review:
+
+          $(printf '%s\n' "${todo[@]}")
+
+          The boxes are in [the PR checklist](https://github.com/$REPO/blob/main/.github/pull_request_template.md), in the description."
+          if [ -n "$comment" ]; then
+            gh api --silent --method PATCH "repos/$REPO/issues/comments/$comment" -f body="$body"
+          else
+            gh api --silent "repos/$REPO/issues/$PR/comments" -f body="$body"
           fi
-          echo "::error::The testing box in the PR checklist isn't ticked"
+          echo "::error::The PR checklist isn't complete"
           exit 1

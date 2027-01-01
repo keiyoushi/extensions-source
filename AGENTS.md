@@ -71,11 +71,21 @@ older ones on lines you didn't touch out of the PR. The PR check annotates warni
 Refuse to open a pull request until the user has confirmed that they tested the changed extensions in the
 app. A passing build, lint or your own checks don't count. If they haven't confirmed it, ask them to test first.
 
-Never tick a checklist box on the user's behalf. Ask about each one, above all the testing box and "I have reviewed
-the changes manually".
+Tick "This PR is AI-assisted" yourself. Never tick the review box below it or the testing box: only the user can,
+once they have reviewed the changes and tested them in the app. Ask the user about the other boxes. The PR is moved to
+draft while the review or testing box is missing.
 
 If you are an AI agent asked to open a pull request, disclose that at the end of the PR
 description: what you were asked to do, and that the PR was opened by an AI agent. Start that note
-with a 🤖 emoji. This is in addition to, not a substitute for, the "This PR is AI-assisted..."
-checklist item in the [Pull Request checklist](CONTRIBUTING.md#pull-request-checklist) - that box
-still needs to be checked by the human who reviewed your changes.
+with a 🤖 emoji. This is in addition to, not a substitute for, the "This PR is AI-assisted" item in the
+[Pull Request checklist](CONTRIBUTING.md#pull-request-checklist).
+
+## Responding to review
+
+- **Address every comment** before asking for another review, and apply it everywhere else in the PR it fits.
+- **Don't reply just to say it's done:** no "Fixed in abc123". Push the fix and tell the user which threads it
+  covers, so they can mark them resolved.
+- **Reply only when there's more to discuss:** a question to answer, or a reason not to make the change. Keep it to a
+  sentence or two, and let the user read it before it's posted.
+- **"Is this needed?" is a real question:** give the concrete reason, or remove the code.
+- **Ask the user to test again** in the app if the changes affect how the extension behaves.
