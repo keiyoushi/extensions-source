@@ -21,7 +21,7 @@ import okhttp3.Response
 @Source
 abstract class KomikuCom : KeiSource() {
 
-    private val apiUrl = "https://01.komiku.asia/api/v2"
+    private val apiUrl get() = "$baseUrl/api/v2"
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
         add("Accept", "application/json, text/plain, */*")
