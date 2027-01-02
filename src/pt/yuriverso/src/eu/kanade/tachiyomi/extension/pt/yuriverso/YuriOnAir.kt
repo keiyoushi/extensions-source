@@ -1,10 +1,14 @@
 package eu.kanade.tachiyomi.extension.pt.yuriverso
 
-import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
+import eu.kanade.tachiyomi.multisrc.madara.Madara
+import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.Page
+import keiyoushi.utils.firstInstanceOrNull
+import kotlinx.serialization.json.JsonElement
+import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -15,7 +19,11 @@ import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Source
-abstract class YuriOnAir : MadaraNoAjax() {
+abstract class YuriOnAir : Madara() {
+    override val ajaxTemplate = "wp-manga/content/content-archive"
+    override val pageSize = 12
+    override val orderByFilterOptions
+        get() = super.orderByFilterOptions.filterNot { it.second == "trending" }
     override val chapterDateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
     override val chapterMode = ChapterMode.MangaAjax
     override val genreDirectory = "manga-genero"
@@ -50,6 +58,17 @@ abstract class YuriOnAir : MadaraNoAjax() {
         response.close()
         val path = request.url.encodedPath.replace("_6k.", "_o.")
         return chain.proceed(request.newBuilder().url(request.url.newBuilder().encodedPath(path).build()).build())
+    }
+
+    override fun getFilterList(data: JsonElement?): FilterList = FilterList(super.getFilterList(data) + TypeFilter())
+
+    override fun addFilters(body: FormBody.Builder, filters: FilterList) {
+        super.addFilters(body, filters)
+        filters.firstInstanceOrNull<TypeFilter>()?.value()?.takeIf(String::isNotBlank)?.let { type ->
+            body.add("vars[meta_query][type][key]", "_wp_manga_type")
+            body.add("vars[meta_query][type][value]", type)
+            body.add("vars[meta_query][type][compare]", "LIKE")
+        }
     }
 
     companion object {
