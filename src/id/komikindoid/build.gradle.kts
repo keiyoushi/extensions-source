@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "KomikIndoID"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.MIXED
     theme = "komikindo"
 
