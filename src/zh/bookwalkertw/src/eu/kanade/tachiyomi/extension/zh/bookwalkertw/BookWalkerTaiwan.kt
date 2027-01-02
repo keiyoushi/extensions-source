@@ -156,7 +156,12 @@ abstract class BookWalkerTaiwan : KeiSource() {
         }
 
         // Any volume lists them all; the first one describes the series
-        val volumeId = document.selectFirst(CARD)!!.selectFirst("a")!!.absUrl("href").toHttpUrl().pathSegments[1]
+        val volumeId = document.select(CARD)
+            .flatMap { it.select("a[href]") }
+            .firstNotNullOf { link ->
+                val segments = link.absUrl("href").toHttpUrlOrNull()?.pathSegments
+                segments?.getOrNull(1)?.takeIf { segments[0] == "product" && it.isNotEmpty() && it.all(Char::isDigit) }
+            }
         val volume = product(volumeId)
         val firstId = volume.volumes.first().id
         val first = if (firstId.toString() == volumeId) volume else product(firstId.toString())
@@ -317,7 +322,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
         private val AUTH_REFRESH_INTERVAL = 45.seconds
 
         // Phones and computers get different markup for the same lists
-        private const val CARD = ".bw_searchbox, .bwbookitem"
+        private const val CARD = ".bw_searchbox, .bwbookitem, .bookitem"
         private val SERVER_DOMAIN = Regex("""serverDomain = !location\.port \? '([^']+)'""")
         private val SCRIPT_REGEX = Regex("""^(\w+)=function\(\)\{[\s\S]*?\};""", RegexOption.MULTILINE)
     }
