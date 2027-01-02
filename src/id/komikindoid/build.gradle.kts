@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "id"
-        baseUrl = "https://komikindo.sh"
+        baseUrl = "https://s1.komikindo.ceo"
     }
 }
