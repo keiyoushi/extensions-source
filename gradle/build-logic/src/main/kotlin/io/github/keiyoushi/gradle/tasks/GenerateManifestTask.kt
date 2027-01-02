@@ -8,6 +8,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 
@@ -27,6 +28,10 @@ abstract class GenerateManifestTask : DefaultTask() {
 
     @get:Input
     abstract val extensionLib: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val migratorClass: Property<String>
 
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
@@ -60,6 +65,10 @@ abstract class GenerateManifestTask : DefaultTask() {
             }
         }
 
+        val migratorMetadata = migratorClass.orNull
+            ?.let { "\n        <meta-data android:name=\"tachiyomix.migratorClass\" android:value=\"$it\" />" }
+            .orEmpty()
+
         val activitySection = if (filterList.isEmpty()) {
             ""
         } else {
@@ -89,7 +98,7 @@ abstract class GenerateManifestTask : DefaultTask() {
             |        <meta-data android:name="tachiyomi.extension.class" android:value="$GENERATED_EXTENSION_CLASS_FQN" />
             |        <meta-data android:name="tachiyomi.extension.nsfw" android:value="$nsfw" />
             |        <meta-data android:name="tachiyomix.contentWarning" android:value="$cwValue" />
-            |        <meta-data android:name="tachiyomix.extensionLib" android:value="$lib" />$activitySection
+            |        <meta-data android:name="tachiyomix.extensionLib" android:value="$lib" />$migratorMetadata$activitySection
             |    </application>
             |</manifest>
             |
