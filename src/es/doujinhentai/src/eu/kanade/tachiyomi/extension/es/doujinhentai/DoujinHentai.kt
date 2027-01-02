@@ -12,6 +12,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -55,22 +56,16 @@ abstract class DoujinHentai : KeiSource() {
     override suspend fun getLatestMangaList(page: Int): MangasPage = mangasPageFromDocument(client.get("$baseUrl/lista-manga-hentai?orderby=last&page=$page", Fetch.DOCUMENT).asJsoup())
 
     // ── Search ────────────────────────────────────────────────────────────────
-    // El endpoint /search?query= devuelve JSON (live-search), no HTML.
-    // La búsqueda real por texto usa /lista-manga-hentai?search=<query>
+    // Text search uses /lista-manga-hentai?search=<query>, or /lista-de-{type}?search=<query>
+    // when a type is selected. With text, only sort and type apply.
     //
-    // Cuando hay query de texto se ignoran los filtros (limitación del sitio).
-    // Los filtros de ruta son mutuamente excluyentes; se aplica el primero
-    // con valor en este orden: género > artista > autor > scanlator > letra > tipo.
-    // El filtro de ordenación solo aplica cuando no hay otro filtro de ruta.
+    // Without text, route filters are mutually exclusive; the first one set wins, in this order:
+    // genre > artist > author > scanlator > letter > type > tag.
+    //
+    // orderby is sent on every route. The site ignores it on genre, letter and tag; artist and
+    // author have no alphabetical order, and on scanlator only "Más vistos" changes anything.
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
-
-        if (query.isNotBlank()) {
-            url.addPathSegment("lista-manga-hentai")
-            url.addQueryParameter("search", query)
-            url.addQueryParameter("page", page.toString())
-            return mangasPageFromDocument(client.get(url.build(), Fetch.DOCUMENT).asJsoup())
-        }
 
         var genre = ""
         var artist = ""
@@ -78,6 +73,7 @@ abstract class DoujinHentai : KeiSource() {
         var scanlator = ""
         var letter = ""
         var type = ""
+        var tag = ""
         var orderBy = ""
 
         filters.forEach { filter ->
@@ -89,31 +85,35 @@ abstract class DoujinHentai : KeiSource() {
                 is LetterFilter -> letter = filter.toUriPart()
                 is TypeFilter -> type = filter.toUriPart()
                 is SortFilter -> orderBy = filter.toUriPart()
+                // The site uses slugs: "#Big Breasts" → "Big-Breasts"
+                is TagFilter -> tag = filter.state.trim().removePrefix("#").trim().replace(WHITESPACE_REGEX, "-")
                 else -> {}
             }
         }
 
         when {
+            query.isNotBlank() ->
+                url.addPathSegment(if (type.isEmpty()) "lista-manga-hentai" else "lista-de-$type")
+                    .addQueryParameter("search", query)
             genre.isNotEmpty() -> url.addPathSegments("lista-manga-hentai/category/$genre")
-            artist.isNotEmpty() -> url.addPathSegments("lista-manga-hentai/artist/${artist.replace(" ", "%20")}")
-            author.isNotEmpty() -> url.addPathSegments("lista-manga-hentai/author/${author.replace(" ", "%20")}")
-            scanlator.isNotEmpty() -> url.addPathSegments("user/${scanlator.replace(" ", "%20")}")
+            artist.isNotEmpty() -> url.addPathSegments("lista-manga-hentai/artist").addPathSegment(artist)
+            author.isNotEmpty() -> url.addPathSegments("lista-manga-hentai/author").addPathSegment(author)
+            scanlator.isNotEmpty() -> url.addPathSegment("user").addPathSegment(scanlator)
             letter.isNotEmpty() -> url.addPathSegments("lista-manga-hentai/letra/$letter")
             type.isNotEmpty() -> url.addPathSegment("lista-de-$type")
-            else -> {
-                url.addPathSegment("lista-manga-hentai")
-                if (orderBy.isNotEmpty()) url.addQueryParameter("orderby", orderBy)
-            }
+            tag.isNotEmpty() -> url.addPathSegments("lista-manga-hentai/tag").addPathSegment(tag)
+            else -> url.addPathSegment("lista-manga-hentai")
         }
 
+        if (orderBy.isNotEmpty()) url.addQueryParameter("orderby", orderBy)
         url.addQueryParameter("page", page.toString())
         return mangasPageFromDocument(client.get(url.build(), Fetch.DOCUMENT).asJsoup())
     }
 
     // ── Manga details ──────────────────────────────────────────────────────────
-    // "Autor(es)"  → <a rel="author" href=".../author/...">
-    // "Artista(s)" → <a href=".../artist/...">  (sin rel="author")
-    // Algunos títulos solo tienen artista, otros solo autor, otros ambos.
+    // Authors: <a rel="author" href=".../author/...">
+    // Artists: <a href=".../artist/..."> (no rel="author")
+    // A title may have only artists, only authors, or both.
     private fun mangaDetailsParse(document: Document): SManga {
         val main: Element = document.selectFirst("main#main-content") ?: document.body()
         val manga = SManga.create()
@@ -149,7 +149,7 @@ abstract class DoujinHentai : KeiSource() {
     }
 
     // ── Chapter list ───────────────────────────────────────────────────────────
-    // El slug del capítulo NO siempre contiene "chapter" (ej: /roman, /bokura)
+    // Chapter slugs don't always contain "chapter" (e.g. /roman, /bokura)
     private fun chapterListParse(document: Document): List<SChapter> = document
         .select("div.flex.items-center.gap-4.p-3.mb-2.border.rounded-lg")
         .mapNotNull { chapterFromElement(it) }
@@ -203,42 +203,30 @@ abstract class DoujinHentai : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
 
-        // Estrategia 1: JSON embebido → const pageUrls = {"1":"url",...};
-        document.select("script").asSequence()
-            .map { it.data() }
-            .firstOrNull { it.contains("pageUrls") }
-            ?.let { script ->
-                val json = PAGE_URLS_JSON_REGEX.find(script)?.groupValues?.get(1)
-                if (json != null) {
-                    val pages = PAGE_ENTRIES_REGEX
-                        .findAll(json)
-                        .map { Page(it.groupValues[1].toInt() - 1, imageUrl = it.groupValues[2].replace("\\/", "/")) }
-                        .sortedBy { it.index }
-                        .toList()
-                    if (pages.isNotEmpty()) return pages
-                }
-            }
+        // The HTML only renders the current page; this script variable has the full list
+        val json = document.select("script")
+            .firstNotNullOfOrNull { PAGE_URLS_JSON_REGEX.find(it.data()) }
+            ?.groupValues?.get(1)
+            ?: throw Exception(UNREADABLE_PAGES)
 
-        // Estrategia 2: imágenes pre-renderizadas en el HTML
-        document.select("div#vertical-pages-container div[data-page] img")
-            .takeIf { it.isNotEmpty() }
-            ?.let { imgs ->
-                return imgs.mapIndexed { idx, img ->
-                    Page(idx, imageUrl = img.attr("abs:src").ifEmpty { img.attr("src") })
-                }
-            }
+        // A chapter without pages prints an empty array instead of an object
+        if (json == "[]") return emptyList()
 
-        // Estrategia 3: single page mode
-        return document.select("div.single-page-mode img.manga-image")
-            .mapIndexed { idx, img ->
-                Page(idx, imageUrl = img.attr("abs:src").ifEmpty { img.attr("src") })
-            }
+        val pages = try {
+            json.parseAs<Map<Int, String>>()
+        } catch (e: IllegalArgumentException) {
+            throw Exception(UNREADABLE_PAGES, e)
+        }
+
+        return pages.entries
+            .sortedBy { it.key }
+            .mapIndexed { index, (_, url) -> Page(index, imageUrl = url) }
     }
 
     // ── Filters Layout────────────────────────────────────────────────────────────────
     override fun getFilterList(data: JsonElement?) = FilterList(
-        Filter.Header("La búsqueda por texto ignora los filtros"),
-        Filter.Header("Los filtros de ruta son mutuamente excluyentes"),
+        Filter.Header("Con texto: solo orden y tipo. Sin texto: un filtro de ruta"),
+        Filter.Header("Orden en artista/autor: sin alfabético; scanlator: solo vistos"),
         Filter.Separator(),
         GenreFilter(),
         Filter.Separator(),
@@ -246,7 +234,7 @@ abstract class DoujinHentai : KeiSource() {
         Filter.Separator(),
         SortFilter(),
         Filter.Separator(),
-        Filter.Header("Buscar por artista o autor exacto (ej: saigado, milftoon)"),
+        Filter.Header("Buscar por artista o autor, vale parte del nombre (ej: saigado, milftoon)"),
         ArtistFilter(),
         AuthorFilter(),
         Filter.Separator(),
@@ -255,11 +243,16 @@ abstract class DoujinHentai : KeiSource() {
         Filter.Separator(),
         Filter.Header("Filtrar por primera letra del título"),
         LetterFilter(),
+        Filter.Separator(),
+        Filter.Header("Filtrar por etiqueta (ej: big breasts, tetonas)"),
+        TagFilter(),
     )
 
     companion object {
-        private val PAGE_URLS_JSON_REGEX = Regex("""const pageUrls\s*=\s*(\{[^;]+\})""")
-        private val PAGE_ENTRIES_REGEX = Regex(""""(\d+)"\s*:\s*"([^"]+)"""")
+        // Up to the last `;` on the line, since a URL may contain one
+        private val PAGE_URLS_JSON_REGEX = Regex("""const pageUrls\s*=\s*(.+);""")
+        private val WHITESPACE_REGEX = Regex("""\s+""")
+        private const val UNREADABLE_PAGES = "No se pudo leer la lista de páginas; puede que la web haya cambiado"
     }
 }
 
