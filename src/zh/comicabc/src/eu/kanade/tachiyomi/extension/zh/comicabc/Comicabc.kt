@@ -39,23 +39,24 @@ abstract class Comicabc : KeiSource() {
     // The site's own simplified->traditional fallback misses some chars, so search again
     // client-side when a keyword returns nothing (e.g. "复仇者学院").
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = "$baseUrl/member/search.aspx".toHttpUrl().newBuilder()
-            .addQueryParameter("key", query)
-            .addQueryParameter("page", page.toString())
-            .build()
-        val result = parseMangaList(client.get(url, Fetch.DOCUMENT).asJsoup())
-        if (result.mangas.isEmpty() && page == 1) {
-            val converted = query.toTraditional()
-            if (converted != query) {
-                val retryUrl = "$baseUrl/member/search.aspx".toHttpUrl().newBuilder()
-                    .addQueryParameter("key", converted)
-                    .addQueryParameter("page", "1")
-                    .build()
-                return parseMangaList(client.get(retryUrl, Fetch.DOCUMENT).asJsoup())
+        val trimmedQuery = query.trim()
+        if (trimmedQuery.isEmpty()) {
+            return getPopularMangaList(page)
+        }
+        val result = parseMangaList(client.get(searchUrl(trimmedQuery, page), Fetch.DOCUMENT).asJsoup())
+        if (result.mangas.isEmpty()) {
+            val converted = trimmedQuery.toTraditional()
+            if (converted != trimmedQuery) {
+                return parseMangaList(client.get(searchUrl(converted, page), Fetch.DOCUMENT).asJsoup())
             }
         }
         return result
     }
+
+    private fun searchUrl(keyword: String, page: Int) = "$baseUrl/member/search.aspx".toHttpUrl().newBuilder()
+        .addQueryParameter("key", keyword)
+        .addQueryParameter("page", page.toString())
+        .build()
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select("div.cu-grid .cu-card").map { element ->
@@ -67,8 +68,8 @@ abstract class Comicabc : KeiSource() {
                     img.absUrl("data-cc-src").ifEmpty { img.absUrl("src") }
                 }
             }
-        }
-        val hasNextPage = document.selectFirst("div.pager a span.mdi-skip-next") != null
+        }.distinctBy { it.url }
+        val hasNextPage = document.selectFirst("div.pager a span.cc-i-next") != null
         return MangasPage(mangas, hasNextPage)
     }
 
