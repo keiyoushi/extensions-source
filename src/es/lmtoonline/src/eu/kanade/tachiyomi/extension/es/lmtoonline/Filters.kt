@@ -39,14 +39,13 @@ class TypeFilter :
     SelectFilter(
         "Tipo",
         "type",
-        listOf("Todos" to null) + TYPES,
+        listOf(
+            "Todos" to null,
+            "Manga" to "manga",
+            "Manhua" to "manhua",
+            "One-shot" to "oneshot",
+        ),
     )
-
-val TYPES = listOf(
-    "Manga" to "manga",
-    "Manhua" to "manhua",
-    "One-shot" to "oneshot",
-)
 
 class AdultFilter :
     SelectFilter(

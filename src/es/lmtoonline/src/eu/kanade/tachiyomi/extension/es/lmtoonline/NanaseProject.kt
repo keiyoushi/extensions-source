@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -11,40 +12,51 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.comicTypeLanguage
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import org.jsoup.nodes.Document
 import java.text.Normalizer
 
 @Source
 abstract class NanaseProject : KeiSource() {
 
+    // Visitors can switch to the "classic" interface, which has other markup
+    override fun OkHttpClient.Builder.configureClient() = addCookie("nanase-interface" to "beta")
+
     private val rscHeaders get() = headersBuilder().set("RSC", "1").build()
 
-    override suspend fun getPopularMangaList(page: Int) = getListing(page, "destacados", "rating")
+    // The site's featured series first, then the whole catalogue
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
+        if (page > 1) return getCatalog(page - 1) { addQueryParameter("sort", "rating") }
 
-    override suspend fun getLatestMangaList(page: Int) = getListing(page, "actualizaciones", "recent")
-
-    // The site's own single page first, then the whole catalogue
-    private suspend fun getListing(page: Int, path: String, sort: String): MangasPage {
-        if (page > 1) return getCatalog(page - 1) { addQueryParameter("sort", sort) }
-
-        val document = client.get("$baseUrl/$path", Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("main a[href^=/manga/]").map { card ->
-            SManga(
-                url = card.absUrl("href").toHttpUrl().pathSegments[1],
-                title = card.selectFirst("h3")!!.text(),
-                thumbnailUrl = card.selectFirst("img")?.absUrl("src"),
-            )
-        }
-        return MangasPage(mangas.distinctBy { it.url }, true)
+        val document = client.get("$baseUrl/destacados", Fetch.DOCUMENT).asJsoup()
+        return MangasPage(document.parseCards(), true)
     }
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
+        val document = client.get("$baseUrl/actualizaciones?page=$page", Fetch.DOCUMENT).asJsoup()
+        return MangasPage(document.parseCards(), document.selectFirst("main a[href$='?page=${page + 1}']") != null)
+    }
+
+    private fun Document.parseCards() = select("main article").map { card ->
+        SManga(
+            url = card.selectFirst("a[href^=/manga/]")!!.absUrl("href").toHttpUrl().pathSegments[1],
+            title = card.selectFirst("h2")!!.text(),
+            thumbnailUrl = card.selectFirst("img")?.absUrl("src"),
+        )
+    }.distinctBy { it.url }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         filters.firstInstanceOrNull<ScanFilter>()?.selected?.let { return getScanProjects(it, query) }
@@ -84,7 +96,7 @@ abstract class NanaseProject : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "manga") return null
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        return getMangaPage(slug)?.manga?.toSManga()?.apply { initialized = true }
+        return getMangaUpdate(SManga(url = slug, title = ""), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
@@ -95,11 +107,41 @@ abstract class NanaseProject : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val page = getMangaPage(manga.url) ?: throw Exception("Serie no encontrada, búscala de nuevo en la fuente")
-        return SMangaUpdate(page.manga.toSManga(), page.chapters.flatMap { it.toSChapters(manga.url) })
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val page = document.extractNextJs<MangaPageDto>()!!
+        return SMangaUpdate(document.parseDetails(manga.url, page.description), page.chapters.flatMap { it.toSChapters(manga.url) })
     }
 
-    private suspend fun getMangaPage(slug: String) = client.get("$baseUrl/manga/$slug", rscHeaders, Fetch.XHR).extractNextJs<MangaPageDto>()
+    private fun Document.parseDetails(slug: String, description: String?): SManga {
+        val facts = select("dl > div").associate { it.selectFirst("dt")!!.text() to it.selectFirst("dd")!!.text() }
+        val type = facts["Tipo"]
+        val isAdult = selectFirst("h1 ~ div > b:contains(+18)") != null
+
+        return SManga(
+            url = slug,
+            title = selectFirst("h1")!!.text(),
+            altTitles = selectFirst("h1 ~ p")?.text()?.split(" / ").orEmpty(),
+            thumbnailUrl = selectFirst("img[alt^=Portada de]")?.absUrl("src"),
+            author = facts["Autor"]?.takeIf { it != "Sin dato" },
+            status = when (facts["Estado"]) {
+                "En emisión" -> SManga.Status.ONGOING
+                "Finalizado" -> SManga.Status.COMPLETED
+                "Pausado" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            },
+            originalLanguage = comicTypeLanguage(type),
+            contentRating = if (isAdult) SManga.ContentRating.Adults else null,
+            rating = SManga.Rating.of(facts["Calificación"]?.substringBefore("/")?.toDoubleOrNull(), max = 10),
+            description = MarkdownDescription.Builder().description(description?.takeIf { it != "Sin descripción." }).build(),
+            genres = listOfNotNull(
+                type,
+                facts["Demografía"],
+                "+18".takeIf { isAdult },
+            ) + select("h1 ~ div > a[href^=/genero/]").eachText(),
+            updateStrategy = if (type == "One-shot") UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE,
+            stats = SManga.Stats(views = facts["Vistas"]?.parseCount()),
+        )
+    }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/${chapter.url}" +
         chapter.memo["scan"]?.let { "?scan=${it.string}" }.orEmpty()
