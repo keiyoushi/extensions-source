@@ -80,7 +80,7 @@ abstract class Madara : MadaraBase() {
             when (mode) {
                 BrowseMode.Popular -> sort("_wp_manga_views")
                 BrowseMode.Latest -> sort("_latest_update")
-                BrowseMode.Search -> addFilters(filters)
+                BrowseMode.Search -> addFilters(this, filters)
             }
             if (byAltName) {
                 add("vars[meta_query][alternative][key]", "_wp_manga_alternative")
@@ -100,66 +100,68 @@ abstract class Madara : MadaraBase() {
         add("vars[order]", "DESC")
     }
 
-    private fun FormBody.Builder.addFilters(filters: FilterList) {
+    protected open fun addFilters(body: FormBody.Builder, filters: FilterList) {
         var taxonomyQueryIndex = 0
         val genres = filters.firstInstanceOrNull<GenreList>()?.state?.filter { it.state }?.map { it.slug }.orEmpty()
-        filters.forEach { filter ->
-            when (filter) {
-                is TextFilter -> if (filter.state.isNotBlank()) {
-                    add("vars[tax_query][$taxonomyQueryIndex][taxonomy]", filter.taxonomy)
-                    add("vars[tax_query][$taxonomyQueryIndex][field]", "name")
-                    add("vars[tax_query][$taxonomyQueryIndex][terms]", filter.state)
-                    taxonomyQueryIndex++
-                }
-                is StatusFilter -> filter.state.filter { it.state }.map { it.slug }.takeIf(List<String>::isNotEmpty)?.let { states ->
-                    add("vars[meta_query][status][key]", "_wp_manga_status")
-                    add("vars[meta_query][status][compare]", "IN")
-                    states.forEachIndexed { i, state -> add("vars[meta_query][status][value][$i]", state) }
-                }
-                is SortFilter -> when (filter.key()) {
-                    "latest" -> sort("_latest_update")
-                    "alphabet" -> {
-                        add("vars[orderby]", "post_title")
-                        add("vars[order]", "ASC")
+        body.apply {
+            filters.forEach { filter ->
+                when (filter) {
+                    is TextFilter -> if (filter.state.isNotBlank()) {
+                        add("vars[tax_query][$taxonomyQueryIndex][taxonomy]", filter.taxonomy)
+                        add("vars[tax_query][$taxonomyQueryIndex][field]", "name")
+                        add("vars[tax_query][$taxonomyQueryIndex][terms]", filter.state)
+                        taxonomyQueryIndex++
                     }
-                    "rating" -> {
-                        add("vars[meta_query][query_average_reviews][key]", "_manga_avarage_reviews")
-                        add("vars[meta_query][query_average_reviews][compare]", "EXISTS")
-                        add("vars[meta_query][query_total_reviews][key]", "_manga_total_votes")
-                        add("vars[meta_query][query_total_reviews][compare]", "EXISTS")
-                        add("vars[orderby][query_average_reviews]", "DESC")
-                        add("vars[orderby][query_total_reviews]", "DESC")
+                    is StatusFilter -> filter.state.filter { it.state }.map { it.slug }.takeIf(List<String>::isNotEmpty)?.let { states ->
+                        add("vars[meta_query][status][key]", "_wp_manga_status")
+                        add("vars[meta_query][status][compare]", "IN")
+                        states.forEachIndexed { i, state -> add("vars[meta_query][status][value][$i]", state) }
                     }
-                    "trending" -> sort("_wp_manga_week_views_value")
-                    "views" -> sort("_wp_manga_views")
-                    "new-manga" -> {
-                        add("vars[orderby]", "date")
-                        add("vars[order]", "DESC")
+                    is SortFilter -> when (filter.key()) {
+                        "latest" -> sort("_latest_update")
+                        "alphabet" -> {
+                            add("vars[orderby]", "post_title")
+                            add("vars[order]", "ASC")
+                        }
+                        "rating" -> {
+                            add("vars[meta_query][query_average_reviews][key]", "_manga_avarage_reviews")
+                            add("vars[meta_query][query_average_reviews][compare]", "EXISTS")
+                            add("vars[meta_query][query_total_reviews][key]", "_manga_total_votes")
+                            add("vars[meta_query][query_total_reviews][compare]", "EXISTS")
+                            add("vars[orderby][query_average_reviews]", "DESC")
+                            add("vars[orderby][query_total_reviews]", "DESC")
+                        }
+                        "trending" -> sort("_wp_manga_week_views_value")
+                        "views" -> sort("_wp_manga_views")
+                        "new-manga" -> {
+                            add("vars[orderby]", "date")
+                            add("vars[order]", "DESC")
+                        }
                     }
+                    // manga_adult_content is a list holding "yes" on adult series, empty or missing on the others
+                    is AdultFilter -> when (filter.key()) {
+                        "0" -> {
+                            add("vars[meta_query][adult][relation]", "OR")
+                            add("vars[meta_query][adult][0][key]", "manga_adult_content")
+                            add("vars[meta_query][adult][0][compare]", "NOT EXISTS")
+                            add("vars[meta_query][adult][1][key]", "manga_adult_content")
+                            add("vars[meta_query][adult][1][value]", "yes")
+                            add("vars[meta_query][adult][1][compare]", "NOT LIKE")
+                        }
+                        "1" -> {
+                            add("vars[meta_query][adult][key]", "manga_adult_content")
+                            add("vars[meta_query][adult][value]", "yes")
+                            add("vars[meta_query][adult][compare]", "LIKE")
+                        }
+                    }
+                    is GenreConditionFilter -> if (filter.state == 1 && genres.isNotEmpty()) add("vars[tax_query][$taxonomyQueryIndex][operator]", "AND")
+                    is GenreList -> if (genres.isNotEmpty()) {
+                        add("vars[tax_query][$taxonomyQueryIndex][taxonomy]", "wp-manga-genre")
+                        add("vars[tax_query][$taxonomyQueryIndex][field]", "slug")
+                        genres.forEachIndexed { i, slug -> add("vars[tax_query][$taxonomyQueryIndex][terms][$i]", slug) }
+                    }
+                    else -> Unit
                 }
-                // manga_adult_content is a list holding "yes" on adult series, empty or missing on the others
-                is AdultFilter -> when (filter.key()) {
-                    "0" -> {
-                        add("vars[meta_query][adult][relation]", "OR")
-                        add("vars[meta_query][adult][0][key]", "manga_adult_content")
-                        add("vars[meta_query][adult][0][compare]", "NOT EXISTS")
-                        add("vars[meta_query][adult][1][key]", "manga_adult_content")
-                        add("vars[meta_query][adult][1][value]", "yes")
-                        add("vars[meta_query][adult][1][compare]", "NOT LIKE")
-                    }
-                    "1" -> {
-                        add("vars[meta_query][adult][key]", "manga_adult_content")
-                        add("vars[meta_query][adult][value]", "yes")
-                        add("vars[meta_query][adult][compare]", "LIKE")
-                    }
-                }
-                is GenreConditionFilter -> if (filter.state == 1 && genres.isNotEmpty()) add("vars[tax_query][$taxonomyQueryIndex][operator]", "AND")
-                is GenreList -> if (genres.isNotEmpty()) {
-                    add("vars[tax_query][$taxonomyQueryIndex][taxonomy]", "wp-manga-genre")
-                    add("vars[tax_query][$taxonomyQueryIndex][field]", "slug")
-                    genres.forEachIndexed { i, slug -> add("vars[tax_query][$taxonomyQueryIndex][terms][$i]", slug) }
-                }
-                else -> Unit
             }
         }
     }
