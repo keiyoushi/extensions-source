@@ -3,37 +3,29 @@ package eu.kanade.tachiyomi.extension.en.templescan
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 
-// The site's own option values; it lists one status at a time, Ongoing by default
-val STATUSES = listOf("Ongoing", "Hiatus", "Completed", "Canceled", "Dropped")
+private val STATUSES = arrayOf("All", "Ongoing", "Completed", "Hiatus", "Canceled", "Dropped")
 
 private val ORDERS = listOf(
-    "Update Chapter" to "update_chapter",
-    "Created At" to "created_at",
-    "Trending" to "total_views",
-    "Title" to "Title",
+    "Latest update" to "update",
+    "Recently added" to "added",
+    "Most viewed" to "views",
+    "Title A–Z" to "title",
 )
 
-// "All" lists each status in turn, each sorted on its own
-class StatusFilter : Filter.Select<String>("Status", (STATUSES + "All").toTypedArray()) {
-    val selected get() = STATUSES.getOrNull(state)?.let(::listOf) ?: STATUSES
+class StatusFilter : Filter.Select<String>("Status", STATUSES) {
+    val selected get() = if (state == 0) null else STATUSES[state]
 }
 
 class OrderFilter(default: String) :
-    Filter.Sort(
+    Filter.Select<String>(
         "Order by",
         ORDERS.map { it.first }.toTypedArray(),
-        Selection(ORDERS.indexOfFirst { it.second == default }, false),
+        ORDERS.indexOfFirst { it.second == default }.coerceAtLeast(0),
     ) {
-    val selected get() = ORDERS[state?.index ?: 0].second
-    val direction get() = if (state?.ascending == true) "ascendente" else "descendente"
-
-    companion object {
-        val POPULAR = FilterList(OrderFilter("total_views"))
-        val LATEST = FilterList(OrderFilter("update_chapter"))
-    }
+    val selected get() = ORDERS[state].second
 }
 
 fun getFilters() = FilterList(
     StatusFilter(),
-    OrderFilter("total_views"),
+    OrderFilter("views"),
 )
