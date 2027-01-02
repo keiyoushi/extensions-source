@@ -82,7 +82,7 @@ class ComicPageDto(
         status = parseStatus(content.state),
         contentRating = when {
             content.isAdult -> SManga.ContentRating.Adults
-            content.rating > ALL_AGES -> SManga.ContentRating.Teen
+            content.rating != ALL_AGES -> SManga.ContentRating.Teen
             else -> SManga.ContentRating.Everyone
         },
         description = MarkdownDescription.Builder()
@@ -111,7 +111,7 @@ class ComicDto(
     val id: Long,
     val updatedAt: Long,
     val state: String,
-    val rating: Int = ALL_AGES,
+    val rating: String = ALL_AGES,
     val isAdult: Boolean = false,
     val artists: List<ArtistDto>,
     val display: ComicDisplayDto,
@@ -120,7 +120,7 @@ class ComicDto(
     val related: List<ContentDto> = emptyList(),
 )
 
-private const val ALL_AGES = 1
+private const val ALL_AGES = "1"
 
 @Serializable
 class ComicDisplayDto(
@@ -170,7 +170,7 @@ class EpisodeDto(
         url = "$alias/$key",
         name = display.name(intl),
         // Regular episodes ("g"); prologues, notices, epilogues and extras have no number
-        number = key.toDoubleOrNull()?.takeIf { display.type == "g" } ?: Double.NaN,
+        number = if (display.type == "g") key.toDoubleOrNull() ?: Double.NaN else null,
         // The site's episode list shows when an episode became free
         dateUpload = freedAt?.takeIf { it.isPast(now) } ?: publishedAt,
         thumbnail = SChapter.Thumbnail(imageUrl(comicId, "episodes/$id/images/cover", updatedAt), 0.75),
