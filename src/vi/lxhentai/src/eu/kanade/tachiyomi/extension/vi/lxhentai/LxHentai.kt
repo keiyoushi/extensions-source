@@ -296,7 +296,7 @@ abstract class LxHentai : KeiSource() {
                     ?: throw Exception("Không giải mã được viewer")
                 val component = findViewerComponent(nativePage.html)
                     ?: throw Exception("Không tìm thấy component ảnh")
-                val mfKid = component.serverMemo.getObjectOrNull("data")?.getStringOrNull("manifestKid")
+                val mfKid = component.serverMemo.getObjectOrNull("data")?.getStringOrNull("manifestKid") ?: viewer.mfKid
                 val csrfToken = csrfTokenRegex.find(nativePage.html)?.groupValues?.get(1).orEmpty()
                 val actionToken = getActionToken(chapterUrl, csrfToken, nativePage.html, viewer, mfKid)
                 val imageUrls = fetchImageManifest(chapterUrl, component, csrfToken, actionToken, viewer)
@@ -331,30 +331,67 @@ abstract class LxHentai : KeiSource() {
 
     private fun decodeHtmlEntities(text: String): String = Parser.unescapeEntities(text, false)
 
-    private suspend fun loadChapterWithWebView(chapterUrl: String): NativeChapterPage? = try {
-        runWebView(timeout = 20.seconds) {
+    private suspend fun loadChapterWithWebView(chapterUrl: String): NativeChapterPage? {
+        val firstPage = loadChapterPage(chapterUrl) ?: return null
+        if (!firstPage.viewer.m.isNullOrEmpty()) return firstPage
+
+        val siteKey = recaptchaRegex.find(firstPage.html)?.groupValues?.get(1).orEmpty()
+        if (siteKey.isEmpty()) return firstPage
+        val gateToken = try {
+            getTurnstileToken(
+                url = chapterUrl,
+                siteKey = siteKey,
+                action = firstPage.viewer.t,
+                cData = firstPage.viewer.u,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return firstPage
+        }
+
+        return loadChapterPage(chapterUrl, gateToken) ?: firstPage
+    }
+
+    private suspend fun loadChapterPage(chapterUrl: String, gateToken: String? = null): NativeChapterPage? = try {
+        val pageOrigin = setOf(baseUrl)
+        runWebView(timeout = 30.seconds) {
             var viewer: WebViewerDto? = null
             var html: String? = null
             var completed = false
+            var gatePosted = false
 
             fun resolveWhenReady() {
                 if (completed) return
                 val currentViewer = viewer ?: return
                 val currentHtml = html ?: return
+                if (gateToken != null && currentViewer.m.isNullOrEmpty()) return
                 completed = true
                 resolve(NativeChapterPage(currentHtml, currentViewer))
             }
 
-            webMessageBridge("lxViewerConfig") { message ->
-                if (message.trimStart().startsWith('{') && "\"m\":" in message) {
-                    viewer = message.parseAs<WebViewerDto>()
-                    resolveWhenReady()
+            webMessageBridge("lxViewerConfig", allowedOriginRules = pageOrigin) { message ->
+                if (!message.trimStart().startsWith('{')) return@webMessageBridge
+                val dto = try {
+                    message.parseAs<WebViewerDto>()
+                } catch (_: Exception) {
+                    return@webMessageBridge
                 }
+                viewer = dto
+                resolveWhenReady()
             }
-            injectAtDocumentStart(viewerHookScript)
+            injectAtDocumentStart(viewerHookScript, pageOrigin)
+            onPageStarted {
+                viewer = null
+                html = null
+            }
             onPageFinished {
                 evaluateJs("document.documentElement.outerHTML") { value ->
                     html = value.parseAs<String?>()
+                    if (gateToken != null && !gatePosted) {
+                        gatePosted = true
+                        evaluateJs(gateUnlockScript.replace("__LX_GATE_TOKEN__", JsonPrimitive(gateToken).toString()))
+                    }
                     resolveWhenReady()
                 }
             }
@@ -372,11 +409,13 @@ abstract class LxHentai : KeiSource() {
             key = dto.m,
             action = dto.t,
             cData = dto.u,
+            mfKid = dto.k?.takeIf { it.isNotEmpty() },
             scheme = XorScheme(
                 a = dto.a?.takeIf { it > 0 } ?: 3,
                 b = dto.b?.takeIf { it >= 0 } ?: 7,
                 c = dto.c?.takeIf { it > 0 } ?: 31,
                 d = dto.d?.takeIf { it >= 0 } ?: 13,
+                f = dto.f?.takeIf { it >= 0 } ?: 0,
             ),
         )
     }
@@ -390,10 +429,14 @@ abstract class LxHentai : KeiSource() {
             .replace("__LX_B__", scheme.b.toString())
             .replace("__LX_C__", scheme.c.toString())
             .replace("__LX_D__", scheme.d.toString())
+            .replace("__LX_F__", scheme.f.toString())
         return try {
             runWebView<String?>(timeout = 15.seconds) {
                 onPageFinished {
-                    evaluateJs(script) { value -> resolve(value.parseAs<String?>()) }
+                    evaluateJs(script) { value ->
+                        val decoded = value.parseAs<String?>()
+                        resolve(decoded)
+                    }
                 }
                 loadData(baseUrl, """<link rel="icon" href="data:,">""")
             }
@@ -497,6 +540,7 @@ abstract class LxHentai : KeiSource() {
                                 JsonPrimitive(actionToken),
                                 cursor?.let { JsonPrimitive(it) } ?: JsonNull,
                                 JsonPrimitive("v2"),
+                                JsonPrimitive("m1"),
                             ),
                         ),
                     ),
@@ -517,7 +561,8 @@ abstract class LxHentai : KeiSource() {
                 ?: return imageUrls
             parsed.serverMemo?.let { serverMemo = mergeJsonObjects(serverMemo, it) }
 
-            val decodedPayload = dispatch.data?.data?.let { decodeBase64WithWebView(it, viewer.key, viewer.scheme) }
+            val rawPayload = dispatch.data?.data
+            val decodedPayload = rawPayload?.let { decodeBase64WithWebView(it, viewer.key, viewer.scheme) }
             if (decodedPayload == null) {
                 throw Exception("WebView giải mã trả về null")
             }
@@ -527,12 +572,14 @@ abstract class LxHentai : KeiSource() {
             val manifest = decodedPayload.parseAs<ImageManifest>()
 
             val flags = manifest.f ?: dispatch.data.flags.orEmpty()
-            val limit = manifest.k?.takeIf { it in 0..manifest.u.size } ?: manifest.u.size
-            val chunk = manifest.u.take(limit)
-            if ((manifest.m ?: 0) == 0) imageUrls.clear()
-
-            chunk.forEachIndexed { index, url ->
-                if ((flags.getOrNull(index) ?: 0) and 1 == 0) imageUrls += url
+            val filtered = manifest.u.filterIndexed { index, _ ->
+                ((flags.getOrNull(index) ?: 0) and 11) == 0
+            }
+            val limit = manifest.k?.takeIf { it in 0..filtered.size } ?: filtered.size
+            if (manifest.u.isNotEmpty()) {
+                val chunk = filtered.take(limit)
+                if ((manifest.m ?: 0) == 0) imageUrls.clear()
+                imageUrls += chunk
             }
 
             cursor = manifest.n?.takeIf { it.isNotEmpty() } ?: return imageUrls
@@ -593,6 +640,7 @@ abstract class LxHentai : KeiSource() {
     private var cachedActionTokenSiteKey: String? = null
     private val viewerHookScript: String by lazy { asset("lxhentai_hook.js") }
     private val manifestDecryptScript: String by lazy { asset("lxhentai_manifest_decrypt.js") }
+    private val gateUnlockScript: String by lazy { asset("lxhentai_gate_unlock.js") }
 
     private inline fun <reified T> Response.parseNonNullJson(): T? = body.string().takeIf { it.trim().startsWith('{') }?.parseAs<T>()
 
@@ -617,12 +665,14 @@ private class ViewerConfig(
     val key: String,
     val action: String?,
     val cData: String?,
+    val mfKid: String?,
     val scheme: XorScheme,
 )
 
-private class XorScheme(
+private data class XorScheme(
     val a: Int,
     val b: Int,
     val c: Int,
     val d: Int,
+    val f: Int,
 )
