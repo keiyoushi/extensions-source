@@ -28,7 +28,7 @@ abstract class BatCave : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == apiUrl.toHttpUrl().host }
 
     private val api by lazy {
-        // The device of versions up to 1.6.20, one of eight phones
+        // Drop the fixed device of versions up to 1.6.20, so it gets a fresh one
         AppApi(client, headers, apiUrl, getPreferences { edit().remove("app_device").apply() })
     }
 

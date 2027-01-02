@@ -26,6 +26,8 @@ class AppApi(
     private val headers = headers.newBuilder()
         .set("User-Agent", API_USER_AGENT)
         .build()
+
+    // The app caps the challenge call at 3 seconds
     private val challengeClient = client.newBuilder().callTimeout(3.seconds).build()
     private val device by lazy {
         preferences.getString(DEVICE_PREF, null)?.parseAs<Device>()
@@ -75,7 +77,7 @@ class AppApi(
 
     /** The challenge the app asks for before each handshake, bound into the attestation leaf and echoed back. */
     private suspend fun requestChallenge(): String {
-        val body = mapOf("device_id" to device.id).toJsonRequestBody()
+        val body = ChallengeRequest(device.id).toJsonRequestBody()
         return challengeClient.post("$apiUrl/v2/handshake/challenge", headers, Fetch.NONE, body)
             .parseAs<ApiResponse<ChallengeResponse>>().data.challenge
     }

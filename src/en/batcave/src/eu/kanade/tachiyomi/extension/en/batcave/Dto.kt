@@ -61,6 +61,11 @@ class HandshakeRequest(
 }
 
 @Serializable
+class ChallengeRequest(
+    @SerialName("device_id") private val deviceId: String,
+)
+
+@Serializable
 class ChallengeResponse(
     val challenge: String,
 )
