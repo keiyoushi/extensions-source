@@ -2,9 +2,11 @@ package eu.kanade.tachiyomi.extension.zh.bookwalkertw
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.publus.PublusAuthHandler
 import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
 import keiyoushi.lib.publus.fetchPages
+import keiyoushi.lib.publus.parseFragmentOrNull
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -15,16 +17,22 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.stringOrNull
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.jsoup.nodes.Document
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class BookWalkerTaiwan : KeiSource() {
@@ -111,9 +119,16 @@ abstract class BookWalkerTaiwan : KeiSource() {
 
     // The lists show a small cover, masked for 18+ books
     private fun bigCover(url: String): String {
-        val cover = url.toHttpUrl()
-        val id = cover.pathSegments[1]
-        return cover.newBuilder().setPathSegment(2, "zoom_big_$id.jpg").build().toString()
+        val cover = url.toHttpUrlOrNull() ?: return url
+        val segments = cover.pathSegments
+        return when {
+            segments.size == 3 && segments[0] == "product" ->
+                cover.newBuilder().setPathSegment(2, "zoom_big_${segments[1]}.jpg").build().toString()
+            // Tablets and computers also show series covers
+            segments.size == 2 && segments[0] == "series" ->
+                cover.newBuilder().setPathSegment(1, segments[1].replace("_mask.jpg", ".jpg")).build().toString()
+            else -> url
+        }
     }
 
     override suspend fun getMangaUpdate(
@@ -141,7 +156,12 @@ abstract class BookWalkerTaiwan : KeiSource() {
         }
 
         // Any volume lists them all; the first one describes the series
-        val volumeId = document.selectFirst(CARD)!!.selectFirst("a")!!.absUrl("href").toHttpUrl().pathSegments[1]
+        val volumeId = document.select(CARD)
+            .flatMap { it.select("a[href]") }
+            .firstNotNullOf { link ->
+                val segments = link.absUrl("href").toHttpUrlOrNull()?.pathSegments
+                segments?.getOrNull(1)?.takeIf { segments[0] == "product" && it.isNotEmpty() && it.all(Char::isDigit) }
+            }
         val volume = product(volumeId)
         val firstId = volume.volumes.first().id
         val first = if (firstId.toString() == volumeId) volume else product(firstId.toString())
@@ -193,22 +213,104 @@ abstract class BookWalkerTaiwan : KeiSource() {
         return chapters
     }
 
+    private fun HttpUrl.Builder.addSessionCookies(url: HttpUrl) = apply {
+        val cookies = client.cookieJar.loadForRequest(url)
+        for (name in listOf("u1", "u2")) {
+            cookies.find { it.name == name }?.let { addQueryParameter(name, it.value) }
+        }
+    }
+
+    private val publusAuth = PublusAuthHandler(AUTH_REFRESH_INTERVAL) { session ->
+        val cUrl = session["cUrl"]!!.toHttpUrl()
+        val refreshUrl = cUrl.newBuilder()
+            .addQueryParameter("cid", session["cid"])
+            .addSessionCookies(cUrl)
+            .apply { session["cr"]?.let { addQueryParameter("cr", it) } }
+            .addQueryParameter("BID", "0")
+            .build()
+        client.get(refreshUrl, Fetch.XHR.from(session["viewerUrl"]!!))
+            .parseAs<PublusContent>()
+            .authInfo
+            ?.toAuth(bid = "0")
+    }
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val viewer = chapter.memo["viewer"]?.stringOrNull ?: return emptyList()
         val id = chapter.url.substringAfterLast('/')
-        val viewerUrl = client.get("$baseUrl/browserViewer/$id/$viewer", Fetch.DOCUMENT).use { it.request.url }
+        val response = client.get("$baseUrl/browserViewer/$id/$viewer", Fetch.DOCUMENT)
+        val viewerUrl = response.request.url
         // A login page when the book needs one: not owned, or 18+
-        val cid = viewerUrl.queryParameter("cid") ?: return emptyList()
+        val cid = viewerUrl.queryParameter("cid") ?: run {
+            response.close()
+            return emptyList()
+        }
+        val isOwned = viewer == "read"
+        val loaderUrl = if (isOwned) {
+            response.asJsoup().selectFirst("script[src*=getLoader]")?.absUrl("src")
+        } else {
+            response.close()
+            null
+        }
+        val cr = loaderUrl?.takeIf { it.isNotEmpty() }?.let {
+            fetchCr(client.get(it, Fetch.SCRIPT).body.string(), viewerUrl.toString())
+        }
         // The viewer's own settings name its content API
         val config = client.get(viewerUrl.resolve("js/config.js")!!, Fetch.SCRIPT).body.string()
-        val api = SERVER_DOMAIN.find(config)!!.groupValues[1].toHttpUrl().newBuilder()
+        val cUrl = SERVER_DOMAIN.find(config)!!.groupValues[1].toHttpUrl().newBuilder()
             .addPathSegment("c")
+            .build()
+        val api = cUrl.newBuilder()
             .addQueryParameter("cid", cid)
+            .apply {
+                if (isOwned) {
+                    addSessionCookies(cUrl)
+                    cr?.let { addQueryParameter("cr", it) }
+                }
+            }
             .addQueryParameter("BID", "0")
             .build()
         val content = client.get(api, Fetch.XHR.from(viewerUrl.toString())).parseAs<PublusContent>()
         val contentUrl = content.url ?: return emptyList()
-        return client.fetchPages(contentUrl, content.authInfo?.toAuth(bid = "0", includeBookAuth = viewer == "read"))
+        val auth = content.authInfo?.toAuth(bid = "0", includeBookAuth = isOwned)
+        val session = if (auth != null && isOwned) {
+            publusAuth.store(cid, auth)
+            buildMap<String, String> {
+                put("cid", cid)
+                put("cUrl", cUrl.toString())
+                put("viewerUrl", viewerUrl.toString())
+                cr?.let { put("cr", it) }
+            }
+        } else {
+            null
+        }
+        return client.fetchPages(contentUrl, auth, session)
+    }
+
+    private suspend fun fetchCr(scriptContent: String, viewerUrl: String): String? {
+        val functionName = SCRIPT_REGEX.find(scriptContent)?.groupValues?.get(1) ?: return null
+        return try {
+            runWebView(timeout = 10.seconds) {
+                blockImages = true
+                onPageFinished {
+                    evaluateJs(scriptContent) {
+                        evaluateJs("$functionName()") { value ->
+                            resolve(value.trim('"').takeIf { it != "null" && it.isNotBlank() })
+                        }
+                    }
+                }
+                loadData(viewerUrl, " ")
+            }
+        } catch (_: WebViewTimeoutException) {
+            null
+        }
+    }
+
+    override fun getImageRequest(page: Page): Request {
+        val request = super.getImageRequest(page)
+        val session = request.url.fragment?.parseFragmentOrNull()?.extra ?: return request
+        val auth = runBlocking { publusAuth.currentAuth(session["cid"]!!, session) } ?: return request
+        val url = auth.applyTo(request.url.newBuilder().query(null)).build()
+        return request.newBuilder().url(url).build()
     }
 
     override fun getFilterList(data: JsonElement?) = getFilters()
@@ -216,8 +318,12 @@ abstract class BookWalkerTaiwan : KeiSource() {
     private fun seriesUrl(id: String) = "/search?series=$id"
 
     companion object {
+        // Owned book auth data expires after 60s
+        private val AUTH_REFRESH_INTERVAL = 45.seconds
+
         // Phones and computers get different markup for the same lists
-        private const val CARD = ".bw_searchbox, .bwbookitem"
+        private const val CARD = ".bw_searchbox, .bwbookitem, .bookitem"
         private val SERVER_DOMAIN = Regex("""serverDomain = !location\.port \? '([^']+)'""")
+        private val SCRIPT_REGEX = Regex("""^(\w+)=function\(\)\{[\s\S]*?\};""", RegexOption.MULTILINE)
     }
 }
