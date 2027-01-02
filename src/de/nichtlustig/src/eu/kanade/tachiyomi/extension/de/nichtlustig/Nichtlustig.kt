@@ -53,10 +53,10 @@ abstract class Nichtlustig : KeiSource() {
         val cartoons = fetchCartoonList()
         return SMangaUpdate(
             manga = { buildManga(cartoons) },
-            // Wie auf der Website: featured-Cartoons zuerst, danach newest-first.
+            // As on the website: featured cartoons first, then newest-first.
             chapters = {
-                // Chronologische Nummerierung (ältester Cartoon = Kapitel 1), damit die App
-                // keine eigenen willkürlichen Nummern erfinden muss, wenn der Name keine enthält.
+                // Chronological numbering (oldest cartoon = chapter 1) so the app doesn't
+                // invent arbitrary numbers when chapter names contain none.
                 val numbers = cartoons.sortedBy { it.dateUpload }.withIndex()
                     .associate { (i, c) -> c.slug to i + 1 }
                 cartoons
@@ -102,11 +102,7 @@ abstract class Nichtlustig : KeiSource() {
         private const val ARCHIVE_URL = "alle-cartoons"
         private const val SERIES_TITLE = "Nichtlustig"
 
-        /**
-         * Lokale Dummy-URL für das mitgelieferte Cover ("Die Serie"-Aufdruck entfernt):
-         * [CoverInterceptor] serviert die Bytes direkt aus dem APK-Assets-Verzeichnis, damit
-         * die Extension keine Abhängigkeit von einem fremden Bildhoster hat.
-         */
+        /** Local dummy URL; [CoverInterceptor] serves the bundled cover from APK assets. */
         private const val COVER_URL = "http://$COVER_HOST/nichtlustig/cover.jpg"
     }
 }

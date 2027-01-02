@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.de.nichtlustig
 
 import keiyoushi.source.model.SChapter
+import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Serializable
 class CartoonDto(
@@ -15,7 +15,7 @@ class CartoonDto(
     val title: String,
     @SerialName("bonus_image") val bonusImage: String = "",
     val tags: String = "",
-    /** Von Joscha herausgehobener Cartoon ("featured"), der auf der Website ganz oben steht. */
+    /** Cartoon highlighted by Joscha ("featured"), shown at the top of the website. */
     val featured: Boolean = false,
 ) {
     val dateUpload: Long get() = uploadDateMillis()
@@ -35,21 +35,7 @@ class CartoonDto(
         }
     }
 
-    /**
-     * Upload-Datum des Cartoons als Millisekunden seit der Epoche (Europe/Berlin).
-     * Slug-Format ist YYMMDD (z.B. "231205" = 5. Dezember 2023); ungültige Slugs
-     * liefern 0L, damit die Sortierung stabil bleibt, ohne abzuwerfen.
-     */
-    private fun uploadDateMillis(): Long {
-        if (slug.length != 6 || !slug.all { it.isDigit() }) return 0L
-        return try {
-            LocalDate.of(2000 + slug.take(2).toInt(), slug.substring(2, 4).toInt(), slug.substring(4, 6).toInt())
-                .atStartOfDay(ZoneId.of("Europe/Berlin"))
-                .toInstant()
-                .toEpochMilli()
-        } catch (_: java.time.DateTimeException) {
-            // Ungültiges Datum (z.B. Monat 13) – bewusst tolerieren, Sortierung fällt auf 0 zurück
-            0L
-        }
-    }
+    private fun uploadDateMillis(): Long = SLUG_DATE_FORMAT.tryParseDate(slug)
 }
+
+private val SLUG_DATE_FORMAT = DateTimeFormatter.ofPattern("yyMMdd")

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Nichtlustig"
-    versionCode = 1
+    versionCode = 0
     contentWarning = ContentWarning.SAFE
 
     source {
