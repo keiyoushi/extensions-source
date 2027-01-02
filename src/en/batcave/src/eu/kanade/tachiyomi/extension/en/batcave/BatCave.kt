@@ -27,17 +27,29 @@ abstract class BatCave : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == apiUrl.toHttpUrl().host }
 
-    private val api by lazy { AppApi(client, headers, apiUrl, getPreferences()) }
+    private val api by lazy {
+        // Drop the fixed device of versions up to 1.6.20, so it gets a fresh one
+        AppApi(client, headers, apiUrl, getPreferences { edit().remove("app_device").apply() })
+    }
 
     private suspend inline fun <reified P, reified T> call(route: String, payload: P): T = api.post(route, payload.toJsonString()).parseAs<ApiResponse<T>>().data
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = catalog(page, FilterList(SortFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = listing(page, SortFilter())
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = catalog(page, FilterList(SortFilter(SortFilter.UPDATED)))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = listing(page, SortFilter(SortFilter.UPDATED))
+
+    private suspend fun listing(page: Int, sort: SortFilter): MangasPage {
+        val comics = catalog(page, FilterList(sort))
+        if (page == 1 && !comics.hasNextPage) throw Exception(PLACEHOLDERS)
+        return comics
+    }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
-            return call<_, ComicList>("search", SearchRequest(query, page, PAGE_SIZE)).toMangasPage()
+            val results = call<_, ComicList>("search", SearchRequest(query, page, PAGE_SIZE))
+            // Real results have no limit
+            if (results.limit == PAGE_SIZE) throw Exception(PLACEHOLDERS)
+            return results.toMangasPage()
         }
         return catalog(page, filters)
     }
@@ -82,10 +94,11 @@ abstract class BatCave : KeiSource() {
         val (comicId, chapterId) = getChapterUrl(chapter).toHttpUrl().pathSegments.drop(1).map { it.toInt() }
         // A device that hasn't opened a comic lately gets covers of other comics as pages after 20 chapters
         api.post("title", ComicRequest(comicId).toJsonString())
-        val pages = call<_, ReaderData>("reader/chapter", ReaderRequest(comicId, chapterId)).pages
+        val reader = call<_, ReaderData>("reader/chapter", ReaderRequest(comicId, chapterId))
         // Covers
-        if (pages.any { it.startsWith("$baseUrl/uploads/posts/") }) throw Exception(LIMIT_REACHED)
-        return pages.mapIndexed { index, url -> Page(index, imageUrl = url) }
+        if (reader.pages.any { it.startsWith("$baseUrl/uploads/posts/") }) throw Exception(LIMIT_REACHED)
+        if (reader.prefetchHint == null) throw Exception(PLACEHOLDERS)
+        return reader.pages.mapIndexed { index, url -> Page(index, imageUrl = url) }
     }
 
     override val supportsFilterFetching = true
@@ -114,6 +127,7 @@ abstract class BatCave : KeiSource() {
     companion object {
         private val COMIC_PATH = Regex("""/(?:reader/)?(\d+)(?:/\d+|-.+\.html)""")
         private const val PAGE_SIZE = 24
+        private const val PLACEHOLDERS = "BatCave sent placeholders, check for an extension update"
 
         // Some IPs get 12 comics a page
         private const val MIN_PAGE_SIZE = 12

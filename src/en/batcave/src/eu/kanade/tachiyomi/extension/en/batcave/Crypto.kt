@@ -40,7 +40,7 @@ class Device(
     companion object {
         fun create(): Device {
             val keyPair = newKeyPair()
-            val (model, osVersion) = PHONES.random()
+            val (model, osVersion) = randomPhone()
             return Device(
                 id = "bc_" + randomBytes(16).toHexString(),
                 model = model,
@@ -49,17 +49,6 @@ class Device(
                 privateKey = Base64.encode(keyPair.private.encoded),
             )
         }
-
-        private val PHONES = listOf(
-            "samsung SM-S918B" to "15",
-            "samsung SM-A546B" to "15",
-            "samsung SM-G991B" to "14",
-            "Google Pixel 7" to "16",
-            "Google Pixel 8" to "16",
-            "Xiaomi 2201117TG" to "13",
-            "OnePlus CPH2449" to "15",
-            "motorola moto g84 5G" to "14",
-        )
     }
 }
 
@@ -132,8 +121,8 @@ private fun String.pemToPublicKey(): PublicKey {
 
 private fun randomBytes(size: Int) = ByteArray(size).also(SecureRandom()::nextBytes)
 
-const val APP_VERSION = "2.6.29"
-const val APP_VERSION_CODE = 53
+const val APP_VERSION = "2.6.31"
+const val APP_VERSION_CODE = 55
 
 // SHA-256 of the certificate the app is signed with
 const val APP_CERTIFICATE = "cdd291d7e8e9bc04a65adca87e737c120656c33771dd1926fd5e96106abb711b"

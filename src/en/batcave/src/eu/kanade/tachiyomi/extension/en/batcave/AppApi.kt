@@ -14,6 +14,7 @@ import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /** The site's Android app API: signed requests with sealed bodies, in an anonymous session. */
 class AppApi(
@@ -25,6 +26,9 @@ class AppApi(
     private val headers = headers.newBuilder()
         .set("User-Agent", API_USER_AGENT)
         .build()
+
+    // The app caps the challenge call at 3 seconds
+    private val challengeClient = client.newBuilder().callTimeout(3.seconds).build()
     private val device by lazy {
         preferences.getString(DEVICE_PREF, null)?.parseAs<Device>()
             ?: Device.create().also { preferences.edit().putString(DEVICE_PREF, it.toJsonString()).apply() }
@@ -55,8 +59,9 @@ class AppApi(
     }
 
     private suspend fun handshake(retry: Boolean = true): Session {
+        val challenge = requestChallenge()
         val exchange = KeyExchange()
-        val request = HandshakeRequest(device, exchange.publicKey, Stamp(clockOffset))
+        val request = HandshakeRequest(device, exchange.publicKey, Stamp(clockOffset), AospAttestation.generate(challenge), challenge)
         val response = client.post("$apiUrl/v2/handshake", headers, Fetch.NONE, request.toJsonRequestBody(), ensureSuccess = false)
         // The API refuses a clock that is a minute off
         if (retry && response.code == 401) {
@@ -68,6 +73,13 @@ class AppApi(
             throw HttpException(response.code)
         }
         return exchange.session(response.parseAs<ApiResponse<HandshakeResponse>>().data, device.id, request.nonce)
+    }
+
+    /** The challenge the app asks for before each handshake, bound into the attestation leaf and echoed back. */
+    private suspend fun requestChallenge(): String {
+        val body = ChallengeRequest(device.id).toJsonRequestBody()
+        return challengeClient.post("$apiUrl/v2/handshake/challenge", headers, Fetch.NONE, body)
+            .parseAs<ApiResponse<ChallengeResponse>>().data.challenge
     }
 
     private suspend fun send(session: Session, route: String, payload: String): String {
@@ -89,5 +101,5 @@ class AppApi(
 
 const val LIMIT_REACHED = "Request limit reached, try again later"
 
-private const val DEVICE_PREF = "app_device"
-private const val API_USER_AGENT = "okhttp/4.12.0"
+private const val DEVICE_PREF = "app_install"
+private const val API_USER_AGENT = "okhttp/5.5.1"

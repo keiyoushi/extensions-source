@@ -22,6 +22,7 @@ class SealedBody(
     @SerialName("ct") val content: String,
 )
 
+// In the app's order
 @Serializable
 class HandshakeRequest(
     @SerialName("device_id") private val deviceId: String,
@@ -34,10 +35,13 @@ class HandshakeRequest(
     @SerialName("os_version") private val osVersion: String,
     @SerialName("ts") private val timestamp: Long,
     val nonce: String,
-    @SerialName("proto_bind") private val protocol: String,
     @SerialName("client_proof") private val proof: String,
+    @SerialName("proto_bind") private val protocol: String,
+    @SerialName("attestation_chain") private val attestationChain: List<String>,
+    @SerialName("attest_challenge") private val attestChallenge: String,
+    @SerialName("attest_mode") private val attestMode: String,
 ) {
-    constructor(device: Device, exchangeKey: String, stamp: Stamp) : this(
+    constructor(device: Device, exchangeKey: String, stamp: Stamp, attestationChain: List<String>, challenge: String) : this(
         deviceId = device.id,
         deviceKey = device.publicKey,
         exchangeKey = exchangeKey,
@@ -48,10 +52,23 @@ class HandshakeRequest(
         osVersion = device.osVersion,
         timestamp = stamp.seconds,
         nonce = stamp.nonce,
-        protocol = "v2",
         proof = device.sign("BC-HANDSHAKE", device.id, stamp.seconds, stamp.nonce, exchangeKey.sha256Hex()),
+        protocol = "v2",
+        attestationChain = attestationChain,
+        attestChallenge = challenge,
+        attestMode = "v2",
     )
 }
+
+@Serializable
+class ChallengeRequest(
+    @SerialName("device_id") private val deviceId: String,
+)
+
+@Serializable
+class ChallengeResponse(
+    val challenge: String,
+)
 
 @Serializable
 class HandshakeResponse(
@@ -101,7 +118,7 @@ class ReaderRequest(
 class ComicList(
     val items: List<Comic>,
     @SerialName("has_more") val hasMore: Boolean,
-    // Search only sends it with a shortened list
+    // Search only sends it with a shortened or fixed list
     val limit: Int?,
 )
 
@@ -195,6 +212,8 @@ class Chapter(
 @Serializable
 class ReaderData(
     val pages: List<String>,
+    // Left out when the pages are placeholders
+    @SerialName("prefetch_hint") val prefetchHint: String?,
 )
 
 @Serializable
