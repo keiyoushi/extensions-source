@@ -27,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
@@ -118,9 +119,16 @@ abstract class BookWalkerTaiwan : KeiSource() {
 
     // The lists show a small cover, masked for 18+ books
     private fun bigCover(url: String): String {
-        val cover = url.toHttpUrl()
-        val id = cover.pathSegments[1]
-        return cover.newBuilder().setPathSegment(2, "zoom_big_$id.jpg").build().toString()
+        val cover = url.toHttpUrlOrNull() ?: return url
+        val segments = cover.pathSegments
+        return when {
+            segments.size == 3 && segments[0] == "product" ->
+                cover.newBuilder().setPathSegment(2, "zoom_big_${segments[1]}.jpg").build().toString()
+            // Tablets and computers also show series covers
+            segments.size == 2 && segments[0] == "series" ->
+                cover.newBuilder().setPathSegment(1, segments[1].replace("_mask.jpg", ".jpg")).build().toString()
+            else -> url
+        }
     }
 
     override suspend fun getMangaUpdate(
