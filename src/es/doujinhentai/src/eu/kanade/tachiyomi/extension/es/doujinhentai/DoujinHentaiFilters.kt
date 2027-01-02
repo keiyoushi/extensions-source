@@ -10,7 +10,7 @@ open class UriPartFilter(
     fun toUriPart() = vals[state].second
 }
 
-// Géneros/categorías → /lista-manga-hentai/category/{slug}
+// Genres/categories → /lista-manga-hentai/category/{slug}
 class GenreFilter :
     UriPartFilter(
         "Género",
@@ -23,6 +23,7 @@ class GenreFilter :
             Pair("Chica Con Pene", "chica-con-pene"),
             Pair("Cosplay", "cosplay"),
             Pair("Doble Penetracion", "doble-penetracion"),
+            Pair("Doujinshi", "doujinshi"),
             Pair("Ecchi", "ecchi"),
             Pair("Embarazada", "embarazada"),
             Pair("Enfermera", "enfermera"),
@@ -37,6 +38,7 @@ class GenreFilter :
             Pair("Lolicon", "lolicon"),
             Pair("Maduras", "maduras"),
             Pair("Mamadas", "mamadas"),
+            Pair("Manga", "manga"),
             Pair("Masturbacion", "masturbacion"),
             Pair("MILF", "milf"),
             Pair("Orgias", "orgias"),
@@ -53,7 +55,7 @@ class GenreFilter :
         ),
     )
 
-// Tipo de obra → /lista-de-{doujin|manga|comic}
+// Work type → /lista-de-{doujin|manga|comic}
 class TypeFilter :
     UriPartFilter(
         "Tipo de obra",
@@ -65,18 +67,20 @@ class TypeFilter :
         ),
     )
 
-// Ordenación → ?orderby= (solo cuando no hay otro filtro de ruta activo)
+// Sort → ?orderby= (the site ignores it on genre, letter and tag)
 class SortFilter :
     UriPartFilter(
-        "Ordenar por (sin otros filtros)",
+        "Ordenar por (no en género, letra ni etiqueta)",
         arrayOf(
             Pair("Alfabético", "alphabet"),
             Pair("Más vistos", "views"),
             Pair("Más recientes", "last"),
         ),
+        // Default: same order as the catalog without orderby
+        state = 2,
     )
 
-// Primera letra → /lista-manga-hentai/letra/{a-z|0}
+// First letter → /lista-manga-hentai/letra/{a-z|0}
 class LetterFilter :
     UriPartFilter(
         "Primera letra",
@@ -86,19 +90,22 @@ class LetterFilter :
             Pair("A", "a"), Pair("B", "b"), Pair("C", "c"), Pair("D", "d"),
             Pair("E", "e"), Pair("F", "f"), Pair("G", "g"), Pair("H", "h"),
             Pair("I", "i"), Pair("J", "j"), Pair("K", "k"), Pair("L", "l"),
-            Pair("M", "m"), Pair("N", "n"), Pair("Ñ", "ñ"), Pair("O", "o"),
+            Pair("M", "m"), Pair("N", "n"), Pair("O", "o"),
             Pair("P", "p"), Pair("Q", "q"), Pair("R", "r"), Pair("S", "s"),
             Pair("T", "t"), Pair("U", "u"), Pair("V", "v"), Pair("W", "w"),
             Pair("X", "x"), Pair("Y", "y"), Pair("Z", "z"),
         ),
     )
 
-// Artista → /lista-manga-hentai/artist/{nombre}
+// Artist → /lista-manga-hentai/artist/{name}
 class ArtistFilter : Filter.Text("Artista (ej: saigado, milftoon)")
 
-// Autor → /lista-manga-hentai/author/{nombre}
+// Author → /lista-manga-hentai/author/{name}
 class AuthorFilter : Filter.Text("Autor (ej: horori, milftoon)")
 
-// Scanlator/usuario → /user/{nombre}?page=N
-// El nombre es sensible a mayúsculas
+// Scanlator/user → /user/{name}?page=N
+// Needs the full name; case-insensitive
 class ScanlatorFilter : Filter.Text("Scanlator/usuario (ej: NekoCreme, Fritz Translations)")
+
+// Tag → /lista-manga-hentai/tag/{slug}
+class TagFilter : Filter.Text("Etiqueta (ej: big breasts, tetonas)")
